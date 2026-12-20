@@ -1,0 +1,84 @@
+import json
+import os
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+
+from nova.server import make_handler
+
+
+TOKEN = "test-token-" + ("x" * 40)
+MODULE = {
+    "format": "nova.graph/0.1",
+    "graphs": [{
+        "name": "sum",
+        "nodes": [
+            {"id": "a", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": 19}},
+            {"id": "b", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": 23}},
+            {"id": "sum", "op": "core.i32.add.checked", "version": 1, "inputs": {"left": "a.value", "right": "b.value"}, "outputs": {"value": "i32"}, "attributes": {}},
+        ],
+        "outputs": {"answer": "sum.value"},
+    }],
+}
+
+
+class NovaBridgeHTTPTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(TOKEN, {"https://explorer.example"}))
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+
+    def request(self, method, path, body=None, headers=None):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        payload = None if body is None else json.dumps(body).encode()
+        conn.request(method, path, body=payload, headers=headers or {})
+        response = conn.getresponse()
+        data = response.read()
+        conn.close()
+        return response.status, dict(response.getheaders()), json.loads(data) if data else None
+
+    def test_executes_valid_graph_with_token(self):
+        status, _, data = self.request("POST", "/v1/run", {"module": MODULE}, {
+            "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
+            "Content-Length": str(len(json.dumps({"module": MODULE}).encode())),
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(data["result"], {"answer": 42})
+
+    def test_rejects_missing_token(self):
+        body = json.dumps({"module": MODULE}).encode()
+        status, _, data = self.request("POST", "/v1/run", {"module": MODULE}, {
+            "Content-Type": "application/json", "Content-Length": str(len(body)),
+        })
+        self.assertEqual(status, 401)
+        self.assertEqual(data["error"], "unauthorized")
+
+    def test_rejects_unlisted_origin(self):
+        body = json.dumps({"module": MODULE}).encode()
+        status, _, data = self.request("POST", "/v1/run", {"module": MODULE}, {
+            "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
+            "Content-Length": str(len(body)), "Origin": "https://evil.example",
+        })
+        self.assertEqual(status, 403)
+        self.assertEqual(data["error"], "origin_not_allowed")
+
+    def test_rejects_invalid_graph(self):
+        bad = {"module": {"format": "wrong", "graphs": []}}
+        body = json.dumps(bad).encode()
+        status, _, data = self.request("POST", "/v1/run", bad, {
+            "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
+            "Content-Length": str(len(body)),
+        })
+        self.assertEqual(status, 422)
+        self.assertEqual(data["error"], "nova_validation_or_execution_error")
+
+
+if __name__ == "__main__":
+    unittest.main()
