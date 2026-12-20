@@ -1,0 +1,36 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "addition_demo",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "left",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {"value": "i32"},
+          "attributes": {"value": 19}
+        },
+        {
+          "id": "right",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {"value": "i32"},
+          "attributes": {"value": 23}
+        },
+        {
+          "id": "sum",
+          "op": "core.i32.add.checked",
+          "version": 1,
+          "inputs": {"left": "left.value", "right": "right.value"},
+          "outputs": {"value": "i32"},
+          "attributes": {}
+        }
+      ],
+      "outputs": {"answer": "sum.value"}
+    }
+  ]
+}
