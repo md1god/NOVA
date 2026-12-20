@@ -121,5 +121,28 @@ graph g {
             execute_module_compiled(module, None, {"log": cap})
 
 
+class RunReusesCompiledCode(unittest.TestCase):
+    def test_run_does_not_recompile(self):
+        module = parse_text("graph g {\n  a: i32 = const 1\n  out r = a\n}")
+        compiled = compile_graph(module)
+        first = compiled._run
+        compiled.run()
+        compiled.run()
+        self.assertIs(compiled._run, first)
+
+
+class BenchmarkHarnessTests(unittest.TestCase):
+    def test_workloads_agree_across_implementations(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("nova_bench", ROOT / "benchmarks" / "bench.py")
+        bench = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bench)
+        bench.N = 50
+        for build in (bench.chain, bench.wide, bench.mixed):
+            module, hand = build()
+            self.assertEqual(execute_module(module), compile_graph(module).run())
+            self.assertEqual(execute_module(module), hand())
+
+
 if __name__ == "__main__":
     unittest.main()
