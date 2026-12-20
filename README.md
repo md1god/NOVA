@@ -5,8 +5,8 @@ NOVA is an experimental architecture project exploring a simpler execution contr
 
 It is not intended to be another general-purpose language with merely different syntax. NOVA explores a typed, effect-aware execution graph that an AI system can generate, a validator can inspect, and multiple backends can lower to existing hardware.
 
-> **Status: design prototype — v0.1 specification draft.**
-> No compiler, runtime, native processor, formal proof system, or performance results exist in this repository yet. The first goal is to define a precise and testable execution model.
+> **Status: experimental v0.1 reference prototype.**
+> This repository contains a small Python JSON-graph validator and interpreter for a limited integer/boolean core. It is not a production compiler, secure sandbox, native processor, formal proof system, or performance result.
 
 ## The idea
 
@@ -17,7 +17,7 @@ Human intent / AI-generated program
        NOVA Text / Core Graph
                 |
        parse + type-check
-       validate effects/capabilities
+       validate supported graph structure/types
                 |
                 v
         NOVA execution graph
@@ -125,7 +125,7 @@ GitHub Actions runs the unit-test suite and executes the arithmetic example on p
 
 ## Current limitations
 
-- No compiler, interpreter, runtime, or backend is implemented yet.
+- No native compiler backend, production runtime, secure sandbox, or hardware implementation exists yet.
 - Syntax and operation catalog are drafts and may change.
 - No benchmarks establish that NOVA is faster or more compact than existing languages.
 - Runtime capability enforcement and effect validation are not implemented yet.
