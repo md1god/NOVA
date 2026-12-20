@@ -1,6 +1,6 @@
 # NOVA Roadmap
 
-**Current status:** Stage 0 — design and specification  
+**Current status:** Stage 1 — core prototype (in progress)  
 **Version:** v0.1 draft  
 **Important:** Roadmap items are plans, not claims of completed implementation.
 
@@ -10,7 +10,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 0 — Define the execution contract
 
-**Status: In progress (documentation only).**
+**Status: In progress.** Architecture/specification documents and a minimal Python reference implementation now exist.
 
 Deliverables:
 - [x] State project goal and non-goals.
@@ -28,6 +28,8 @@ Exit criteria:
 
 ## Stage 1 — Core representation and validator
 
+**Status: In progress.** A JSON interchange loader, graph/type/reference/cycle validator, operation registry, and six initial unit tests have been added. The NOVA Text parser, complete effect/capability validation, and broader conformance corpus remain outstanding.
+
 Planned deliverables:
 - Versioned in-memory graph data model.
 - NOVA Text parser with useful diagnostics.
@@ -43,6 +45,8 @@ Acceptance criteria:
 - No program is executed before validation succeeds.
 
 ## Stage 2 — Reference interpreter
+
+**Status: In progress (minimal subset).** The reference interpreter currently executes constants, checked i32 arithmetic, i32 comparisons, and boolean selection. Resource isolation, general memory management, cancellation, and richer error semantics remain outstanding.
 
 Planned deliverables:
 - Interpreter for the initial core operation set.
@@ -133,7 +137,9 @@ Acceptance criteria:
 
 ## First implementation milestone
 
-The first code milestone should be intentionally small:
+The initial code milestone is partially implemented. The current prototype provides a JSON graph loader, a topological validator, a small operation registry, an interpreter, a CLI, and unit tests. The remaining work is to broaden conformance coverage and add a proper NOVA Text parser.
+
+The next code milestone should remain intentionally small:
 
 1. A parser for a tiny NOVA Text subset.
 2. A graph representation with typed values and dependencies.
