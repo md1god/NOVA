@@ -1,0 +1,39 @@
+# Illustrative NOVA Text sketch — not executable in v0.1
+
+module racing_demo
+
+# Requested authorities. The runtime must supply real scoped capability handles.
+capability world: World.Write
+capability input: Input.Read
+capability render: Render.Present
+
+graph main {
+  road = world.create_loop(
+    segments: 64,
+    surface: RoadSurface
+  )
+
+  cars = world.create_vehicles(
+    count: 12,
+    spawn: road.start
+  )
+
+  player = cars[0]
+  opponents = cars[1..12]
+
+  controls = input.read_player_controls(input)
+  world.bind_player(player, controls)
+
+  world.follow_path(
+    vehicles: opponents,
+    path: road,
+    keep_inside: true
+  )
+
+  world.enable_collisions(cars)
+  render.present(world)
+}
+
+# This example illustrates desired expressiveness only.
+# The operations above require future versioned operation packages.
+# A conforming current v0.1 implementation must reject them as unknown.
