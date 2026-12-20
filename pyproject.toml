@@ -12,6 +12,7 @@ license = { text = "License not yet selected" }
 
 [project.scripts]
 nova = "nova.cli:main"
+nova-serve = "nova.server:serve"
 
 [tool.setuptools.packages.find]
 where = ["src"]
