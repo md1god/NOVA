@@ -10,11 +10,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate and run a NOVA v0.1 JSON graph.")
     parser.add_argument("module", help="Path to a NOVA JSON module")
     parser.add_argument("--graph", help="Graph name (defaults to the first graph)")
+    parser.add_argument("--backend", choices=("interpreter", "python"), default="interpreter",
+                        help="Execution backend (default: reference interpreter)")
+    parser.add_argument("--emit-python", action="store_true",
+                        help="Print the Python generated for the selected graph and exit")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
     args = parser.parse_args()
     try:
         module = load_module(args.module)
+        if args.emit_python:
+            from .pybackend import compile_graph
+            print(compile_graph(module, args.graph).source, end="")
+            return 0
         grants = {}
         if args.allow_trace:
             for graph in module.get("graphs", []):
@@ -23,7 +31,11 @@ def main() -> int:
                     if authority == "Trace.Write":
                         grants[cap_name] = Capability(
                             "Trace.Write", lambda v, n=cap_name: print(f"trace[{n}]: {v}", file=sys.stderr))
-        result = execute_module(module, args.graph, grants)
+        if args.backend == "python":
+            from .pybackend import execute_module_compiled as execute
+        else:
+            execute = execute_module
+        result = execute(module, args.graph, grants)
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2

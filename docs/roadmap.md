@@ -55,7 +55,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 3 — First native CPU backend
 
-Planned: lower a subset of the Core Graph to an existing native compiler/runtime, retain the interpreter as reference semantics, add backend conformance tests, and establish baselines against equivalent C, C++, Rust, and Python implementations where appropriate.
+Started (not native): `src/nova/pybackend.py` lowers the implemented subset to Python and is differentially tested against the interpreter and the conformance suite. Planned: lower a subset of the Core Graph to an existing native compiler/runtime, retain the interpreter as reference semantics, add backend conformance tests, and establish baselines against equivalent C, C++, Rust, and Python implementations where appropriate.
 
 **Exit criteria:** backend and interpreter agree on conformance tests; unsupported operations fail explicitly; benchmarks disclose workload, compiler flags, hardware, warm-up, and variance. No performance superiority is claimed without reproducible evidence.
 

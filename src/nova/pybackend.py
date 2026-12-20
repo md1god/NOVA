@@ -1,0 +1,101 @@
+"""Experimental NOVA -> Python source backend (v0.1 subset).
+
+This is a *conformance and lowering experiment*, not a native backend and not a performance
+claim. It validates the whole module with the reference validator, lowers the selected graph
+to straight-line Python in topological order, and executes it with no builtins. Generated code
+contains only constants taken from validated literals; node ids appear solely inside string
+literals, never as identifiers or expressions.
+
+The executor ``execute_module_compiled`` has the same signature as ``nova.core.execute_module``,
+so it can be checked against the conformance suite and against the reference interpreter.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Mapping
+
+from .core import (
+    I32_MAX, I32_MIN, OP_EFFECTS, OPS, Capability, NovaError, _split_ref, validate_module,
+)
+
+_ARITH = {
+    "core.i32.add.checked": "+",
+    "core.i32.sub.checked": "-",
+    "core.i32.mul.checked": "*",
+}
+_COMPARE = {"core.i32.eq": "==", "core.i32.lt": "<"}
+
+
+def _grant(grants: Mapping[str, Any], name: str, authority: str, where: str) -> Capability:
+    grant = grants.get(name)
+    if not isinstance(grant, Capability):
+        raise NovaError(f"{where}: capability {name} was not granted.")
+    if grant.revoked:
+        raise NovaError(f"{where}: capability {name} was revoked.")
+    if grant.authority != authority:
+        raise NovaError(f"{where}: capability {name} carries {grant.authority}, expected {authority}.")
+    return grant
+
+
+@dataclass(frozen=True)
+class CompiledGraph:
+    name: str
+    source: str
+
+    def run(self, capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+        namespace: dict[str, Any] = {
+            "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
+            "I32_MIN": I32_MIN, "I32_MAX": I32_MAX,
+        }
+        exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
+        return namespace["run"](dict(capabilities or {}))
+
+
+def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> CompiledGraph:
+    orders = validate_module(module)
+    graphs = {graph["name"]: graph for graph in module["graphs"]}
+    selected = graph_name or next(iter(graphs))
+    if selected not in graphs:
+        raise NovaError(f"Unknown graph {selected!r}.")
+    graph = graphs[selected]
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    var = {node_id: f"n{i}" for i, node_id in enumerate(orders[selected])}
+
+    def ref(raw: Any, node_id: str) -> str:
+        producer, _ = _split_ref(raw, node_id)
+        return var[producer]
+
+    lines = ["def run(grants):"]
+    for cap_name, authority in graph.get("capabilities", {}).items():
+        lines.append(f"    _grant(grants, {cap_name!r}, {authority!r}, {('Graph ' + selected)!r})")
+    for node_id in orders[selected]:
+        node, target, where = nodes[node_id], var[node_id], f"Node {node_id}"
+        op = node["op"]
+        if op == "core.const":
+            lines.append(f"    {target} = {node['attributes']['value']!r}")
+            continue
+        args = [ref(node["inputs"][key], node_id) for key in OPS[op][0]]
+        if op in _ARITH:
+            lines.append(f"    {target} = {args[0]} {_ARITH[op]} {args[1]}")
+            lines.append(f"    if not (I32_MIN <= {target} <= I32_MAX):")
+            lines.append(f"        raise NovaError({where + ': checked arithmetic overflow.'!r})")
+        elif op in _COMPARE:
+            lines.append(f"    {target} = {args[0]} {_COMPARE[op]} {args[1]}")
+        elif op == "core.bool.select":
+            lines.append(f"    {target} = {args[1]} if {args[0]} else {args[2]}")
+        elif op == "core.i32.trace":
+            required = OP_EFFECTS[op]["requires"]
+            lines.append(f"    _g = _grant(grants, {node['capability']!r}, {required!r}, {where!r})")
+            lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
+            lines.append(f"    {target} = {args[0]}")
+        else:  # unreachable: validate_module rejects unknown operations
+            raise NovaError(f"Unsupported operation {op!r}.")
+    outputs = ", ".join(f"{name!r}: {ref(raw, name)}" for name, raw in graph.get("outputs", {}).items())
+    lines.append(f"    return {{{outputs}}}")
+    return CompiledGraph(selected, "\n".join(lines) + "\n")
+
+
+def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,
+                            capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+    """Drop-in executor: lower the graph to Python and run it."""
+    return compile_graph(module, graph_name).run(capabilities)
