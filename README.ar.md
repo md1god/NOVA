@@ -96,7 +96,7 @@ python -m unittest discover -s tests -v
 ```powershell
 python -m pip install -e .
 $env:NOVA_BRIDGE_TOKEN = "<سر عشوائي خاص لا يقل عن 32 حرفاً>"
-$env:NOVA_ALLOWED_ORIGINS = "https://عنوان-مستكشف-الفعلي"
+$env:NOVA_ALLOWED_ORIGINS = "https://mdm1.org"
 nova-serve
 ```
 
