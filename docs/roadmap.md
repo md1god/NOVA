@@ -34,7 +34,8 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [x] Fixed-width integer constant range checks.
 - [x] NOVA Text parser (v0.1 subset) with line-numbered diagnostics; capability/effect syntax not yet included.
 - [x] Capability/effect declaration validation (first slice: one effect, authority match, ordering of conflicting effects). Delegation, scoping, and resources remain.
-- [ ] Broader positive and negative conformance corpus.
+- [x] Initial data-driven conformance corpus (`conformance/`, runner `nova.conformance`); extend with every new operation or rule.
+- [ ] Broader conformance corpus (more operations, property-based and differential tests).
 
 **Exit criteria:** valid fixtures parse and validate; malformed types, missing dependencies, unknown operations, unsupported versions, unexpected inputs/attributes, and undeclared effects are rejected; diagnostics identify the failing node and reason; no program executes before validation succeeds.
 

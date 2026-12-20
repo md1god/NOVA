@@ -1,0 +1,6 @@
+# expect-error: missing producer
+graph main {
+  a: i32 = const 1
+  s: i32 = core.i32.add.checked(left: a, right: ghost)
+  out r = s
+}

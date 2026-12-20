@@ -1,0 +1,10 @@
+graph main {
+  capability log: Trace.Write
+  a: i32 = const 19
+  b: i32 = const 23
+  sum: i32 = core.i32.add.checked(left: a, right: b)
+  t1: i32 = core.i32.trace(value: sum) using log
+  doubled: i32 = core.i32.add.checked(left: t1, right: t1)
+  t2: i32 = core.i32.trace(value: doubled) using log
+  out answer = t2
+}

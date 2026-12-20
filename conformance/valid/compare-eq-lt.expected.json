@@ -1,0 +1,9 @@
+{
+  "result": {
+    "eq_false": false,
+    "eq_true": true,
+    "lt_equal": false,
+    "lt_false": false,
+    "lt_true": true
+  }
+}

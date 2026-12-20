@@ -1,0 +1,11 @@
+graph main {
+  max: i32 = const 2147483647
+  min: i32 = const -2147483648
+  one: i32 = const 1
+  below: i32 = core.i32.sub.checked(left: max, right: one)
+  above: i32 = core.i32.add.checked(left: min, right: one)
+  out max = max
+  out min = min
+  out below = below
+  out above = above
+}

@@ -1,0 +1,9 @@
+# expect-error: ordering dependency
+# grant: log=Trace.Write
+graph main {
+  capability log: Trace.Write
+  a: i32 = const 1
+  t1: i32 = core.i32.trace(value: a) using log
+  t2: i32 = core.i32.trace(value: a) using log
+  out r = t1
+}

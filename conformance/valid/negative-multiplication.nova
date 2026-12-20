@@ -1,0 +1,6 @@
+graph main {
+  a: i32 = const -3
+  b: i32 = const 5
+  p: i32 = core.i32.mul.checked(left: a, right: b)
+  out p = p
+}

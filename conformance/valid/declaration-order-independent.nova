@@ -1,0 +1,6 @@
+graph main {
+  out r = last
+  last: i32 = core.i32.add.checked(left: mid, right: one)
+  mid: i32 = core.i32.add.checked(left: one, right: one)
+  one: i32 = const 1
+}

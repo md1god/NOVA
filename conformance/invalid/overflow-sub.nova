@@ -1,0 +1,7 @@
+# expect-error: overflow
+graph main {
+  a: i32 = const -2147483648
+  b: i32 = const 1
+  s: i32 = core.i32.sub.checked(left: a, right: b)
+  out r = s
+}

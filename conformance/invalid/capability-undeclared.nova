@@ -1,0 +1,6 @@
+# expect-error: requires a declared capability
+graph main {
+  a: i32 = const 1
+  t: i32 = core.i32.trace(value: a)
+  out r = t
+}

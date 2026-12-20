@@ -1,0 +1,9 @@
+{
+  "grants": {
+    "log": "Trace.Write"
+  },
+  "result": {
+    "r": 3
+  },
+  "trace": []
+}

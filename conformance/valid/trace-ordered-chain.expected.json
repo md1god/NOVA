@@ -1,0 +1,12 @@
+{
+  "grants": {
+    "log": "Trace.Write"
+  },
+  "result": {
+    "answer": 84
+  },
+  "trace": [
+    42,
+    84
+  ]
+}

@@ -1,0 +1,5 @@
+# expect-error: Duplicate graph name
+graph main {
+}
+graph main {
+}

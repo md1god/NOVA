@@ -1,0 +1,8 @@
+graph main {
+  big: i64 = const 9223372036854775807
+  unsigned: u64 = const 18446744073709551615
+  ratio: f64 = const 0.5
+  small: u32 = const 4294967295
+  ok: i32 = const 1
+  out r = ok
+}

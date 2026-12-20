@@ -1,0 +1,5 @@
+graph main {
+  capability log: Trace.Write
+  a: i32 = const 3
+  out r = a
+}
