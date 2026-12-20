@@ -60,7 +60,7 @@ These are hypotheses and design goals, not proven advantages. Improvements must 
 
 - **NOVA Text:** readable form for authoring, review, and debugging.
 - **NOVA Core Graph:** typed, versioned graph of operations, values, dependencies, and effects.
-- **Validator:** checks syntax, types, graph integrity, effects, and capability use.
+- **Validator:** the current prototype checks JSON structure, supported operations, types, value references, and dependency cycles. Effect and capability validation are architectural requirements not yet implemented.
 - **Runtime:** interprets the graph, manages resources, and schedules eligible operations.
 - **Backends:** lower supported operations to existing CPU/GPU toolchains.
 - **Semantic operation packages:** versioned operations with explicit contracts and failure behavior.
@@ -128,7 +128,7 @@ GitHub Actions runs the unit-test suite and executes the arithmetic example on p
 - No compiler, interpreter, runtime, or backend is implemented yet.
 - Syntax and operation catalog are drafts and may change.
 - No benchmarks establish that NOVA is faster or more compact than existing languages.
-- Capability checks reduce classes of unauthorized access but do not prove a whole program correct.
+- Runtime capability enforcement and effect validation are not implemented yet.
 - High-level operations must not become unbounded, opaque escape hatches.
 - Portability depends on precise semantics and backend conformance tests.
 
