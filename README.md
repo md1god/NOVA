@@ -63,7 +63,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
 - **Reference interpreter:** executes constants, checked i32 arithmetic, i32 comparisons, and boolean selection.
 - **Effects and capabilities (first slice):** graphs declare capabilities (`capability log: Trace.Write`) and bind effectful nodes with `using log`. The validator checks declarations, authority match, and that conflicting effects are ordered by a dependency chain; the interpreter fails closed unless the environment grants a matching, unrevoked `Capability`, re-checked at each effect. Only one effect (`trace.write`) exists, and the HTTP bridge never grants capabilities.
-- **Backends:** future lowering to existing CPU/GPU compiler toolchains.
+- **Backends:** an experimental Python-source backend (`src/nova/pybackend.py`) lowers validated graphs to straight-line Python for differential testing; lowering to native CPU/GPU toolchains is future work.
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
@@ -113,6 +113,10 @@ Explorer must be configured with the same local endpoint, token, and exact allow
 The test suite covers arithmetic, dependency ordering, unknown operations, type mismatches, cycles, overflow, exact operation input names, unexpected attributes, integer constant ranges, duplicate graph names, and invalid JSON module roots.
 
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
+
+## Experimental Python backend
+
+`nova examples/add.nova --backend python` runs the same graph through generated Python; `--emit-python` prints the generated source. It exists to prove that a second implementation can pass the conformance suite and agree with the reference interpreter on 400 seeded random graphs (including overflow errors). It is **not** a native backend, makes no performance claim, and is not a sandbox: the generated code is built only from validated graphs and executed without builtins, but that is defence in depth, not a security boundary.
 
 ## Conformance suite
 
