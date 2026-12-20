@@ -89,6 +89,23 @@ The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub
 
 The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The operations shown there are not implemented.
 
+## Optional local HTTP bridge (experimental)
+
+The reference interpreter can be exposed to Explorer through an opt-in loopback-only HTTP service. It accepts NOVA JSON graph modules and returns interpreter outputs; it does not interpret raw sensor readings or infer semantic meaning.
+
+~~~bash
+python -m pip install -e .
+# Generate a private random token of at least 32 characters, then:
+# PowerShell:
+$env:NOVA_BRIDGE_TOKEN = "<your-random-secret>"
+$env:NOVA_ALLOWED_ORIGINS = "https://mdm1.org"
+nova-serve
+~~~
+
+The service binds only to `127.0.0.1` (default port `8765`). Set `NOVA_ALLOWED_ORIGINS` to exact browser origins, comma-separated; no wildcard is accepted. Requests require `Authorization: Bearer <token>`. Endpoints: authenticated `GET /health` and `POST /v1/run` with JSON body `{"module":{...},"graph":"optional-name"}`. Request bodies are limited to 1 MiB. Do not expose this development service to a public network or reuse its token elsewhere.
+
+Explorer must be configured with the same local endpoint, token, and exact allowed origin. The bridge only runs the currently implemented NOVA v0.1 operations.
+
 ## Validation and tests
 
 The test suite covers arithmetic, dependency ordering, unknown operations, type mismatches, cycles, overflow, exact operation input names, unexpected attributes, integer constant ranges, duplicate graph names, and invalid JSON module roots.
