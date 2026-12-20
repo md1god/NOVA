@@ -119,6 +119,10 @@ python -m unittest discover -s tests -v
 
 The example computes 19 + 23 and prints a JSON result containing 42. The current interpreter supports constants, checked i32 addition/subtraction/multiplication, i32 equality/less-than, and boolean selection. The accepted interchange format is JSON; the NOVA Text sketch is not parsed yet.
 
+## Continuous integration
+
+GitHub Actions runs the unit-test suite and executes the arithmetic example on pushes and pull requests.
+
 ## Current limitations
 
 - No compiler, interpreter, runtime, or backend is implemented yet.
