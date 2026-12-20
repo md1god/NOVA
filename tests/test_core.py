@@ -1,6 +1,6 @@
 import unittest
 
-from nova.core import NovaError, execute_module, validate_module
+from nova.core import NovaError, execute_module, load_module, validate_module
 
 
 def sample_module():
@@ -21,6 +21,12 @@ def sample_module():
             "outputs": {"answer": "sum.value"}
         }]
     }
+
+
+def const(node_id, value, value_type="i32"):
+    return {"id": node_id, "op": "core.const", "version": 1,
+            "inputs": {}, "outputs": {"value": value_type},
+            "attributes": {"value": value}}
 
 
 class NovaCoreTests(unittest.TestCase):
@@ -60,6 +66,46 @@ class NovaCoreTests(unittest.TestCase):
         module["graphs"][0]["nodes"][1]["attributes"]["value"] = 1
         with self.assertRaises(NovaError):
             execute_module(module)
+
+    def test_operation_rejects_wrong_input_names(self):
+        module = sample_module()
+        module["graphs"][0]["nodes"][2]["inputs"] = {
+            "a": "a.value", "b": "b.value"
+        }
+        with self.assertRaises(NovaError):
+            validate_module(module)
+
+    def test_operation_rejects_unexpected_attributes(self):
+        module = sample_module()
+        module["graphs"][0]["nodes"][2]["attributes"] = {"mode": "fast"}
+        with self.assertRaises(NovaError):
+            validate_module(module)
+
+    def test_unsigned_constant_rejects_negative_value(self):
+        module = {"format": "nova.graph/0.1", "graphs": [{
+            "name": "main", "nodes": [const("n", -1, "u32")],
+            "outputs": {"value": "n.value"}
+        }]}
+        with self.assertRaises(NovaError):
+            validate_module(module)
+
+    def test_i64_constant_enforces_width(self):
+        module = {"format": "nova.graph/0.1", "graphs": [{
+            "name": "main", "nodes": [const("n", 2**63, "i64")],
+            "outputs": {"value": "n.value"}
+        }]}
+        with self.assertRaises(NovaError):
+            validate_module(module)
+
+    def test_duplicate_graph_names_are_rejected(self):
+        module = sample_module()
+        module["graphs"].append(dict(module["graphs"][0]))
+        with self.assertRaises(NovaError):
+            validate_module(module)
+
+    def test_load_module_rejects_non_object_json(self):
+        with self.assertRaises(NovaError):
+            load_module("[]")
 
 
 if __name__ == "__main__":
