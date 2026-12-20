@@ -1,0 +1,15 @@
+graph main {
+  a: i32 = const 3
+  b: i32 = const 3
+  c: i32 = const 4
+  eq_true: bool = core.i32.eq(left: a, right: b)
+  eq_false: bool = core.i32.eq(left: a, right: c)
+  lt_true: bool = core.i32.lt(left: a, right: c)
+  lt_false: bool = core.i32.lt(left: c, right: a)
+  lt_equal: bool = core.i32.lt(left: a, right: b)
+  out eq_true = eq_true
+  out eq_false = eq_false
+  out lt_true = lt_true
+  out lt_false = lt_false
+  out lt_equal = lt_equal
+}

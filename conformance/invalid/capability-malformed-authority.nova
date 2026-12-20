@@ -1,0 +1,4 @@
+# expect-error: line
+graph main {
+  capability log: lowercase
+}

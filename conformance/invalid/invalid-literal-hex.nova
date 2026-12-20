@@ -1,0 +1,5 @@
+# expect-error: invalid constant literal
+graph main {
+  a: i32 = const 0x10
+  out r = a
+}

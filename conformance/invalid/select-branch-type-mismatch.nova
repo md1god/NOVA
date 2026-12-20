@@ -1,0 +1,8 @@
+# expect-error: select expects
+graph main {
+  c: bool = const true
+  a: i32 = const 1
+  b: bool = const false
+  s: i32 = core.bool.select(condition: c, if_true: a, if_false: b)
+  out r = s
+}

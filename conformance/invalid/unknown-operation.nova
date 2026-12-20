@@ -1,0 +1,6 @@
+# expect-error: unknown operation
+graph main {
+  a: i32 = const 1
+  b: i32 = core.i32.divide(left: a, right: a)
+  out r = b
+}

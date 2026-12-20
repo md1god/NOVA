@@ -1,0 +1,7 @@
+# expect-error: overflow
+graph main {
+  a: i32 = const 65536
+  b: i32 = const 65536
+  s: i32 = core.i32.mul.checked(left: a, right: b)
+  out r = s
+}

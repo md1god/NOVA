@@ -1,0 +1,2 @@
+# expect-error: at least one graph
+module empty

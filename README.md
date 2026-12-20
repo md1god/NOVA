@@ -114,6 +114,10 @@ The test suite covers arithmetic, dependency ordering, unknown operations, type 
 
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
 
+## Conformance suite
+
+`conformance/` holds data-driven fixtures: `valid/NAME.nova` with `NAME.expected.json` (expected outputs, optional trace and grants) and `invalid/NAME.nova` with an `# expect-error:` header. `nova.conformance.run_case(case, execute)` accepts any executor with the signature `execute(module, graph_name, capabilities)`, so a future backend can be checked against the same cases as the reference interpreter. The corpus is an initial set; passing it does not establish full conformance with the draft specification.
+
 ## Roadmap
 
 | Stage | Focus | Current state |
@@ -145,7 +149,8 @@ See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless ex
 ├── README.md
 ├── README.ar.md
 ├── src/nova/       # Reference validator, interpreter, and CLI
-├── tests/          # Validator and execution tests
+├── tests/          # Validator, parser, bridge, and conformance-runner tests
+├── conformance/    # Data-driven valid/invalid fixtures
 ├── docs/
 ├── spec/
 └── examples/

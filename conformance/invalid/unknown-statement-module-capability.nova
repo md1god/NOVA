@@ -1,0 +1,5 @@
+# expect-error: line
+module m
+capability world: World.Write
+graph main {
+}

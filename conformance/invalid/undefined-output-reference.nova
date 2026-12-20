@@ -1,0 +1,5 @@
+# expect-error: invalid graph output
+graph main {
+  a: i32 = const 1
+  out r = ghost
+}

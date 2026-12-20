@@ -1,0 +1,7 @@
+# expect-error: not granted
+graph main {
+  capability log: Trace.Write
+  a: i32 = const 1
+  t: i32 = core.i32.trace(value: a) using log
+  out r = t
+}

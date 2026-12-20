@@ -1,0 +1,5 @@
+# expect-error: unsupported constant type
+graph main {
+  a: string = const 1
+  out r = a
+}

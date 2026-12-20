@@ -1,0 +1,5 @@
+# expect-error: expected bool
+graph main {
+  a: bool = const 1
+  out r = a
+}

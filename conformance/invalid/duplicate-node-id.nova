@@ -1,0 +1,6 @@
+# expect-error: duplicate node id
+graph main {
+  a: i32 = const 1
+  a: i32 = const 2
+  out r = a
+}

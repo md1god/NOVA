@@ -1,0 +1,9 @@
+module multi
+graph first {
+  a: i32 = const 1
+  out r = a
+}
+graph second {
+  a: i32 = const 2
+  out r = a
+}

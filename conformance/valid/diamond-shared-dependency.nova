@@ -1,0 +1,7 @@
+graph main {
+  x: i32 = const 5
+  left: i32 = core.i32.add.checked(left: x, right: x)
+  right: i32 = core.i32.mul.checked(left: x, right: x)
+  join: i32 = core.i32.add.checked(left: left, right: right)
+  out r = join
+}

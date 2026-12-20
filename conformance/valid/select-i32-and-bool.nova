@@ -1,0 +1,12 @@
+graph main {
+  yes: bool = const true
+  no: bool = const false
+  a: i32 = const 10
+  b: i32 = const 20
+  pick_a: i32 = core.bool.select(condition: yes, if_true: a, if_false: b)
+  pick_b: i32 = core.bool.select(condition: no, if_true: a, if_false: b)
+  flag: bool = core.bool.select(condition: yes, if_true: no, if_false: yes)
+  out pick_a = pick_a
+  out pick_b = pick_b
+  out flag = flag
+}

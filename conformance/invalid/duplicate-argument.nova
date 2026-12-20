@@ -1,0 +1,6 @@
+# expect-error: duplicate argument
+graph main {
+  a: i32 = const 1
+  s: i32 = core.i32.add.checked(left: a, left: a)
+  out r = s
+}

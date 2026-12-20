@@ -1,0 +1,6 @@
+# expect-error: duplicate output
+graph main {
+  a: i32 = const 1
+  out r = a
+  out r = a
+}

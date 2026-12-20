@@ -1,0 +1,11 @@
+module arith
+graph main {
+  a: i32 = const 6
+  b: i32 = const 7
+  m: i32 = core.i32.mul.checked(left: a, right: b)
+  s: i32 = core.i32.sub.checked(left: m, right: a)
+  t: i32 = core.i32.add.checked(left: s, right: b)
+  out product = m
+  out difference = s
+  out total = t
+}
