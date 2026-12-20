@@ -98,7 +98,7 @@ python -m pip install -e .
 # Generate a private random token of at least 32 characters, then:
 # PowerShell:
 $env:NOVA_BRIDGE_TOKEN = "<your-random-secret>"
-$env:NOVA_ALLOWED_ORIGINS = "https://your-explorer-origin.example"
+$env:NOVA_ALLOWED_ORIGINS = "https://mdm1.org"
 nova-serve
 ~~~
 
