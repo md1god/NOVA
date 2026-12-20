@@ -3,17 +3,27 @@ import argparse
 import json
 import sys
 
-from .core import NovaError, execute_module, load_module
+from .core import Capability, NovaError, execute_module, load_module
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate and run a NOVA v0.1 JSON graph.")
     parser.add_argument("module", help="Path to a NOVA JSON module")
     parser.add_argument("--graph", help="Graph name (defaults to the first graph)")
+    parser.add_argument("--allow-trace", action="store_true",
+                        help="Grant declared Trace.Write capabilities; traced values go to stderr")
     args = parser.parse_args()
     try:
         module = load_module(args.module)
-        result = execute_module(module, args.graph)
+        grants = {}
+        if args.allow_trace:
+            for graph in module.get("graphs", []):
+                caps = graph.get("capabilities", {}) if isinstance(graph, dict) else {}
+                for cap_name, authority in (caps.items() if isinstance(caps, dict) else []):
+                    if authority == "Trace.Write":
+                        grants[cap_name] = Capability(
+                            "Trace.Write", lambda v, n=cap_name: print(f"trace[{n}]: {v}", file=sys.stderr))
+        result = execute_module(module, args.graph, grants)
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2

@@ -7,8 +7,10 @@ from __future__ import annotations
 import heapq
 import json
 import math
+import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Mapping
 
 
 class NovaError(Exception):
@@ -23,7 +25,26 @@ OPS = {
     "core.i32.eq": (("left", "right"), ("i32", "i32"), "bool"),
     "core.i32.lt": (("left", "right"), ("i32", "i32"), "bool"),
     "core.bool.select": (("condition", "if_true", "if_false"), ("bool", "same", "same"), "same"),
+    "core.i32.trace": (("value",), ("i32",), "i32"),
 }
+# Effect contract per operation: declared effects and the authority a capability must carry.
+# Operations absent from this table are pure and accept no capability.
+OP_EFFECTS = {
+    "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
+}
+_AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
+_CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+@dataclass
+class Capability:
+    """Runtime authority handle supplied by the execution environment.
+
+    A module can only *request* a capability; it never creates or grants one.
+    """
+    authority: str
+    handler: Callable[[Any], None] | None = None
+    revoked: bool = False
 CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64"}
 INTEGER_RANGES = {
     "i32": (-(2**31), 2**31 - 1),
@@ -110,6 +131,14 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
         _require(name not in graph_names, f"Duplicate graph name: {name}.")
         graph_names.add(name)
 
+        declared_caps = graph.get("capabilities", {})
+        _require(isinstance(declared_caps, dict), f"Graph {name}: capabilities must be an object.")
+        for cap_name, authority in declared_caps.items():
+            _require(isinstance(cap_name, str) and bool(_CAP_NAME.match(cap_name)),
+                     f"Graph {name}: invalid capability name {cap_name!r}.")
+            _require(isinstance(authority, str) and bool(_AUTHORITY.match(authority)),
+                     f"Graph {name}: capability {cap_name} needs an authority like Domain.Access.")
+
         nodes = graph.get("nodes")
         _require(isinstance(nodes, list), f"Graph {name}: nodes must be an array.")
         by_id: dict[str, dict[str, Any]] = {}
@@ -136,6 +165,18 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
             _require(isinstance(inputs, dict), f"Node {node_id}: inputs must be an object.")
             _require(isinstance(outputs, dict), f"Node {node_id}: outputs must be an object.")
             _require(isinstance(attrs, dict), f"Node {node_id}: attributes must be an object.")
+
+            required = OP_EFFECTS.get(op, {}).get("requires")
+            if required:
+                cap_ref = node.get("capability")
+                _require(isinstance(cap_ref, str) and cap_ref in declared_caps,
+                         f"Node {node_id}: {op} requires a declared capability ({required}).")
+                _require(declared_caps[cap_ref] == required,
+                         f"Node {node_id}: capability {cap_ref} has authority {declared_caps[cap_ref]}, "
+                         f"but {op} requires {required}.")
+            else:
+                _require("capability" not in node,
+                         f"Node {node_id}: {op} is pure and does not accept a capability.")
 
             if op == "core.const":
                 _require(not inputs, f"Node {node_id}: const takes no inputs.")
@@ -205,6 +246,24 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
         _require(len(order) == len(by_id),
                  f"Graph {name}: dependency cycle detected.")
 
+        # Conflicting effects must be ordered by an explicit dependency chain.
+        position = {node_id: i for i, node_id in enumerate(order)}
+        ancestors = [0] * len(order)
+        for node_id in order:
+            mask = 0
+            for dep in dependencies[node_id]:
+                mask |= ancestors[position[dep]] | (1 << position[dep])
+            ancestors[position[node_id]] = mask
+        last_by_effect: dict[str, str] = {}
+        for node_id in order:
+            for effect in OP_EFFECTS.get(by_id[node_id]["op"], {}).get("effects", ()):
+                previous = last_by_effect.get(effect)
+                if previous is not None:
+                    _require(ancestors[position[node_id]] >> position[previous] & 1,
+                             f"Graph {name}: nodes {previous} and {node_id} both perform {effect} "
+                             f"without an explicit ordering dependency.")
+                last_by_effect[effect] = node_id
+
         graph_outputs = graph.get("outputs", {})
         _require(isinstance(graph_outputs, dict), f"Graph {name}: outputs must be an object.")
         for output_name, ref in graph_outputs.items():
@@ -219,8 +278,14 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
     return orders
 
 
-def execute_module(module: dict[str, Any], graph_name: str | None = None) -> dict[str, Any]:
-    """Validate and execute a graph using the small reference interpreter."""
+def execute_module(module: dict[str, Any], graph_name: str | None = None,
+                   capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+    """Validate and execute a graph using the small reference interpreter.
+
+    ``capabilities`` maps names to handles the environment chooses to grant. Every
+    capability the graph declares must be granted with the same authority, and is
+    re-checked at each effect; anything missing or revoked fails closed.
+    """
     orders = validate_module(module)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = graph_name or next(iter(graphs))
@@ -228,6 +293,18 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None) -> dic
     graph = graphs[selected]
     nodes = {node["id"]: node for node in graph["nodes"]}
     values: dict[tuple[str, str], Any] = {}
+    grants = dict(capabilities or {})
+
+    def checked_grant(cap_name: str, authority: str, where: str) -> Capability:
+        grant = grants.get(cap_name)
+        _require(isinstance(grant, Capability), f"{where}: capability {cap_name} was not granted.")
+        _require(not grant.revoked, f"{where}: capability {cap_name} was revoked.")
+        _require(grant.authority == authority,
+                 f"{where}: capability {cap_name} carries {grant.authority}, expected {authority}.")
+        return grant
+
+    for cap_name, authority in graph.get("capabilities", {}).items():
+        checked_grant(cap_name, authority, f"Graph {selected}")
 
     for node_id in orders[selected]:
         node = nodes[node_id]
@@ -250,6 +327,11 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None) -> dic
                 result = args[0] < args[1]
             elif op == "core.bool.select":
                 result = args[1] if args[0] else args[2]
+            elif op == "core.i32.trace":
+                grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
+                if grant.handler is not None:
+                    grant.handler(args[0])
+                result = args[0]
             else:
                 raise NovaError(f"Unsupported operation {op!r}.")
             if op in {"core.i32.add.checked", "core.i32.sub.checked", "core.i32.mul.checked"}:

@@ -62,7 +62,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 - **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
 - **Reference interpreter:** executes constants, checked i32 arithmetic, i32 comparisons, and boolean selection.
-- **Effects and capabilities:** part of the architecture proposal; complete validation and runtime enforcement are not implemented.
+- **Effects and capabilities (first slice):** graphs declare capabilities (`capability log: Trace.Write`) and bind effectful nodes with `using log`. The validator checks declarations, authority match, and that conflicting effects are ordered by a dependency chain; the interpreter fails closed unless the environment grants a matching, unrevoked `Capability`, re-checked at each effect. Only one effect (`trace.write`) exists, and the HTTP bridge never grants capabilities.
 - **Backends:** future lowering to existing CPU/GPU compiler toolchains.
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
@@ -75,6 +75,7 @@ Requires Python 3.10 or newer.
 python -m pip install -e .
 nova examples/add.json
 nova examples/add.nova   # NOVA Text, same result
+nova examples/trace.nova --allow-trace   # effect + capability demo
 python -m unittest discover -s tests -v
 ~~~
 
@@ -86,7 +87,7 @@ The example computes 19 + 23 and returns:
 }
 ~~~
 
-The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.eq, core.i32.lt, and core.bool.select.
+The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.eq, core.i32.lt, core.bool.select, and the effectful core.i32.trace (requires a granted Trace.Write capability).
 
 The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
@@ -132,7 +133,7 @@ See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless ex
 
 - The NOVA Text parser covers only constants, the six implemented operations, and graph outputs. It has no capabilities, effects, imports, or user-defined operations, and its grammar is a draft.
 - No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
-- Effect validation and capability enforcement are not complete.
+- Effect and capability support is a first slice: one effect, no delegation, expiry, scoping, or resource model; capabilities are in-process Python objects, so the interpreter is still not a security boundary.
 - The operation catalog and v0.1 semantics are drafts.
 - No benchmark demonstrates that NOVA is faster, smaller, or more productive than existing alternatives.
 - The interpreter is a reference prototype, not a security boundary.

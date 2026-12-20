@@ -105,6 +105,22 @@ class NovaBridgeHTTPTests(unittest.TestCase):
     def test_handler_sets_socket_timeout(self):
         self.assertGreater(make_handler(TOKEN, set()).timeout, 0)
 
+    def test_effectful_graph_is_not_granted_authority_over_http(self):
+        module = {"format": "nova.graph/0.1", "graphs": [{
+            "name": "g", "capabilities": {"log": "Trace.Write"},
+            "nodes": [
+                {"id": "a", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": 1}},
+                {"id": "t", "op": "core.i32.trace", "version": 1, "inputs": {"value": "a.value"}, "outputs": {"value": "i32"}, "attributes": {}, "capability": "log"},
+            ],
+            "outputs": {"r": "t.value"}}]}
+        body = json.dumps({"module": module}).encode()
+        status, _, data = self.request("POST", "/v1/run", {"module": module}, {
+            "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
+            "Content-Length": str(len(body)),
+        })
+        self.assertEqual(status, 422)
+        self.assertIn("not granted", data["detail"])
+
     def test_rejects_invalid_graph(self):
         bad = {"module": {"format": "wrong", "graphs": []}}
         body = json.dumps(bad).encode()
