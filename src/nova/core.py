@@ -75,8 +75,13 @@ def _constant(value: Any, value_type: str, where: str) -> None:
         _require(type(value) is int and low <= value <= high,
                  f"{where}: expected a value in {value_type} range [{low}, {high}].")
     else:
-        _require(type(value) in {int, float} and math.isfinite(value),
-                 f"{where}: expected a finite numeric constant.")
+        finite = False
+        if type(value) in {int, float}:
+            try:
+                finite = math.isfinite(value)
+            except OverflowError:
+                finite = False
+        _require(finite, f"{where}: expected a finite numeric constant.")
 
 
 def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
@@ -117,7 +122,7 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
 
         for node_id, node in by_id.items():
             op = node.get("op")
-            _require(op == "core.const" or op in OPS,
+            _require(isinstance(op, str) and (op == "core.const" or op in OPS),
                      f"Graph {name}, node {node_id}: unknown operation {op!r}.")
             _require(node.get("version") == 1,
                      f"Graph {name}, node {node_id}: unsupported operation version.")
@@ -134,7 +139,7 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
                 _require(set(attrs) == {"value"},
                          f"Node {node_id}: const requires exactly one value attribute.")
                 value_type = outputs["value"]
-                _require(value_type in CONSTANT_TYPES,
+                _require(isinstance(value_type, str) and value_type in CONSTANT_TYPES,
                          f"Node {node_id}: unsupported constant type {value_type!r}.")
                 _constant(attrs["value"], value_type, f"Node {node_id}")
                 output_types[(node_id, "value")] = value_type
