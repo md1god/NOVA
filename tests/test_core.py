@@ -44,6 +44,12 @@ class NovaCoreTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_module(module)
 
+    def test_non_string_operation_is_rejected_cleanly(self):
+        module = sample_module()
+        module["graphs"][0]["nodes"][0]["op"] = []
+        with self.assertRaises(NovaError):
+            validate_module(module)
+
     def test_type_mismatch_is_rejected(self):
         module = sample_module()
         module["graphs"][0]["nodes"][1]["outputs"]["value"] = "bool"
