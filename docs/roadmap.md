@@ -83,6 +83,19 @@ Planned: profile real workloads, identify operations stable and frequent enough 
 
 **Exit criteria:** hardware features address measured bottlenecks; compare against optimized software on current hardware; document compatibility and implementation cost. Proceed only if evidence justifies specialized hardware.
 
+## Explorer observation interoperability
+
+**Status: In progress — Explorer-side persistence and export adapter implemented; NOVA-side reader not implemented.**
+
+- [x] Define the experimental `NOVA-OBS/0.1` and `NOVA-OBS-ARCHIVE/0.1` envelope.
+- [x] Connect Explorer's multi-model discovery and acoustic measurement runs to per-project archive storage.
+- [x] Keep raw observations, derived measurements, hypotheses, and provenance separate.
+- [ ] Add a NOVA-side archive reader with strict schema, size, and provenance validation.
+- [ ] Add round-trip fixtures exported by Explorer and validated by NOVA.
+- [ ] Only then consider typed stream/tensor operations for analysis; do not imply that numeric payloads carry universal meaning.
+
+**Exit criteria:** NOVA reads and validates Explorer archives without losing source values or provenance; malformed, oversized, or ambiguous records fail explicitly. The archive remains distinct from executable NOVA-IR until a separate typed operation contract is specified.
+
 ## Immediate next milestone
 
 1. Add a real parser for a deliberately small NOVA Text grammar.
