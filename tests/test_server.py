@@ -89,6 +89,22 @@ class NovaBridgeHTTPTests(unittest.TestCase):
         self.assertEqual(headers.get("Access-Control-Allow-Origin"), "https://explorer.example")
         self.assertTrue(data["ok"])
 
+    def test_rejects_non_loopback_host_header(self):
+        status, _, data = self.request("GET", "/health", headers={
+            "Authorization": "Bearer " + TOKEN, "Host": "attacker.example:8765",
+        })
+        self.assertEqual(status, 403)
+        self.assertEqual(data["error"], "host_not_allowed")
+
+    def test_accepts_localhost_host_header(self):
+        status, _, _ = self.request("GET", "/health", headers={
+            "Authorization": "Bearer " + TOKEN, "Host": "localhost:8765",
+        })
+        self.assertEqual(status, 200)
+
+    def test_handler_sets_socket_timeout(self):
+        self.assertGreater(make_handler(TOKEN, set()).timeout, 0)
+
     def test_rejects_invalid_graph(self):
         bad = {"module": {"format": "wrong", "graphs": []}}
         body = json.dumps(bad).encode()

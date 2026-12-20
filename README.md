@@ -155,4 +155,4 @@ A proposal should include the problem, exact semantics, input/output types, effe
 
 ## License
 
-No license has been selected yet. Until a license is added, the repository should be treated as having no grant of permission to reuse, distribute, or modify its contents beyond rights provided by applicable law.
+MIT. See [LICENSE](LICENSE).

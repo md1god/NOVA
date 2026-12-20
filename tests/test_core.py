@@ -116,3 +116,24 @@ class NovaCoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LargeGraphPerformanceTests(unittest.TestCase):
+    def test_long_dependency_chain_validates_quickly(self):
+        import time
+        from nova.core import execute_module
+        n = 4000
+        nodes = [{"id": "n0", "op": "core.const", "version": 1, "inputs": {},
+                  "outputs": {"value": "i32"}, "attributes": {"value": 1}},
+                 {"id": "one", "op": "core.const", "version": 1, "inputs": {},
+                  "outputs": {"value": "i32"}, "attributes": {"value": 0}}]
+        for i in range(1, n):
+            nodes.append({"id": f"n{i}", "op": "core.i32.add.checked", "version": 1,
+                          "inputs": {"left": f"n{i-1}.value", "right": "one.value"},
+                          "outputs": {"value": "i32"}, "attributes": {}})
+        module = {"format": "nova.graph/0.1",
+                  "graphs": [{"name": "chain", "nodes": nodes, "outputs": {"r": f"n{n-1}.value"}}]}
+        start = time.monotonic()
+        result = execute_module(module)
+        self.assertEqual(result, {"r": 1})
+        self.assertLess(time.monotonic() - start, 3.0)
