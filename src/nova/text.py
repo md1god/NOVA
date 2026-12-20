@@ -14,6 +14,9 @@ Rules:
 - ``name: type = const VALUE`` declares a constant (integers, floats, true/false).
 - ``name: type = op.name(input: node, ...)`` declares an operation node (version 1).
   An argument value is a node id (the ``value`` output is implied) or ``node.output``.
+- ``capability NAME: Domain.Access`` (inside a graph) requests an authority. It grants nothing;
+  the execution environment decides what to hand over.
+- ``name: type = op(...) using NAME`` binds an effectful operation to a requested capability.
 - ``out name = ref`` exposes a graph output.
 The parser only produces a graph; all semantic checks stay in ``validate_module``.
 Unknown statements (for example ``capability``) are syntax errors in v0.1.
@@ -31,7 +34,8 @@ _MODULE = re.compile(rf"^module\s+({_IDENT})$")
 _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*const\s+(\S+)$")
-_NODE = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_QUALIFIED})\s*\((.*)\)$")
+_NODE = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
+_CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
 
@@ -99,6 +103,14 @@ def parse_text(source: str) -> dict[str, Any]:
             module["graphs"].append(graph)
             graph = None
             continue
+        match = _CAPABILITY.match(line)
+        if match:
+            cap_name, authority = match.groups()
+            caps = graph.setdefault("capabilities", {})
+            if cap_name in caps:
+                raise _error(line_no, f"duplicate capability {cap_name!r}.")
+            caps[cap_name] = authority
+            continue
         match = _OUT.match(line)
         if match:
             name, ref = match.groups()
@@ -116,11 +128,14 @@ def parse_text(source: str) -> dict[str, Any]:
             continue
         match = _NODE.match(line)
         if match:
-            node_id, value_type, op, args = match.groups()
-            graph["nodes"].append({
+            node_id, value_type, op, args, using = match.groups()
+            node = {
                 "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
                 "outputs": {"value": value_type}, "attributes": {},
-            })
+            }
+            if using:
+                node["capability"] = using
+            graph["nodes"].append(node)
             continue
         raise _error(line_no, f"unrecognized statement {line!r}.")
 

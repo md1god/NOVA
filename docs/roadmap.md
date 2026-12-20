@@ -33,7 +33,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [x] Exact input-name and attribute checks for core operations.
 - [x] Fixed-width integer constant range checks.
 - [x] NOVA Text parser (v0.1 subset) with line-numbered diagnostics; capability/effect syntax not yet included.
-- [ ] Capability/effect declaration validation.
+- [x] Capability/effect declaration validation (first slice: one effect, authority match, ordering of conflicting effects). Delegation, scoping, and resources remain.
 - [ ] Broader positive and negative conformance corpus.
 
 **Exit criteria:** valid fixtures parse and validate; malformed types, missing dependencies, unknown operations, unsupported versions, unexpected inputs/attributes, and undeclared effects are rejected; diagnostics identify the failing node and reason; no program executes before validation succeeds.
@@ -47,7 +47,8 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [ ] Explicit value/resource lifetime management.
 - [ ] Defined cancellation and richer error propagation.
 - [ ] Execution traces for debugging.
-- [ ] Resource limits and capability checks at effect boundaries.
+- [x] Capability checks at effect boundaries (first slice, fail closed; revocation checked per effect).
+- [ ] Resource limits.
 
 **Exit criteria:** interpreter results match conformance fixtures; resource limits and authority checks are enforced; deterministic test runs produce specified results.
 
