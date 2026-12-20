@@ -1,0 +1,9 @@
+# NOVA Text equivalent of add.json (executable in v0.1)
+module addition_demo
+
+graph main {
+  left: i32 = const 19
+  right: i32 = const 23
+  sum: i32 = core.i32.add.checked(left: left, right: right)
+  out answer = sum
+}

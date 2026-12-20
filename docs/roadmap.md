@@ -25,14 +25,14 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 1 — Core representation and validator
 
-**Status: In progress.** The JSON loader and validator check graph structure, duplicate graph/node identifiers, supported operation versions, exact operation input names, types, constant value ranges, references, and dependency cycles. The test suite has been expanded to cover these rejection cases. The NOVA Text parser and complete effect/capability validation remain outstanding.
+**Status: In progress.** The JSON loader and validator check graph structure, duplicate graph/node identifiers, supported operation versions, exact operation input names, types, constant value ranges, references, and dependency cycles. The test suite has been expanded to cover these rejection cases. A small NOVA Text parser (constants, implemented operations, graph outputs, line-numbered diagnostics) now lowers to the same JSON graph. Complete effect/capability validation remains outstanding.
 
 - [x] JSON interchange loader.
 - [x] Closed initial operation registry.
 - [x] Graph/type/reference/cycle validation for the implemented subset.
 - [x] Exact input-name and attribute checks for core operations.
 - [x] Fixed-width integer constant range checks.
-- [ ] NOVA Text parser with useful diagnostics.
+- [x] NOVA Text parser (v0.1 subset) with line-numbered diagnostics; capability/effect syntax not yet included.
 - [ ] Capability/effect declaration validation.
 - [ ] Broader positive and negative conformance corpus.
 

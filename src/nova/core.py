@@ -39,10 +39,13 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
         return source
     if isinstance(source, Path):
         raw = source.read_text(encoding="utf-8")
+        if source.suffix == ".nova":
+            from .text import parse_text  # local import: text.py imports NovaError from here
+            return parse_text(raw)
     else:
         candidate = Path(source)
         if "\n" not in source and candidate.exists():
-            raw = candidate.read_text(encoding="utf-8")
+            return load_module(candidate)
         else:
             raw = source
     try:
