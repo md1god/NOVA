@@ -15,9 +15,9 @@ It is not simply another general-purpose language with different syntax. NOVA in
 Human intent / AI-assisted authoring
                 |
                 v
-        NOVA Text (planned)
+        NOVA Text (v0.1 subset)
                 |
-          parser (planned)
+          parser (v0.1 subset)
                 |
                 v
         NOVA Core Graph
@@ -58,7 +58,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 ## Architecture layers
 
-- **NOVA Text:** readable authoring and review syntax. The current example is illustrative; no text parser exists yet.
+- **NOVA Text:** readable authoring and review syntax. A small line-oriented v0.1 subset is implemented in `src/nova/text.py` and lowers to Core Graph JSON; see [examples/add.nova](examples/add.nova). It has no capability or effect syntax yet.
 - **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
 - **Reference interpreter:** executes constants, checked i32 arithmetic, i32 comparisons, and boolean selection.
@@ -74,6 +74,7 @@ Requires Python 3.10 or newer.
 ~~~bash
 python -m pip install -e .
 nova examples/add.json
+nova examples/add.nova   # NOVA Text, same result
 python -m unittest discover -s tests -v
 ~~~
 
@@ -87,7 +88,7 @@ The example computes 19 + 23 and returns:
 
 The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.eq, core.i32.lt, and core.bool.select.
 
-The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The operations shown there are not implemented.
+The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
 ## Optional local HTTP bridge (experimental)
 
@@ -117,7 +118,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 | Stage | Focus | Current state |
 |---|---|---|
 | 0 | Define the execution contract | Draft architecture and specification exist; semantics need review |
-| 1 | Core representation and validator | JSON validator exists; text parser and full effect/capability checks remain |
+| 1 | Core representation and validator | JSON validator and a small NOVA Text parser exist; full effect/capability checks remain |
 | 2 | Reference runtime | Small interpreter subset exists |
 | 3 | Native CPU backend | Planned |
 | 4 | Parallel scheduling and GPU experiment | Planned |
@@ -129,7 +130,7 @@ See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless ex
 
 ## Current limitations
 
-- No NOVA Text parser exists; JSON is the only implemented interchange input.
+- The NOVA Text parser covers only constants, the six implemented operations, and graph outputs. It has no capabilities, effects, imports, or user-defined operations, and its grammar is a draft.
 - No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
 - Effect validation and capability enforcement are not complete.
 - The operation catalog and v0.1 semantics are drafts.

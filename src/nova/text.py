@@ -1,0 +1,131 @@
+"""NOVA Text v0.1: a deliberately small, line-oriented syntax that lowers to Core Graph JSON.
+
+    module addition_demo
+
+    graph main {
+      left: i32 = const 19
+      right: i32 = const 23
+      sum: i32 = core.i32.add.checked(left: left, right: right)
+      out answer = sum
+    }
+
+Rules:
+- ``#`` starts a comment. One statement per line.
+- ``name: type = const VALUE`` declares a constant (integers, floats, true/false).
+- ``name: type = op.name(input: node, ...)`` declares an operation node (version 1).
+  An argument value is a node id (the ``value`` output is implied) or ``node.output``.
+- ``out name = ref`` exposes a graph output.
+The parser only produces a graph; all semantic checks stay in ``validate_module``.
+Unknown statements (for example ``capability``) are syntax errors in v0.1.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from .core import NovaError
+
+_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_QUALIFIED = rf"{_IDENT}(?:\.{_IDENT})*"
+_MODULE = re.compile(rf"^module\s+({_IDENT})$")
+_GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
+_OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
+_CONST = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*const\s+(\S+)$")
+_NODE = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_QUALIFIED})\s*\((.*)\)$")
+_INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
+_FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
+
+
+def _error(line_no: int, message: str) -> NovaError:
+    return NovaError(f"NOVA Text line {line_no}: {message}")
+
+
+def _literal(raw: str, line_no: int) -> Any:
+    if raw == "true":
+        return True
+    if raw == "false":
+        return False
+    if _INT.match(raw):
+        return int(raw)
+    if _FLOAT.match(raw):
+        return float(raw)
+    raise _error(line_no, f"invalid constant literal {raw!r}.")
+
+
+def _arguments(raw: str, line_no: int) -> dict[str, str]:
+    inputs: dict[str, str] = {}
+    if not raw.strip():
+        return inputs
+    for part in raw.split(","):
+        match = re.match(rf"^\s*({_IDENT})\s*:\s*({_IDENT}(?:\.{_IDENT})?)\s*$", part)
+        if not match:
+            raise _error(line_no, f"invalid argument {part.strip()!r}; expected name: node or name: node.output.")
+        name, ref = match.groups()
+        if name in inputs:
+            raise _error(line_no, f"duplicate argument {name!r}.")
+        inputs[name] = ref if "." in ref else ref + ".value"
+    return inputs
+
+
+def parse_text(source: str) -> dict[str, Any]:
+    """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
+    if not isinstance(source, str):
+        raise NovaError("NOVA Text source must be a string.")
+    module: dict[str, Any] = {"format": "nova.graph/0.1", "graphs": []}
+    seen_module = False
+    graph: dict[str, Any] | None = None
+
+    for line_no, original in enumerate(source.splitlines(), start=1):
+        line = original.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if graph is None:
+            if line == "}":
+                raise _error(line_no, "unexpected '}'.")
+            match = _MODULE.match(line)
+            if match:
+                if seen_module or module["graphs"]:
+                    raise _error(line_no, "'module' must appear once, before any graph.")
+                module["module"] = match.group(1)
+                seen_module = True
+                continue
+            match = _GRAPH.match(line)
+            if match:
+                graph = {"name": match.group(1), "nodes": [], "outputs": {}}
+                continue
+            raise _error(line_no, f"expected 'module NAME' or 'graph NAME {{', got {line!r}.")
+
+        if line == "}":
+            module["graphs"].append(graph)
+            graph = None
+            continue
+        match = _OUT.match(line)
+        if match:
+            name, ref = match.groups()
+            if name in graph["outputs"]:
+                raise _error(line_no, f"duplicate output {name!r}.")
+            graph["outputs"][name] = ref if "." in ref else ref + ".value"
+            continue
+        match = _CONST.match(line)
+        if match:
+            node_id, value_type, raw = match.groups()
+            graph["nodes"].append({
+                "id": node_id, "op": "core.const", "version": 1, "inputs": {},
+                "outputs": {"value": value_type}, "attributes": {"value": _literal(raw, line_no)},
+            })
+            continue
+        match = _NODE.match(line)
+        if match:
+            node_id, value_type, op, args = match.groups()
+            graph["nodes"].append({
+                "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
+                "outputs": {"value": value_type}, "attributes": {},
+            })
+            continue
+        raise _error(line_no, f"unrecognized statement {line!r}.")
+
+    if graph is not None:
+        raise NovaError("NOVA Text: unterminated graph block; missing '}'.")
+    if not module["graphs"]:
+        raise NovaError("NOVA Text: at least one graph is required.")
+    return module
