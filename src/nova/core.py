@@ -4,6 +4,7 @@ This is an experimental semantic prototype, not a production sandbox.
 """
 from __future__ import annotations
 
+import heapq
 import json
 import math
 from pathlib import Path
@@ -182,18 +183,22 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
                 _require(node["outputs"]["value"] == output_type,
                          f"Node {node_id}: incorrect output type for {op}.")
 
-        remaining = {key: set(value) for key, value in dependencies.items()}
+        # Kahn's algorithm: O(V + E log V), smallest ready node id first (deterministic).
+        remaining = {key: len(value) for key, value in dependencies.items()}
+        dependents: dict[str, list[str]] = {key: [] for key in dependencies}
+        for consumer, producers in dependencies.items():
+            for producer in producers:
+                dependents[producer].append(consumer)
         order: list[str] = []
-        ready = sorted(key for key, deps in remaining.items() if not deps)
+        ready = [key for key, count in remaining.items() if count == 0]
+        heapq.heapify(ready)
         while ready:
-            current = ready.pop(0)
+            current = heapq.heappop(ready)
             order.append(current)
-            for other in remaining:
-                if current in remaining[other]:
-                    remaining[other].remove(current)
-                    if not remaining[other] and other not in order and other not in ready:
-                        ready.append(other)
-            ready.sort()
+            for consumer in dependents[current]:
+                remaining[consumer] -= 1
+                if remaining[consumer] == 0:
+                    heapq.heappush(ready, consumer)
         _require(len(order) == len(by_id),
                  f"Graph {name}: dependency cycle detected.")
 

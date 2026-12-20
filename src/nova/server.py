@@ -17,6 +17,20 @@ from urllib.parse import urlparse
 from .core import NovaError, execute_module
 
 MAX_BODY_BYTES = 1_048_576
+SOCKET_TIMEOUT_SECONDS = 10
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def _host_allowed(host_header: str | None) -> bool:
+    """Reject DNS-rebinding requests: the Host header must name a loopback host."""
+    if not host_header:
+        return False
+    host = host_header.strip().lower()
+    if host.startswith("["):
+        host = host.split("]", 1)[0] + "]"
+    else:
+        host = host.rsplit(":", 1)[0] if ":" in host else host
+    return host in LOOPBACK_HOSTS
 
 
 def _allowed_origins() -> set[str]:
@@ -30,6 +44,7 @@ def _allowed_origins() -> set[str]:
 def make_handler(token: str, origins: set[str]):
     class Handler(BaseHTTPRequestHandler):
         server_version = "NOVA-LocalBridge/0.1"
+        timeout = SOCKET_TIMEOUT_SECONDS  # drop stalled clients instead of holding a thread forever
 
         def _json(self, status: int, payload: dict[str, Any]) -> None:
             body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -55,6 +70,9 @@ def make_handler(token: str, origins: set[str]):
             return hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
 
         def do_OPTIONS(self) -> None:
+            if not _host_allowed(self.headers.get("Host")):
+                self._json(403, {"error": "host_not_allowed"})
+                return
             origin = self.headers.get("Origin", "").rstrip("/")
             if origin not in origins:
                 self._json(403, {"error": "origin_not_allowed"})
@@ -68,6 +86,9 @@ def make_handler(token: str, origins: set[str]):
             self.end_headers()
 
         def do_GET(self) -> None:
+            if not _host_allowed(self.headers.get("Host")):
+                self._json(403, {"error": "host_not_allowed"})
+                return
             if urlparse(self.path).path != "/health":
                 self._json(404, {"error": "not_found"})
                 return
@@ -80,6 +101,9 @@ def make_handler(token: str, origins: set[str]):
             self._json(200, {"ok": True, "service": "nova-reference-interpreter", "version": "0.1"})
 
         def do_POST(self) -> None:
+            if not _host_allowed(self.headers.get("Host")):
+                self._json(403, {"error": "host_not_allowed"})
+                return
             if urlparse(self.path).path != "/v1/run":
                 self._json(404, {"error": "not_found"})
                 return

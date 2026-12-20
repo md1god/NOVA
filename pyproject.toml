@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Experimental NOVA Core Graph reference validator and interpreter"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "License not yet selected" }
+license = { text = "MIT" }
 
 [project.scripts]
 nova = "nova.cli:main"
