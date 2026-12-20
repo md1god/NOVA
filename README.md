@@ -1,111 +1,71 @@
 # NOVA
 ### Native Objective Virtual Architecture
 
-NOVA is an experimental architecture project exploring a simpler execution contract between programs and computers.
+**[العربية](README.ar.md) · English**
 
-It is not intended to be another general-purpose language with merely different syntax. NOVA explores a typed, effect-aware execution graph that an AI system can generate, a validator can inspect, and multiple backends can lower to existing hardware.
+NOVA is an experimental architecture project exploring a clearer execution contract between programs and computers.
 
-> **Status: experimental v0.1 reference prototype.**
-> This repository contains a small Python JSON-graph validator and interpreter for a limited integer/boolean core. It is not a production compiler, secure sandbox, native processor, formal proof system, or performance result.
+It is not simply another general-purpose language with different syntax. NOVA investigates a typed execution graph whose operations have explicit inputs, outputs, dependencies, effects, and authority requirements. The long-term goal is to make programs easier to inspect, validate, schedule, and lower to different hardware targets.
+
+> **Status: experimental v0.1 prototype.** This repository contains a Python JSON-graph validator and reference interpreter for a small integer/boolean subset. NOVA is not yet a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
 
 ## The idea
 
 ~~~text
-Human intent / AI-generated program
+Human intent / AI-assisted authoring
                 |
                 v
-       NOVA Text / Core Graph
+        NOVA Text (planned)
                 |
-       parse + type-check
-       validate supported graph structure/types
+          parser (planned)
                 |
                 v
-        NOVA execution graph
+        NOVA Core Graph
                 |
-       scheduler + runtime
-          /     |      \
-         v      v       v
-       CPU     GPU    other devices
-          \     |      /
-           native code
+      validation + type checks
+                |
+                v
+        reference runtime
+                |
+       future compiler backends
+          /      |      \
+        CPU     GPU   other devices
 ~~~
 
-NOVA changes the **program-to-machine contract**. Rather than expressing all work as long sequences of low-level instructions, a program is represented as typed operations with explicit data dependencies, effects, resource boundaries, and execution requirements.
+NOVA changes the **program-to-machine contract**. Instead of treating a program only as a sequence of low-level instructions, a program is represented as a graph of typed operations and explicit dependencies. This can make data relationships inspectable, expose independent work, and provide a defined place to validate effects and capabilities.
 
-The hardware still uses its own physical instruction encoding. NOVA does not claim to replace binary electronics or make current CPUs execute arbitrary semantic intent natively. Initially, a runtime and compiler bridge NOVA to existing hardware. A future hardware design is a separate, evidence-driven stage.
+The physical hardware still executes its own machine instructions. NOVA does not claim that current CPUs directly execute arbitrary human intent or that a new processor is already implemented. The first target is a precise software representation and runtime that can eventually lower to existing hardware.
 
-## Why explore this?
+## Why explore NOVA?
 
-The project investigates five principles:
+1. **Operations with defined meaning:** every operation has a stable identity, version, typed contract, and specified failure behavior.
+2. **Explicit dataflow:** inputs, outputs, and dependencies are represented directly rather than inferred from hidden execution order.
+3. **Declared effects and authority:** memory, I/O, device access, and other side effects should be visible and capability-controlled.
+4. **Parallelism from dependencies:** independent operations may be scheduled concurrently when their effects permit it.
+5. **Portable semantics:** different backends should preserve the same defined behavior or reject unsupported operations.
 
-1. **Meaningful operations:** common work is represented by well-defined operations, not opaque text or arbitrary macros.
-2. **Explicit data and effects:** types, dependencies, memory access, I/O, and side effects are part of the program model.
-3. **Safety boundaries:** resource access is capability-based and validated before execution.
-4. **Parallelism as a first-class property:** independent work can be scheduled across CPU, GPU, and other devices.
-5. **Portable semantics:** one program has the same defined meaning across supported backends, even when implementations differ.
-
-These are hypotheses and design goals, not proven advantages. Improvements must be measured.
+These are design goals, not proven advantages. Claims about speed, compactness, safety, or productivity require tests and reproducible comparisons.
 
 ## What NOVA is — and is not
 
 | NOVA is | NOVA is not |
 |---|---|
-| An experimental execution architecture and IR | A finished replacement for Python, Rust, C++, or an ISA |
-| A typed graph with explicit effects and capabilities | Plain English interpreted at runtime |
-| Designed for AI generation and deterministic validation | A prompt format or LLM-only framework |
-| Intended to target existing hardware first | A claim that CPUs execute arbitrary intent directly |
-| A path to investigate future hardware support | A guarantee of universal speed, safety, or zero bugs |
+| An experimental execution architecture and intermediate representation | A finished replacement for Python, Rust, C++, or processor ISAs |
+| A typed graph of versioned operations | Plain English executed directly by a CPU |
+| Designed for AI-assisted authoring and deterministic validation | A prompt template or LLM-only framework |
+| Intended to target existing hardware first | A claim that binary machine code is no longer needed |
+| A research path toward possible specialized hardware | A guarantee of universal speed, safety, or zero defects |
 
-## Initial architecture
+## Architecture layers
 
-- **NOVA Text:** readable form for authoring, review, and debugging.
-- **NOVA Core Graph:** typed, versioned graph of operations, values, dependencies, and effects.
-- **Validator:** the current prototype checks JSON structure, supported operations, types, value references, and dependency cycles. Effect and capability validation are architectural requirements not yet implemented.
-- **Runtime:** interprets the graph, manages resources, and schedules eligible operations.
-- **Backends:** lower supported operations to existing CPU/GPU toolchains.
-- **Semantic operation packages:** versioned operations with explicit contracts and failure behavior.
+- **NOVA Text:** readable authoring and review syntax. The current example is illustrative; no text parser exists yet.
+- **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
+- **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
+- **Reference interpreter:** executes constants, checked i32 arithmetic, i32 comparisons, and boolean selection.
+- **Effects and capabilities:** part of the architecture proposal; complete validation and runtime enforcement are not implemented.
+- **Backends:** future lowering to existing CPU/GPU compiler toolchains.
 
-Read [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
-
-## Illustrative example
-
-This proposed NOVA Text sketch is **not executable code yet**:
-
-~~~text
-module racing_demo
-
-capability world: World.Write
-capability render: Render.Present
-
-graph main {
-  road = world.create_loop(segments: 64, surface: RoadSurface)
-  cars = world.create_vehicles(count: 12, spawn: road.start)
-
-  player = cars[0]
-  ai_cars = cars[1..12]
-
-  world.bind_player(player, controls: Input.Default)
-  world.follow_path(vehicles: ai_cars, path: road, keep_inside: true)
-  world.enable_collisions(cars)
-  render.present(world)
-}
-~~~
-
-The English-like spelling is not the key innovation. Each operation must resolve to a known, versioned definition with typed parameters, declared effects, capability requirements, precise semantics, and specified errors. Unknown operations must be rejected, never guessed.
-
-## Roadmap
-
-| Stage | Deliverable | Exit condition |
-|---|---|---|
-| 0 — Define | Architecture and v0.1 semantics | Ambiguities documented; examples reviewed |
-| 1 — Core | Parser, typed graph model, validator | Valid/invalid test corpus passes |
-| 2 — Runtime | Reference interpreter | Deterministic core tests pass |
-| 3 — Native | First CPU backend | Correctness parity with interpreter |
-| 4 — Parallel | Scheduler and GPU experiment | Measured workload demonstrates benefit |
-| 5 — AI authoring | Constrained generation and diagnostics | Generated graphs validate reliably |
-| 6 — Hardware research | Costed instruction/accelerator proposal | Evidence justifies hardware-specific work |
-
-See [the detailed roadmap](docs/roadmap.md). Roadmap items are plans, not completed features.
+See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
 ## Run the reference prototype
 
@@ -117,41 +77,64 @@ nova examples/add.json
 python -m unittest discover -s tests -v
 ~~~
 
-The example computes 19 + 23 and prints a JSON result containing 42. The current interpreter supports constants, checked i32 addition/subtraction/multiplication, i32 equality/less-than, and boolean selection. The accepted interchange format is JSON; the NOVA Text sketch is not parsed yet.
+The example computes 19 + 23 and returns:
 
-## Continuous integration
+~~~json
+{
+  "answer": 42
+}
+~~~
 
-GitHub Actions runs the unit-test suite and executes the arithmetic example on pushes and pull requests.
+The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.eq, core.i32.lt, and core.bool.select.
+
+The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The operations shown there are not implemented.
+
+## Validation and tests
+
+The test suite covers arithmetic, dependency ordering, unknown operations, type mismatches, cycles, overflow, exact operation input names, unexpected attributes, integer constant ranges, duplicate graph names, and invalid JSON module roots.
+
+Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
+
+## Roadmap
+
+| Stage | Focus | Current state |
+|---|---|---|
+| 0 | Define the execution contract | Draft architecture and specification exist; semantics need review |
+| 1 | Core representation and validator | JSON validator exists; text parser and full effect/capability checks remain |
+| 2 | Reference runtime | Small interpreter subset exists |
+| 3 | Native CPU backend | Planned |
+| 4 | Parallel scheduling and GPU experiment | Planned |
+| 5 | AI-assisted authoring and compact encoding | Planned |
+| 6 | Security and formal semantics | Planned |
+| 7 | Hardware architecture research | Conditional on measured evidence |
+
+See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless explicitly marked implemented and backed by code and tests.
 
 ## Current limitations
 
-- No native compiler backend, production runtime, secure sandbox, or hardware implementation exists yet.
-- Syntax and operation catalog are drafts and may change.
-- No benchmarks establish that NOVA is faster or more compact than existing languages.
-- Runtime capability enforcement and effect validation are not implemented yet.
-- High-level operations must not become unbounded, opaque escape hatches.
-- Portability depends on precise semantics and backend conformance tests.
+- No NOVA Text parser exists; JSON is the only implemented interchange input.
+- No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
+- Effect validation and capability enforcement are not complete.
+- The operation catalog and v0.1 semantics are drafts.
+- No benchmark demonstrates that NOVA is faster, smaller, or more productive than existing alternatives.
+- The interpreter is a reference prototype, not a security boundary.
 
 ## Repository layout
 
 ~~~text
 .
 ├── README.md
+├── README.ar.md
 ├── src/nova/       # Reference validator, interpreter, and CLI
 ├── tests/          # Validator and execution tests
 ├── docs/
-│   ├── architecture.md
-│   └── roadmap.md
 ├── spec/
-│   └── NOVA-IR-v0.1.md
 └── examples/
-    ├── add.json       # Executable JSON graph
-    └── racing.nova    # Future operation-package sketch
 ~~~
 
 ## Contributing
 
-Proposals should include the problem, semantics and failure cases, security implications, a minimal example, conformance tests, and expected performance costs. Do not describe a feature as implemented until code and tests exist.
+A proposal should include the problem, exact semantics, input/output types, effects and authority requirements, failure cases, security implications, a minimal example, conformance tests, and expected performance costs. Do not describe a feature as implemented until code and tests demonstrate it.
 
 ## License
 
