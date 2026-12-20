@@ -69,6 +69,26 @@ class NovaBridgeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertEqual(data["error"], "origin_not_allowed")
 
+
+    def test_preflight_allows_authenticated_health_get(self):
+        status, headers, _ = self.request("OPTIONS", "/health", headers={
+            "Origin": "https://explorer.example",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        })
+        self.assertEqual(status, 204)
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), "https://explorer.example")
+        self.assertIn("GET", headers.get("Access-Control-Allow-Methods", ""))
+
+    def test_allowed_origin_receives_cors_header_on_health_response(self):
+        status, headers, data = self.request("GET", "/health", headers={
+            "Origin": "https://explorer.example",
+            "Authorization": "Bearer " + TOKEN,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), "https://explorer.example")
+        self.assertTrue(data["ok"])
+
     def test_rejects_invalid_graph(self):
         bad = {"module": {"format": "wrong", "graphs": []}}
         body = json.dumps(bad).encode()
