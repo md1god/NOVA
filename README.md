@@ -107,6 +107,18 @@ The English-like spelling is not the key innovation. Each operation must resolve
 
 See [the detailed roadmap](docs/roadmap.md). Roadmap items are plans, not completed features.
 
+## Run the reference prototype
+
+Requires Python 3.10 or newer.
+
+~~~bash
+python -m pip install -e .
+nova examples/add.json
+python -m unittest discover -s tests -v
+~~~
+
+The example computes 19 + 23 and prints a JSON result containing 42. The current interpreter supports constants, checked i32 addition/subtraction/multiplication, i32 equality/less-than, and boolean selection. The accepted interchange format is JSON; the NOVA Text sketch is not parsed yet.
+
 ## Current limitations
 
 - No compiler, interpreter, runtime, or backend is implemented yet.
@@ -121,13 +133,16 @@ See [the detailed roadmap](docs/roadmap.md). Roadmap items are plans, not comple
 ~~~text
 .
 ├── README.md
+├── src/nova/       # Reference validator, interpreter, and CLI
+├── tests/          # Validator and execution tests
 ├── docs/
 │   ├── architecture.md
 │   └── roadmap.md
 ├── spec/
 │   └── NOVA-IR-v0.1.md
 └── examples/
-    └── racing.nova
+    ├── add.json       # Executable JSON graph
+    └── racing.nova    # Future operation-package sketch
 ~~~
 
 ## Contributing
