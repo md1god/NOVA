@@ -49,7 +49,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [x] Separately named wrapping i32 arithmetic, full i32 comparisons, and bool logic operations.
 - [ ] Explicit value/resource lifetime management.
 - [ ] Defined cancellation and richer error propagation.
-- [ ] Execution traces for debugging.
+- [x] Execution traces for debugging (`node_trace` / `--trace-nodes`, interpreter only; no backend trace parity yet).
 - [x] Capability checks at effect boundaries (first slice, fail closed; revocation checked per effect).
 - [x] Validation-time resource limits (graph/node/identifier/capability counts) and hardened handling of hostile JSON/literals; execution-time CPU/memory limits remain.
 

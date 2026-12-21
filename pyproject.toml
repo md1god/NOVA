@@ -13,6 +13,7 @@ license = { text = "MIT" }
 [project.scripts]
 nova = "nova.cli:main"
 nova-serve = "nova.server:serve"
+nova-conformance = "nova.conformance:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
