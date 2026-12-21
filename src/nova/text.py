@@ -20,6 +20,9 @@ Rules:
   the execution environment decides what to hand over.
 - ``name: type = op(...) using NAME`` binds an effectful operation to a requested capability.
 - ``out name = ref`` exposes a graph output.
+- ``require NODE`` / ``ensure NODE`` (inside a graph) declare a contract on a bool node: a ``require`` aborts
+  with "precondition failed" as soon as its value is false; an ``ensure`` aborts with "postcondition failed"
+  after all nodes ran and before any output is returned. Contracts never change a result, they only stop it.
 - ``repeat i in A..B {`` ... ``}`` (inside a graph; half-open, literal integer bounds, nesting up to
   4) is a compile-time unrolling macro: the body is emitted once per ``i``, with ``{i}``, ``{i+1}``
   or ``{i-2}`` replaced by the number. It adds no runtime construct: the result is an ordinary
@@ -39,6 +42,7 @@ _TYPE = rf"{_IDENT}(?:\[\])?"  # e.g. i32, f64, f64[]
 _QUALIFIED = rf"{_IDENT}(?:\.{_IDENT})*"
 _MODULE = re.compile(rf"^module\s+({_IDENT})$")
 _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
+_CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT})$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(\S+|\[[^\[\]]*\])$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
@@ -199,6 +203,14 @@ def parse_text(source: str) -> dict[str, Any]:
             if cap_name in caps:
                 raise _error(line_no, f"duplicate capability {cap_name!r}.")
             caps[cap_name] = authority
+            continue
+        match = _CONTRACT.match(line)
+        if match:
+            kind, node_id = match.groups()
+            key = "requires" if kind == "require" else "ensures"
+            if node_id in graph.setdefault(key, []):
+                raise _error(line_no, f"duplicate {kind} {node_id!r}.")
+            graph[key].append(node_id)
             continue
         match = _OUT.match(line)
         if match:

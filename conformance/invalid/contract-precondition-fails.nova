@@ -1,0 +1,10 @@
+# expect-error: precondition failed: positive
+# inputs: {"n": -1}
+module contracts_fail
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  positive: bool = core.i32.gt(left: n, right: zero)
+  require positive
+  out result = n
+}

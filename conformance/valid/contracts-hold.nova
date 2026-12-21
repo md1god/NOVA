@@ -1,0 +1,12 @@
+module contracts_hold
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  positive: bool = core.i32.gt(left: n, right: zero)
+  require positive
+  doubled: i32 = core.i32.add.checked(left: n, right: n)
+  limit: i32 = const 100
+  small: bool = core.i32.lt(left: doubled, right: limit)
+  ensure small
+  out result = doubled
+}
