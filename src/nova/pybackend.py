@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .core import (
-    I32_MAX, I32_MIN, OP_EFFECTS, OPS, Capability, NovaError, _split_ref, bind_inputs, i32_div, i32_rem,
+    I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs, i32_div, i32_rem,
     validate_module, wrap_i32,
 )
 
@@ -69,8 +69,9 @@ class CompiledGraph:
         return self._run(dict(capabilities or {}), inputs)
 
 
-def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> CompiledGraph:
-    orders = validate_module(module)
+def compile_graph(module: dict[str, Any], graph_name: str | None = None,
+                  limits: Limits | None = None) -> CompiledGraph:
+    orders = validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = graph_name or next(iter(graphs))
     if selected not in graphs:

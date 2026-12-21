@@ -17,6 +17,23 @@ class NovaError(Exception):
     """A parse, validation, or execution error in a NOVA module."""
 
 
+@dataclass(frozen=True)
+class Limits:
+    """Resource limits enforced by the validator before any expensive work.
+
+    Defaults are generous for legitimate programs and exist to bound the cost of hostile ones.
+    Pass a custom instance to ``validate_module``/``execute_module`` to tighten or relax them.
+    """
+    max_graphs: int = 64
+    max_nodes_per_graph: int = 100_000
+    max_total_nodes: int = 250_000
+    max_identifier_length: int = 256
+    max_capabilities_per_graph: int = 64
+
+
+DEFAULT_LIMITS = Limits()
+
+
 # Closed operation registry: input names and types are both part of the contract.
 OPS = {
     "core.i32.add.checked": (("left", "right"), ("i32", "i32"), "i32"),
@@ -106,8 +123,8 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             raw = source
     try:
         data = json.loads(raw)
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise NovaError(f"Invalid NOVA JSON: {exc}") from exc
+    except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
+        raise NovaError(f"Invalid NOVA JSON: {str(exc)[:200]}") from exc
     if not isinstance(data, dict):
         raise NovaError("A NOVA module must be a JSON object.")
     return data
@@ -144,7 +161,7 @@ def _constant(value: Any, value_type: str, where: str) -> None:
         _require(finite, f"{where}: expected a finite numeric constant.")
 
 
-def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
+def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dict[str, list[str]]:
     """Validate structure, operation signatures, types, references, and cycles.
 
     Returns a graph-name to topological-node-order mapping.
@@ -156,18 +173,27 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
     _require(isinstance(graphs, list) and graphs,
              "Module must contain a non-empty graphs array.")
 
+    limits = limits or DEFAULT_LIMITS
+    _require(len(graphs) <= limits.max_graphs,
+             f"Module has {len(graphs)} graphs; the limit is {limits.max_graphs}.")
     orders: dict[str, list[str]] = {}
     graph_names: set[str] = set()
+    total_nodes = 0
 
     for graph in graphs:
         _require(isinstance(graph, dict), "Each graph must be an object.")
         name = graph.get("name")
         _require(isinstance(name, str) and name.strip(), "Each graph needs a non-empty name.")
+        _require(len(name) <= limits.max_identifier_length,
+                 f"Graph name exceeds {limits.max_identifier_length} characters.")
         _require(name not in graph_names, f"Duplicate graph name: {name}.")
         graph_names.add(name)
 
         declared_caps = graph.get("capabilities", {})
         _require(isinstance(declared_caps, dict), f"Graph {name}: capabilities must be an object.")
+        _require(len(declared_caps) <= limits.max_capabilities_per_graph,
+                 f"Graph {name}: {len(declared_caps)} capabilities exceed the limit of "
+                 f"{limits.max_capabilities_per_graph}.")
         for cap_name, authority in declared_caps.items():
             _require(isinstance(cap_name, str) and bool(_CAP_NAME.match(cap_name)),
                      f"Graph {name}: invalid capability name {cap_name!r}.")
@@ -176,12 +202,19 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
 
         nodes = graph.get("nodes")
         _require(isinstance(nodes, list), f"Graph {name}: nodes must be an array.")
+        total_nodes += len(nodes)
+        _require(len(nodes) <= limits.max_nodes_per_graph,
+                 f"Graph {name}: {len(nodes)} nodes exceed the limit of {limits.max_nodes_per_graph}.")
+        _require(total_nodes <= limits.max_total_nodes,
+                 f"Module has more than {limits.max_total_nodes} nodes in total.")
         by_id: dict[str, dict[str, Any]] = {}
         for node in nodes:
             _require(isinstance(node, dict), f"Graph {name}: each node must be an object.")
             node_id = node.get("id")
             _require(isinstance(node_id, str) and node_id.strip(),
                      f"Graph {name}: every node needs a non-empty id.")
+            _require(len(node_id) <= limits.max_identifier_length,
+                     f"Graph {name}: a node id exceeds {limits.max_identifier_length} characters.")
             _require(node_id not in by_id, f"Graph {name}: duplicate node id {node_id}.")
             by_id[node_id] = node
 
@@ -343,14 +376,15 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None) -> di
 
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    capabilities: Mapping[str, Capability] | None = None,
-                   inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                   inputs: Mapping[str, Any] | None = None,
+                   limits: Limits | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
     capability the graph declares must be granted with the same authority, and is
     re-checked at each effect; anything missing or revoked fails closed.
     """
-    orders = validate_module(module)
+    orders = validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = graph_name or next(iter(graphs))
     _require(selected in graphs, f"Unknown graph {selected!r}.")

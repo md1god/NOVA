@@ -51,7 +51,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [ ] Defined cancellation and richer error propagation.
 - [ ] Execution traces for debugging.
 - [x] Capability checks at effect boundaries (first slice, fail closed; revocation checked per effect).
-- [ ] Resource limits.
+- [x] Validation-time resource limits (graph/node/identifier/capability counts) and hardened handling of hostile JSON/literals; execution-time CPU/memory limits remain.
 
 **Exit criteria:** interpreter results match conformance fixtures; resource limits and authority checks are enforced; deterministic test runs produce specified results.
 
