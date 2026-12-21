@@ -1,0 +1,6 @@
+# expect-error: incorrect output type
+graph main {
+  a: i32 = const 4
+  q: bool = core.i32.div.checked(left: a, right: a)
+  out q = q
+}

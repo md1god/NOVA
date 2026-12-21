@@ -83,9 +83,13 @@ The first interpreter should implement only a small set:
 - core.i32.add.checked
 - core.i32.sub.checked
 - core.i32.mul.checked
+- core.i32.div.checked
+- core.i32.rem.checked
 - core.i32.eq
 - core.i32.lt
 - core.bool.select
+
+Division semantics (v0.1 draft): `core.i32.div.checked` truncates toward zero; `core.i32.rem.checked` takes the sign of the dividend, so `left == div * right + rem` whenever both are defined. A zero divisor is an execution error for both. `INT_MIN / -1` does not fit in i32 and is a checked-overflow error; `INT_MIN rem -1` is 0.
 
 Potential later operations include explicit integer casts, bounded memory allocation and access, tuple construction and projection, tensor operations, structured loops and branches, and asynchronous I/O.
 

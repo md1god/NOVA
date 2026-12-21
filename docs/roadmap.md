@@ -41,7 +41,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 2 — Reference interpreter
 
-**Status: In progress (small subset).** The interpreter executes constants, checked i32 arithmetic, i32 comparisons, and boolean selection.
+**Status: In progress (small subset).** The interpreter executes constants, checked i32 arithmetic (including division and remainder), i32 comparisons, and boolean selection.
 
 - [x] Initial interpreter operation subset.
 - [x] Checked i32 arithmetic overflow behavior.
