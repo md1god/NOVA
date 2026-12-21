@@ -28,3 +28,7 @@ jobs:
         run: |
           nova examples/add.json
           nova examples/add.nova
+      - name: Receipt round trip
+        run: |
+          nova-receipt make examples/inputs.nova --input x=40 --input y=2 > receipt.json
+          nova-receipt verify receipt.json
