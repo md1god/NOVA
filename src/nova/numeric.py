@@ -56,6 +56,9 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
         ("x", "y", "permutations", "seed"), ("f64[]", "f64[]", "i32", "i32"), "f64"),
     "core.stats.permutation_test.mean_diff": (
         ("x", "y", "permutations", "seed"), ("f64[]", "f64[]", "i32", "i32"), "f64"),
+    "core.stats.cohens_d": (("x", "y"), ("f64[]", "f64[]"), "f64"),
+    "core.stats.bootstrap_ci.mean": (
+        ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.p_adjust.bonferroni": (("p",), ("f64[]",), "f64[]"),
     "core.stats.p_adjust.bh": (("p",), ("f64[]",), "f64[]"),
 }
@@ -226,6 +229,30 @@ def permutation_mean_diff(x, y, b: int, seed: int, where: str, lim: Any) -> floa
     return (1 + count) / (b + 1)
 
 
+def cohens_d(x: Sequence[float], y: Sequence[float], where: str) -> float:
+    """Cohen's d with the pooled sample standard deviation: (mean(x)-mean(y)) / sqrt(pooled variance)."""
+    _need(x, 2, "Cohen's d (first sample)", where)
+    _need(y, 2, "Cohen's d (second sample)", where)
+    nx, ny = len(x), len(y)
+    pooled = ((nx - 1) * var_sample(x, where) + (ny - 1) * var_sample(y, where)) / (nx + ny - 2)
+    if pooled == 0.0:
+        raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+    return _finite((math.fsum(x) / nx - math.fsum(y) / ny) / math.sqrt(pooled), where)
+
+
+def bootstrap_ci_mean(x: Sequence[float], b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
+    """Percentile bootstrap interval for the mean. Each resample draws n indices with ``below(n)``; the B
+    resample means are sorted; with k = floor(alpha/2 * B) the interval is (sorted[k], sorted[B-1-k])."""
+    _need(x, 2, "bootstrap", where)
+    if not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be strictly between 0 and 1, got {alpha}.")
+    _check_resampling(b, len(x), where, lim)
+    rng, n = SplitMix64(seed), len(x)
+    means = sorted(math.fsum(x[rng.below(n)] for _ in range(n)) / n for _ in range(b))
+    k = int(alpha / 2 * b)
+    return (means[k], means[b - 1 - k])
+
+
 def _check_p_values(p: Sequence[float], where: str) -> None:
     _need(p, 1, "p-value adjustment", where)
     for i, value in enumerate(p):
@@ -325,6 +352,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return permutation_corr(*args, where, lim)
     if op == "core.stats.permutation_test.mean_diff":
         return permutation_mean_diff(*args, where, lim)
+    if op == "core.stats.cohens_d":
+        return cohens_d(args[0], args[1], where)
+    if op == "core.stats.bootstrap_ci.mean":
+        return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.stats.p_adjust.bh":

@@ -231,3 +231,12 @@ all unrelated nodes, so a failed precondition is reported before later failures.
 all nodes have run and before any output is returned (`postcondition failed: ID`). Contracts never change a
 result; they only stop it. They are **run-time checks, not proofs**: they hold for the inputs actually executed.
 NOVA Text: `require NODE` / `ensure NODE`. Contracts are part of the module, so they are covered by its receipt hash.
+
+## 17. Effect sizes and bootstrap (draft)
+
+- `core.stats.cohens_d(x, y)`: `(mean(x) - mean(y)) / sqrt(pooled variance)` with
+  `pooled = ((nx-1)*var(x) + (ny-1)*var(y)) / (nx+ny-2)`; each sample needs at least 2 values; zero pooled variance is an error.
+- `core.stats.bootstrap_ci.mean(x, resamples, seed, alpha)`: percentile bootstrap interval, returned as `[low, high]`.
+  Each of the `B` resamples draws `n` indices with the SplitMix64 `below(n)` stream (one continuing stream per call), the `B`
+  resample means (`fsum/n`) are sorted, and with `k = floor(alpha/2 * B)` the result is `[sorted[k], sorted[B-1-k]]`.
+  `0 < alpha < 1`; `B` and `B*n` obey the permutation limits.
