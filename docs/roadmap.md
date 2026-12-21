@@ -146,7 +146,9 @@ independent oracles (exact rational arithmetic, a separately written reference),
 
 - [x] Seeded two-sided permutation tests (correlation, mean difference) with the add-one p-value.
 - [x] Multiple-comparison correction (Bonferroni, Benjamini-Hochberg).
-- [ ] Bootstrap confidence intervals, effect sizes (Cohen's d, rank correlation), Fisher/chi-square tests.
+- [x] Percentile bootstrap CI for the mean and Cohen's d (spec section 17), checked against `statistics` and a coverage simulation.
+- [ ] Rank correlation, Fisher/chi-square tests, bootstrap for other statistics.
+- [ ] Browser verifier (`web/`) supports only the original op subset; extend it or keep it failing closed on numeric ops.
 - [ ] Explorer's structural permutation test expressed as a NOVA graph and run as a conformance target:
       Explorer (JavaScript) and NOVA must produce the same numbers for the same data and seed.
 - [ ] Power and minimum-detectable-effect estimation, so a "null result" can be reported honestly.
