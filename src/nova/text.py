@@ -53,6 +53,8 @@ def _literal(raw: str, line_no: int) -> Any:
     if raw == "false":
         return False
     if _INT.match(raw):
+        if len(raw) > 40:  # no supported integer type is this wide; avoid huge-int conversion
+            raise _error(line_no, "integer constant is out of range for every supported type.")
         return int(raw)
     if _FLOAT.match(raw):
         return float(raw)

@@ -129,7 +129,11 @@ def make_handler(token: str, origins: set[str]):
                 if len(raw) != length:
                     self._json(400, {"error": "incomplete_request"})
                     return
-                request = json.loads(raw.decode("utf-8"))
+                try:
+                    request = json.loads(raw.decode("utf-8"))
+                except (ValueError, RecursionError) as exc:  # bad JSON, absurd integers, or deep nesting
+                    self._json(400, {"error": "invalid_json", "detail": str(exc)[:300]})
+                    return
                 if not isinstance(request, dict) or not isinstance(request.get("module"), dict):
                     self._json(400, {"error": "module_object_required"})
                     return

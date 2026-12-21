@@ -1,4 +1,4 @@
 """NOVA v0.1 reference implementation (experimental)."""
-from .core import NovaError, load_module, validate_module, execute_module
+from .core import DEFAULT_LIMITS, Limits, NovaError, execute_module, load_module, validate_module
 
-__all__ = ["NovaError", "load_module", "validate_module", "execute_module"]
+__all__ = ["DEFAULT_LIMITS", "Limits", "NovaError", "execute_module", "load_module", "validate_module"]
