@@ -20,6 +20,10 @@ Rules:
   the execution environment decides what to hand over.
 - ``name: type = op(...) using NAME`` binds an effectful operation to a requested capability.
 - ``out name = ref`` exposes a graph output.
+- ``repeat i in A..B {`` ... ``}`` (inside a graph; half-open, literal integer bounds, nesting up to
+  4) is a compile-time unrolling macro: the body is emitted once per ``i``, with ``{i}``, ``{i+1}``
+  or ``{i-2}`` replaced by the number. It adds no runtime construct: the result is an ordinary
+  finite graph, so node limits still apply (at most 250,000 expanded lines).
 The parser only produces a graph; all semantic checks stay in ``validate_module``.
 Unknown statements (for example ``capability``) are syntax errors in v0.1.
 """
@@ -42,6 +46,12 @@ _INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE})$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
+
+
+_REPEAT = re.compile(r"^repeat\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(-?[0-9]{1,7})\s*\.\.\s*(-?[0-9]{1,7})\s*\{$")
+_SUBST = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?:([+-])([0-9]{1,7}))?\}")
+MAX_EXPANDED_LINES = 250_000
+MAX_REPEAT_DEPTH = 4
 
 
 def _error(line_no: int, message: str) -> NovaError:
@@ -80,6 +90,73 @@ def _arguments(raw: str, line_no: int) -> dict[str, str]:
     return inputs
 
 
+def _expand(source: str):
+    """Yield ``(original_line_no, text)`` with comments removed and ``repeat`` blocks unrolled."""
+    lines = []
+    for line_no, original in enumerate(source.splitlines(), start=1):
+        line = original.split("#", 1)[0].strip()
+        if line:
+            lines.append((line_no, line))
+    emitted = 0
+    in_graph = False
+
+    def block_end(start: int, depth_line: int) -> int:
+        depth = 0
+        for k in range(start, len(lines)):
+            text = lines[k][1]
+            if _REPEAT.match(text):
+                depth += 1
+            elif text == "}":
+                if depth == 0:
+                    return k
+                depth -= 1
+        raise _error(depth_line, "'repeat' block is missing its closing '}'.")
+
+    def emit(lo: int, hi: int, env: dict[str, int], depth: int):
+        nonlocal emitted, in_graph
+        i = lo
+        while i < hi:
+            line_no, text = lines[i]
+            match = _REPEAT.match(text)
+            if match:
+                if not in_graph:
+                    raise _error(line_no, "'repeat' is only allowed inside a graph.")
+                if depth >= MAX_REPEAT_DEPTH:
+                    raise _error(line_no, f"'repeat' nesting deeper than {MAX_REPEAT_DEPTH}.")
+                var, a, b = match.group(1), int(match.group(2)), int(match.group(3))
+                if var in env:
+                    raise _error(line_no, f"repeat variable {var!r} shadows an outer one.")
+                end = block_end(i + 1, line_no)
+                if b - a > MAX_EXPANDED_LINES:
+                    raise _error(line_no, "repeat range is too large.")
+                for value in range(a, b):
+                    yield from emit(i + 1, end, {**env, var: value}, depth + 1)
+                i = end + 1
+                continue
+            if text == "}" and depth > 0:
+                raise _error(line_no, "unexpected '}' in repeat body.")
+
+            def sub(m):
+                name, sign, off = m.groups()
+                if name not in env:
+                    raise _error(line_no, f"unknown repeat variable {name!r}.")
+                return str(env[name] + (int(sign + off) if sign else 0))
+
+            out = _SUBST.sub(sub, text) if depth else text
+            if depth == 0:
+                if _GRAPH.match(text):
+                    in_graph = True
+                elif text == "}":
+                    in_graph = False
+            emitted += 1
+            if emitted > MAX_EXPANDED_LINES:
+                raise _error(line_no, f"program expands to more than {MAX_EXPANDED_LINES} lines.")
+            yield line_no, out
+            i += 1
+
+    yield from emit(0, len(lines), {}, 0)
+
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
@@ -88,10 +165,7 @@ def parse_text(source: str) -> dict[str, Any]:
     seen_module = False
     graph: dict[str, Any] | None = None
 
-    for line_no, original in enumerate(source.splitlines(), start=1):
-        line = original.split("#", 1)[0].strip()
-        if not line:
-            continue
+    for line_no, line in _expand(source):
         if graph is None:
             if line == "}":
                 raise _error(line_no, "unexpected '}'.")

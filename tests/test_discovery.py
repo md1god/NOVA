@@ -1,21 +1,19 @@
 """Worked example: a verifiable counterexample to Euler's prime-generating polynomial."""
 import copy
 import math
-import subprocess
-import sys
 import unittest
 from pathlib import Path
 
 from nova.receipt import make_receipt, verify_receipt
 
 ROOT = Path(__file__).resolve().parent.parent
-GEN = ROOT / "examples" / "generators" / "euler_primes.py"
 EXAMPLE = ROOT / "examples" / "euler_primes.nova"
 
 
-def generate(limit: int) -> str:
-    return subprocess.run([sys.executable, "-I", str(GEN), str(limit)], check=True,
-                          capture_output=True, text=True).stdout
+def variant(limit: int) -> str:
+    """The example restricted to n = 0..limit-1."""
+    text = EXAMPLE.read_text(encoding="utf-8")
+    return text.replace("repeat n in 0..46", f"repeat n in 0..{limit}").replace("w46:", f"w{limit}:")
 
 
 def is_prime(v: int) -> bool:
@@ -23,9 +21,6 @@ def is_prime(v: int) -> bool:
 
 
 class EulerDiscoveryTests(unittest.TestCase):
-    def test_checked_in_example_matches_generator(self):
-        self.assertEqual(EXAMPLE.read_text(encoding="utf-8"), generate(45))
-
     def test_witness_matches_independent_check(self):
         expected = next(n for n in range(46) if not is_prime(n * n + n + 41))
         self.assertEqual(expected, 40)
@@ -35,7 +30,7 @@ class EulerDiscoveryTests(unittest.TestCase):
 
     def test_no_counterexample_below_40(self):
         from nova.text import parse_text
-        receipt = make_receipt(parse_text(generate(39)))
+        receipt = make_receipt(parse_text(variant(40)))
         self.assertEqual(receipt["result"], {"witness": -1})
         self.assertEqual(verify_receipt(receipt), [])
 
