@@ -147,23 +147,97 @@ Run it from the command line with `nova-conformance conformance` (or `python -m 
 
 ## Roadmap
 
-Status key: **Done** = implemented and covered by tests; **In progress** = partly implemented; **Planned** = no code yet.
+This section is the canonical plan. **Maintenance rule:** every PR that finishes a stage item must tick its box, update the stage status, and add a line to the [Roadmap log](#roadmap-log) in the same PR. Items are plans unless ticked, and a tick requires code and tests.
 
-| Stage | Focus | Current state |
+Status key: **Done** / **In progress** / **Planned**.
+
+### Direction
+
+NOVA is being shaped into a small language for *reproducible, checkable experiments*: a program, its inputs and its result are bound by SHA-256 digests; the program can state contracts that are checked; and anyone, including the MDM1 Explorer **in the browser with no server**, can re-execute the claim on an independent implementation. A language cannot discover anything by itself. What NOVA aims to provide is that a claimed finding (a counterexample, a checked identity over a finite range) can be independently re-checked, with an explicit list of what is proved and what is merely trusted.
+
+### Ideas taken from other languages
+
+| Source | Idea | Where it lands in NOVA |
 |---|---|---|
-| 0 | Define the execution contract | In progress: draft spec; semantics need review and freezing |
-| 1 | Core representation and validator | Done for the v0.1 subset: JSON + NOVA Text, capabilities/effects (first slice), resource limits, 100+ conformance cases |
+| Anthropic **Rattle** (research preview, published 17 Dec 2026, Apache-2.0, stated as unmaintained and not audited) | Functions carry `requires`/`ensures` contracts that the toolchain turns into proof obligations; failed proofs block the build unless an explicit `--unproved` mode is used | Stage 5: contracts on graphs, verdicts recorded in receipts, unverified results always labelled as such |
+| Rattle | A written threat model that lists the trusted base and known holes; the unverified binary and the front end are admitted to be trusted | Stage 6: `docs/THREAT_MODEL.md` and a "proved vs trusted" table |
+| Rattle | Proofs are rechecked by a small independent checker; the self-hosted compiler must reproduce byte for byte | Stage 6: independent re-execution (Python interpreter, Python backend, browser JavaScript) must agree on digests; reproducible-build checks |
+| Rattle | Honest scope: proofs do not catch a flawed specification | Stated in every receipt document: a verified receipt says nothing about whether the program tests the right hypothesis |
+| Rattle | Agent skills that generate an implementation together with its proof | Stage 10: AI-authoring skills that must emit a program plus contracts plus a receipt |
+| WebAssembly | Tiny deterministic spec, validate before run, spec-test suite shared by all engines | Already the model (validator, conformance suite); Stage 8 adds a WASM backend |
+| Dafny / Why3 / Lean | Pre/post-conditions, SMT or tactics, proofs as artifacts | Stage 5 (runtime-checked contracts) then Stage 9 (static proofs: exhaustive-range certificates first, an external SMT solver later) |
+| Rust | Explicit ownership, no hidden effects, `Result` instead of exceptions, checked arithmetic by default | Checked arithmetic is already the default; capabilities model effects; Stage 7 adds explicit casts and typed errors |
+| Austral / Pony / capability systems | Authority is an unforgeable value handed in by the caller | Already present (`Capability`); Stage 7 adds scoping and attenuation |
+| Futhark / Halide / MLIR / LLVM IR | Array dataflow, algorithm separated from schedule, SSA, dialects | Graph IR already SSA-like; Stage 10 separates schedule (parallel/GPU) from semantics |
+| Nix / Bazel | Hermetic, content-addressed, reproducible builds | Receipts are content-addressed; Stage 6 adds a pinned reproducibility check in CI |
+| Elm / total languages | No runtime exceptions in the core; every program terminates | `repeat` is compile-time only, so graphs always terminate; Stage 7 loops will carry static fuel |
+
+### Stages
+
+| Stage | Focus | Status |
+|---|---|---|
+| 0 | Execution contract and spec | In progress: draft spec; semantics need review and freezing |
+| 1 | Core representation, validator, Text syntax, capabilities, limits | Done for the v0.1 subset (100+ conformance cases) |
 | 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
-| 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; benchmarks are Python-only |
-| 4 | **Verifiable discovery** (new focus) | In progress: execution receipts + `nova-receipt verify` (first slice). Worked example: Euler-polynomial counterexample (known result). `repeat` compile-time unrolling. Next: Explorer integration, i64/f64 casts, data-dependent loops |
-| 5 | Parallel scheduling and GPU experiment | Planned |
-| 6 | AI-assisted authoring and compact encoding | Planned |
-| 7 | Security and formal semantics | Planned |
-| 8 | Hardware architecture research | Conditional on measured evidence |
+| 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; Python-only benchmarks |
+| 4 | Verifiable discovery | In progress: receipts, verifier, worked example and `repeat` done; browser verifier next |
+| 5 | Contracts | Planned |
+| 6 | Independent checking and trusted-base documentation | Planned |
+| 7 | Language growth | Planned |
+| 8 | More backends (WASM, native) | Planned |
+| 9 | Static proofs | Planned |
+| 10 | Parallel/GPU scheduling and AI-assisted authoring | Planned |
+| 11 | Hardware architecture research | Conditional on measured evidence |
 
-**Direction.** NOVA is being shaped into a small language for *reproducible experiments*: a program, its inputs and its result are bound together by SHA-256 digests, and anyone (including the MDM1 Explorer) can re-execute them on independent backends. A language does not discover anything by itself; what NOVA aims to provide is that a claimed finding, such as a counterexample or a checked identity over a finite range, can be independently reproduced. Receipts are not signatures, so they prove reproducibility, not authorship or that the program tests the stated hypothesis.
+#### Stage 4 — Verifiable discovery (in progress)
+- [x] 4a Receipt format `nova.receipt/0.1` (canonical JSON, SHA-256) and `nova-receipt make|verify` on two Python backends.
+- [x] 4b Worked example: `examples/euler_primes.nova` finds the known counterexample n=40; the receipt verifies and a forged one is rejected. This re-derives a known fact; it demonstrates the pipeline, not a new discovery.
+- [x] 4c Compile-time `repeat` unrolling in NOVA Text (macro, not a runtime loop).
+- [ ] 4d **Browser verifier**: dependency-free JavaScript (`web/`) that re-executes i32/bool receipts locally with Web Crypto; unsupported operations are reported as "unsupported", never as verified. Cross-checked against the Python receipts in CI with Node.
+- [ ] 4e **Remove the local HTTP bridge** (`nova-serve`): verification runs in the browser, so no server, token or loopback port is needed.
+- [ ] 4f Explorer integration: a separate, reviewed MDM1.org PR (live site) that loads the verifier module and shows verified / failed / unsupported.
+- [ ] 4g A second worked example that is not a known result, clearly labelled as to what was and was not established.
 
-See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless explicitly marked implemented and backed by code and tests.
+#### Stage 5 — Contracts (Rattle-inspired, runtime-checked first)
+- [ ] `require` / `ensure` statements on graphs (on inputs, and on outputs) in NOVA Text, built on `core.bool.assert`.
+- [ ] Receipts record contract verdicts; a failed contract is never reported as verified.
+- [ ] An explicit "unchecked" label for runs executed without contracts.
+- [ ] Conformance fixtures for passing and failing contracts on every backend.
+
+#### Stage 6 — Independent checking and trusted base
+- [ ] `docs/THREAT_MODEL.md`: what the receipt proves, what it does not, which code is trusted.
+- [ ] Proved-versus-trusted table in the README, updated with every stage.
+- [ ] Digest agreement required across the Python interpreter, Python backend and JavaScript verifier on the whole conformance corpus, in CI.
+- [ ] Reproducible-build check: two clean builds produce identical artifacts.
+- [ ] Optional signatures for authorship (receipts alone do not say who made them).
+
+#### Stage 7 — Language growth
+- [ ] `i64` and explicit casts; typed error values instead of whole-run failure.
+- [ ] Data-dependent loops with static fuel (a mandatory step bound), so termination stays guaranteed.
+- [ ] Named subgraphs / functions and modules (imports) with content-hash pinning.
+- [ ] Capability scoping and attenuation.
+- [ ] Freeze v0.1 semantics and publish a v0.2 draft.
+
+#### Stage 8 — More backends
+- [ ] WebAssembly backend with differential tests against the interpreter.
+- [ ] Native CPU baselines (C/C++/Rust) in the benchmark harness, then a native backend. No performance claim before measured evidence.
+
+#### Stage 9 — Static proofs
+- [ ] Exhaustive-range certificates: a checker proves "for all n in a finite range" claims by complete evaluation, with a size bound.
+- [ ] Optional external SMT solver for symbolic contracts; proof artifacts stored next to receipts and rechecked by an independent small checker.
+
+#### Stage 10 — Scheduling and AI-assisted authoring
+- [ ] Parallel scheduling and a GPU experiment, with the schedule kept separate from the semantics.
+- [ ] Agent skills that produce a program, its contracts and a receipt together, and refuse to report unverified output as verified.
+
+#### Stage 11 — Hardware research
+- [ ] Only if earlier stages produce measured evidence that justifies it.
+
+### Roadmap log
+
+- 2026-12-21: Stage 1–3 slices complete (see git history #3–#18); receipts, worked example and `repeat` (Stage 4a–4c) merged; full plan written with Rattle-inspired contracts and trusted-base stages.
+
+See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
 ## Current limitations
 
