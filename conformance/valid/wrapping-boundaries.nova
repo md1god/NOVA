@@ -1,0 +1,22 @@
+graph main {
+  max: i32 = const 2147483647
+  min: i32 = const -2147483648
+  one: i32 = const 1
+  two: i32 = const 2
+  neg1: i32 = const -1
+  big: i32 = const 65536
+  max_plus_one: i32 = core.i32.add.wrapping(left: max, right: one)
+  min_minus_one: i32 = core.i32.sub.wrapping(left: min, right: one)
+  max_times_two: i32 = core.i32.mul.wrapping(left: max, right: two)
+  big_squared: i32 = core.i32.mul.wrapping(left: big, right: big)
+  min_times_neg1: i32 = core.i32.mul.wrapping(left: min, right: neg1)
+  min_plus_min: i32 = core.i32.add.wrapping(left: min, right: min)
+  plain: i32 = core.i32.add.wrapping(left: two, right: neg1)
+  out max_plus_one = max_plus_one
+  out min_minus_one = min_minus_one
+  out max_times_two = max_times_two
+  out big_squared = big_squared
+  out min_times_neg1 = min_times_neg1
+  out min_plus_min = min_plus_min
+  out plain = plain
+}

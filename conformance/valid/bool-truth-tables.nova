@@ -1,0 +1,20 @@
+graph main {
+  t: bool = const true
+  f: bool = const false
+  tt: bool = core.bool.and(left: t, right: t)
+  tf: bool = core.bool.and(left: t, right: f)
+  ff: bool = core.bool.and(left: f, right: f)
+  or_tf: bool = core.bool.or(left: t, right: f)
+  or_ff: bool = core.bool.or(left: f, right: f)
+  or_tt: bool = core.bool.or(left: t, right: t)
+  not_t: bool = core.bool.not(value: t)
+  not_f: bool = core.bool.not(value: f)
+  out and_tt = tt
+  out and_tf = tf
+  out and_ff = ff
+  out or_tf = or_tf
+  out or_ff = or_ff
+  out or_tt = or_tt
+  out not_t = not_t
+  out not_f = not_f
+}

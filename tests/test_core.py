@@ -150,3 +150,13 @@ class DivisionSemanticsTests(unittest.TestCase):
                 self.assertEqual(a, q * b + r, (a, b))
                 self.assertTrue(r == 0 or (r < 0) == (a < 0), (a, b))
                 self.assertLess(abs(r), abs(b))
+
+
+class WrappingSemanticsTests(unittest.TestCase):
+    def test_wrap_matches_c_int32_oracle(self):
+        import ctypes
+        from nova.core import wrap_i32
+        samples = list(range(-70000, 70000, 997)) + [
+            s * 2**31 + d for s in (-3, -2, -1, 0, 1, 2, 3) for d in (-2, -1, 0, 1, 2)] + [2**62, -2**62, 2**64 - 1]
+        for value in samples:
+            self.assertEqual(wrap_i32(value), ctypes.c_int32(value).value, value)

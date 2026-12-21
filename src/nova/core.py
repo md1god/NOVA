@@ -24,8 +24,18 @@ OPS = {
     "core.i32.mul.checked": (("left", "right"), ("i32", "i32"), "i32"),
     "core.i32.div.checked": (("left", "right"), ("i32", "i32"), "i32"),
     "core.i32.rem.checked": (("left", "right"), ("i32", "i32"), "i32"),
+    "core.i32.add.wrapping": (("left", "right"), ("i32", "i32"), "i32"),
+    "core.i32.sub.wrapping": (("left", "right"), ("i32", "i32"), "i32"),
+    "core.i32.mul.wrapping": (("left", "right"), ("i32", "i32"), "i32"),
     "core.i32.eq": (("left", "right"), ("i32", "i32"), "bool"),
+    "core.i32.ne": (("left", "right"), ("i32", "i32"), "bool"),
     "core.i32.lt": (("left", "right"), ("i32", "i32"), "bool"),
+    "core.i32.le": (("left", "right"), ("i32", "i32"), "bool"),
+    "core.i32.gt": (("left", "right"), ("i32", "i32"), "bool"),
+    "core.i32.ge": (("left", "right"), ("i32", "i32"), "bool"),
+    "core.bool.and": (("left", "right"), ("bool", "bool"), "bool"),
+    "core.bool.or": (("left", "right"), ("bool", "bool"), "bool"),
+    "core.bool.not": (("value",), ("bool",), "bool"),
     "core.bool.select": (("condition", "if_true", "if_false"), ("bool", "same", "same"), "same"),
     "core.i32.trace": (("value",), ("i32",), "i32"),
 }
@@ -37,6 +47,11 @@ OP_EFFECTS = {
 INPUT_TYPES = {"i32", "bool"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def wrap_i32(value: int) -> int:
+    """Reduce an integer to i32 with two's-complement wrap-around."""
+    return (value + 2**31) % 2**32 - 2**31
 
 
 def i32_div(left: int, right: int, where: str) -> int:
@@ -377,10 +392,30 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 result = i32_div(args[0], args[1], f"Node {node_id}")
             elif op == "core.i32.rem.checked":
                 result = i32_rem(args[0], args[1], f"Node {node_id}")
+            elif op == "core.i32.add.wrapping":
+                result = wrap_i32(args[0] + args[1])
+            elif op == "core.i32.sub.wrapping":
+                result = wrap_i32(args[0] - args[1])
+            elif op == "core.i32.mul.wrapping":
+                result = wrap_i32(args[0] * args[1])
             elif op == "core.i32.eq":
                 result = args[0] == args[1]
+            elif op == "core.i32.ne":
+                result = args[0] != args[1]
             elif op == "core.i32.lt":
                 result = args[0] < args[1]
+            elif op == "core.i32.le":
+                result = args[0] <= args[1]
+            elif op == "core.i32.gt":
+                result = args[0] > args[1]
+            elif op == "core.i32.ge":
+                result = args[0] >= args[1]
+            elif op == "core.bool.and":
+                result = args[0] and args[1]
+            elif op == "core.bool.or":
+                result = args[0] or args[1]
+            elif op == "core.bool.not":
+                result = not args[0]
             elif op == "core.bool.select":
                 result = args[1] if args[0] else args[2]
             elif op == "core.i32.trace":

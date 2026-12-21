@@ -46,6 +46,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [x] Initial interpreter operation subset.
 - [x] Caller-supplied graph inputs (`core.input`, i32/bool) with fail-closed missing/unknown/mistyped checks; CLI `--input` and HTTP `inputs`.
 - [x] Checked i32 arithmetic overflow behavior.
+- [x] Separately named wrapping i32 arithmetic, full i32 comparisons, and bool logic operations.
 - [ ] Explicit value/resource lifetime management.
 - [ ] Defined cancellation and richer error propagation.
 - [ ] Execution traces for debugging.
