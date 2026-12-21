@@ -1,0 +1,11 @@
+# expect-error: postcondition failed: small
+# inputs: {"n": 60}
+module contracts_fail
+graph main {
+  input n: i32
+  doubled: i32 = core.i32.add.checked(left: n, right: n)
+  limit: i32 = const 100
+  small: bool = core.i32.lt(left: doubled, right: limit)
+  ensure small
+  out result = doubled
+}

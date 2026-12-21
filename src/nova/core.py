@@ -314,22 +314,36 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                 _require(node["outputs"]["value"] == output_type,
                          f"Node {node_id}: incorrect output type for {op}.")
 
-        # Kahn's algorithm: O(V + E log V), smallest ready node id first (deterministic).
+        # Preconditions first: a node that a ``requires`` entry depends on (or the entry itself) is scheduled
+        # before every unrelated node, so a failed precondition stops the run before later failures occur.
+        declared_requires = graph.get("requires")
+        required_roots = [ref_id for ref_id in (declared_requires if isinstance(declared_requires, list) else [])
+                          if isinstance(ref_id, str) and ref_id in by_id]
+        urgent: set[str] = set()
+        stack = list(required_roots)
+        while stack:
+            current = stack.pop()
+            if current not in urgent:
+                urgent.add(current)
+                stack.extend(dependencies[current])
+        priority = lambda key: (0 if key in urgent else 1, key)  # noqa: E731
+
+        # Kahn's algorithm: O(V + E log V), urgent nodes first, then smallest node id (deterministic).
         remaining = {key: len(value) for key, value in dependencies.items()}
         dependents: dict[str, list[str]] = {key: [] for key in dependencies}
         for consumer, producers in dependencies.items():
             for producer in producers:
                 dependents[producer].append(consumer)
         order: list[str] = []
-        ready = [key for key, count in remaining.items() if count == 0]
+        ready = [priority(key) for key, count in remaining.items() if count == 0]
         heapq.heapify(ready)
         while ready:
-            current = heapq.heappop(ready)
+            current = heapq.heappop(ready)[1]
             order.append(current)
             for consumer in dependents[current]:
                 remaining[consumer] -= 1
                 if remaining[consumer] == 0:
-                    heapq.heappush(ready, consumer)
+                    heapq.heappush(ready, priority(consumer))
         _require(len(order) == len(by_id),
                  f"Graph {name}: dependency cycle detected.")
 
@@ -360,6 +374,17 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             _require((producer, value_name) in output_types,
                      f"Graph {name}: invalid graph output reference {ref!r}.")
 
+        for kind in ("requires", "ensures"):
+            declared = graph.get(kind, [])
+            _require(isinstance(declared, list) and len(declared) <= limits.max_nodes_per_graph,
+                     f"Graph {name}: {kind} must be an array of node ids.")
+            _require(len(set(map(str, declared))) == len(declared),
+                     f"Graph {name}: duplicate entry in {kind}.")
+            for ref_id in declared:
+                _require(isinstance(ref_id, str) and ref_id in by_id,
+                         f"Graph {name}: {kind} refers to unknown node {str(ref_id)[:40]!r}.")
+                _require(output_types[(ref_id, "value")] == "bool",
+                         f"Graph {name}: {kind} entry {ref_id} must be a bool node.")
         orders[name] = order
 
     return orders
@@ -428,6 +453,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     for cap_name, authority in graph.get("capabilities", {}).items():
         checked_grant(cap_name, authority, f"Graph {selected}")
 
+    required_ids = set(graph.get("requires", []))
     for node_id in orders[selected]:
         node = nodes[node_id]
         op = node["op"]
@@ -490,9 +516,13 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                          f"Node {node_id}: checked arithmetic overflow.")
 
         values[(node_id, "value")] = result
+        if node_id in required_ids:
+            _require(result is True, f"Graph {selected}: precondition failed: {node_id}.")
         if node_trace is not None:
             node_trace.append((node_id, op, result))
 
+    for ensured in graph.get("ensures", []):
+        _require(values[(ensured, "value")] is True, f"Graph {selected}: postcondition failed: {ensured}.")
     result: dict[str, Any] = {}
     for output_name, ref in graph.get("outputs", {}).items():
         producer, value_name = _split_ref(ref, f"graph output {output_name}")

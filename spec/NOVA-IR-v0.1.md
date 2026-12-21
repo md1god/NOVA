@@ -221,3 +221,13 @@ the replicates.
 **What this does *not* claim.** A p-value is evidence against a null model, not proof of a hypothesis;
 it is only as good as the design that produced the data. Making that design explicit and auditable is the
 purpose of the experiment layer planned in `docs/roadmap.md` (Track S).
+
+## 16. Contracts (draft)
+
+A graph may carry `"requires": [node ids]` and `"ensures": [node ids]`. Every entry must name a `bool` node of the
+same graph, without duplicates. A `requires` entry aborts the run with `precondition failed: ID` as soon as its
+value is not `true`; the scheduler places every node a precondition depends on (and the precondition itself) before
+all unrelated nodes, so a failed precondition is reported before later failures. An `ensures` entry is checked after
+all nodes have run and before any output is returned (`postcondition failed: ID`). Contracts never change a
+result; they only stop it. They are **run-time checks, not proofs**: they hold for the inputs actually executed.
+NOVA Text: `require NODE` / `ensure NODE`. Contracts are part of the module, so they are covered by its receipt hash.

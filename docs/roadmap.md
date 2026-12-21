@@ -181,7 +181,8 @@ without the number of tests that were run.
 ### S5 — Verification and proof
 
 - [x] Contracts (`core.bool.assert`) that abort execution when violated.
-- [ ] Graph-level `require` (inputs) and `ensure` (outputs) contracts, listed in the receipt so a weak contract is visible (idea: Rattle `requires`/`ensures`, SPARK, Eiffel).
+- [x] Graph-level `require` / `ensure` contracts as **run-time checks** (spec section 16; NOVA Text `require NODE`, `ensure NODE`; both backends; covered by the module hash in receipts). Idea: Rattle `requires`/`ensures`, SPARK, Eiffel. They are not proofs.
+- [ ] Report which contracts a module declares (so a weak or missing contract is visible), and prove contracts statically for restricted cases.
 - [ ] Receipts record the trusted base (validator, numeric kernel, runtime) and mark effectful steps as trusted assumptions.
 - [ ] Property-based tests for every numeric operation (algebraic laws, monotonicity, invariances such as permutation invariance of sums).
 - [ ] Differential testing against independent implementations (Explorer/JavaScript, exact rational arithmetic).

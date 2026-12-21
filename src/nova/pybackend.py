@@ -88,6 +88,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         producer, _ = _split_ref(raw, node_id)
         return var[producer]
 
+    required = set(graph.get("requires", []))
+
+    def contract(node_id: str, target: str) -> None:
+        if node_id in required:
+            message = f"Graph {selected}: precondition failed: {node_id}."
+            lines.append(f"    if {target} is not True:\n        raise NovaError({message!r})")
+
     lines = ["def run(grants, inputs):", "    bound = _bind(inputs)"]
     for cap_name, authority in graph.get("capabilities", {}).items():
         lines.append(f"    _grant(grants, {cap_name!r}, {authority!r}, {('Graph ' + selected)!r})")
@@ -96,11 +103,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         op = node["op"]
         if op == "core.input":
             lines.append(f"    {target} = bound[{node_id!r}]")
+            contract(node_id, target)
             continue
         if op == "core.const":
             value = numeric.normalize(node["attributes"]["value"], node["outputs"]["value"], where,
                                       (limits or DEFAULT_LIMITS).max_array_length)
             lines.append(f"    {target} = {value!r}")
+            contract(node_id, target)
             continue
         args = [ref(node["inputs"][key], node_id) for key in OPS[op][0]]
         if op in _ARITH:
@@ -129,6 +138,10 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    {target} = _num({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         else:  # unreachable: validate_module rejects unknown operations
             raise NovaError(f"Unsupported operation {op!r}.")
+        contract(node_id, target)
+    for ensured in graph.get("ensures", []):
+        message = f"Graph {selected}: postcondition failed: {ensured}."
+        lines.append(f"    if {var[ensured]} is not True:\n        raise NovaError({message!r})")
     outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
