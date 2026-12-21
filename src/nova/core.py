@@ -394,12 +394,16 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    capabilities: Mapping[str, Capability] | None = None,
                    inputs: Mapping[str, Any] | None = None,
-                   limits: Limits | None = None) -> dict[str, Any]:
+                   limits: Limits | None = None,
+                   node_trace: list[tuple[str, str, Any]] | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
     capability the graph declares must be granted with the same authority, and is
     re-checked at each effect; anything missing or revoked fails closed.
+
+    If ``node_trace`` is a list, each executed node appends ``(node_id, op, value)`` in
+    execution order (a debugging aid for the reference interpreter; effects are unchanged).
     """
     orders = validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
@@ -486,6 +490,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                          f"Node {node_id}: checked arithmetic overflow.")
 
         values[(node_id, "value")] = result
+        if node_trace is not None:
+            node_trace.append((node_id, op, result))
 
     result: dict[str, Any] = {}
     for output_name, ref in graph.get("outputs", {}).items():

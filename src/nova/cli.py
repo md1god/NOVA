@@ -16,6 +16,8 @@ def main() -> int:
                         help="Print the Python generated for the selected graph and exit")
     parser.add_argument("--input", action="append", default=[], metavar="NAME=VALUE",
                         help="Supply a graph input (integer, float, [array], true, or false); repeatable")
+    parser.add_argument("--trace-nodes", action="store_true",
+                        help="Print each executed node's value to stderr (interpreter backend only)")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
     args = parser.parse_args()
@@ -33,10 +35,6 @@ def main() -> int:
                     if authority == "Trace.Write":
                         grants[cap_name] = Capability(
                             "Trace.Write", lambda v, n=cap_name: print(f"trace[{n}]: {v}", file=sys.stderr))
-        if args.backend == "python":
-            from .pybackend import execute_module_compiled as execute
-        else:
-            execute = execute_module
         inputs = {}
         for item in args.input:
             name, sep, raw = item.partition("=")
@@ -53,7 +51,18 @@ def main() -> int:
                     except (ValueError, RecursionError):
                         raise NovaError(f"Invalid --input value {raw[:40]!r}; use an integer, float, "
                                         "[array], true, or false.") from None
-        result = execute(module, args.graph, grants, inputs)
+        if args.trace_nodes:
+            if args.backend != "interpreter":
+                raise NovaError("--trace-nodes is only available with the interpreter backend.")
+            node_trace: list = []
+            result = execute_module(module, args.graph, grants, inputs, node_trace=node_trace)
+            for node_id, op, value in node_trace:
+                print(f"node {node_id} [{op}] = {str(value)[:200]}", file=sys.stderr)
+        elif args.backend == "python":
+            from .pybackend import execute_module_compiled
+            result = execute_module_compiled(module, args.graph, grants, inputs)
+        else:
+            result = execute_module(module, args.graph, grants, inputs)
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2

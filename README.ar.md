@@ -125,6 +125,8 @@ nova-serve
 
 ## مجموعة اختبارات المطابقة
 
+شغّلها من سطر الأوامر بـ`nova-conformance conformance` (أو `python -m nova.conformance conformance --backend python`)؛ تطبع الإخفاقات فقط (و`-v` يعرض كل الحالات) وتنتهي بالرمز 1 عند أي عدم مطابقة، و2 إذا تعذّر تحميل الحالات. وللتنقيح يطبع `nova FILE --trace-nodes` قيمة كل عقدة منفّذة إلى stderr (للمفسّر فقط).
+
 يحتوي `conformance/` على حالات مبنية على بيانات: `valid/NAME.nova` مع `NAME.expected.json` (المخرجات المتوقعة، وقد يضم التتبع والصلاحيات الممنوحة)، و`invalid/NAME.nova` مع سطر `# expect-error:`. تقبل `nova.conformance.run_case(case, execute)` أي منفّذ بالتوقيع `execute(module, graph_name, capabilities, inputs)`، فيمكن فحص أي backend لاحق بالحالات نفسها التي يُفحص بها المفسّر المرجعي. المجموعة أولية، ونجاحها لا يثبت المطابقة الكاملة للمواصفة المسودة.
 
 ## خارطة الطريق

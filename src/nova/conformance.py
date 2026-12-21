@@ -56,6 +56,43 @@ def load_cases(root: Path | str) -> list[Case]:
     return cases
 
 
+def main(argv: list[str] | None = None) -> int:
+    """Run the fixtures against a backend: ``nova-conformance [DIR] [--backend python]``."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run NOVA conformance fixtures against a backend.")
+    parser.add_argument("directory", nargs="?", default="conformance", help="Fixture root (default: ./conformance)")
+    parser.add_argument("--backend", choices=("interpreter", "python"), default="interpreter")
+    parser.add_argument("-v", "--verbose", action="store_true", help="List every case, not only failures")
+    args = parser.parse_args(argv)
+    if not Path(args.directory).is_dir():
+        print(f"Fixture directory not found: {args.directory}")
+        return 2
+    execute: Executor = execute_module
+    if args.backend == "python":
+        from .pybackend import execute_module_compiled as execute
+    try:
+        cases = load_cases(args.directory)
+    except (AssertionError, OSError, ValueError) as exc:
+        print(f"Cannot load fixtures: {exc}")
+        return 2
+    if not cases:
+        print(f"No fixtures found under {args.directory}")
+        return 2
+    failures = 0
+    for case in cases:
+        try:
+            run_case(case, execute)
+        except AssertionError as exc:
+            failures += 1
+            print(f"FAIL {case.kind}/{case.name}: {exc}")
+        else:
+            if args.verbose:
+                print(f"ok   {case.kind}/{case.name}")
+    print(f"{len(cases) - failures}/{len(cases)} cases conform on backend '{args.backend}'.")
+    return 1 if failures else 0
+
+
 def _grants(spec: dict[str, str], trace: list[Any]) -> dict[str, Capability]:
     return {name: Capability(authority, trace.append) for name, authority in spec.items()}
 
@@ -80,3 +117,7 @@ def run_case(case: Case, execute: Executor = execute_module) -> None:
             raise AssertionError(f"{case.name}: error {str(exc)!r} lacks {case.expected['error']!r}") from exc
         return
     raise AssertionError(f"{case.name}: expected a NovaError but execution succeeded")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
