@@ -118,6 +118,10 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 `nova examples/add.nova --backend python` runs the same graph through generated Python; `--emit-python` prints the generated source. It exists to prove that a second implementation can pass the conformance suite and agree with the reference interpreter on 400 seeded random graphs (including overflow errors). It is **not** a native backend, makes no performance claim, and is not a sandbox: the generated code is built only from validated graphs and executed without builtins, but that is defence in depth, not a security boundary.
 
+## Benchmarks
+
+`python benchmarks/bench.py` compares the interpreter, the Python backend, and hand-written Python on synthetic graphs, with warm-up, repeated samples, and environment disclosure. One sandbox run is recorded in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) with its caveats. These are not native-code measurements and show no advantage over native toolchains.
+
 ## Conformance suite
 
 `conformance/` holds data-driven fixtures: `valid/NAME.nova` with `NAME.expected.json` (expected outputs, optional trace and grants) and `invalid/NAME.nova` with an `# expect-error:` header. `nova.conformance.run_case(case, execute)` accepts any executor with the signature `execute(module, graph_name, capabilities)`, so a future backend can be checked against the same cases as the reference interpreter. The corpus is an initial set; passing it does not establish full conformance with the draft specification.

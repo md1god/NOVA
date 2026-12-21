@@ -11,7 +11,7 @@ so it can be checked against the conformance suite and against the reference int
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .core import (
@@ -41,14 +41,19 @@ def _grant(grants: Mapping[str, Any], name: str, authority: str, where: str) -> 
 class CompiledGraph:
     name: str
     source: str
+    _run: Any = field(default=None, repr=False, compare=False)
 
-    def run(self, capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+    def __post_init__(self) -> None:
+        # Compile the generated source once; ``run`` then only executes it.
         namespace: dict[str, Any] = {
             "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
             "I32_MIN": I32_MIN, "I32_MAX": I32_MAX,
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
-        return namespace["run"](dict(capabilities or {}))
+        object.__setattr__(self, "_run", namespace["run"])
+
+    def run(self, capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+        return self._run(dict(capabilities or {}))
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> CompiledGraph:

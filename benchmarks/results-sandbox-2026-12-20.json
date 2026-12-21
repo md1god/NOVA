@@ -1,0 +1,148 @@
+{
+  "environment": {
+    "cpu_count": 2,
+    "implementation": "CPython",
+    "machine": "x86_64",
+    "nodes_per_graph": {
+      "chain": 2001,
+      "mixed": 5998,
+      "wide": 4000
+    },
+    "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "repeats": 21,
+    "warmup": 3
+  },
+  "workloads": {
+    "chain": {
+      "nodes": 2001,
+      "result": {
+        "r": 1999
+      },
+      "timings": {
+        "backend-compile": {
+          "max_ms": 57.542899,
+          "median_ms": 53.812979,
+          "min_ms": 52.101225,
+          "samples": 21,
+          "stdev_ms": 1.4997207645466055
+        },
+        "backend-run": {
+          "max_ms": 0.142529,
+          "median_ms": 0.084409,
+          "min_ms": 0.080266,
+          "samples": 21,
+          "stdev_ms": 0.017648978413710492
+        },
+        "backend-total": {
+          "max_ms": 58.214215,
+          "median_ms": 53.75046,
+          "min_ms": 51.86066,
+          "samples": 21,
+          "stdev_ms": 1.6282853834326123
+        },
+        "handwritten": {
+          "max_ms": 0.124925,
+          "median_ms": 0.094715,
+          "min_ms": 0.089218,
+          "samples": 21,
+          "stdev_ms": 0.00953247177084227
+        },
+        "interpreter": {
+          "max_ms": 15.654908,
+          "median_ms": 13.76434,
+          "min_ms": 13.368544,
+          "samples": 21,
+          "stdev_ms": 0.5591730420081367
+        }
+      }
+    },
+    "mixed": {
+      "nodes": 5998,
+      "result": {
+        "r": 81
+      },
+      "timings": {
+        "backend-compile": {
+          "max_ms": 66.249576,
+          "median_ms": 63.545285,
+          "min_ms": 60.888088,
+          "samples": 21,
+          "stdev_ms": 1.344768626721063
+        },
+        "backend-run": {
+          "max_ms": 0.085704,
+          "median_ms": 0.060951,
+          "min_ms": 0.060164,
+          "samples": 21,
+          "stdev_ms": 0.006500994784683049
+        },
+        "backend-total": {
+          "max_ms": 67.512131,
+          "median_ms": 65.405847,
+          "min_ms": 64.300851,
+          "samples": 21,
+          "stdev_ms": 0.9637340357089261
+        },
+        "handwritten": {
+          "max_ms": 0.205411,
+          "median_ms": 0.17434,
+          "min_ms": 0.16702,
+          "samples": 21,
+          "stdev_ms": 0.012105822398058437
+        },
+        "interpreter": {
+          "max_ms": 42.223502,
+          "median_ms": 39.685449,
+          "min_ms": 37.526898,
+          "samples": 21,
+          "stdev_ms": 1.2910488764178711
+        }
+      }
+    },
+    "wide": {
+      "nodes": 4000,
+      "result": {
+        "a": 0,
+        "b": 3996001
+      },
+      "timings": {
+        "backend-compile": {
+          "max_ms": 68.342525,
+          "median_ms": 66.582831,
+          "min_ms": 65.035149,
+          "samples": 21,
+          "stdev_ms": 0.9851167419330003
+        },
+        "backend-run": {
+          "max_ms": 0.144024,
+          "median_ms": 0.102057,
+          "min_ms": 0.096068,
+          "samples": 21,
+          "stdev_ms": 0.014407294360513228
+        },
+        "backend-total": {
+          "max_ms": 73.446024,
+          "median_ms": 68.840175,
+          "min_ms": 65.097587,
+          "samples": 21,
+          "stdev_ms": 2.3973969131692234
+        },
+        "handwritten": {
+          "max_ms": 0.149837,
+          "median_ms": 0.107235,
+          "min_ms": 0.097164,
+          "samples": 21,
+          "stdev_ms": 0.01804886900862423
+        },
+        "interpreter": {
+          "max_ms": 22.761517,
+          "median_ms": 21.500677,
+          "min_ms": 21.064413,
+          "samples": 21,
+          "stdev_ms": 0.4435619407411574
+        }
+      }
+    }
+  }
+}
