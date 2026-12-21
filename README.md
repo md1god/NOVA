@@ -135,22 +135,28 @@ Run it from the command line with `nova-conformance conformance` (or `python -m 
 
 ## Roadmap
 
+Status key: **Done** = implemented and covered by tests; **In progress** = partly implemented; **Planned** = no code yet.
+
 | Stage | Focus | Current state |
 |---|---|---|
-| 0 | Define the execution contract | Draft architecture and specification exist; semantics need review |
-| 1 | Core representation and validator | JSON validator and a small NOVA Text parser exist; full effect/capability checks remain |
-| 2 | Reference runtime | Small interpreter subset exists |
-| 3 | Native CPU backend | Planned |
-| 4 | Parallel scheduling and GPU experiment | Planned |
-| 5 | AI-assisted authoring and compact encoding | Planned |
-| 6 | Security and formal semantics | Planned |
-| 7 | Hardware architecture research | Conditional on measured evidence |
+| 0 | Define the execution contract | In progress: draft spec; semantics need review and freezing |
+| 1 | Core representation and validator | Done for the v0.1 subset: JSON + NOVA Text, capabilities/effects (first slice), resource limits, 100+ conformance cases |
+| 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
+| 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; benchmarks are Python-only |
+| 4 | **Verifiable discovery** (new focus) | In progress: execution receipts + `nova-receipt verify` (first slice). Next: Explorer integration, i64/f64 casts, bounded loops, counterexample-search examples |
+| 5 | Parallel scheduling and GPU experiment | Planned |
+| 6 | AI-assisted authoring and compact encoding | Planned |
+| 7 | Security and formal semantics | Planned |
+| 8 | Hardware architecture research | Conditional on measured evidence |
+
+**Direction.** NOVA is being shaped into a small language for *reproducible experiments*: a program, its inputs and its result are bound together by SHA-256 digests, and anyone (including the MDM1 Explorer) can re-execute them on independent backends. A language does not discover anything by itself; what NOVA aims to provide is that a claimed finding, such as a counterexample or a checked identity over a finite range, can be independently reproduced. Receipts are not signatures, so they prove reproducibility, not authorship or that the program tests the stated hypothesis.
 
 See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless explicitly marked implemented and backed by code and tests.
 
 ## Current limitations
 
-- The NOVA Text parser covers only constants, the six implemented operations, and graph outputs. It has no capabilities, effects, imports, or user-defined operations, and its grammar is a draft.
+- The NOVA Text grammar is a draft. It has no imports, user-defined operations, loops, or structured control flow.
+- Receipts prove reproducibility only: no signatures, no effectful graphs, and the Explorer does not verify them yet.
 - No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
 - Effect and capability support is a first slice: one effect, no delegation, expiry, scoping, or resource model; capabilities are in-process Python objects, so the interpreter is still not a security boundary.
 - The operation catalog and v0.1 semantics are drafts.
@@ -163,7 +169,7 @@ See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless ex
 .
 ├── README.md
 ├── README.ar.md
-├── src/nova/       # Reference validator, interpreter, and CLI
+├── src/nova/       # Validator, interpreter, Python backend, CLI, bridge, receipts
 ├── tests/          # Validator, parser, bridge, and conformance-runner tests
 ├── conformance/    # Data-driven valid/invalid fixtures
 ├── docs/

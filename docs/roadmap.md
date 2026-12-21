@@ -181,3 +181,16 @@ without the number of tests that were run.
 ### S7 — Backends and performance
 
 Only after the S1–S5 semantics are frozen; performance claims require reproducible benchmarks (see Stage 3).
+
+## Stage 4 — Verifiable discovery (new focus)
+
+**Status: In progress (first slice).** `nova.receipt` binds module, inputs and result with SHA-256 digests over canonical JSON; `nova-receipt make|verify` re-executes on both the interpreter and the Python backend.
+
+- [x] Receipt format `nova.receipt/0.1` and verifier; tamper and garbage-input tests.
+- [ ] Explorer integration: submit a receipt, re-execute, show verified/failed (MDM1.org change; separate reviewed PR).
+- [ ] Explicit casts and i64 arithmetic.
+- [ ] Bounded loops / structured control flow with static step limits.
+- [ ] Worked examples: counterexample search and identity checks over a finite range.
+- [ ] Optional signatures for authorship (receipts alone do not prove who made them).
+
+**Exit criteria:** a third party can verify an example finding from the receipt alone, on a runtime that shares no code with the one that produced it.
