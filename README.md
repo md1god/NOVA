@@ -143,7 +143,7 @@ Status key: **Done** = implemented and covered by tests; **In progress** = partl
 | 1 | Core representation and validator | Done for the v0.1 subset: JSON + NOVA Text, capabilities/effects (first slice), resource limits, 100+ conformance cases |
 | 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; benchmarks are Python-only |
-| 4 | **Verifiable discovery** (new focus) | In progress: execution receipts + `nova-receipt verify` (first slice). Next: Explorer integration, i64/f64 casts, bounded loops, counterexample-search examples |
+| 4 | **Verifiable discovery** (new focus) | In progress: execution receipts + `nova-receipt verify` (first slice). Worked example: Euler-polynomial counterexample (known result). Next: Explorer integration, i64/f64 casts, bounded loops |
 | 5 | Parallel scheduling and GPU experiment | Planned |
 | 6 | AI-assisted authoring and compact encoding | Planned |
 | 7 | Security and formal semantics | Planned |
