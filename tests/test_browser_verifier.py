@@ -1,0 +1,98 @@
+"""Cross-implementation check: receipts made by Python must verify in the JavaScript verifier."""
+import copy
+import json
+import random
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from nova.core import NovaError, execute_module
+from nova.receipt import digest, make_receipt
+from nova.text import parse_text
+
+from test_pybackend import _random_graph
+
+ROOT = Path(__file__).resolve().parent.parent
+NODE = shutil.which("node")
+
+
+def run_js(receipts: dict) -> dict:
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, receipt in receipts.items():
+            text = receipt if isinstance(receipt, str) else json.dumps(receipt)
+            (Path(tmp) / f"{name}.json").write_text(text, encoding="utf-8")
+        out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "verify_many.mjs"), tmp],
+                             capture_output=True, text=True, check=True)
+    return {k[:-5]: v for k, v in json.loads(out.stdout).items()}
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserVerifierTests(unittest.TestCase):
+    def test_python_receipts_verify_in_javascript(self):
+        rng = random.Random(20261221)
+        receipts, forged = {}, {}
+        for i in range(300):
+            module, provided = _random_graph(rng)
+            try:
+                execute_module(copy.deepcopy(module), None, {}, provided)
+            except NovaError:
+                # Python refuses to run it, so any claimed result is false; JS must not accept it.
+                bad = {"format": "nova.receipt/0.1", "graph": "g", "module": module, "inputs": provided,
+                       "result": {}, "digests": {"module": digest(module), "inputs": digest(provided),
+                                                 "result": digest({})}}
+                forged[f"forged{i}"] = bad
+                continue
+            receipts[f"ok{i}"] = make_receipt(module, inputs=provided)
+        self.assertGreater(len(receipts), 100)
+        self.assertGreater(len(forged), 10)
+        got = run_js({**receipts, **forged})
+        self.assertEqual({k for k in receipts if got[k] != "verified"}, set(), "valid receipts must verify")
+        self.assertEqual({k for k in forged if got[k] == "verified"}, set(), "forged receipts must not verify")
+
+    def test_examples_and_tampering(self):
+        euler = make_receipt(str(ROOT / "examples" / "euler_primes.nova"))
+        add = make_receipt(str(ROOT / "examples" / "inputs.nova"), inputs={"x": 40, "y": 2})
+        tampered_result = copy.deepcopy(add)
+        tampered_result["result"]["sum"] = 43
+        tampered_result["digests"]["result"] = digest(tampered_result["result"])  # digest fixed up
+        tampered_input = copy.deepcopy(add)
+        tampered_input["inputs"]["x"] = 41
+        garbage = {"format": "nova.receipt/0.1"}
+        got = run_js({"euler": euler, "add": add, "bad_result": tampered_result, "bad_input": tampered_input,
+                      "garbage": garbage, "notjson": "{oops", "list": "[]"})
+        self.assertEqual(got, {"euler": "verified", "add": "verified", "bad_result": "failed",
+                               "bad_input": "failed", "garbage": "failed", "notjson": "failed", "list": "failed"})
+
+    def test_unsupported_is_never_verified(self):
+        f64 = make_receipt(parse_text("module m\ngraph g {\n a: f64 = const 1.5\n out r = a\n}\n"))
+        i64 = make_receipt(parse_text("module m\ngraph g {\n a: i64 = const 5\n out r = a\n}\n"))
+        floaty = json.dumps(make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n")))
+        floaty = floaty.replace('"value": 5', '"value": 5.0')  # JSON.parse cannot tell 5.0 from 5
+        got = run_js({"f64": f64, "i64": i64, "floaty": floaty})
+        self.assertEqual(got, {"f64": "unsupported", "i64": "unsupported", "floaty": "unsupported"})
+
+    def test_edge_arithmetic_matches(self):
+        src = """module m
+graph g {
+  input a: i32
+  input b: i32
+  q: i32 = core.i32.div.checked(left: a, right: b)
+  r: i32 = core.i32.rem.checked(left: a, right: b)
+  w: i32 = core.i32.mul.wrapping(left: a, right: b)
+  out q = q
+  out r = r
+  out w = w
+}
+"""
+        module = parse_text(src)
+        cases = {}
+        for i, (a, b) in enumerate([(-7, 2), (7, -2), (-7, -2), (-2**31, 2), (2**31 - 1, 2**31 - 1),
+                                   (-2**31, 2**31 - 1), (5, 1), (0, -3)]):
+            cases[f"c{i}"] = make_receipt(module, inputs={"a": a, "b": b})
+        self.assertEqual(set(run_js(cases).values()), {"verified"})
+
+
+if __name__ == "__main__":
+    unittest.main()

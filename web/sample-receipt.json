@@ -1,0 +1,67 @@
+{
+  "backends": [
+    "interpreter",
+    "python"
+  ],
+  "digests": {
+    "inputs": "cd026d94e22ae64462c0e4d8552ae0dff478fd85e07c789b2d4d2e8c8720317c",
+    "module": "290ef87338f60d9a10dc8adc9fed791a94222bd9c1a8ff1914e466ff5396a3e1",
+    "result": "82a984dda4159e2e94a3fd7b93727b2cba1a209537257f0df0d3d2f6fbb35a9b"
+  },
+  "format": "nova.receipt/0.1",
+  "graph": "main",
+  "inputs": {
+    "x": 40,
+    "y": 2
+  },
+  "module": {
+    "format": "nova.graph/0.1",
+    "graphs": [
+      {
+        "name": "main",
+        "nodes": [
+          {
+            "attributes": {},
+            "id": "x",
+            "inputs": {},
+            "op": "core.input",
+            "outputs": {
+              "value": "i32"
+            },
+            "version": 1
+          },
+          {
+            "attributes": {},
+            "id": "y",
+            "inputs": {},
+            "op": "core.input",
+            "outputs": {
+              "value": "i32"
+            },
+            "version": 1
+          },
+          {
+            "attributes": {},
+            "id": "s",
+            "inputs": {
+              "left": "x.value",
+              "right": "y.value"
+            },
+            "op": "core.i32.add.checked",
+            "outputs": {
+              "value": "i32"
+            },
+            "version": 1
+          }
+        ],
+        "outputs": {
+          "sum": "s.value"
+        }
+      }
+    ],
+    "module": "inputs_demo"
+  },
+  "result": {
+    "sum": 42
+  }
+}

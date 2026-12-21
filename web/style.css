@@ -1,0 +1,10 @@
+body{font-family:system-ui,sans-serif;margin:0;background:#fafafa;color:#111}
+main{max-width:760px;margin:2rem auto;padding:0 1rem}
+textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;margin:.75rem 0}
+.row{display:flex;gap:.5rem}
+button{padding:.5rem 1rem;font-size:1rem;cursor:pointer}
+#result{margin-top:1rem;padding:.75rem 1rem;border-radius:6px;display:none;white-space:pre-wrap}
+#result.verified{display:block;background:#e6f6ea;border:1px solid #2e8b4a}
+#result.failed{display:block;background:#fdeaea;border:1px solid #c33}
+#result.unsupported{display:block;background:#fff6dd;border:1px solid #b88a00}
+.note{font-size:.9rem;color:#444}

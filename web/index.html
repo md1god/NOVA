@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'">
+<title>NOVA receipt verifier</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>NOVA receipt verifier</h1>
+  <p>Paste a <code>nova.receipt/0.1</code> receipt or choose a file. It is re-executed <strong>in this page</strong>;
+  nothing is uploaded and no server is involved.</p>
+  <input type="file" id="file" accept="application/json,.json">
+  <textarea id="text" rows="12" spellcheck="false" placeholder="{ &quot;format&quot;: &quot;nova.receipt/0.1&quot;, ... }"></textarea>
+  <div class="row">
+    <button id="verify">Verify</button>
+    <button id="sample" type="button">Load sample</button>
+  </div>
+  <div id="result" role="status" aria-live="polite"></div>
+  <p class="note"><strong>Verified</strong> means the result reproduces from the embedded program and inputs.
+  It does not say who made the receipt or whether the program tests the right claim.
+  <strong>Unsupported</strong> (floats, i64, capabilities) is never shown as verified.</p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

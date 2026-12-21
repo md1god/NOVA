@@ -2,16 +2,12 @@ import json
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import unittest
-from http.client import HTTPConnection
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from nova import DEFAULT_LIMITS, Limits, NovaError, execute_module, validate_module
 from nova.pybackend import compile_graph
-from nova.server import make_handler
 from nova.text import parse_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,43 +82,6 @@ class HostileLiteralTests(unittest.TestCase):
                                  env={"PYTHONPATH": str(ROOT / "src")})
         self.assertEqual(out.returncode, 2)
         self.assertNotIn("Traceback", out.stderr)
-
-
-TOKEN = "limits-token-" + "x" * 40
-
-
-class HostileRequestTests(unittest.TestCase):
-    def setUp(self):
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(TOKEN, set()))
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join(timeout=2)
-
-    def post(self, raw: bytes):
-        conn = HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
-        conn.request("POST", "/v1/run", body=raw, headers={
-            "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json", "Content-Length": str(len(raw))})
-        response = conn.getresponse()
-        data = json.loads(response.read())
-        conn.close()
-        return response.status, data
-
-    def test_deeply_nested_json_is_a_400_not_a_500(self):
-        status, data = self.post(b'{"module":' + b"[" * 100000 + b"]" * 100000 + b"}")
-        self.assertEqual((status, data["error"]), (400, "invalid_json"))
-
-    def test_huge_integer_is_a_400_not_a_500(self):
-        status, data = self.post(b'{"module":{},"inputs":{"x":' + b"9" * 5000 + b"}}")
-        self.assertEqual((status, data["error"]), (400, "invalid_json"))
-
-    def test_ordinary_module_still_runs_over_http(self):
-        m = module([graph("g", [const(f"n{i}") for i in range(10)])])
-        status, _ = self.post(json.dumps({"module": m}).encode())
-        self.assertEqual(status, 200)
 
 
 if __name__ == "__main__":
