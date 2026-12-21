@@ -32,3 +32,7 @@ jobs:
         run: |
           nova-receipt make examples/inputs.nova --input x=40 --input y=2 > receipt.json
           nova-receipt verify receipt.json
+      - name: Euler counterexample receipt
+        run: |
+          nova-receipt make examples/euler_primes.nova > euler.json
+          nova-receipt verify euler.json

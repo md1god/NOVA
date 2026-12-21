@@ -190,7 +190,8 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 - [ ] Explorer integration: submit a receipt, re-execute, show verified/failed (MDM1.org change; separate reviewed PR).
 - [ ] Explicit casts and i64 arithmetic.
 - [ ] Bounded loops / structured control flow with static step limits.
-- [ ] Worked examples: counterexample search and identity checks over a finite range.
+- [x] Worked example: `examples/euler_primes.nova` (generated, unrolled) finds the known counterexample n=40 to Euler's `n*n+n+41` primality claim; its receipt verifies on both backends. This re-derives a known fact; it demonstrates the pipeline, not a new discovery.
+- [ ] More worked examples (identity checks over a finite range) once loops exist; unrolled graphs grow quickly.
 - [ ] Optional signatures for authorship (receipts alone do not prove who made them).
 
 **Exit criteria:** a third party can verify an example finding from the receipt alone, on a runtime that shares no code with the one that produced it.
