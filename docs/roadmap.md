@@ -123,7 +123,7 @@ method first-class: a hypothesis is a value, the null model and significance lev
 touched, every random draw is reproducible from a seed, multiple comparisons are corrected by construction, and a
 result carries the evidence needed to re-check it. "Proof" in this track means **reproducible, independently
 re-checkable evidence** now, and **formal verification of the language's own semantics** later. It never means
-"the hypothesis is true".
+"the hypothesis is true". Ideas borrowed from Rattle and other languages: [design-influences.md](design-influences.md).
 
 ### S1 — Numeric foundation
 
@@ -181,6 +181,8 @@ without the number of tests that were run.
 ### S5 — Verification and proof
 
 - [x] Contracts (`core.bool.assert`) that abort execution when violated.
+- [ ] Graph-level `require` (inputs) and `ensure` (outputs) contracts, listed in the receipt so a weak contract is visible (idea: Rattle `requires`/`ensures`, SPARK, Eiffel).
+- [ ] Receipts record the trusted base (validator, numeric kernel, runtime) and mark effectful steps as trusted assumptions.
 - [ ] Property-based tests for every numeric operation (algebraic laws, monotonicity, invariances such as permutation invariance of sums).
 - [ ] Differential testing against independent implementations (Explorer/JavaScript, exact rational arithmetic).
 - [ ] Machine-checked semantics for the stable core (SMT/proof assistant) with a stated trusted computing base.
