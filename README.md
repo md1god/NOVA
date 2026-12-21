@@ -62,7 +62,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 - **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
 - **Reference interpreter:** executes constants, checked i32 arithmetic (including truncating division and remainder), i32 comparisons, and boolean selection.
-- **Effects and capabilities (first slice):** graphs declare capabilities (`capability log: Trace.Write`) and bind effectful nodes with `using log`. The validator checks declarations, authority match, and that conflicting effects are ordered by a dependency chain; the interpreter fails closed unless the environment grants a matching, unrevoked `Capability`, re-checked at each effect. Only one effect (`trace.write`) exists, and the HTTP bridge never grants capabilities.
+- **Effects and capabilities (first slice):** graphs declare capabilities (`capability log: Trace.Write`) and bind effectful nodes with `using log`. The validator checks declarations, authority match, and that conflicting effects are ordered by a dependency chain; the interpreter fails closed unless the environment grants a matching, unrevoked `Capability`, re-checked at each effect. Only one effect (`trace.write`) exists.
 - **Backends:** an experimental Python-source backend (`src/nova/pybackend.py`) lowers validated graphs to straight-line Python for differential testing; lowering to native CPU/GPU toolchains is future work.
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
@@ -104,22 +104,13 @@ The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub
 
 The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
-## Optional local HTTP bridge (experimental)
+## Browser verifier (no server)
 
-The reference interpreter can be exposed to Explorer through an opt-in loopback-only HTTP service. It accepts NOVA JSON graph modules and returns interpreter outputs; it does not interpret raw sensor readings or infer semantic meaning.
+`web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems}`.
 
-~~~bash
-python -m pip install -e .
-# Generate a private random token of at least 32 characters, then:
-# PowerShell:
-$env:NOVA_BRIDGE_TOKEN = "<your-random-secret>"
-$env:NOVA_ALLOWED_ORIGINS = "https://mdm1.org"
-nova-serve
-~~~
+It supports i32/bool programs only; floats, `i64`, arrays, capabilities and effects are reported as `unsupported`, never as verified. CI cross-checks it against receipts produced by the Python implementation (valid, tampered and forged). "Verified" means reproducible, not authentic.
 
-The service binds only to `127.0.0.1` (default port `8765`). Set `NOVA_ALLOWED_ORIGINS` to exact browser origins, comma-separated; no wildcard is accepted. Requests require `Authorization: Bearer <token>`. Endpoints: authenticated `GET /health` and `POST /v1/run` with JSON body `{"module":{...},"graph":"optional-name","inputs":{"optional":1}}`. Request bodies are limited to 1 MiB. Do not expose this development service to a public network or reuse its token elsewhere.
-
-Explorer must be configured with the same local endpoint, token, and exact allowed origin. The bridge only runs the currently implemented NOVA v0.1 operations.
+The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs a local server or token any more.
 
 ## Validation and tests
 
@@ -129,7 +120,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 ## Resource limits
 
-`validate_module`, `execute_module`, and `compile_graph` enforce `nova.Limits` before any expensive work: at most 64 graphs, 100,000 nodes per graph, 250,000 nodes in total, 256-character identifiers, and 64 capabilities per graph (override by passing your own `Limits`). The HTTP bridge additionally caps request bodies at 1 MiB and answers malformed JSON, absurd integers, and extremely deep nesting with 400 rather than 500; the CLI and parser report an oversized integer literal as a normal error. These limits bound validation cost for hostile input; they are not a CPU-time or memory sandbox for execution.
+`validate_module`, `execute_module`, and `compile_graph` enforce `nova.Limits` before any expensive work: at most 64 graphs, 100,000 nodes per graph, 250,000 nodes in total, 256-character identifiers, and 64 capabilities per graph (override by passing your own `Limits`). The CLI and parser report an oversized integer literal as a normal error. These limits bound validation cost for hostile input; they are not a CPU-time or memory sandbox for execution.
 
 ## Experimental Python backend
 
@@ -180,7 +171,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 | 1 | Core representation, validator, Text syntax, capabilities, limits | Done for the v0.1 subset (100+ conformance cases) |
 | 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; Python-only benchmarks |
-| 4 | Verifiable discovery | In progress: receipts, verifier, worked example and `repeat` done; browser verifier next |
+| 4 | Verifiable discovery | In progress: receipts, browser verifier, worked example, `repeat` done; Explorer integration (4f) and a new-result example (4g) remain |
 | 5 | Contracts | Planned |
 | 6 | Independent checking and trusted-base documentation | Planned |
 | 7 | Language growth | Planned |
@@ -193,8 +184,8 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 - [x] 4a Receipt format `nova.receipt/0.1` (canonical JSON, SHA-256) and `nova-receipt make|verify` on two Python backends.
 - [x] 4b Worked example: `examples/euler_primes.nova` finds the known counterexample n=40; the receipt verifies and a forged one is rejected. This re-derives a known fact; it demonstrates the pipeline, not a new discovery.
 - [x] 4c Compile-time `repeat` unrolling in NOVA Text (macro, not a runtime loop).
-- [ ] 4d **Browser verifier**: dependency-free JavaScript (`web/`) that re-executes i32/bool receipts locally with Web Crypto; unsupported operations are reported as "unsupported", never as verified. Cross-checked against the Python receipts in CI with Node.
-- [ ] 4e **Remove the local HTTP bridge** (`nova-serve`): verification runs in the browser, so no server, token or loopback port is needed.
+- [x] 4d **Browser verifier**: dependency-free JavaScript (`web/`) that re-executes i32/bool receipts locally with Web Crypto; unsupported operations are reported as "unsupported", never as verified. Cross-checked against the Python receipts in CI with Node.
+- [x] 4e **Remove the local HTTP bridge** (`nova-serve`): verification runs in the browser, so no server, token or loopback port is needed.
 - [ ] 4f Explorer integration: a separate, reviewed MDM1.org PR (live site) that loads the verifier module and shows verified / failed / unsupported.
 - [ ] 4g A second worked example that is not a known result, clearly labelled as to what was and was not established.
 
@@ -236,6 +227,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 ### Roadmap log
 
 - 2026-12-21: Stage 1–3 slices complete (see git history #3–#18); receipts, worked example and `repeat` (Stage 4a–4c) merged; full plan written with Rattle-inspired contracts and trusted-base stages.
+- 2026-12-22: Stage 4d browser verifier (`web/`, cross-checked against Python in CI) and 4e removal of the local HTTP bridge merged. Explorer's `nova-runtime-client.js` still targets the removed bridge until 4f.
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
@@ -255,8 +247,9 @@ See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; whe
 .
 ├── README.md
 ├── README.ar.md
-├── src/nova/       # Validator, interpreter, Python backend, CLI, bridge, receipts
-├── tests/          # Validator, parser, bridge, and conformance-runner tests
+├── src/nova/       # Validator, interpreter, Python backend, CLI, receipts
+├── tests/          # Validator, parser, receipts, browser-verifier and conformance tests
+├── web/            # Browser receipt verifier (static, no server)
 ├── conformance/    # Data-driven valid/invalid fixtures
 ├── docs/
 ├── spec/
