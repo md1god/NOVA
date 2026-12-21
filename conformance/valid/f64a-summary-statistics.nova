@@ -1,0 +1,16 @@
+module stats
+graph main {
+  data: f64[] = const [2, 4, 4, 4, 5, 5, 7, 9]
+  n: i32 = core.f64a.len(array: data)
+  mean: f64 = core.f64a.mean(array: data)
+  var: f64 = core.f64a.var.sample(array: data)
+  sd: f64 = core.f64a.std.sample(array: data)
+  lo: f64 = core.f64a.min(array: data)
+  hi: f64 = core.f64a.max(array: data)
+  out n = n
+  out mean = mean
+  out variance = var
+  out sd = sd
+  out min = lo
+  out max = hi
+}

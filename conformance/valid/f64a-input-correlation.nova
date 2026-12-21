@@ -1,0 +1,7 @@
+module corr
+graph main {
+  input x: f64[]
+  input y: f64[]
+  r: f64 = core.f64a.corr.pearson(x: x, y: y)
+  out r = r
+}

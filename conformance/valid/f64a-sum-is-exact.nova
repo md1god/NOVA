@@ -1,0 +1,6 @@
+module exact_sum
+graph main {
+  data: f64[] = const [1e16, 1, -1e16, 1, 1e16, 1, -1e16, 1]
+  s: f64 = core.f64a.sum(array: data)
+  out sum = s
+}

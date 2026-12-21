@@ -1,0 +1,11 @@
+module contracts
+graph main {
+  data: f64[] = const [1, 2, 3]
+  n: i32 = core.f64a.len(array: data)
+  three: i32 = const 3
+  ok: bool = core.i32.eq(left: n, right: three)
+  checked: bool = core.bool.assert(condition: ok)
+  other: f64[] = const [9]
+  chosen: f64[] = core.bool.select(condition: checked, if_true: data, if_false: other)
+  out chosen = chosen
+}

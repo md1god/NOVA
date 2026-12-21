@@ -156,9 +156,68 @@ The reference interpreter is the semantic oracle for operations it implements. A
 
 - Structured control-flow representation.
 - Full memory model and aliasing rules.
-- Floating-point edge cases and reproducibility.
+- Floating-point *transcendental* functions (exp, log, trig) and cross-platform reproducibility beyond correctly rounded operations (see section 14 for what is already specified).
 - Capability lifecycle and delegation.
 - Canonical serialization.
 - Operation package governance and trust.
 - ABI and foreign-function boundary.
 - Debug metadata and source mapping.
+
+## 14. NOVA-Science numeric extension (draft)
+
+This extension adds the types and operations needed to compute and *verify* statistical results.
+It is additive: v0.1 programs are unaffected.
+
+**Types.** `f64` (IEEE-754 binary64) and `f64[]` (immutable one-dimensional array of `f64`). Both may be
+constants, graph inputs, graph outputs, and operands of `core.bool.select`. JSON integers are accepted
+wherever an `f64` is expected and are converted by round-to-nearest-even. `NaN`, infinities, booleans,
+and strings are rejected. Arrays are returned as JSON lists.
+
+**Finiteness rule.** No `f64` value is ever NaN or infinite. An operation whose result would be non-finite
+(overflow, `x/0`, `0/0`, `sqrt` of a negative number) fails with an error instead.
+
+**Reproducibility rule.** Only correctly rounded primitives are used (`+ - * /`, `sqrt`); there are no
+transcendental functions in this extension, so results are bit-identical on every conforming platform.
+Sums use an exactly rounded summation (`math.fsum` semantics), independent of element order.
+
+**Operations (all pure).**
+
+| Operation | Contract |
+|---|---|
+| `core.i32.to_f64` | exact conversion |
+| `core.f64.{add,sub,mul,div}` | non-finite result or zero divisor is an error |
+| `core.f64.{neg,abs,sqrt}` | `sqrt` of a negative value is an error |
+| `core.f64.{eq,ne,lt,le,gt,ge}` | comparisons returning `bool` |
+| `core.f64a.len`, `get` | `get` checks `0 <= index < len` |
+| `core.f64a.append` | returns a new array; bounded by `max_array_length` |
+| `core.f64a.sum` | exactly rounded sum |
+| `core.f64a.mean` | `fsum(x)/n`, needs `n >= 1` |
+| `core.f64a.var.sample`, `std.sample` | two-pass: `fsum((x-mean)^2)/(n-1)`, needs `n >= 2` |
+| `core.f64a.min`, `max` | non-empty array |
+| `core.f64a.dot` | `fsum` of element products; equal lengths |
+| `core.f64a.corr.pearson` | `fsum(xc*yc)/sqrt(fsum(xc^2)*fsum(yc^2))` with centered `xc, yc`, clamped to `[-1, 1]`; needs `n >= 3`, equal lengths, and non-zero variance in both arrays |
+| `core.bool.assert` | returns `true`, otherwise fails with "assertion failed" (a contract that fails closed) |
+| `core.stats.permutation_test.corr(x, y, permutations, seed)` | two-sided permutation p-value for the Pearson correlation |
+| `core.stats.permutation_test.mean_diff(x, y, permutations, seed)` | two-sided permutation p-value for `mean(x) - mean(y)` on the pooled sample |
+| `core.stats.p_adjust.bonferroni(p)` | `min(1, p*m)`; every `p` must lie in `[0, 1]` |
+| `core.stats.p_adjust.bh(p)` | Benjamini-Hochberg step-up adjusted values, returned in the original order; ties ordered by index |
+
+**Random numbers.** The only source of randomness is **SplitMix64** seeded by an `i32` (reduced modulo 2^64):
+`state += 0x9E3779B97F4A7C15; z = (z ^ z>>30) * 0xBF58476D1CE4E5B9; z = (z ^ z>>27) * 0x94D049BB133111EB; out = z ^ z>>31`
+(all arithmetic mod 2^64). Seed 0 yields `0xE220A8397B1DCDAF, 0x6E789E6AA1B965F4, 0x06C45D188009454F, ...`.
+A uniform integer in `[0, n)` is drawn by rejection (`limit = 2^64 - (2^64 mod n)`; redraw while `x >= limit`;
+result `x mod n`). A shuffle is Fisher-Yates with `i` from `n-1` down to `1`, swapping `i` with `below(i+1)`.
+
+**Permutation tests.** With `B` permutations (`1 <= B <= max_permutations`, `B * n <= max_permutation_work`),
+the p-value is `(1 + count) / (B + 1)` where `count` is the number of replicates with
+`|stat| >= |observed| * (1 - 1e-12)` (the tolerance only ever makes the result more conservative).
+For `corr`, the arrangement of `y` starts as the identity and is shuffled **in place** for each replicate
+(it is not reset). For `mean_diff`, the pooled values `x ++ y` are shuffled in place the same way and the
+first `len(x)` values form the first group. The observed statistic is computed by the same code path as
+the replicates.
+
+**Limits.** `max_array_length` (1,000,000), `max_permutations` (100,000), `max_permutation_work` (20,000,000).
+
+**What this does *not* claim.** A p-value is evidence against a null model, not proof of a hypothesis;
+it is only as good as the design that produced the data. Making that design explicit and auditable is the
+purpose of the experiment layer planned in `docs/roadmap.md` (Track S).

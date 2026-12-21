@@ -12,9 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-
-class NovaError(Exception):
-    """A parse, validation, or execution error in a NOVA module."""
+from . import numeric
+from .errors import NovaError
 
 
 @dataclass(frozen=True)
@@ -29,6 +28,10 @@ class Limits:
     max_total_nodes: int = 250_000
     max_identifier_length: int = 256
     max_capabilities_per_graph: int = 64
+    # NOVA-Science limits (arrays and resampling tests are the only unbounded-cost operations).
+    max_array_length: int = 1_000_000
+    max_permutations: int = 100_000
+    max_permutation_work: int = 20_000_000  # permutations x sample size
 
 
 DEFAULT_LIMITS = Limits()
@@ -56,12 +59,14 @@ OPS = {
     "core.bool.select": (("condition", "if_true", "if_false"), ("bool", "same", "same"), "same"),
     "core.i32.trace": (("value",), ("i32",), "i32"),
 }
+OPS.update(numeric.NUM_OPS)
 # Effect contract per operation: declared effects and the authority a capability must carry.
 # Operations absent from this table are pure and accept no capability.
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
 }
-INPUT_TYPES = {"i32", "bool"}
+INPUT_TYPES = {"i32", "bool", "f64", "f64[]"}
+VALUE_TYPES = {"bool", "i32", "f64", "f64[]"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -97,7 +102,7 @@ class Capability:
     authority: str
     handler: Callable[[Any], None] | None = None
     revoked: bool = False
-CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64"}
+CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64", "f64[]"}
 INTEGER_RANGES = {
     "i32": (-(2**31), 2**31 - 1),
     "i64": (-(2**63), 2**63 - 1),
@@ -144,8 +149,14 @@ def _split_ref(ref: Any, node_id: str) -> tuple[str, str]:
     return producer, output
 
 
-def _constant(value: Any, value_type: str, where: str) -> None:
-    if value_type == "bool":
+def _constant(value: Any, value_type: str, where: str, limits: Limits | None = None) -> None:
+    if value_type == "f64[]":
+        _require(isinstance(value, list), f"{where}: expected an array constant.")
+        numeric.to_array(value, where, (limits or DEFAULT_LIMITS).max_array_length)
+    elif value_type == "f64":
+        _require(type(value) in {int, float}, f"{where}: expected a finite numeric constant.")
+        numeric.to_f64(value, where)
+    elif value_type == "bool":
         _require(type(value) is bool, f"{where}: expected bool constant.")
     elif value_type in INTEGER_RANGES:
         low, high = INTEGER_RANGES[value_type]
@@ -262,7 +273,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                 value_type = outputs["value"]
                 _require(isinstance(value_type, str) and value_type in CONSTANT_TYPES,
                          f"Node {node_id}: unsupported constant type {value_type!r}.")
-                _constant(attrs["value"], value_type, f"Node {node_id}")
+                _constant(attrs["value"], value_type, f"Node {node_id}", limits)
                 output_types[(node_id, "value")] = value_type
                 continue
 
@@ -272,7 +283,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             _require(set(outputs) == {"value"},
                      f"Node {node_id}: {op} must declare one output named value.")
             _require(not attrs, f"Node {node_id}: {op} does not accept attributes.")
-            _require(outputs["value"] in {"bool", "i32"},
+            _require(outputs["value"] in VALUE_TYPES,
                      f"Node {node_id}: unsupported output type.")
             for ref in inputs.values():
                 producer, _ = _split_ref(ref, node_id)
@@ -354,13 +365,18 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
     return orders
 
 
-def check_input_value(value: Any, value_type: str, where: str) -> None:
+def check_input_value(value: Any, value_type: str, where: str, limits: Limits | None = None) -> Any:
+    """Validate an input and return its normalized form (f64 -> float, f64[] -> tuple)."""
+    if value_type in ("f64", "f64[]"):
+        return numeric.normalize(value, value_type, where, (limits or DEFAULT_LIMITS).max_array_length)
     ok = (type(value) is bool) if value_type == "bool" else (
         type(value) is int and I32_MIN <= value <= I32_MAX)
     _require(ok, f"{where}: input must be {value_type}, got {repr(value)[:40]}.")
+    return value
 
 
-def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None) -> dict[str, Any]:
+def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
+                limits: Limits | None = None) -> dict[str, Any]:
     """Match caller-supplied inputs to the graph's ``core.input`` nodes. Missing, unknown, and
     wrongly typed inputs fail closed. Returns node id -> value."""
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
@@ -368,10 +384,11 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None) -> di
     _require(isinstance(provided, Mapping), "Inputs must be an object mapping names to values.")
     for name in provided:
         _require(name in declared, f"Graph {graph['name']}: unknown input {name!r}.")
+    bound = {}
     for name, value_type in declared.items():
         _require(name in provided, f"Node {name}: missing input value.")
-        check_input_value(provided[name], value_type, f"Node {name}")
-    return {name: provided[name] for name in declared}
+        bound[name] = check_input_value(provided[name], value_type, f"Node {name}", limits)
+    return bound
 
 
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
@@ -390,9 +407,11 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     _require(selected in graphs, f"Unknown graph {selected!r}.")
     graph = graphs[selected]
     nodes = {node["id"]: node for node in graph["nodes"]}
+    graph_types = {node["id"]: node["outputs"]["value"] for node in graph["nodes"]}
     values: dict[tuple[str, str], Any] = {}
     grants = dict(capabilities or {})
-    bound = bind_inputs(graph, inputs)
+    limits = limits or DEFAULT_LIMITS
+    bound = bind_inputs(graph, inputs, limits)
 
     def checked_grant(cap_name: str, authority: str, where: str) -> Capability:
         grant = grants.get(cap_name)
@@ -410,7 +429,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         op = node["op"]
         attrs = node.get("attributes", {})
         if op == "core.const":
-            result = attrs["value"]
+            result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
+                                       limits.max_array_length)
         elif op == "core.input":
             result = bound[node_id]
         else:
@@ -457,6 +477,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 if grant.handler is not None:
                     grant.handler(args[0])
                 result = args[0]
+            elif op in numeric.NUM_OPS:
+                result = numeric.evaluate(op, args, f"Node {node_id}", limits)
             else:
                 raise NovaError(f"Unsupported operation {op!r}.")
             if op in {"core.i32.add.checked", "core.i32.sub.checked", "core.i32.mul.checked", "core.i32.div.checked"}:
@@ -468,7 +490,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     result: dict[str, Any] = {}
     for output_name, ref in graph.get("outputs", {}).items():
         producer, value_name = _split_ref(ref, f"graph output {output_name}")
-        result[output_name] = values[(producer, value_name)]
+        result[output_name] = numeric.export(values[(producer, value_name)])
     return result
 
 

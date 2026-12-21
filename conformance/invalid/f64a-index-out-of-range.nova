@@ -1,0 +1,8 @@
+# expect-error: out of range
+module bad
+graph main {
+  data: f64[] = const [1, 2]
+  i: i32 = const 2
+  v: f64 = core.f64a.get(array: data, index: i)
+  out v = v
+}

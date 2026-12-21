@@ -1,0 +1,7 @@
+# expect-error: negative
+module bad
+graph main {
+  a: f64 = const -4
+  r: f64 = core.f64.sqrt(value: a)
+  out r = r
+}
