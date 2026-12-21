@@ -34,7 +34,7 @@ class IrisExperiment(unittest.TestCase):
     def test_committed_receipt_verifies(self):
         receipt = json.loads((DIR / "iris.receipt.json").read_text())
         self.assertEqual(verify_receipt(receipt), [])
-        receipt["outputs"]["p_petal"] = 0.5
+        receipt["result"]["p_petal"] = 0.5
         self.assertNotEqual(verify_receipt(receipt), [])  # tampering is caught
 
 
