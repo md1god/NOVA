@@ -110,7 +110,22 @@ method first-class: a hypothesis is a value, the null model and significance lev
 touched, every random draw is reproducible from a seed, multiple comparisons are corrected by construction, and a
 result carries the evidence needed to re-check it. "Proof" in this track means **reproducible, independently
 re-checkable evidence** now, and **formal verification of the language's own semantics** later. It never means
-"the hypothesis is true".
+"the hypothesis is true". Ideas borrowed from Rattle and other languages: [design-influences.md](design-influences.md).
+
+**How this roadmap is maintained.** A stage is marked **Done** only when its exit criteria are met and backed by
+code and tests; the same commit updates this file and both READMEs.
+
+| Stage | Focus | State |
+|---|---|---|
+| S1 | Numeric foundation (f64, arrays, seeded RNG, exact sums) | **First slice done**; strings, wide ints, matrices open |
+| S2 | Statistical inference operations | **Partly done** (permutation tests, p-adjust); bootstrap, effect sizes open |
+| S3 | Receipts: content-addressed attestation and replay | **First slice done** |
+| S4 | Contracts and units (requires/ensures, dimensional types) | Planned |
+| S5 | The `experiment` construct and `Finding` | Planned |
+| S6 | Signal and text operations; capability-gated file access | Planned |
+| S7 | Verification and proof (properties, SMT, formal semantics) | Planned (asserts exist) |
+| S8 | AI-assisted authoring with validator and replay as judges | Planned |
+| S9 | Backends and performance (only after semantics freeze) | Planned |
 
 ### S1 — Numeric foundation
 
@@ -123,8 +138,8 @@ re-checkable evidence** now, and **formal verification of the language's own sem
 - [x] `core.bool.assert` contracts that fail closed.
 - [x] Interpreter, Python backend, NOVA Text (`f64[]`, array constants), CLI `--input` floats/arrays, conformance fixtures.
 - [ ] Unicode strings with a *versioned* Arabic normalization form (needed for text corpora such as Explorer's).
-- [ ] Integers wider than i32 (i64/u64) as computable types; units of measure and uncertainty as types.
-- [ ] Matrices, a documented decision on transcendental functions (exp/log/sin) and how to keep them reproducible.
+- [ ] Integers wider than i32 (i64/u64) as computable types.
+- [ ] Matrices, and a documented decision on transcendental functions (exp/log/sin) and how to keep them reproducible.
 
 **Exit criteria:** every operation has an exact contract and conformance fixtures; results are checked against
 independent oracles (exact rational arithmetic, a separately written reference), not only against the interpreter.
@@ -140,12 +155,31 @@ independent oracles (exact rational arithmetic, a separately written reference),
 
 **Exit criteria:** NOVA reproduces published reference results and Explorer's own computations bit-for-bit or within a documented tolerance.
 
-### S3 — Signal and text operations
+### S3 — Receipts: content-addressed attestation and replay (idea: Nix, Unison, Rattle's stale-cache lesson)
 
-- [ ] FFT and filters, n-gram and frequency statistics for text and audio.
-- [ ] File and audio access as capability-gated effects (`File.Read`, `Audio.Read`), never ambient authority.
+A receipt is a small JSON document that records exactly what was run and what came out, so anyone can re-run it.
 
-### S4 — The `experiment` construct (the heart of the language)
+- [x] Canonical JSON and SHA-256 hashes of the module, the inputs and the outputs.
+- [x] Receipt records the language/receipt version, graph name, limits, and the trusted base.
+- [x] `nova --receipt FILE` writes a receipt; `nova --verify-receipt FILE` re-executes on **both** the interpreter
+      and the Python backend and fails if either disagrees with the recorded outputs or hashes.
+- [ ] Receipts for multi-graph experiments and for effectful runs (record the capability grants as trusted assumptions).
+- [ ] Signed receipts (optional, free, no new accounts: local keys only).
+- [ ] Explorer stores a receipt with every NOVA-OBS observation.
+
+**Exit criteria:** a receipt produced on one machine verifies on another; any change to module, inputs, outputs or
+limits is detected; tampering tests exist.
+
+### S4 — Contracts and units (idea: Rattle `requires`/`ensures`, SPARK, Eiffel, F# units)
+
+- [ ] Graph-level `require` (on inputs) and `ensure` (on outputs) declarations, checked before/after execution and
+      listed in the receipt, so a weak contract is visible.
+- [ ] Units of measure as types; adding metres to seconds is a validation error.
+- [ ] Uncertainty as a type (value ± error propagated by specified rules).
+
+**Exit criteria:** a violated contract stops execution with a precise message; a unit mismatch is caught before any run.
+
+### S5 — The `experiment` construct (the heart of the language)
 
 An experiment is a first-class value, not a script. Planned fields:
 
@@ -161,23 +195,28 @@ without the number of tests that were run.
 
 - [ ] Experiment/Finding schema and validator.
 - [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS.
-- [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding.
+- [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding (builds on S3).
 
 **Exit criteria:** an independent party can re-run a published experiment from its archive alone and get the identical result; attempts to p-hack are rejected by the validator, with tests.
 
-### S5 — Verification and proof
+### S6 — Signal and text operations
+
+- [ ] FFT and filters, n-gram and frequency statistics for text and audio.
+- [ ] File and audio access as capability-gated effects (`File.Read`, `Audio.Read`), never ambient authority.
+
+### S7 — Verification and proof (idea: Lean/Coq kernel, Dafny/Why3, QuickCheck)
 
 - [x] Contracts (`core.bool.assert`) that abort execution when violated.
-- [ ] Property-based tests for every numeric operation (algebraic laws, monotonicity, invariances such as permutation invariance of sums).
+- [ ] Property-based tests for every numeric operation (algebraic laws, invariances such as permutation invariance of sums).
 - [ ] Differential testing against independent implementations (Explorer/JavaScript, exact rational arithmetic).
 - [ ] Machine-checked semantics for the stable core (SMT/proof assistant) with a stated trusted computing base.
 - [ ] Machine-checkable *proof objects* attached to findings (the exact evidence a verifier needs, not a claim of correctness).
 
-### S6 — AI-assisted authoring
+### S8 — AI-assisted authoring
 
 - [ ] A machine-readable catalog of experiment operations; language models propose experiments, the validator and
       experiment engine are the judges. Nothing a model proposes is accepted without validation and replay.
 
-### S7 — Backends and performance
+### S9 — Backends and performance
 
-Only after the S1–S5 semantics are frozen; performance claims require reproducible benchmarks (see Stage 3).
+Only after the S1–S7 semantics are frozen; performance claims require reproducible benchmarks (see Stage 3).

@@ -131,7 +131,20 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 `conformance/` holds data-driven fixtures: `valid/NAME.nova` with `NAME.expected.json` (expected outputs, optional trace, grants, and inputs) and `invalid/NAME.nova` with an `# expect-error:` header. `nova.conformance.run_case(case, execute)` accepts any executor with the signature `execute(module, graph_name, capabilities, inputs)`, so a future backend can be checked against the same cases as the reference interpreter. The corpus is an initial set; passing it does not establish full conformance with the draft specification.
 
+## Receipts: replayable evidence
+
+```bash
+nova examples/permutation-test.nova --input 'x=[1,2,3,4,5,6,7,8]' --input 'y=[2.1,1.9,3.5,3.9,5.5,5.1,7.9,7.2]' --receipt run.json
+nova examples/permutation-test.nova --verify-receipt run.json   # re-runs on both backends; exit 0 only if identical
+```
+
+A receipt stores hashes of the module, inputs and outputs. It shows a result is reproducible; it does not prove the science is right.
+
 ## Roadmap
+
+The core stages (0–7) describe the execution architecture. **Track S** describes how NOVA becomes a language for
+verifiable scientific work; it borrows ideas from Rattle (Anthropic's verified language) and others, see
+[design-influences.md](docs/design-influences.md). The table is updated whenever a stage is completed.
 
 | Stage | Focus | Current state |
 |---|---|---|
@@ -143,6 +156,15 @@ Validation establishes conformance to implemented rules. It does not prove that 
 | 5 | AI-assisted authoring and compact encoding | Planned |
 | 6 | Security and formal semantics | Planned |
 | 7 | Hardware architecture research | Conditional on measured evidence |
+| **S1** | Numeric foundation (f64, arrays, seeded RNG) | First slice implemented |
+| **S2** | Statistical inference (permutation tests, p-adjust) | Partly implemented |
+| **S3** | Receipts: content-addressed attestation and replay | First slice implemented |
+| **S4** | Contracts and units | Planned |
+| **S5** | `experiment` construct and `Finding` | Planned |
+| **S6** | Signal/text operations, gated file access | Planned |
+| **S7** | Verification and proof | Planned (asserts exist) |
+| **S8** | AI-assisted authoring | Planned |
+| **S9** | Backends and performance | Planned |
 
 See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless explicitly marked implemented and backed by code and tests.
 

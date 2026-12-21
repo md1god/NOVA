@@ -16,11 +16,22 @@ def main() -> int:
                         help="Print the Python generated for the selected graph and exit")
     parser.add_argument("--input", action="append", default=[], metavar="NAME=VALUE",
                         help="Supply a graph input (integer, float, [array], true, or false); repeatable")
+    parser.add_argument("--receipt", metavar="FILE",
+                        help="Run on both backends and write a replayable receipt (hashes of module, inputs, outputs)")
+    parser.add_argument("--verify-receipt", metavar="FILE",
+                        help="Replay a receipt against MODULE on both backends; exit 0 only if everything matches")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
     args = parser.parse_args()
     try:
         module = load_module(args.module)
+        if args.verify_receipt:
+            from .receipt import verify_receipt
+            with open(args.verify_receipt, encoding="utf-8") as handle:
+                receipt = json.load(handle)
+            verify_receipt(receipt, module)
+            print(f"receipt verified: {receipt['receipt_sha256']}")
+            return 0
         if args.emit_python:
             from .pybackend import compile_graph
             print(compile_graph(module, args.graph).source, end="")
@@ -53,8 +64,16 @@ def main() -> int:
                     except (ValueError, RecursionError):
                         raise NovaError(f"Invalid --input value {raw[:40]!r}; use an integer, float, "
                                         "[array], true, or false.") from None
-        result = execute(module, args.graph, grants, inputs)
-    except (NovaError, OSError) as exc:
+        if args.receipt:
+            from .receipt import make_receipt
+            receipt = make_receipt(module, args.graph, inputs)
+            with open(args.receipt, "w", encoding="utf-8") as handle:
+                json.dump(receipt, handle, indent=2, sort_keys=True)
+                handle.write("\n")
+            result = receipt["outputs"]
+        else:
+            result = execute(module, args.graph, grants, inputs)
+    except (NovaError, OSError, ValueError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, sort_keys=True))

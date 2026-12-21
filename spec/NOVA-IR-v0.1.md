@@ -221,3 +221,14 @@ the replicates.
 **What this does *not* claim.** A p-value is evidence against a null model, not proof of a hypothesis;
 it is only as good as the design that produced the data. Making that design explicit and auditable is the
 purpose of the experiment layer planned in `docs/roadmap.md` (Track S).
+
+## 15. Receipts (draft)
+
+A receipt (`nova.receipt/0.1`) is a JSON document with: `format`, `nova_version`, `graph`, `module_sha256`,
+`inputs`, `inputs_sha256`, `outputs`, `outputs_sha256`, `limits`, `backends`, `trusted_base`, and
+`receipt_sha256` (the hash of all other fields). Hashes are SHA-256 over **canonical JSON** (sorted keys, no
+whitespace, ASCII escapes, NaN/Infinity forbidden) of the loaded module dictionary, so NOVA Text and JSON forms
+of one module share a hash. Verification recomputes every hash, then re-executes the module on the reference
+interpreter and on the Python backend with the recorded inputs and limits, and succeeds only if both reproduce
+the recorded outputs. Graphs that declare capabilities are refused (their grants would be unrecorded
+assumptions). A receipt shows reproducibility, not scientific validity.
