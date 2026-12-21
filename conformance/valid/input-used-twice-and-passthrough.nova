@@ -1,0 +1,6 @@
+graph main {
+  input x: i32
+  sq: i32 = core.i32.mul.checked(left: x, right: x)
+  out square = sq
+  out same = x
+}

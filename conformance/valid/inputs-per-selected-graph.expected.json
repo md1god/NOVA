@@ -1,0 +1,11 @@
+{
+  "graph": "second",
+  "inputs": {
+    "b": true,
+    "c": 4
+  },
+  "result": {
+    "flag": true,
+    "r": 4
+  }
+}

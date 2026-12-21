@@ -1,0 +1,10 @@
+# Graph inputs are supplied by the caller at run time.
+# Run with:  nova examples/inputs.nova --input x=40 --input y=2
+module inputs_demo
+
+graph main {
+  input x: i32
+  input y: i32
+  s: i32 = core.i32.add.checked(left: x, right: y)
+  out sum = s
+}

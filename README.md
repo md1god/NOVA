@@ -76,6 +76,7 @@ python -m pip install -e .
 nova examples/add.json
 nova examples/add.nova   # NOVA Text, same result
 nova examples/trace.nova --allow-trace   # effect + capability demo
+nova examples/inputs.nova --input x=40 --input y=2   # graph inputs
 python -m unittest discover -s tests -v
 ~~~
 
@@ -87,7 +88,7 @@ The example computes 19 + 23 and returns:
 }
 ~~~
 
-The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.div.checked, core.i32.rem.checked (truncating; zero divisor and INT_MIN / -1 are errors), core.i32.eq, core.i32.lt, core.bool.select, and the effectful core.i32.trace (requires a granted Trace.Write capability).
+The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.div.checked, core.i32.rem.checked (truncating; zero divisor and INT_MIN / -1 are errors), core.i32.eq, core.i32.lt, core.bool.select, core.input (caller-supplied i32 or bool), and the effectful core.i32.trace (requires a granted Trace.Write capability).
 
 The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
@@ -104,7 +105,7 @@ $env:NOVA_ALLOWED_ORIGINS = "https://mdm1.org"
 nova-serve
 ~~~
 
-The service binds only to `127.0.0.1` (default port `8765`). Set `NOVA_ALLOWED_ORIGINS` to exact browser origins, comma-separated; no wildcard is accepted. Requests require `Authorization: Bearer <token>`. Endpoints: authenticated `GET /health` and `POST /v1/run` with JSON body `{"module":{...},"graph":"optional-name"}`. Request bodies are limited to 1 MiB. Do not expose this development service to a public network or reuse its token elsewhere.
+The service binds only to `127.0.0.1` (default port `8765`). Set `NOVA_ALLOWED_ORIGINS` to exact browser origins, comma-separated; no wildcard is accepted. Requests require `Authorization: Bearer <token>`. Endpoints: authenticated `GET /health` and `POST /v1/run` with JSON body `{"module":{...},"graph":"optional-name","inputs":{"optional":1}}`. Request bodies are limited to 1 MiB. Do not expose this development service to a public network or reuse its token elsewhere.
 
 Explorer must be configured with the same local endpoint, token, and exact allowed origin. The bridge only runs the currently implemented NOVA v0.1 operations.
 
@@ -124,7 +125,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 ## Conformance suite
 
-`conformance/` holds data-driven fixtures: `valid/NAME.nova` with `NAME.expected.json` (expected outputs, optional trace and grants) and `invalid/NAME.nova` with an `# expect-error:` header. `nova.conformance.run_case(case, execute)` accepts any executor with the signature `execute(module, graph_name, capabilities)`, so a future backend can be checked against the same cases as the reference interpreter. The corpus is an initial set; passing it does not establish full conformance with the draft specification.
+`conformance/` holds data-driven fixtures: `valid/NAME.nova` with `NAME.expected.json` (expected outputs, optional trace, grants, and inputs) and `invalid/NAME.nova` with an `# expect-error:` header. `nova.conformance.run_case(case, execute)` accepts any executor with the signature `execute(module, graph_name, capabilities, inputs)`, so a future backend can be checked against the same cases as the reference interpreter. The corpus is an initial set; passing it does not establish full conformance with the draft specification.
 
 ## Roadmap
 

@@ -26,9 +26,18 @@ def _random_graph(rng: random.Random) -> dict:
                       "outputs": {"value": "i32"}, "attributes": {"value": rng.choice(
                           [0, 0, 1, -1, 2, 7, 65536, 2**31 - 1, -2**31, rng.randint(-1000, 1000)])}})
         ints.append(f"c{i}")
+    provided = {}
+    for i in range(rng.randint(0, 2)):
+        nodes.append({"id": f"in{i}", "op": "core.input", "version": 1, "inputs": {},
+                      "outputs": {"value": "i32"}, "attributes": {}})
+        ints.append(f"in{i}")
+        provided[f"in{i}"] = rng.choice([0, 1, -1, 3, 2**31 - 1, -2**31, rng.randint(-100, 100)])
+    nodes.append({"id": "inb", "op": "core.input", "version": 1, "inputs": {},
+                  "outputs": {"value": "bool"}, "attributes": {}})
+    provided["inb"] = rng.random() < 0.5
     nodes.append({"id": "tt", "op": "core.const", "version": 1, "inputs": {},
                   "outputs": {"value": "bool"}, "attributes": {"value": rng.random() < 0.5}})
-    bools.append("tt")
+    bools.extend(["tt", "inb"])
     for i in range(rng.randint(2, 14)):
         node_id = f"n{i}"
         kind = rng.choice(["add", "sub", "mul", "div", "rem", "eq", "lt", "select_i", "select_b"])
@@ -53,7 +62,8 @@ def _random_graph(rng: random.Random) -> dict:
             pool.append(node_id)
     outputs = {f"o{i}": n + ".value" for i, n in enumerate(rng.sample(ints + bools, k=min(3, len(ints + bools))))}
     rng.shuffle(nodes)
-    return {"format": "nova.graph/0.1", "graphs": [{"name": "g", "nodes": nodes, "outputs": outputs}]}
+    return ({"format": "nova.graph/0.1", "graphs": [{"name": "g", "nodes": nodes, "outputs": outputs}]},
+            provided)
 
 
 class DifferentialTests(unittest.TestCase):
@@ -61,13 +71,15 @@ class DifferentialTests(unittest.TestCase):
         rng = random.Random(20261220)
         errors = successes = 0
         for _ in range(400):
-            module = _random_graph(rng)
+            module, provided = _random_graph(rng)
+            if rng.random() < 0.1:  # occasionally break the inputs; both must fail the same way
+                provided = dict(list(provided.items())[:-1]) if rng.random() < 0.5 else {**provided, "extra": 1}
             try:
-                expected = ("ok", execute_module(module))
+                expected = ("ok", execute_module(module, None, None, provided))
             except NovaError as exc:
                 expected = ("error", str(exc))
             try:
-                actual = ("ok", execute_module_compiled(module))
+                actual = ("ok", execute_module_compiled(module, None, None, provided))
             except NovaError as exc:
                 actual = ("error", str(exc))
             self.assertEqual(actual, expected, msg=str(module))
@@ -82,7 +94,7 @@ class GeneratedSourceTests(unittest.TestCase):
         module = parse_text("graph g {\n  a: i32 = const 1\n  b: i32 = core.i32.add.checked(left: a, right: a)\n  out r = b\n}")
         source = compile_graph(module).source
         self.assertNotIn("left", source.replace("'left'", ""))
-        self.assertIn("def run(grants):", source)
+        self.assertIn("def run(grants, inputs):", source)
 
     def test_hostile_node_ids_cannot_inject_code(self):
         hostile = "x'); __import__('os').system('echo pwned'); ('"

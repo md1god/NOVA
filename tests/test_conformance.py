@@ -23,7 +23,7 @@ class ConformanceSuite(unittest.TestCase):
         with self.assertRaises(AssertionError):
             run_case(wrong)
         # A backend that never rejects anything fails the invalid cases.
-        lenient = lambda module, graph, caps: {}
+        lenient = lambda module, graph, caps, inputs=None: {}
         bad = next(c for c in CASES if c.name == "dependency-cycle")
         with self.assertRaises(AssertionError):
             run_case(bad, lenient)

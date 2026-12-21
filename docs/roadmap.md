@@ -44,6 +44,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 **Status: In progress (small subset).** The interpreter executes constants, checked i32 arithmetic (including division and remainder), i32 comparisons, and boolean selection.
 
 - [x] Initial interpreter operation subset.
+- [x] Caller-supplied graph inputs (`core.input`, i32/bool) with fail-closed missing/unknown/mistyped checks; CLI `--input` and HTTP `inputs`.
 - [x] Checked i32 arithmetic overflow behavior.
 - [ ] Explicit value/resource lifetime management.
 - [ ] Defined cancellation and richer error propagation.

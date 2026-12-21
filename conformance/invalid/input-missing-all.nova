@@ -1,0 +1,7 @@
+# expect-error: missing input value
+graph main {
+  input x: i32
+  input y: i32
+  s: i32 = core.i32.add.checked(left: x, right: y)
+  out sum = s
+}

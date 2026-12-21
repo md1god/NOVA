@@ -121,6 +121,28 @@ class NovaBridgeHTTPTests(unittest.TestCase):
         self.assertEqual(status, 422)
         self.assertIn("not granted", data["detail"])
 
+    def test_inputs_are_passed_and_validated(self):
+        module = {"format": "nova.graph/0.1", "graphs": [{"name": "g", "nodes": [
+            {"id": "x", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {}},
+            {"id": "s", "op": "core.i32.add.checked", "version": 1, "inputs": {"left": "x.value", "right": "x.value"},
+             "outputs": {"value": "i32"}, "attributes": {}}], "outputs": {"r": "s.value"}}]}
+
+        def post(payload):
+            body = json.dumps(payload).encode()
+            return self.request("POST", "/v1/run", payload, {
+                "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
+                "Content-Length": str(len(body))})
+
+        status, _, data = post({"module": module, "inputs": {"x": 21}})
+        self.assertEqual((status, data["result"]), (200, {"r": 42}))
+        status, _, data = post({"module": module})
+        self.assertEqual(status, 422)
+        self.assertIn("missing input", data["detail"])
+        status, _, data = post({"module": module, "inputs": [21]})
+        self.assertEqual((status, data["error"]), (400, "inputs_must_be_object"))
+        status, _, data = post({"module": module, "inputs": {"x": "21"}})
+        self.assertEqual(status, 422)
+
     def test_rejects_invalid_graph(self):
         bad = {"module": {"format": "wrong", "graphs": []}}
         body = json.dumps(bad).encode()

@@ -137,7 +137,11 @@ def make_handler(token: str, origins: set[str]):
                 if graph is not None and not isinstance(graph, str):
                     self._json(400, {"error": "graph_must_be_string"})
                     return
-                result = execute_module(request["module"], graph)
+                inputs = request.get("inputs")
+                if inputs is not None and not isinstance(inputs, dict):
+                    self._json(400, {"error": "inputs_must_be_object"})
+                    return
+                result = execute_module(request["module"], graph, None, inputs)
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 self._json(400, {"error": "invalid_json", "detail": str(exc)[:300]})
                 return

@@ -1,0 +1,10 @@
+graph first {
+  input a: i32
+  out r = a
+}
+graph second {
+  input b: bool
+  input c: i32
+  out flag = b
+  out r = c
+}

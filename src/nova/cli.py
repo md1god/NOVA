@@ -14,6 +14,8 @@ def main() -> int:
                         help="Execution backend (default: reference interpreter)")
     parser.add_argument("--emit-python", action="store_true",
                         help="Print the Python generated for the selected graph and exit")
+    parser.add_argument("--input", action="append", default=[], metavar="NAME=VALUE",
+                        help="Supply a graph input (integer, true, or false); repeatable")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
     args = parser.parse_args()
@@ -35,7 +37,19 @@ def main() -> int:
             from .pybackend import execute_module_compiled as execute
         else:
             execute = execute_module
-        result = execute(module, args.graph, grants)
+        inputs = {}
+        for item in args.input:
+            name, sep, raw = item.partition("=")
+            if not sep or not name:
+                raise NovaError(f"Invalid --input {item!r}; expected NAME=VALUE.")
+            if raw in ("true", "false"):
+                inputs[name] = raw == "true"
+            else:
+                try:
+                    inputs[name] = int(raw)
+                except ValueError:
+                    raise NovaError(f"Invalid --input value {raw!r}; use an integer, true, or false.") from None
+        result = execute(module, args.graph, grants, inputs)
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2
