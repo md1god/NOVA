@@ -1,0 +1,6 @@
+# expect-error: unsupported input type
+# inputs: {"x": 1}
+graph main {
+  input x: i64
+  out r = x
+}

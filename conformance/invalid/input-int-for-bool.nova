@@ -1,0 +1,6 @@
+# expect-error: input must be bool
+# inputs: {"flag": 1}
+graph main {
+  input flag: bool
+  out r = flag
+}

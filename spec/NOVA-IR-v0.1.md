@@ -80,6 +80,7 @@ Implementations MUST NOT substitute an unknown operation with guessed behavior.
 
 The first interpreter should implement only a small set:
 - core.const
+- core.input
 - core.i32.add.checked
 - core.i32.sub.checked
 - core.i32.mul.checked
@@ -88,6 +89,8 @@ The first interpreter should implement only a small set:
 - core.i32.eq
 - core.i32.lt
 - core.bool.select
+
+Input semantics (v0.1 draft): `core.input` has no inputs or attributes, one output `value` of type `i32` or `bool`, and its node id is the input's name. The caller supplies every input of the selected graph at execution time. A missing input, an input that is not declared by the graph, or a value of the wrong type (including a bool for an i32, or an i32 outside range) is an execution error; no coercion is performed. Inputs carry data only and grant no authority.
 
 Division semantics (v0.1 draft): `core.i32.div.checked` truncates toward zero; `core.i32.rem.checked` takes the sign of the dividend, so `left == div * right + rem` whenever both are defined. A zero divisor is an execution error for both. `INT_MIN / -1` does not fit in i32 and is a checked-overflow error; `INT_MIN rem -1` is 0.
 

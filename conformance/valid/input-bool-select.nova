@@ -1,0 +1,7 @@
+graph main {
+  input flag: bool
+  a: i32 = const 10
+  b: i32 = const 20
+  pick: i32 = core.bool.select(condition: flag, if_true: a, if_false: b)
+  out r = pick
+}

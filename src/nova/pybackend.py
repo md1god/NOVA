@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .core import (
-    I32_MAX, I32_MIN, OP_EFFECTS, OPS, Capability, NovaError, _split_ref, i32_div, i32_rem, validate_module,
+    I32_MAX, I32_MIN, OP_EFFECTS, OPS, Capability, NovaError, _split_ref, bind_inputs, i32_div, i32_rem,
+    validate_module,
 )
 
 _ARITH = {
@@ -42,19 +43,27 @@ def _grant(grants: Mapping[str, Any], name: str, authority: str, where: str) -> 
 class CompiledGraph:
     name: str
     source: str
+    declared_inputs: Mapping[str, str] = field(default_factory=dict)
     _run: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         # Compile the generated source once; ``run`` then only executes it.
         namespace: dict[str, Any] = {
             "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
-            "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
+            "_bind": self._bind, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
 
-    def run(self, capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
-        return self._run(dict(capabilities or {}))
+    def _bind(self, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
+        stub = {"name": self.name, "nodes": [
+            {"id": name, "op": "core.input", "outputs": {"value": value_type}}
+            for name, value_type in self.declared_inputs.items()]}
+        return bind_inputs(stub, inputs)
+
+    def run(self, capabilities: Mapping[str, Capability] | None = None,
+            inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        return self._run(dict(capabilities or {}), inputs)
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> CompiledGraph:
@@ -71,12 +80,15 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Comp
         producer, _ = _split_ref(raw, node_id)
         return var[producer]
 
-    lines = ["def run(grants):"]
+    lines = ["def run(grants, inputs):", "    bound = _bind(inputs)"]
     for cap_name, authority in graph.get("capabilities", {}).items():
         lines.append(f"    _grant(grants, {cap_name!r}, {authority!r}, {('Graph ' + selected)!r})")
     for node_id in orders[selected]:
         node, target, where = nodes[node_id], var[node_id], f"Node {node_id}"
         op = node["op"]
+        if op == "core.input":
+            lines.append(f"    {target} = bound[{node_id!r}]")
+            continue
         if op == "core.const":
             lines.append(f"    {target} = {node['attributes']['value']!r}")
             continue
@@ -103,10 +115,12 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Comp
             raise NovaError(f"Unsupported operation {op!r}.")
     outputs = ", ".join(f"{name!r}: {ref(raw, name)}" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
-    return CompiledGraph(selected, "\n".join(lines) + "\n")
+    declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
+    return CompiledGraph(selected, "\n".join(lines) + "\n", declared)
 
 
 def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,
-                            capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+                            capabilities: Mapping[str, Capability] | None = None,
+                            inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Drop-in executor: lower the graph to Python and run it."""
-    return compile_graph(module, graph_name).run(capabilities)
+    return compile_graph(module, graph_name).run(capabilities, inputs)

@@ -11,6 +11,8 @@
 
 Rules:
 - ``#`` starts a comment. One statement per line.
+- ``input name: type`` declares a graph input (i32 or bool) that the caller supplies at run time;
+  other nodes refer to it by ``name`` like any node.
 - ``name: type = const VALUE`` declares a constant (integers, floats, true/false).
 - ``name: type = op.name(input: node, ...)`` declares an operation node (version 1).
   An argument value is a node id (the ``value`` output is implied) or ``node.output``.
@@ -35,6 +37,7 @@ _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*const\s+(\S+)$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
+_INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_IDENT})$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
@@ -102,6 +105,12 @@ def parse_text(source: str) -> dict[str, Any]:
         if line == "}":
             module["graphs"].append(graph)
             graph = None
+            continue
+        match = _INPUT.match(line)
+        if match:
+            node_id, value_type = match.groups()
+            graph["nodes"].append({"id": node_id, "op": "core.input", "version": 1, "inputs": {},
+                                   "outputs": {"value": value_type}, "attributes": {}})
             continue
         match = _CAPABILITY.match(line)
         if match:

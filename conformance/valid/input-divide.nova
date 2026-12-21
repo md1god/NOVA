@@ -1,0 +1,8 @@
+graph main {
+  input n: i32
+  input d: i32
+  q: i32 = core.i32.div.checked(left: n, right: d)
+  r: i32 = core.i32.rem.checked(left: n, right: d)
+  out q = q
+  out r = r
+}

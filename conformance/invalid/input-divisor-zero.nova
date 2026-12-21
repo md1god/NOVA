@@ -1,0 +1,8 @@
+# expect-error: division by zero
+# inputs: {"n": 1, "d": 0}
+graph main {
+  input n: i32
+  input d: i32
+  q: i32 = core.i32.div.checked(left: n, right: d)
+  out q = q
+}

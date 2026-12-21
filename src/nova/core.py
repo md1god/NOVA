@@ -34,6 +34,7 @@ OPS = {
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
 }
+INPUT_TYPES = {"i32", "bool"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -174,7 +175,7 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
 
         for node_id, node in by_id.items():
             op = node.get("op")
-            _require(isinstance(op, str) and (op == "core.const" or op in OPS),
+            _require(isinstance(op, str) and (op in {"core.const", "core.input"} or op in OPS),
                      f"Graph {name}, node {node_id}: unknown operation {op!r}.")
             _require(node.get("version") == 1,
                      f"Graph {name}, node {node_id}: unsupported operation version.")
@@ -196,6 +197,14 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
             else:
                 _require("capability" not in node,
                          f"Node {node_id}: {op} is pure and does not accept a capability.")
+
+            if op == "core.input":
+                _require(not inputs and not attrs, f"Node {node_id}: input takes no inputs or attributes.")
+                _require(set(outputs) == {"value"}, f"Node {node_id}: input outputs value only.")
+                _require(isinstance(outputs["value"], str) and outputs["value"] in INPUT_TYPES,
+                         f"Node {node_id}: unsupported input type {outputs['value']!r}.")
+                output_types[(node_id, "value")] = outputs["value"]
+                continue
 
             if op == "core.const":
                 _require(not inputs, f"Node {node_id}: const takes no inputs.")
@@ -226,7 +235,7 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
 
         for node_id, node in by_id.items():
             op = node["op"]
-            if op == "core.const":
+            if op in {"core.const", "core.input"}:
                 continue
             input_names, expected_types, output_type = OPS[op]
             input_types = []
@@ -297,8 +306,29 @@ def validate_module(module: dict[str, Any]) -> dict[str, list[str]]:
     return orders
 
 
+def check_input_value(value: Any, value_type: str, where: str) -> None:
+    ok = (type(value) is bool) if value_type == "bool" else (
+        type(value) is int and I32_MIN <= value <= I32_MAX)
+    _require(ok, f"{where}: input must be {value_type}, got {repr(value)[:40]}.")
+
+
+def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Match caller-supplied inputs to the graph's ``core.input`` nodes. Missing, unknown, and
+    wrongly typed inputs fail closed. Returns node id -> value."""
+    declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
+    provided = {} if provided is None else provided
+    _require(isinstance(provided, Mapping), "Inputs must be an object mapping names to values.")
+    for name in provided:
+        _require(name in declared, f"Graph {graph['name']}: unknown input {name!r}.")
+    for name, value_type in declared.items():
+        _require(name in provided, f"Node {name}: missing input value.")
+        check_input_value(provided[name], value_type, f"Node {name}")
+    return {name: provided[name] for name in declared}
+
+
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
-                   capabilities: Mapping[str, Capability] | None = None) -> dict[str, Any]:
+                   capabilities: Mapping[str, Capability] | None = None,
+                   inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -313,6 +343,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     nodes = {node["id"]: node for node in graph["nodes"]}
     values: dict[tuple[str, str], Any] = {}
     grants = dict(capabilities or {})
+    bound = bind_inputs(graph, inputs)
 
     def checked_grant(cap_name: str, authority: str, where: str) -> Capability:
         grant = grants.get(cap_name)
@@ -331,6 +362,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         attrs = node.get("attributes", {})
         if op == "core.const":
             result = attrs["value"]
+        elif op == "core.input":
+            result = bound[node_id]
         else:
             args = [values[_split_ref(node["inputs"][key], node_id)]
                     for key in OPS[op][0]]

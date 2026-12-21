@@ -76,6 +76,7 @@ python -m pip install -e .
 nova examples/add.json
 nova examples/add.nova   # NOVA Text، النتيجة نفسها
 nova examples/trace.nova --allow-trace   # مثال الآثار والصلاحيات
+nova examples/inputs.nova --input x=40 --input y=2   # مدخلات الرسم
 python -m unittest discover -s tests -v
 ~~~
 
@@ -87,7 +88,7 @@ python -m unittest discover -s tests -v
 }
 ~~~
 
-العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر وINT_MIN / -1 خطآن) وcore.i32.eq وcore.i32.lt وcore.bool.select.
+العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر وINT_MIN / -1 خطآن) وcore.i32.eq وcore.i32.lt وcore.bool.select وcore.input (مدخل i32 أو bool يقدّمه المستدعي).
 
 الملف [examples/racing.nova](examples/racing.nova) **رسم توضيحي للتصميم وليس كود NOVA Text قابلًا للتنفيذ**. المحلّل يرفضه لأنه يستخدم `capability` وعمليات غير موجودة في v0.1.
 
@@ -120,7 +121,7 @@ nova-serve
 
 ## مجموعة اختبارات المطابقة
 
-يحتوي `conformance/` على حالات مبنية على بيانات: `valid/NAME.nova` مع `NAME.expected.json` (المخرجات المتوقعة، وقد يضم التتبع والصلاحيات الممنوحة)، و`invalid/NAME.nova` مع سطر `# expect-error:`. تقبل `nova.conformance.run_case(case, execute)` أي منفّذ بالتوقيع `execute(module, graph_name, capabilities)`، فيمكن فحص أي backend لاحق بالحالات نفسها التي يُفحص بها المفسّر المرجعي. المجموعة أولية، ونجاحها لا يثبت المطابقة الكاملة للمواصفة المسودة.
+يحتوي `conformance/` على حالات مبنية على بيانات: `valid/NAME.nova` مع `NAME.expected.json` (المخرجات المتوقعة، وقد يضم التتبع والصلاحيات الممنوحة)، و`invalid/NAME.nova` مع سطر `# expect-error:`. تقبل `nova.conformance.run_case(case, execute)` أي منفّذ بالتوقيع `execute(module, graph_name, capabilities, inputs)`، فيمكن فحص أي backend لاحق بالحالات نفسها التي يُفحص بها المفسّر المرجعي. المجموعة أولية، ونجاحها لا يثبت المطابقة الكاملة للمواصفة المسودة.
 
 ## خارطة الطريق
 

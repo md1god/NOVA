@@ -1,0 +1,9 @@
+{
+  "inputs": {
+    "x": -9
+  },
+  "result": {
+    "same": -9,
+    "square": 81
+  }
+}
