@@ -28,16 +28,17 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .core import NovaError
+from .errors import NovaError
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_TYPE = rf"{_IDENT}(?:\[\])?"  # e.g. i32, f64, f64[]
 _QUALIFIED = rf"{_IDENT}(?:\.{_IDENT})*"
 _MODULE = re.compile(rf"^module\s+({_IDENT})$")
 _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
-_CONST = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*const\s+(\S+)$")
-_NODE = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
-_INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_IDENT})$")
+_CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(\S+|\[[^\[\]]*\])$")
+_NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
+_INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE})$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
@@ -48,6 +49,9 @@ def _error(line_no: int, message: str) -> NovaError:
 
 
 def _literal(raw: str, line_no: int) -> Any:
+    if raw.startswith("["):
+        body = raw[1:-1].strip()
+        return [_literal(part.strip(), line_no) for part in body.split(",")] if body else []
     if raw == "true":
         return True
     if raw == "false":

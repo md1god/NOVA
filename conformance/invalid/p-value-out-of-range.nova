@@ -1,0 +1,7 @@
+# expect-error: p-values must lie in [0, 1]
+module bad
+graph main {
+  p: f64[] = const [0.5, 1.5]
+  a: f64[] = core.stats.p_adjust.bh(p: p)
+  out a = a
+}

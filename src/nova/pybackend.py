@@ -14,9 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from . import numeric
 from .core import (
-    I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs, i32_div, i32_rem,
-    validate_module, wrap_i32,
+    DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
+    i32_div, i32_rem, validate_module, wrap_i32,
 )
 
 _ARITH = {
@@ -47,6 +48,7 @@ class CompiledGraph:
     name: str
     source: str
     declared_inputs: Mapping[str, str] = field(default_factory=dict)
+    limits: Any = field(default=None, compare=False)
     _run: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -54,6 +56,8 @@ class CompiledGraph:
         namespace: dict[str, Any] = {
             "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
             "_bind": self._bind, "_wrap": wrap_i32, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
+            "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
+            "_out": numeric.export,
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -62,7 +66,7 @@ class CompiledGraph:
         stub = {"name": self.name, "nodes": [
             {"id": name, "op": "core.input", "outputs": {"value": value_type}}
             for name, value_type in self.declared_inputs.items()]}
-        return bind_inputs(stub, inputs)
+        return bind_inputs(stub, inputs, self.limits)
 
     def run(self, capabilities: Mapping[str, Capability] | None = None,
             inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -94,7 +98,9 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    {target} = bound[{node_id!r}]")
             continue
         if op == "core.const":
-            lines.append(f"    {target} = {node['attributes']['value']!r}")
+            value = numeric.normalize(node["attributes"]["value"], node["outputs"]["value"], where,
+                                      (limits or DEFAULT_LIMITS).max_array_length)
+            lines.append(f"    {target} = {value!r}")
             continue
         args = [ref(node["inputs"][key], node_id) for key in OPS[op][0]]
         if op in _ARITH:
@@ -119,16 +125,19 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {required!r}, {where!r})")
             lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
             lines.append(f"    {target} = {args[0]}")
+        elif op in numeric.NUM_OPS:
+            lines.append(f"    {target} = _num({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         else:  # unreachable: validate_module rejects unknown operations
             raise NovaError(f"Unsupported operation {op!r}.")
-    outputs = ", ".join(f"{name!r}: {ref(raw, name)}" for name, raw in graph.get("outputs", {}).items())
+    outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
-    return CompiledGraph(selected, "\n".join(lines) + "\n", declared)
+    return CompiledGraph(selected, "\n".join(lines) + "\n", declared, limits)
 
 
 def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,
                             capabilities: Mapping[str, Capability] | None = None,
-                            inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                            inputs: Mapping[str, Any] | None = None,
+                            limits: Limits | None = None) -> dict[str, Any]:
     """Drop-in executor: lower the graph to Python and run it."""
-    return compile_graph(module, graph_name).run(capabilities, inputs)
+    return compile_graph(module, graph_name, limits).run(capabilities, inputs)

@@ -1,0 +1,9 @@
+module perm
+graph main {
+  input x: f64[]
+  input y: f64[]
+  b: i32 = const 300
+  seed: i32 = const 42
+  p: f64 = core.stats.permutation_test.corr(x: x, y: y, permutations: b, seed: seed)
+  out p = p
+}

@@ -1,0 +1,349 @@
+"""NOVA-Science numeric slice: semantics, errors, oracles, determinism, differential, limits."""
+import math
+import random
+import statistics
+import unittest
+from fractions import Fraction
+
+from nova.core import Limits, NovaError, execute_module
+from nova.numeric import SplitMix64, p_adjust_bh
+from nova.pybackend import execute_module_compiled
+from nova.text import parse_text
+
+
+def run(body, inputs=None, backend=execute_module, **kwargs):
+    """Run a one-graph NOVA Text program; ``body`` is the text inside ``graph main { ... }``."""
+    module = parse_text("module t\ngraph main {\n" + body + "\n}\n")
+    return backend(module, None, None, inputs or {}, **kwargs)
+
+
+def both(body, inputs=None, **kwargs):
+    a = run(body, inputs, execute_module, **kwargs)
+    b = run(body, inputs, execute_module_compiled, **kwargs)
+    assert a == b, (a, b)
+    return a
+
+
+def fails(case, body, inputs=None, needle=""):
+    for backend in (execute_module, execute_module_compiled):
+        with case.assertRaises(NovaError) as ctx:
+            run(body, inputs, backend)
+        case.assertIn(needle, str(ctx.exception))
+
+
+def stat1(op, x):
+    return both(f"  input x: f64[]\n  v: f64 = {op}(array: x)\n  out v = v", {"x": x})["v"]
+
+
+def exact_pearson(x, y):
+    fx, fy = [Fraction(v) for v in x], [Fraction(v) for v in y]
+    mx, my = sum(fx) / len(fx), sum(fy) / len(fy)
+    sxy = sum((a - mx) * (b - my) for a, b in zip(fx, fy))
+    sxx = sum((a - mx) ** 2 for a in fx)
+    syy = sum((b - my) ** 2 for b in fy)
+    return float(sxy) / math.sqrt(float(sxx * syy))
+
+
+class SplitMixVectors(unittest.TestCase):
+    def test_seed_zero_reference_stream(self):
+        rng = SplitMix64(0)
+        self.assertEqual([rng.next_u64() for _ in range(3)],
+                         [0xE220A8397B1DCDAF, 0x6E789E6AA1B965F4, 0x06C45D188009454F])
+
+    def test_negative_seed_wraps_mod_2_64(self):
+        self.assertEqual(SplitMix64(-1).state, 2**64 - 1)
+
+    def test_below_is_unbiased_and_in_range(self):
+        rng, counts = SplitMix64(5), [0] * 6
+        for _ in range(60_000):
+            counts[rng.below(6)] += 1
+        self.assertTrue(all(9_000 < c < 11_000 for c in counts), counts)
+
+    def test_shuffle_is_a_permutation(self):
+        items = list(range(50))
+        SplitMix64(9).shuffle(items)
+        self.assertEqual(sorted(items), list(range(50)))
+        self.assertNotEqual(items, list(range(50)))
+
+
+class Scalars(unittest.TestCase):
+    def test_arithmetic_and_compare(self):
+        out = both("""
+  a: f64 = const 0.1
+  b: f64 = const 0.2
+  s: f64 = core.f64.add(left: a, right: b)
+  t: f64 = const 0.30000000000000004
+  same: bool = core.f64.eq(left: s, right: t)
+  r: f64 = core.f64.sqrt(value: t)
+  n: f64 = core.f64.neg(value: a)
+  m: f64 = core.f64.abs(value: n)
+  i: i32 = const 7
+  f: f64 = core.i32.to_f64(value: i)
+  out s = s
+  out same = same
+  out r = r
+  out m = m
+  out f = f
+""")
+        self.assertEqual(out["s"], 0.1 + 0.2)
+        self.assertTrue(out["same"])
+        self.assertEqual(out["r"], math.sqrt(0.30000000000000004))
+        self.assertEqual(out["m"], 0.1)
+        self.assertEqual(out["f"], 7.0)
+
+    def test_errors_are_never_nan_or_inf(self):
+        big = "  a: f64 = const 1e308\n  b: f64 = const 10\n"
+        fails(self, big + "  v: f64 = core.f64.mul(left: a, right: b)\n  out v = v", needle="not finite")
+        fails(self, big + "  z: f64 = const 0\n  v: f64 = core.f64.div(left: a, right: z)\n  out v = v",
+              needle="division by zero")
+        fails(self, "  z: f64 = const 0\n  v: f64 = core.f64.div(left: z, right: z)\n  out v = v",
+              needle="division by zero")
+        fails(self, "  a: f64 = const -1\n  v: f64 = core.f64.sqrt(value: a)\n  out v = v",
+              needle="negative")
+
+    def test_inputs_reject_non_finite_and_bool(self):
+        for bad in (float("nan"), float("inf"), True, "1", None):
+            fails(self, "  input x: f64\n  out x = x", {"x": bad})
+        self.assertEqual(both("  input x: f64\n  out x = x", {"x": 3}), {"x": 3.0})
+
+    def test_assert(self):
+        self.assertEqual(both("  c: bool = const true\n  v: bool = core.bool.assert(condition: c)\n  out v = v"),
+                         {"v": True})
+        fails(self, "  c: bool = const false\n  v: bool = core.bool.assert(condition: c)\n  out v = v",
+              needle="assertion failed")
+
+
+class Statistics(unittest.TestCase):
+    def test_sum_is_exact_and_order_independent(self):
+        data = [1e16, 1.0, -1e16, 1.0] * 3
+        self.assertEqual(stat1("core.f64a.sum", data), 6.0)
+        self.assertEqual(stat1("core.f64a.sum", list(reversed(data))), 6.0)
+        naive = 0.0
+        for value in data:
+            naive += value
+        self.assertNotEqual(naive, 6.0)  # plain left-to-right summation gets this wrong
+
+    def test_mean_var_std_against_exact_oracles(self):
+        rng = random.Random(3)
+        for _ in range(25):
+            data = [rng.uniform(-1e3, 1e3) for _ in range(rng.randint(2, 40))]
+            self.assertAlmostEqual(stat1("core.f64a.mean", data), float(sum(map(Fraction, data)) / len(data)),
+                                   delta=1e-9)
+            self.assertAlmostEqual(stat1("core.f64a.var.sample", data), statistics.variance(data), delta=1e-6)
+            self.assertAlmostEqual(stat1("core.f64a.std.sample", data), statistics.stdev(data), delta=1e-8)
+
+    def test_min_max_len_get_append_dot(self):
+        out = both("""
+  input x: f64[]
+  input y: f64[]
+  lo: f64 = core.f64a.min(array: x)
+  hi: f64 = core.f64a.max(array: x)
+  n: i32 = core.f64a.len(array: x)
+  i: i32 = const 1
+  g: f64 = core.f64a.get(array: x, index: i)
+  v: f64 = const 9.5
+  ap: f64[] = core.f64a.append(array: x, value: v)
+  d: f64 = core.f64a.dot(left: x, right: y)
+  out lo = lo
+  out hi = hi
+  out n = n
+  out g = g
+  out ap = ap
+  out d = d
+""", {"x": [3, -1, 2], "y": [1, 2, 3]})
+        self.assertEqual(out, {"lo": -1.0, "hi": 3.0, "n": 3, "g": -1.0, "ap": [3.0, -1.0, 2.0, 9.5], "d": 7.0})
+
+    def test_array_errors(self):
+        fails(self, "  input x: f64[]\n  v: f64 = core.f64a.mean(array: x)\n  out v = v", {"x": []},
+              "at least 1")
+        fails(self, "  input x: f64[]\n  v: f64 = core.f64a.var.sample(array: x)\n  out v = v", {"x": [1]},
+              "at least 2")
+        fails(self, "  input x: f64[]\n  i: i32 = const 3\n  v: f64 = core.f64a.get(array: x, index: i)\n"
+                    "  out v = v", {"x": [1, 2, 3]}, "out of range")
+        fails(self, "  input x: f64[]\n  v: f64 = core.f64a.min(array: x)\n  out v = v", {"x": []}, "at least 1")
+        fails(self, "  input x: f64[]\n  input y: f64[]\n  v: f64 = core.f64a.dot(left: x, right: y)\n"
+                    "  out v = v", {"x": [1], "y": [1, 2]}, "equal length")
+
+    def test_pearson_against_exact_oracle_and_edge_cases(self):
+        rng = random.Random(11)
+        src = "  input x: f64[]\n  input y: f64[]\n  r: f64 = core.f64a.corr.pearson(x: x, y: y)\n  out r = r"
+        for _ in range(25):
+            n = rng.randint(3, 30)
+            x = [rng.gauss(0, 5) for _ in range(n)]
+            y = [a * 0.5 + rng.gauss(0, 3) for a in x]
+            self.assertAlmostEqual(both(src, {"x": x, "y": y})["r"], exact_pearson(x, y), delta=1e-12)
+        self.assertEqual(both(src, {"x": [1, 2, 3, 4], "y": [2, 4, 6, 8]})["r"], 1.0)
+        self.assertEqual(both(src, {"x": [1, 2, 3, 4], "y": [8, 6, 4, 2]})["r"], -1.0)
+        fails(self, src, {"x": [1, 1, 1], "y": [1, 2, 3]}, "zero variance")
+        fails(self, src, {"x": [1, 2], "y": [1, 2]}, "at least 3")
+        fails(self, src, {"x": [1, 2, 3], "y": [1, 2]}, "equal length")
+
+    def test_array_constants_in_text(self):
+        out = both("  c: f64[] = const [1, 2.5, 3]\n  m: f64 = core.f64a.mean(array: c)\n  out m = m\n  out c = c")
+        self.assertEqual(out, {"m": 2.1666666666666665, "c": [1.0, 2.5, 3.0]})
+        fails(self, "  c: f64[] = const [1, true]\n  out c = c", needle="finite number")
+
+
+class PValues(unittest.TestCase):
+    def test_bonferroni_and_bh_known_example(self):
+        p = [0.01, 0.04, 0.03, 0.005]
+        src = "  input p: f64[]\n  a: f64[] = core.stats.p_adjust.{0}(p: p)\n  out a = a"
+        self.assertEqual(both(src.format("bonferroni"), {"p": p})["a"], [0.04, 0.16, 0.12, 0.02])
+        self.assertEqual(both(src.format("bh"), {"p": p})["a"], [0.02, 0.04, 0.04, 0.02])
+
+    def test_bh_properties(self):
+        rng = random.Random(8)
+        for _ in range(50):
+            p = [rng.random() ** 2 for _ in range(rng.randint(1, 30))]
+            adj = list(p_adjust_bh(p, "t"))
+            self.assertTrue(all(q >= v and q <= 1 for q, v in zip(adj, p)))
+            order = sorted(range(len(p)), key=lambda i: p[i])
+            self.assertEqual([adj[i] for i in order], sorted(adj[i] for i in order))  # monotone in p
+
+    def test_invalid_p_values(self):
+        for bad in ([0.5, 1.5], [-0.1], []):
+            fails(self, "  input p: f64[]\n  a: f64[] = core.stats.p_adjust.bh(p: p)\n  out a = a", {"p": bad})
+
+
+CORR = """  input x: f64[]
+  input y: f64[]
+  b: i32 = const {b}
+  s: i32 = const {s}
+  p: f64 = core.stats.permutation_test.corr(x: x, y: y, permutations: b, seed: s)
+  out p = p"""
+MEAN_DIFF = CORR.replace("corr(", "mean_diff(")
+
+
+def reference_corr_p(x, y, b, seed):
+    """Independent, deliberately naive re-implementation (own RNG code, own Pearson)."""
+    state = [seed % 2**64]
+
+    def nxt():
+        state[0] = (state[0] + 0x9E3779B97F4A7C15) % 2**64
+        z = state[0]
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) % 2**64
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) % 2**64
+        return z ^ (z >> 31)
+
+    def below(n):
+        lim = 2**64 - 2**64 % n
+        while True:
+            v = nxt()
+            if v < lim:
+                return v % n
+
+    def r(a, c):
+        ma, mc = math.fsum(a) / len(a), math.fsum(c) / len(c)
+        num = math.fsum((u - ma) * (v - mc) for u, v in zip(a, c))
+        return num / math.sqrt(math.fsum((u - ma) ** 2 for u in a) * math.fsum((v - mc) ** 2 for v in c))
+
+    obs, perm, hits = abs(r(x, y)), list(y), 0
+    for _ in range(b):
+        for i in range(len(perm) - 1, 0, -1):
+            j = below(i + 1)
+            perm[i], perm[j] = perm[j], perm[i]
+        if abs(r(x, perm)) >= obs * (1 - 1e-12):
+            hits += 1
+    return (1 + hits) / (b + 1)
+
+
+class PermutationTests(unittest.TestCase):
+    X = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    Y = [2.1, 1.9, 3.5, 3.9, 5.5, 5.1, 7.9, 7.2]
+
+    def test_matches_independent_reference_exactly(self):
+        for seed in (0, 1, 42, -7, 2**31 - 1):
+            got = both(CORR.format(b=300, s=seed), {"x": self.X, "y": self.Y})["p"]
+            self.assertEqual(got, reference_corr_p(self.X, self.Y, 300, seed))
+
+    def test_deterministic_and_seed_dependent(self):
+        inputs = {"x": self.X, "y": [3, 1, 4, 1, 5, 9, 2, 6]}
+        first = both(CORR.format(b=200, s=5), inputs)
+        self.assertEqual(first, both(CORR.format(b=200, s=5), inputs))
+        self.assertTrue(len({both(CORR.format(b=200, s=s), inputs)["p"] for s in range(8)}) > 1)
+
+    def test_strong_signal_gets_minimum_p(self):
+        self.assertEqual(both(CORR.format(b=999, s=1), {"x": self.X, "y": self.X})["p"], 1 / 1000)
+        self.assertEqual(both(CORR.format(b=999, s=1), {"x": self.X, "y": [-v for v in self.X]})["p"], 1 / 1000)
+
+    def test_null_p_values_are_calibrated(self):
+        rng, hits, trials = random.Random(2024), 0, 150
+        for t in range(trials):
+            x = [rng.gauss(0, 1) for _ in range(15)]
+            y = [rng.gauss(0, 1) for _ in range(15)]
+            hits += run(CORR.format(b=199, s=t), {"x": x, "y": y})["p"] <= 0.05
+        self.assertTrue(0.01 <= hits / trials <= 0.11, hits / trials)  # nominal 5% (binomial 3-sigma band)
+
+    def test_mean_diff(self):
+        far = both(MEAN_DIFF.format(b=999, s=3), {"x": [10, 11, 12, 13, 14], "y": [1, 2, 3, 4, 5]})["p"]
+        exact = 2 / 252  # exact permutation p: only 2 of C(10,5) labelings are as extreme
+        self.assertAlmostEqual(far, exact, delta=0.01)
+        same = both(MEAN_DIFF.format(b=199, s=3), {"x": [1, 2, 3, 4, 5], "y": [1, 2, 3, 4, 5]})["p"]
+        self.assertEqual(same, 1.0)
+        for bad in ({"x": [1], "y": [1, 2]}, {"x": [1, 2], "y": [1]}):
+            fails(self, MEAN_DIFF.format(b=9, s=0), bad, "at least 2")
+
+    def test_limits_and_arguments(self):
+        inputs = {"x": self.X, "y": self.Y}
+        fails(self, CORR.format(b=0, s=0), inputs, "permutations must be between")
+        fails(self, CORR.format(b=-5, s=0), inputs, "permutations must be between")
+        tight = Limits(max_permutations=50)
+        for backend in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError):
+                run(CORR.format(b=51, s=0), inputs, backend, limits=tight)
+            self.assertIn("p", run(CORR.format(b=50, s=0), inputs, backend, limits=tight))
+            with self.assertRaises(NovaError) as ctx:
+                run(CORR.format(b=10, s=0), inputs, backend, limits=Limits(max_permutation_work=79))
+            self.assertIn("work limit", str(ctx.exception))
+            with self.assertRaises(NovaError) as ctx:
+                run("  input x: f64[]\n  out x = x", {"x": [1.0] * 11}, backend, limits=Limits(max_array_length=10))
+            self.assertIn("exceeds the limit", str(ctx.exception))
+
+    def test_append_respects_array_limit(self):
+        body = "  input x: f64[]\n  v: f64 = const 1\n  a: f64[] = core.f64a.append(array: x, value: v)\n  out a = a"
+        for backend in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError):
+                run(body, {"x": [1.0, 2.0]}, backend, limits=Limits(max_array_length=2))
+
+
+class Validation(unittest.TestCase):
+    def test_type_mismatches_are_rejected(self):
+        for body in (
+            "  a: i32 = const 1\n  b: f64 = const 1\n  v: f64 = core.f64.add(left: a, right: b)\n  out v = v",
+            "  a: f64 = const 1\n  v: f64[] = core.f64a.append(array: a, value: a)\n  out v = v",
+            "  a: f64 = const 1\n  v: i32 = core.f64.add(left: a, right: a)\n  out v = v",
+        ):
+            fails(self, body, needle="")
+
+    def test_select_works_for_floats_and_arrays(self):
+        out = both("  c: bool = const false\n  a: f64[] = const [1]\n  b: f64[] = const [2, 3]\n"
+                   "  v: f64[] = core.bool.select(condition: c, if_true: a, if_false: b)\n  out v = v")
+        self.assertEqual(out, {"v": [2.0, 3.0]})
+
+    def test_oversized_array_constant_rejected_at_validation(self):
+        module = parse_text("module t\ngraph main {\n  c: f64[] = const [1, 2, 3]\n  out c = c\n}\n")
+        with self.assertRaises(NovaError):
+            execute_module(module, limits=Limits(max_array_length=2))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class CliAndExample(unittest.TestCase):
+    def test_cli_runs_example_with_float_and_array_inputs(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        base = [sys.executable, "-m", "nova.cli", str(root / "examples" / "permutation-test.nova"),
+                "--input", "x=[1,2,3,4,5,6,7,8]", "--input", "y=[2.1,1.9,3.5,3.9,5.5,5.1,7.9,7.2]"]
+        outputs = [json.loads(subprocess.run(base + extra, capture_output=True, text=True, check=True,
+                                             env={"PYTHONPATH": str(root / "src"), "PATH": ""}).stdout)
+                   for extra in ([], ["--backend", "python"])]
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertAlmostEqual(outputs[0]["correlation"], 0.9548446134922635, places=12)
+        bad = subprocess.run(base + ["--input", "z=nan"], capture_output=True, text=True,
+                             env={"PYTHONPATH": str(root / "src"), "PATH": ""})
+        self.assertEqual(bad.returncode, 2)

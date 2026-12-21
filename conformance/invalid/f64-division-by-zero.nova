@@ -1,0 +1,8 @@
+# expect-error: division by zero
+module bad
+graph main {
+  a: f64 = const 1
+  z: f64 = const 0
+  q: f64 = core.f64.div(left: a, right: z)
+  out q = q
+}

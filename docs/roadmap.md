@@ -44,7 +44,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 **Status: In progress (small subset).** The interpreter executes constants, checked i32 arithmetic (including division and remainder), i32 comparisons, and boolean selection.
 
 - [x] Initial interpreter operation subset.
-- [x] Caller-supplied graph inputs (`core.input`, i32/bool) with fail-closed missing/unknown/mistyped checks; CLI `--input` and HTTP `inputs`.
+- [x] Caller-supplied graph inputs (`core.input`, i32/bool/f64/f64[]) with fail-closed missing/unknown/mistyped checks; CLI `--input` and HTTP `inputs`.
 - [x] Checked i32 arithmetic overflow behavior.
 - [x] Separately named wrapping i32 arithmetic, full i32 comparisons, and bool logic operations.
 - [ ] Explicit value/resource lifetime management.
@@ -102,3 +102,82 @@ Do not start with games, operating systems, or GPU execution. Those workloads ar
 Use only: Not started, In progress, Blocked, or Complete (only when acceptance criteria pass).
 
 Update this document whenever implementation status changes. A documentation checklist is not evidence that implementation is complete.
+
+## Track S — Science and verification (NOVA as a language for discovery)
+
+**Honest framing.** A language does not make discoveries by itself. What a language *can* do is make the scientific
+method first-class: a hypothesis is a value, the null model and significance level are fixed before the data is
+touched, every random draw is reproducible from a seed, multiple comparisons are corrected by construction, and a
+result carries the evidence needed to re-check it. "Proof" in this track means **reproducible, independently
+re-checkable evidence** now, and **formal verification of the language's own semantics** later. It never means
+"the hypothesis is true".
+
+### S1 — Numeric foundation
+
+**Status: first slice implemented** (see `spec/NOVA-IR-v0.1.md` section 14).
+
+- [x] `f64` and `f64[]` with a finite-only, correctly-rounded-only contract (no NaN/Inf, no transcendental functions).
+- [x] Scalar arithmetic and comparison, array `len/get/append/sum/mean/var/std/min/max/dot`, Pearson correlation.
+- [x] Exactly rounded, order-independent summation.
+- [x] Deterministic RNG (SplitMix64) specified bit-exactly, with published reference vectors.
+- [x] `core.bool.assert` contracts that fail closed.
+- [x] Interpreter, Python backend, NOVA Text (`f64[]`, array constants), CLI `--input` floats/arrays, conformance fixtures.
+- [ ] Unicode strings with a *versioned* Arabic normalization form (needed for text corpora such as Explorer's).
+- [ ] Integers wider than i32 (i64/u64) as computable types; units of measure and uncertainty as types.
+- [ ] Matrices, a documented decision on transcendental functions (exp/log/sin) and how to keep them reproducible.
+
+**Exit criteria:** every operation has an exact contract and conformance fixtures; results are checked against
+independent oracles (exact rational arithmetic, a separately written reference), not only against the interpreter.
+
+### S2 — Statistical inference operations
+
+- [x] Seeded two-sided permutation tests (correlation, mean difference) with the add-one p-value.
+- [x] Multiple-comparison correction (Bonferroni, Benjamini-Hochberg).
+- [ ] Bootstrap confidence intervals, effect sizes (Cohen's d, rank correlation), Fisher/chi-square tests.
+- [ ] Explorer's structural permutation test expressed as a NOVA graph and run as a conformance target:
+      Explorer (JavaScript) and NOVA must produce the same numbers for the same data and seed.
+- [ ] Power and minimum-detectable-effect estimation, so a "null result" can be reported honestly.
+
+**Exit criteria:** NOVA reproduces published reference results and Explorer's own computations bit-for-bit or within a documented tolerance.
+
+### S3 — Signal and text operations
+
+- [ ] FFT and filters, n-gram and frequency statistics for text and audio.
+- [ ] File and audio access as capability-gated effects (`File.Read`, `Audio.Read`), never ambient authority.
+
+### S4 — The `experiment` construct (the heart of the language)
+
+An experiment is a first-class value, not a script. Planned fields:
+
+- a falsifiable **hypothesis** and an explicit **null model** (what would be true if there were no effect);
+- a **preregistered** significance level, test, number of permutations, and seed, fixed before data is bound;
+- **hashed data references**, so the exact data that produced a finding can be re-identified;
+- a declared family of comparisons, with the correction applied by the language;
+- a **Finding** with status `unreviewed | supported | refuted | inconclusive`, plus the evidence that justifies it.
+
+Rules the language enforces (fail closed): no `supported` without a null model and a corrected p-value; no changing
+alpha, test or data after seeing results (a change creates a *new* experiment, linked to the old one); no p-value
+without the number of tests that were run.
+
+- [ ] Experiment/Finding schema and validator.
+- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS.
+- [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding.
+
+**Exit criteria:** an independent party can re-run a published experiment from its archive alone and get the identical result; attempts to p-hack are rejected by the validator, with tests.
+
+### S5 — Verification and proof
+
+- [x] Contracts (`core.bool.assert`) that abort execution when violated.
+- [ ] Property-based tests for every numeric operation (algebraic laws, monotonicity, invariances such as permutation invariance of sums).
+- [ ] Differential testing against independent implementations (Explorer/JavaScript, exact rational arithmetic).
+- [ ] Machine-checked semantics for the stable core (SMT/proof assistant) with a stated trusted computing base.
+- [ ] Machine-checkable *proof objects* attached to findings (the exact evidence a verifier needs, not a claim of correctness).
+
+### S6 — AI-assisted authoring
+
+- [ ] A machine-readable catalog of experiment operations; language models propose experiments, the validator and
+      experiment engine are the judges. Nothing a model proposes is accepted without validation and replay.
+
+### S7 — Backends and performance
+
+Only after the S1–S5 semantics are frozen; performance claims require reproducible benchmarks (see Stage 3).

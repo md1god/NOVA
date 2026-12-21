@@ -15,7 +15,7 @@ def main() -> int:
     parser.add_argument("--emit-python", action="store_true",
                         help="Print the Python generated for the selected graph and exit")
     parser.add_argument("--input", action="append", default=[], metavar="NAME=VALUE",
-                        help="Supply a graph input (integer, true, or false); repeatable")
+                        help="Supply a graph input (integer, float, [array], true, or false); repeatable")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
     args = parser.parse_args()
@@ -48,7 +48,11 @@ def main() -> int:
                 try:
                     inputs[name] = int(raw)
                 except ValueError:
-                    raise NovaError(f"Invalid --input value {raw!r}; use an integer, true, or false.") from None
+                    try:  # a float (1.5) or an array ([1, 2.5, 3]) for f64 / f64[] inputs
+                        inputs[name] = json.loads(raw, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+                    except (ValueError, RecursionError):
+                        raise NovaError(f"Invalid --input value {raw[:40]!r}; use an integer, float, "
+                                        "[array], true, or false.") from None
         result = execute(module, args.graph, grants, inputs)
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)

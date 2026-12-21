@@ -1,0 +1,19 @@
+module f64_arith
+graph main {
+  a: f64 = const 0.1
+  b: f64 = const 0.2
+  s: f64 = core.f64.add(left: a, right: b)
+  t: f64 = const 0.30000000000000004
+  same: bool = core.f64.eq(left: s, right: t)
+  lt: bool = core.f64.lt(left: a, right: b)
+  root: f64 = core.f64.sqrt(value: t)
+  q: f64 = core.f64.div(left: a, right: b)
+  n: i32 = const 7
+  f: f64 = core.i32.to_f64(value: n)
+  out sum = s
+  out same = same
+  out lt = lt
+  out root = root
+  out quotient = q
+  out as_float = f
+}

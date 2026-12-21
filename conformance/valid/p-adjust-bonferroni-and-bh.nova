@@ -1,0 +1,8 @@
+module padjust
+graph main {
+  p: f64[] = const [0.01, 0.04, 0.03, 0.005]
+  bonf: f64[] = core.stats.p_adjust.bonferroni(p: p)
+  bh: f64[] = core.stats.p_adjust.bh(p: p)
+  out bonferroni = bonf
+  out bh = bh
+}

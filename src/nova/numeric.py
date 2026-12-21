@@ -1,0 +1,332 @@
+"""NOVA-Science numeric extension: f64, f64[] arrays, statistics, seeded permutation tests.
+
+Everything here is *specified*, not incidental, so that two independent implementations can agree:
+
+* ``f64`` is IEEE-754 binary64. Only correctly rounded primitives are used (+ - * / sqrt) and no
+  transcendental functions, so results are bit-identical on every conforming platform.
+* Any non-finite result (overflow, 0/0, x/0, sqrt of a negative) is an error, never NaN/Inf.
+* Sums use ``math.fsum`` (exactly rounded, independent of order). Variance is two-pass:
+  mean = fsum(x)/n, then fsum((x-mean)^2)/(n-1).
+* Randomness is SplitMix64 seeded by an i32 (reduced mod 2^64), with unbiased rejection sampling
+  and Fisher-Yates shuffling; the stream is part of the language contract.
+* Resampling tests return the add-one p-value (1 + count) / (B + 1), two-sided, with a fixed
+  relative tie tolerance that errs on the conservative side.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Sequence
+
+from .errors import NovaError
+
+SCALAR_TYPES = ("f64",)
+ARRAY_TYPE = "f64[]"
+MASK64 = (1 << 64) - 1
+TIE_RTOL = 1e-12  # |stat_b| >= |stat_obs| * (1 - TIE_RTOL) counts as "at least as extreme"
+
+# op -> (input names, input types, output type). All pure and deterministic.
+NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
+    "core.i32.to_f64": (("value",), ("i32",), "f64"),
+    "core.f64.add": (("left", "right"), ("f64", "f64"), "f64"),
+    "core.f64.sub": (("left", "right"), ("f64", "f64"), "f64"),
+    "core.f64.mul": (("left", "right"), ("f64", "f64"), "f64"),
+    "core.f64.div": (("left", "right"), ("f64", "f64"), "f64"),
+    "core.f64.neg": (("value",), ("f64",), "f64"),
+    "core.f64.abs": (("value",), ("f64",), "f64"),
+    "core.f64.sqrt": (("value",), ("f64",), "f64"),
+    "core.f64.eq": (("left", "right"), ("f64", "f64"), "bool"),
+    "core.f64.ne": (("left", "right"), ("f64", "f64"), "bool"),
+    "core.f64.lt": (("left", "right"), ("f64", "f64"), "bool"),
+    "core.f64.le": (("left", "right"), ("f64", "f64"), "bool"),
+    "core.f64.gt": (("left", "right"), ("f64", "f64"), "bool"),
+    "core.f64.ge": (("left", "right"), ("f64", "f64"), "bool"),
+    "core.f64a.len": (("array",), ("f64[]",), "i32"),
+    "core.f64a.get": (("array", "index"), ("f64[]", "i32"), "f64"),
+    "core.f64a.append": (("array", "value"), ("f64[]", "f64"), "f64[]"),
+    "core.f64a.sum": (("array",), ("f64[]",), "f64"),
+    "core.f64a.mean": (("array",), ("f64[]",), "f64"),
+    "core.f64a.var.sample": (("array",), ("f64[]",), "f64"),
+    "core.f64a.std.sample": (("array",), ("f64[]",), "f64"),
+    "core.f64a.min": (("array",), ("f64[]",), "f64"),
+    "core.f64a.max": (("array",), ("f64[]",), "f64"),
+    "core.f64a.dot": (("left", "right"), ("f64[]", "f64[]"), "f64"),
+    "core.f64a.corr.pearson": (("x", "y"), ("f64[]", "f64[]"), "f64"),
+    "core.bool.assert": (("condition",), ("bool",), "bool"),
+    "core.stats.permutation_test.corr": (
+        ("x", "y", "permutations", "seed"), ("f64[]", "f64[]", "i32", "i32"), "f64"),
+    "core.stats.permutation_test.mean_diff": (
+        ("x", "y", "permutations", "seed"), ("f64[]", "f64[]", "i32", "i32"), "f64"),
+    "core.stats.p_adjust.bonferroni": (("p",), ("f64[]",), "f64[]"),
+    "core.stats.p_adjust.bh": (("p",), ("f64[]",), "f64[]"),
+}
+
+
+# ---------------------------------------------------------------- values -------------------
+
+def _is_number(value: Any) -> bool:
+    return type(value) in (int, float)
+
+
+def to_f64(value: Any, where: str) -> float:
+    """Convert an int/float to a finite binary64 (round-to-nearest-even for large ints)."""
+    if not _is_number(value):
+        raise NovaError(f"{where}: expected a finite number, got {repr(value)[:40]}.")
+    try:
+        result = float(value)
+    except OverflowError:
+        raise NovaError(f"{where}: number is too large for f64.") from None
+    if not math.isfinite(result):
+        raise NovaError(f"{where}: number must be finite.")
+    return result
+
+
+def to_array(value: Any, where: str, max_length: int) -> tuple[float, ...]:
+    if not isinstance(value, (list, tuple)):
+        raise NovaError(f"{where}: expected an array of numbers.")
+    if len(value) > max_length:
+        raise NovaError(f"{where}: array of length {len(value)} exceeds the limit of {max_length}.")
+    return tuple(to_f64(item, f"{where}[{i}]") for i, item in enumerate(value))
+
+
+def normalize(value: Any, value_type: str, where: str, max_length: int) -> Any:
+    """Normalize a constant or input of type f64 / f64[]; other types pass through."""
+    if value_type == "f64":
+        if type(value) is bool:
+            raise NovaError(f"{where}: expected a finite number, got a bool.")
+        return to_f64(value, where)
+    if value_type == ARRAY_TYPE:
+        return to_array(value, where, max_length)
+    return value
+
+
+def export(value: Any) -> Any:
+    """Convert internal values to JSON-friendly results (arrays become lists)."""
+    return list(value) if isinstance(value, tuple) else value
+
+
+def _finite(value: float, where: str) -> float:
+    if not math.isfinite(value):
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).")
+    return value
+
+
+# ---------------------------------------------------------------- randomness --------------
+
+class SplitMix64:
+    """SplitMix64 (Steele, Lea, Flood 2014). The stream is part of the NOVA contract."""
+
+    def __init__(self, seed: int) -> None:
+        self.state = seed & MASK64
+
+    def next_u64(self) -> int:
+        self.state = (self.state + 0x9E3779B97F4A7C15) & MASK64
+        z = self.state
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+        return z ^ (z >> 31)
+
+    def below(self, n: int) -> int:
+        """Uniform integer in [0, n) by rejection sampling (no modulo bias)."""
+        limit = (1 << 64) - ((1 << 64) % n)
+        while True:
+            x = self.next_u64()
+            if x < limit:
+                return x % n
+
+    def shuffle(self, items: list) -> None:
+        """Fisher-Yates, i from n-1 down to 1, swapping with j = below(i+1)."""
+        for i in range(len(items) - 1, 0, -1):
+            j = self.below(i + 1)
+            items[i], items[j] = items[j], items[i]
+
+
+# ---------------------------------------------------------------- statistics --------------
+
+def _need(array: Sequence[float], minimum: int, what: str, where: str) -> None:
+    if len(array) < minimum:
+        raise NovaError(f"{where}: {what} needs at least {minimum} element(s), got {len(array)}.")
+
+
+def mean(array: Sequence[float], where: str) -> float:
+    _need(array, 1, "mean", where)
+    return _finite(math.fsum(array) / len(array), where)
+
+
+def var_sample(array: Sequence[float], where: str) -> float:
+    _need(array, 2, "sample variance", where)
+    m = math.fsum(array) / len(array)
+    return _finite(math.fsum((x - m) * (x - m) for x in array) / (len(array) - 1), where)
+
+
+def _corr_setup(x: Sequence[float], y: Sequence[float], where: str):
+    if len(x) != len(y):
+        raise NovaError(f"{where}: arrays must have equal length ({len(x)} vs {len(y)}).")
+    _need(x, 3, "correlation", where)
+    mx, my = math.fsum(x) / len(x), math.fsum(y) / len(y)
+    xc, yc = [a - mx for a in x], [b - my for b in y]
+    ssx = math.fsum(a * a for a in xc)
+    ssy = math.fsum(b * b for b in yc)
+    if ssx == 0.0 or ssy == 0.0:
+        raise NovaError(f"{where}: correlation is undefined for a constant array (zero variance).")
+    den = _finite(math.sqrt(_finite(ssx * ssy, where)), where)
+    if den == 0.0:
+        raise NovaError(f"{where}: correlation denominator underflowed to zero.")
+    return xc, yc, den
+
+
+def _corr_value(xc: Sequence[float], yc: Sequence[float], den: float) -> float:
+    r = math.fsum(a * b for a, b in zip(xc, yc)) / den
+    return max(-1.0, min(1.0, r))  # rounding can overshoot by 1 ulp; r is mathematically in [-1, 1]
+
+
+def corr_pearson(x: Sequence[float], y: Sequence[float], where: str) -> float:
+    xc, yc, den = _corr_setup(x, y, where)
+    return _corr_value(xc, yc, den)
+
+
+def _check_resampling(b: int, n: int, where: str, lim: Any) -> None:
+    if not 1 <= b <= lim.max_permutations:
+        raise NovaError(f"{where}: permutations must be between 1 and {lim.max_permutations}, got {b}.")
+    if b * n > lim.max_permutation_work:
+        raise NovaError(f"{where}: permutations x length = {b * n} exceeds the work limit "
+                        f"of {lim.max_permutation_work}.")
+
+
+def _at_least_as_extreme(candidate: float, observed: float) -> bool:
+    return abs(candidate) >= abs(observed) * (1.0 - TIE_RTOL)
+
+
+def permutation_corr(x, y, b: int, seed: int, where: str, lim: Any) -> float:
+    xc, yc, den = _corr_setup(x, y, where)
+    _check_resampling(b, len(x), where, lim)
+    observed = _corr_value(xc, yc, den)
+    rng, order, count = SplitMix64(seed), list(range(len(x))), 0
+    for _ in range(b):
+        rng.shuffle(order)
+        if _at_least_as_extreme(_corr_value(xc, [yc[i] for i in order], den), observed):
+            count += 1
+    return (1 + count) / (b + 1)
+
+
+def _mean_diff(values: Sequence[float], nx: int) -> float:
+    return math.fsum(values[:nx]) / nx - math.fsum(values[nx:]) / (len(values) - nx)
+
+
+def permutation_mean_diff(x, y, b: int, seed: int, where: str, lim: Any) -> float:
+    _need(x, 2, "mean-difference test (first sample)", where)
+    _need(y, 2, "mean-difference test (second sample)", where)
+    pooled = list(x) + list(y)
+    _check_resampling(b, len(pooled), where, lim)
+    observed = _finite(_mean_diff(pooled, len(x)), where)
+    rng, count = SplitMix64(seed), 0
+    for _ in range(b):
+        rng.shuffle(pooled)
+        if _at_least_as_extreme(_mean_diff(pooled, len(x)), observed):
+            count += 1
+    return (1 + count) / (b + 1)
+
+
+def _check_p_values(p: Sequence[float], where: str) -> None:
+    _need(p, 1, "p-value adjustment", where)
+    for i, value in enumerate(p):
+        if not 0.0 <= value <= 1.0:
+            raise NovaError(f"{where}: p-value at index {i} is {value}; p-values must lie in [0, 1].")
+
+
+def p_adjust_bonferroni(p: Sequence[float], where: str) -> tuple[float, ...]:
+    _check_p_values(p, where)
+    m = len(p)
+    return tuple(min(1.0, v * m) for v in p)
+
+
+def p_adjust_bh(p: Sequence[float], where: str) -> tuple[float, ...]:
+    """Benjamini-Hochberg step-up FDR adjustment; ties ordered by index (stable)."""
+    _check_p_values(p, where)
+    m = len(p)
+    order = sorted(range(m), key=lambda i: p[i])
+    adjusted = [0.0] * m
+    running = 1.0
+    for rank in range(m, 0, -1):
+        i = order[rank - 1]
+        running = min(running, p[i] * m / rank)
+        adjusted[i] = max(running, p[i])  # guard: (p*m)/rank can round 1 ulp below p when rank == m
+    return tuple(adjusted)
+
+
+# ---------------------------------------------------------------- dispatcher --------------
+
+def evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
+    """Evaluate one numeric operation on already type-checked arguments."""
+    try:
+        return _evaluate(op, args, where, lim)
+    except (OverflowError, ValueError):  # e.g. fsum intermediate overflow, inf - inf
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+
+
+def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
+    if op == "core.i32.to_f64":
+        return float(args[0])
+    if op.startswith("core.f64."):
+        name = op[len("core.f64."):]
+        a = args[0]
+        if name == "neg":
+            return -a
+        if name == "abs":
+            return abs(a)
+        if name == "sqrt":
+            if a < 0.0:
+                raise NovaError(f"{where}: square root of a negative number.")
+            return math.sqrt(a)
+        b = args[1]
+        if name == "add":
+            return _finite(a + b, where)
+        if name == "sub":
+            return _finite(a - b, where)
+        if name == "mul":
+            return _finite(a * b, where)
+        if name == "div":
+            if b == 0.0:
+                raise NovaError(f"{where}: division by zero.")
+            return _finite(a / b, where)
+        return {"eq": a == b, "ne": a != b, "lt": a < b, "le": a <= b, "gt": a > b, "ge": a >= b}[name]
+    if op == "core.bool.assert":
+        if not args[0]:
+            raise NovaError(f"{where}: assertion failed.")
+        return True
+    if op == "core.f64a.len":
+        return len(args[0])
+    if op == "core.f64a.get":
+        array, index = args
+        if not 0 <= index < len(array):
+            raise NovaError(f"{where}: index {index} out of range for array of length {len(array)}.")
+        return array[index]
+    if op == "core.f64a.append":
+        if len(args[0]) + 1 > lim.max_array_length:
+            raise NovaError(f"{where}: array would exceed the limit of {lim.max_array_length} elements.")
+        return args[0] + (args[1],)
+    if op == "core.f64a.sum":
+        return _finite(math.fsum(args[0]), where)
+    if op == "core.f64a.mean":
+        return mean(args[0], where)
+    if op == "core.f64a.var.sample":
+        return var_sample(args[0], where)
+    if op == "core.f64a.std.sample":
+        return math.sqrt(var_sample(args[0], where))
+    if op in ("core.f64a.min", "core.f64a.max"):
+        _need(args[0], 1, op.rsplit(".", 1)[1], where)
+        return min(args[0]) if op.endswith("min") else max(args[0])
+    if op == "core.f64a.dot":
+        if len(args[0]) != len(args[1]):
+            raise NovaError(f"{where}: arrays must have equal length ({len(args[0])} vs {len(args[1])}).")
+        return _finite(math.fsum(a * b for a, b in zip(*args)), where)
+    if op == "core.f64a.corr.pearson":
+        return corr_pearson(args[0], args[1], where)
+    if op == "core.stats.permutation_test.corr":
+        return permutation_corr(*args, where, lim)
+    if op == "core.stats.permutation_test.mean_diff":
+        return permutation_mean_diff(*args, where, lim)
+    if op == "core.stats.p_adjust.bonferroni":
+        return p_adjust_bonferroni(args[0], where)
+    if op == "core.stats.p_adjust.bh":
+        return p_adjust_bh(args[0], where)
+    raise NovaError(f"Unsupported operation {op!r}.")

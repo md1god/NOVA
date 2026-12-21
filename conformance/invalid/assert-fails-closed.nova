@@ -1,0 +1,7 @@
+# expect-error: assertion failed
+module bad
+graph main {
+  f: bool = const false
+  v: bool = core.bool.assert(condition: f)
+  out v = v
+}

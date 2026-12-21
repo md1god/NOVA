@@ -1,0 +1,7 @@
+# expect-error: expected a finite number
+# inputs: {"x": true}
+module bad
+graph main {
+  input x: f64
+  out x = x
+}
