@@ -40,15 +40,24 @@ def _random_graph(rng: random.Random) -> dict:
     bools.extend(["tt", "inb"])
     for i in range(rng.randint(2, 14)):
         node_id = f"n{i}"
-        kind = rng.choice(["add", "sub", "mul", "div", "rem", "eq", "lt", "select_i", "select_b"])
-        if kind in ("add", "sub", "mul", "div", "rem"):
+        kind = rng.choice(["add", "sub", "mul", "div", "rem", "wadd", "wsub", "wmul", "eq", "ne", "lt", "le",
+                           "gt", "ge", "and", "or", "not", "select_i", "select_b"])
+        if kind in ("and", "or", "not"):
+            inputs = {"value": rng.choice(bools) + ".value"} if kind == "not" else {
+                "left": rng.choice(bools) + ".value", "right": rng.choice(bools) + ".value"}
+            nodes.append({"id": node_id, "op": "core.bool." + kind, "version": 1, "inputs": inputs,
+                          "outputs": {"value": "bool"}, "attributes": {}})
+            bools.append(node_id)
+        elif kind in ("add", "sub", "mul", "div", "rem", "wadd", "wsub", "wmul"):
             op = {"add": "core.i32.add.checked", "sub": "core.i32.sub.checked", "mul": "core.i32.mul.checked",
-                  "div": "core.i32.div.checked", "rem": "core.i32.rem.checked"}[kind]
+                  "div": "core.i32.div.checked", "rem": "core.i32.rem.checked",
+                  "wadd": "core.i32.add.wrapping", "wsub": "core.i32.sub.wrapping",
+                  "wmul": "core.i32.mul.wrapping"}[kind]
             nodes.append({"id": node_id, "op": op, "version": 1,
                           "inputs": {"left": rng.choice(ints) + ".value", "right": rng.choice(ints) + ".value"},
                           "outputs": {"value": "i32"}, "attributes": {}})
             ints.append(node_id)
-        elif kind in ("eq", "lt"):
+        elif kind in ("eq", "ne", "lt", "le", "gt", "ge"):
             nodes.append({"id": node_id, "op": "core.i32." + kind, "version": 1,
                           "inputs": {"left": rng.choice(ints) + ".value", "right": rng.choice(ints) + ".value"},
                           "outputs": {"value": "bool"}, "attributes": {}})

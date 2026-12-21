@@ -1,0 +1,25 @@
+graph main {
+  a: i32 = const 3
+  b: i32 = const 3
+  c: i32 = const 4
+  ne_equal: bool = core.i32.ne(left: a, right: b)
+  ne_diff: bool = core.i32.ne(left: a, right: c)
+  le_equal: bool = core.i32.le(left: a, right: b)
+  le_less: bool = core.i32.le(left: a, right: c)
+  le_greater: bool = core.i32.le(left: c, right: a)
+  gt_greater: bool = core.i32.gt(left: c, right: a)
+  gt_equal: bool = core.i32.gt(left: a, right: b)
+  ge_equal: bool = core.i32.ge(left: a, right: b)
+  ge_greater: bool = core.i32.ge(left: c, right: a)
+  ge_less: bool = core.i32.ge(left: a, right: c)
+  out ne_equal = ne_equal
+  out ne_diff = ne_diff
+  out le_equal = le_equal
+  out le_less = le_less
+  out le_greater = le_greater
+  out gt_greater = gt_greater
+  out gt_equal = gt_equal
+  out ge_equal = ge_equal
+  out ge_greater = ge_greater
+  out ge_less = ge_less
+}

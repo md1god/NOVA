@@ -1,0 +1,6 @@
+# expect-error: incorrect output type
+graph main {
+  a: i32 = const 1
+  r: bool = core.i32.add.wrapping(left: a, right: a)
+  out r = r
+}

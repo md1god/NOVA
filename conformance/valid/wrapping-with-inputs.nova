@@ -1,0 +1,6 @@
+graph main {
+  input a: i32
+  input b: i32
+  w: i32 = core.i32.mul.wrapping(left: a, right: b)
+  out w = w
+}

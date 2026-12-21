@@ -1,0 +1,7 @@
+# expect-error: expects inputs
+graph main {
+  a: i32 = const 1
+  b: bool = const true
+  r: bool = core.bool.and(left: a, right: b)
+  out r = r
+}

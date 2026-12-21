@@ -1,0 +1,6 @@
+# expect-error: incorrect output type
+graph main {
+  a: i32 = const 1
+  r: i32 = core.i32.gt(left: a, right: a)
+  out r = r
+}

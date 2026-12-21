@@ -1,0 +1,14 @@
+{
+  "result": {
+    "ge_equal": true,
+    "ge_greater": true,
+    "ge_less": false,
+    "gt_equal": false,
+    "gt_greater": true,
+    "le_equal": true,
+    "le_greater": false,
+    "le_less": true,
+    "ne_diff": true,
+    "ne_equal": false
+  }
+}

@@ -1,0 +1,7 @@
+# expect-error: pure
+graph main {
+  capability log: Trace.Write
+  a: i32 = const 1
+  r: i32 = core.i32.add.wrapping(left: a, right: a) using log
+  out r = r
+}

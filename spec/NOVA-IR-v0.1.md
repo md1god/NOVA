@@ -86,9 +86,21 @@ The first interpreter should implement only a small set:
 - core.i32.mul.checked
 - core.i32.div.checked
 - core.i32.rem.checked
+- core.i32.add.wrapping
+- core.i32.sub.wrapping
+- core.i32.mul.wrapping
 - core.i32.eq
+- core.i32.ne
 - core.i32.lt
+- core.i32.le
+- core.i32.gt
+- core.i32.ge
+- core.bool.and
+- core.bool.or
+- core.bool.not
 - core.bool.select
+
+Wrapping semantics (v0.1 draft): `core.i32.{add,sub,mul}.wrapping` compute the exact integer result and reduce it modulo 2^32 into the signed i32 range (two's complement), so `INT_MAX + 1 == INT_MIN`. They never fail. They are separate operations from the `.checked` family; an implementation MUST NOT substitute one for the other. Comparisons (`eq, ne, lt, le, gt, ge`) take two i32 and return bool. `core.bool.and/or/not` operate on bool only; there are no implicit conversions between i32 and bool, and operands are always evaluated (no short-circuit or side effects).
 
 Input semantics (v0.1 draft): `core.input` has no inputs or attributes, one output `value` of type `i32` or `bool`, and its node id is the input's name. The caller supplies every input of the selected graph at execution time. A missing input, an input that is not declared by the graph, or a value of the wrong type (including a bool for an i32, or an i32 outside range) is an execution error; no coercion is performed. Inputs carry data only and grant no authority.
 

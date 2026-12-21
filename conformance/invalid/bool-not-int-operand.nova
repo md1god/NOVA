@@ -1,0 +1,6 @@
+# expect-error: expects inputs
+graph main {
+  a: i32 = const 1
+  r: bool = core.bool.not(value: a)
+  out r = r
+}

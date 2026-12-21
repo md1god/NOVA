@@ -1,0 +1,12 @@
+{
+  "result": {
+    "and_ff": false,
+    "and_tf": false,
+    "and_tt": true,
+    "not_f": true,
+    "not_t": false,
+    "or_ff": false,
+    "or_tf": true,
+    "or_tt": true
+  }
+}
