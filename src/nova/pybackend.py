@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .core import (
-    I32_MAX, I32_MIN, OP_EFFECTS, OPS, Capability, NovaError, _split_ref, validate_module,
+    I32_MAX, I32_MIN, OP_EFFECTS, OPS, Capability, NovaError, _split_ref, i32_div, i32_rem, validate_module,
 )
 
 _ARITH = {
@@ -24,6 +24,7 @@ _ARITH = {
     "core.i32.mul.checked": "*",
 }
 _COMPARE = {"core.i32.eq": "==", "core.i32.lt": "<"}
+_DIVISION = {"core.i32.div.checked": "_div", "core.i32.rem.checked": "_rem"}
 
 
 def _grant(grants: Mapping[str, Any], name: str, authority: str, where: str) -> Capability:
@@ -47,7 +48,7 @@ class CompiledGraph:
         # Compile the generated source once; ``run`` then only executes it.
         namespace: dict[str, Any] = {
             "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
-            "I32_MIN": I32_MIN, "I32_MAX": I32_MAX,
+            "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -84,6 +85,11 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Comp
             lines.append(f"    {target} = {args[0]} {_ARITH[op]} {args[1]}")
             lines.append(f"    if not (I32_MIN <= {target} <= I32_MAX):")
             lines.append(f"        raise NovaError({where + ': checked arithmetic overflow.'!r})")
+        elif op in _DIVISION:
+            lines.append(f"    {target} = {_DIVISION[op]}({args[0]}, {args[1]}, {where!r})")
+            if op == "core.i32.div.checked":  # INT_MIN / -1 does not fit in i32
+                lines.append(f"    if not (I32_MIN <= {target} <= I32_MAX):")
+                lines.append(f"        raise NovaError({where + ': checked arithmetic overflow.'!r})")
         elif op in _COMPARE:
             lines.append(f"    {target} = {args[0]} {_COMPARE[op]} {args[1]}")
         elif op == "core.bool.select":

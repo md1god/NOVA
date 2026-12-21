@@ -1,0 +1,7 @@
+# expect-error: expects inputs
+graph main {
+  a: bool = const true
+  b: i32 = const 1
+  q: i32 = core.i32.div.checked(left: a, right: b)
+  out q = q
+}

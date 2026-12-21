@@ -22,6 +22,8 @@ OPS = {
     "core.i32.add.checked": (("left", "right"), ("i32", "i32"), "i32"),
     "core.i32.sub.checked": (("left", "right"), ("i32", "i32"), "i32"),
     "core.i32.mul.checked": (("left", "right"), ("i32", "i32"), "i32"),
+    "core.i32.div.checked": (("left", "right"), ("i32", "i32"), "i32"),
+    "core.i32.rem.checked": (("left", "right"), ("i32", "i32"), "i32"),
     "core.i32.eq": (("left", "right"), ("i32", "i32"), "bool"),
     "core.i32.lt": (("left", "right"), ("i32", "i32"), "bool"),
     "core.bool.select": (("condition", "if_true", "if_false"), ("bool", "same", "same"), "same"),
@@ -34,6 +36,23 @@ OP_EFFECTS = {
 }
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def i32_div(left: int, right: int, where: str) -> int:
+    """Division truncating toward zero. Division by zero is an error; INT_MIN / -1 overflows
+    (reported by the caller's range check)."""
+    if right == 0:
+        raise NovaError(f"{where}: division by zero.")
+    quotient = abs(left) // abs(right)
+    return -quotient if (left < 0) != (right < 0) else quotient
+
+
+def i32_rem(left: int, right: int, where: str) -> int:
+    """Remainder with the sign of the dividend, so that left == div * right + rem.
+    Division by zero is an error; INT_MIN rem -1 is 0 (never overflows)."""
+    if right == 0:
+        raise NovaError(f"{where}: division by zero.")
+    return left - i32_div(left, right, where) * right
 
 
 @dataclass
@@ -321,6 +340,10 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 result = args[0] - args[1]
             elif op == "core.i32.mul.checked":
                 result = args[0] * args[1]
+            elif op == "core.i32.div.checked":
+                result = i32_div(args[0], args[1], f"Node {node_id}")
+            elif op == "core.i32.rem.checked":
+                result = i32_rem(args[0], args[1], f"Node {node_id}")
             elif op == "core.i32.eq":
                 result = args[0] == args[1]
             elif op == "core.i32.lt":
@@ -334,7 +357,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 result = args[0]
             else:
                 raise NovaError(f"Unsupported operation {op!r}.")
-            if op in {"core.i32.add.checked", "core.i32.sub.checked", "core.i32.mul.checked"}:
+            if op in {"core.i32.add.checked", "core.i32.sub.checked", "core.i32.mul.checked", "core.i32.div.checked"}:
                 _require(I32_MIN <= result <= I32_MAX,
                          f"Node {node_id}: checked arithmetic overflow.")
 

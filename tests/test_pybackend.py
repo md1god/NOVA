@@ -24,16 +24,17 @@ def _random_graph(rng: random.Random) -> dict:
     for i in range(rng.randint(2, 6)):
         nodes.append({"id": f"c{i}", "op": "core.const", "version": 1, "inputs": {},
                       "outputs": {"value": "i32"}, "attributes": {"value": rng.choice(
-                          [0, 1, -1, 2, 7, 65536, 2**31 - 1, -2**31, rng.randint(-1000, 1000)])}})
+                          [0, 0, 1, -1, 2, 7, 65536, 2**31 - 1, -2**31, rng.randint(-1000, 1000)])}})
         ints.append(f"c{i}")
     nodes.append({"id": "tt", "op": "core.const", "version": 1, "inputs": {},
                   "outputs": {"value": "bool"}, "attributes": {"value": rng.random() < 0.5}})
     bools.append("tt")
     for i in range(rng.randint(2, 14)):
         node_id = f"n{i}"
-        kind = rng.choice(["add", "sub", "mul", "eq", "lt", "select_i", "select_b"])
-        if kind in ("add", "sub", "mul"):
-            op = {"add": "core.i32.add.checked", "sub": "core.i32.sub.checked", "mul": "core.i32.mul.checked"}[kind]
+        kind = rng.choice(["add", "sub", "mul", "div", "rem", "eq", "lt", "select_i", "select_b"])
+        if kind in ("add", "sub", "mul", "div", "rem"):
+            op = {"add": "core.i32.add.checked", "sub": "core.i32.sub.checked", "mul": "core.i32.mul.checked",
+                  "div": "core.i32.div.checked", "rem": "core.i32.rem.checked"}[kind]
             nodes.append({"id": node_id, "op": op, "version": 1,
                           "inputs": {"left": rng.choice(ints) + ".value", "right": rng.choice(ints) + ".value"},
                           "outputs": {"value": "i32"}, "attributes": {}})

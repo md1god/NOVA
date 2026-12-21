@@ -137,3 +137,16 @@ class LargeGraphPerformanceTests(unittest.TestCase):
         result = execute_module(module)
         self.assertEqual(result, {"r": 1})
         self.assertLess(time.monotonic() - start, 3.0)
+
+
+class DivisionSemanticsTests(unittest.TestCase):
+    def test_division_matches_c_style_truncation_on_a_grid(self):
+        from nova.core import i32_div, i32_rem
+        import math
+        for a in range(-20, 21):
+            for b in [x for x in range(-7, 8) if x]:
+                q, r = i32_div(a, b, "t"), i32_rem(a, b, "t")
+                self.assertEqual(q, math.trunc(a / b), (a, b))
+                self.assertEqual(a, q * b + r, (a, b))
+                self.assertTrue(r == 0 or (r < 0) == (a < 0), (a, b))
+                self.assertLess(abs(r), abs(b))

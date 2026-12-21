@@ -1,0 +1,7 @@
+# expect-error: division by zero
+graph main {
+  a: i32 = const 1
+  z: i32 = const 0
+  q: i32 = core.i32.div.checked(left: a, right: z)
+  out q = q
+}
