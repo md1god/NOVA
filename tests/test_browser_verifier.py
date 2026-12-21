@@ -96,3 +96,52 @@ graph g {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserVerifierContractTests(unittest.TestCase):
+    """A receipt must never verify when the program's own contracts fail."""
+
+    def forged(self, name, inputs):
+        from nova.conformance import load_cases
+        case = next(c for c in load_cases(ROOT / "conformance") if c.name == name)
+        module = parse_text(case.path.read_text(encoding="utf-8"))
+        stripped = copy.deepcopy(module)
+        for graph in stripped["graphs"]:
+            graph.pop("requires", None)
+            graph.pop("ensures", None)
+        result = execute_module(stripped, None, {}, inputs)  # what an implementation that ignores contracts computes
+        return {"format": "nova.receipt/0.1", "graph": module["graphs"][0]["name"], "module": module,
+                "inputs": inputs, "result": result,
+                "digests": {"module": digest(module), "inputs": digest(inputs), "result": digest(result)}}
+
+    def test_failed_contracts_are_not_verified(self):
+        got = run_js({
+            "post": self.forged("contract-postcondition-fails", {"n": 60}),
+            "pre": self.forged("contract-precondition-fails", {"n": -5}),
+        })
+        self.assertEqual(got, {"post": "failed", "pre": "failed"})
+
+    def test_holding_contracts_verify(self):
+        receipt = make_receipt(str(ROOT / "conformance" / "valid" / "contracts-hold.nova"), inputs={"n": 7})
+        self.assertEqual(run_js({"ok": receipt}), {"ok": "verified"})
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserVerifierUnknownFieldTests(unittest.TestCase):
+    def test_unknown_fields_are_unsupported_not_verified(self):
+        base = make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n"))
+        cases = {}
+        for label, edit in {
+            "graph": lambda r: r["module"]["graphs"][0].update({"future": 1}),
+            "node": lambda r: r["module"]["graphs"][0]["nodes"][0].update({"future": 1}),
+            "module": lambda r: r["module"].update({"future": 1}),
+            "receipt": lambda r: r.update({"future": 1}),
+        }.items():
+            r = copy.deepcopy(base)
+            edit(r)
+            r["digests"] = {"module": digest(r["module"]), "inputs": digest(r["inputs"]), "result": digest(r["result"])}
+            cases[label] = r
+        got = run_js({**cases, "plain": base})
+        self.assertEqual(got, {"graph": "unsupported", "node": "unsupported", "module": "unsupported",
+                               "receipt": "unsupported", "plain": "verified"})

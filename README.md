@@ -171,8 +171,8 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 | 1 | Core representation, validator, Text syntax, capabilities, limits | Done for the v0.1 subset (100+ conformance cases) |
 | 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; Python-only benchmarks |
-| 4 | Verifiable discovery | In progress: receipts, browser verifier, worked example, `repeat` done; Explorer integration (4f) and a new-result example (4g) remain |
-| 5 | Contracts | Planned |
+| 4 | Verifiable discovery | In progress: receipts, browser verifier, Explorer integration, worked example, `repeat` done; a new-result example (4g) remains |
+| 5 | Contracts | In progress: run-time `require`/`ensure` done; verdicts in receipts next |
 | 6 | Independent checking and trusted-base documentation | Planned |
 | 7 | Language growth | Planned |
 | 8 | More backends (WASM, native) | Planned |
@@ -186,14 +186,14 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 - [x] 4c Compile-time `repeat` unrolling in NOVA Text (macro, not a runtime loop).
 - [x] 4d **Browser verifier**: dependency-free JavaScript (`web/`) that re-executes i32/bool receipts locally with Web Crypto; unsupported operations are reported as "unsupported", never as verified. Cross-checked against the Python receipts in CI with Node.
 - [x] 4e **Remove the local HTTP bridge** (`nova-serve`): verification runs in the browser, so no server, token or loopback port is needed.
-- [ ] 4f Explorer integration: a separate, reviewed MDM1.org PR (live site) that loads the verifier module and shows verified / failed / unsupported.
+- [x] 4f Explorer integration: MDM1.org PRs #704 (verifier + NOVA lab UI) and #705 (mirror resync that unblocked its CI) merged; Explorer holds a verbatim copy of `web/nova-verify.mjs`, which must be re-copied whenever it changes.
 - [ ] 4g A second worked example that is not a known result, clearly labelled as to what was and was not established.
 
 #### Stage 5 — Contracts (Rattle-inspired, runtime-checked first)
-- [ ] `require` / `ensure` statements on graphs (on inputs, and on outputs) in NOVA Text, built on `core.bool.assert`.
-- [ ] Receipts record contract verdicts; a failed contract is never reported as verified.
+- [x] `require NODE` / `ensure NODE` in NOVA Text (graph `requires`/`ensures` lists, spec section 16): a failed precondition or postcondition stops the run, on both backends and in the JS verifier.
+- [ ] Receipts record contract verdicts, including a *violated* `ensure` as a verifiable refutation (today a violated contract aborts the run, so no receipt exists). A failed contract is never reported as verified.
 - [ ] An explicit "unchecked" label for runs executed without contracts.
-- [ ] Conformance fixtures for passing and failing contracts on every backend.
+- [x] Conformance fixtures for passing and failing contracts on every backend (`contracts-hold`, `contract-precondition-fails`, `contract-postcondition-fails`).
 
 #### Stage 6 — Independent checking and trusted base
 - [ ] `docs/THREAT_MODEL.md`: what the receipt proves, what it does not, which code is trusted.
@@ -228,6 +228,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 
 - 2026-12-21: Stage 1–3 slices complete (see git history #3–#18); receipts, worked example and `repeat` (Stage 4a–4c) merged; full plan written with Rattle-inspired contracts and trusted-base stages.
 - 2026-12-22: Stage 4d browser verifier (`web/`, cross-checked against Python in CI) and 4e removal of the local HTTP bridge merged. Explorer's `nova-runtime-client.js` still targets the removed bridge until 4f.
+- 2026-12-22: Stage 4f merged. **Soundness fix**: the first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a graph whose contract fails verified as "verified". It now enforces contracts and reports any unknown field as `unsupported`; tests forge such receipts. The copy inside Explorer (`research/nova-verify.mjs`) must be refreshed.
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
