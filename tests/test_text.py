@@ -94,3 +94,50 @@ graph g {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RepeatTests(unittest.TestCase):
+    def run_src(self, src):
+        from nova.core import execute_module
+        return execute_module(parse_text(src))
+
+    def wrap(self, body):
+        return "module t\ngraph main {\n  s0: i32 = const 0\n" + body + "\n  out total = s3\n}\n"
+
+    def test_unrolls_with_offsets(self):
+        body = ("  repeat i in 1..4 {\n    c{i}: i32 = const {i}\n"
+                "    s{i}: i32 = core.i32.add.checked(left: s{i-1}, right: c{i})\n  }")
+        self.assertEqual(self.run_src(self.wrap(body)), {"total": 6})
+
+    def test_nested_and_empty_ranges(self):
+        body = ("  repeat i in 3..3 {\n    nope{i}: i32 = const 1\n  }\n"
+                "  c1: i32 = const 1\n  c2: i32 = const 2\n  c3: i32 = const 3\n"
+                "  s1: i32 = core.i32.add.checked(left: s0, right: c1)\n"
+                "  s2: i32 = core.i32.add.checked(left: s1, right: c2)\n"
+                "  s3: i32 = core.i32.add.checked(left: s2, right: c3)")
+        self.assertEqual(self.run_src(self.wrap(body)), {"total": 6})
+
+    def test_errors_report_original_line(self):
+        src = "module t\ngraph main {\n  repeat i in 0..2 {\n    x{j}: i32 = const 1\n  }\n}\n"
+        with self.assertRaisesRegex(NovaError, "line 4.*unknown repeat variable"):
+            parse_text(src)
+
+    def test_rejects_misuse(self):
+        bad = [
+            "module t\nrepeat i in 0..2 {\n}\n",                                   # outside a graph
+            "module t\ngraph main {\n  repeat i in 0..2 {\n    x: i32 = const 1\n",  # unclosed
+            "module t\ngraph main {\n  repeat i in 0..2 {\n    repeat i in 0..2 {\n    }\n  }\n}\n",  # shadow
+            "module t\ngraph main {\n  repeat i in 0..1000000 {\n    x{i}: i32 = const 1\n  }\n}\n",
+            "module t\ngraph main {\n  repeat a in 0..2 {\n repeat b in 0..2 {\n repeat c in 0..2 {\n"
+            " repeat d in 0..2 {\n repeat e in 0..2 {\n x{a}{b}{c}{d}{e}: i32 = const 1\n"
+            " }\n }\n }\n }\n }\n}\n",                                              # too deep
+        ]
+        for src in bad:
+            with self.assertRaises(NovaError, msg=src):
+                parse_text(src)
+
+    def test_expansion_bomb_is_bounded(self):
+        src = ("module t\ngraph main {\n repeat a in 0..600 {\n  repeat b in 0..600 {\n"
+               "   x{a}_{b}: i32 = const 1\n  }\n }\n}\n")
+        with self.assertRaisesRegex(NovaError, "expands to more than"):
+            parse_text(src)

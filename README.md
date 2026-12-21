@@ -143,7 +143,7 @@ Status key: **Done** = implemented and covered by tests; **In progress** = partl
 | 1 | Core representation and validator | Done for the v0.1 subset: JSON + NOVA Text, capabilities/effects (first slice), resource limits, 100+ conformance cases |
 | 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; benchmarks are Python-only |
-| 4 | **Verifiable discovery** (new focus) | In progress: execution receipts + `nova-receipt verify` (first slice). Worked example: Euler-polynomial counterexample (known result). Next: Explorer integration, i64/f64 casts, bounded loops |
+| 4 | **Verifiable discovery** (new focus) | In progress: execution receipts + `nova-receipt verify` (first slice). Worked example: Euler-polynomial counterexample (known result). `repeat` compile-time unrolling. Next: Explorer integration, i64/f64 casts, data-dependent loops |
 | 5 | Parallel scheduling and GPU experiment | Planned |
 | 6 | AI-assisted authoring and compact encoding | Planned |
 | 7 | Security and formal semantics | Planned |
@@ -155,7 +155,7 @@ See the [detailed roadmap](docs/roadmap.md). Roadmap entries are plans unless ex
 
 ## Current limitations
 
-- The NOVA Text grammar is a draft. It has no imports, user-defined operations, loops, or structured control flow.
+- The NOVA Text grammar is a draft. It has no imports, user-defined operations, or runtime control flow; `repeat` is compile-time unrolling only.
 - Receipts prove reproducibility only: no signatures, no effectful graphs, and the Explorer does not verify them yet.
 - No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
 - Effect and capability support is a first slice: one effect, no delegation, expiry, scoping, or resource model; capabilities are in-process Python objects, so the interpreter is still not a security boundary.
