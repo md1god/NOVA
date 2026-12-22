@@ -342,7 +342,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 The **canonical strategic roadmap** is [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md), with a [complete Arabic edition](docs/ROADMAP-UNIVERSAL.ar.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
 
-This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence is tracked in the [baseline audit](docs/AUDIT-BASELINE.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md).
+This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence is tracked in the [baseline audit](docs/AUDIT-BASELINE.md), [threat model](docs/THREAT_MODEL.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The threat model records interpreter-only execution budgets and the browser verifier's supported scalar-`f64` subset; it does not claim runtime isolation or a universal float proof.
 
 ### Strategic direction
 
@@ -405,7 +405,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 أصبحت [خارطة طريق NOVA الشاملة](docs/ROADMAP-UNIVERSAL.md) المرجع الاستراتيجي الأساسي، وتتوفر [النسخة العربية الكاملة](docs/ROADMAP-UNIVERSAL.ar.md). وهي توسّع الرؤية من النموذج التجريبي v0.1 إلى لغة برمجة عامة ومعمارية تنفيذ موحدة، مع مترجم وبيئة تشغيل ومكتبات ومدير حزم وبيئة تطوير وتطبيقات ومواقع وألعاب وحوسبة علمية وأنظمة مضمنة، إضافة إلى التحقق المستقل وبروتوكول مفتوح لوكلاء الذكاء الاصطناعي.
 
-هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات و[مصفوفة الدعم](docs/support-matrix.md) وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً. ويمكن مراجعة [تدقيق الأساس](docs/AUDIT-BASELINE.md) و[سجل القرارات](docs/DECISION_REGISTER.md) و[مصفوفة مقارنة اللغات والمترجمات](docs/LANGUAGE-RESEARCH-MATRIX.md).
+هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات و[مصفوفة الدعم](docs/support-matrix.md) وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً. ويمكن مراجعة [تدقيق الأساس](docs/AUDIT-BASELINE.md) و[نموذج التهديد](docs/THREAT_MODEL.md) و[سجل القرارات](docs/DECISION_REGISTER.md) و[مصفوفة مقارنة اللغات والمترجمات](docs/LANGUAGE-RESEARCH-MATRIX.md). ويوضح نموذج التهديد أن ميزانيات التنفيذ متاحة للمفسّر المرجعي فقط، وأن متحقق المتصفح يدعم مجموعة محددة من عمليات `f64` المفردة، دون ادعاء وجود عزل وقت تشغيل أو برهان شامل على تكافؤ الأعداد العائمة.
 
 **مبادئ التنفيذ:** الحفاظ على العمل الحالي، ونواة دلالية واحدة، وعدم تغيير معنى البرنامج بين واجهات التنفيذ، وعدم إعلان ميزة منجزة بلا شيفرة واختبارات وأدلة، والفصل بين التنفيذ وقابلية الإعادة والتحقق من العقود والإثبات الرياضي، واشتراط العزل الأمني الحقيقي، وقياس الأداء قبل ادعاء التفوق. وتخضع تغييرات وكلاء الذكاء الاصطناعي للبوابات نفسها التي تخضع لها تغييرات البشر.
 
