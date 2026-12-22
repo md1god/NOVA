@@ -472,12 +472,13 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 ### Stage 0 — Baseline audit and project charter
 **Status: IN PROGRESS.** A focused source/docs/CI inspection is recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) have been created. The full repository inventory and CI baseline are not yet complete.
 
+- [x] Enumerate the complete recursive Git tree (269 tracked paths) and record module, test, fixture, documentation, example, and workflow counts in [AUDIT-BASELINE.md](AUDIT-BASELINE.md).
 - [x] Inspect the current overview, Core specification, architecture, support matrix, findings, threat model, key runtime/backend/receipt/verifier modules, selected tests, and CI workflow.
 - [x] Record the inspected baseline and known scope limits in [AUDIT-BASELINE.md](AUDIT-BASELINE.md).
 - [x] Create the initial [Decision Register](DECISION_REGISTER.md), distinguishing accepted decisions from provisional hypotheses and deferred choices.
 - [x] Create the comparative [Language and Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md).
 - [x] Correct the stale threat-model description of interpreter-only step/work budgets.
-- [ ] Inventory every source module, spec, test, workflow, example, and documented claim.
+- [ ] Complete content-level review of every source module, spec, test, workflow, example, and documented claim (tree enumeration is complete; content review is not).
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
 - [ ] Freeze current v0.1 behavior as a compatibility baseline with a recorded full CI run.
 - [ ] Define release/version, contribution, RFC, and evidence policies.
