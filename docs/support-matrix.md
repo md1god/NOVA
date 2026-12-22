@@ -7,7 +7,8 @@ What each executor accepts today (checked against the code; update with every ch
 |---|---|---|---|---|
 | `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes |
 | `input` of `i32` / `bool` | yes | yes | yes | yes |
-| `f64`, `f64[]` types and inputs | yes | yes | yes | **unsupported** |
+| Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes |
+| `f64[]` types, inputs, and array operations | yes | yes | yes | **unsupported** |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** |
 | `require` / `ensure` contracts | yes | yes | yes | yes |
 | `core.bool.assert` | yes | yes | yes | n/a (numeric track) |
@@ -22,5 +23,7 @@ permutations, permutation work). `Budget` (steps, estimated work units) bounds *
 <div dir="rtl" lang="ar">
 
 يبيّن الجدول ما يقبله كل منفّذ اليوم. راجع [مصفوفة الأنواع والعمليات التفصيلية](TYPE-OPERATION-MATRIX.md). **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية التنفيذ الاختيارية (عدد الخطوات وتقدير وحدات العمل) فموجودة للمفسّر المرجعي فقط (`--max-steps` و`--max-work`). ليست هذه حدوداً للوقت الفعلي أو استهلاك المعالج أو الذاكرة؛ وميزانية الذاكرة والعزل المفروض من نظام التشغيل ما زالا غير متاحين.
+
+**تغطية الأعداد العائمة في المتصفح:** يدعم المتحقق العمليات العددية على قيمة `f64` المفردة فقط. لا يدعم `f64[]` أو العمليات الإحصائية حتى الآن.
 
 </div>
