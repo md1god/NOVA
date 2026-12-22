@@ -1,6 +1,6 @@
 # What NOVA borrows, and from whom
 
-NOVA's aim (Track S in the [roadmap](roadmap.md)) is a language in which scientific claims are **executable,
+NOVA's strategic direction is described in the [universal roadmap](ROADMAP-UNIVERSAL.md); this page records selected design influences, while the broader [language/compiler research matrix](LANGUAGE-RESEARCH-MATRIX.md) is the comparative research register. The scientific Track S notes remain in the [historical technical roadmap](roadmap.md). NOVA aims for a language in which scientific claims are **executable,
 reproducible and checkable**. No single language does this, so this page records which idea we take from which
 language, what we deliberately leave behind, and the honest limits of each borrowed idea.
 
