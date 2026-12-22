@@ -15,10 +15,10 @@ What each executor accepts today (checked against the code; update with every ch
 | Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset |
 
 **Limits vs budgets.** `Limits` bound the cost of *validating* hostile input (nodes, identifiers, array length,
-permutations, permutation work). There is no execution-time budget (steps, memory) yet; it is planned in the roadmap.
+permutations, permutation work). `Budget` (steps, estimated work units) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`); the Python backend and browser verifier do not enforce it, and a memory budget is still planned.
 
 <div dir="rtl" lang="ar">
 
-يبيّن الجدول ما يقبله كل منفّذ اليوم. **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية وقت التنفيذ (خطوات/ذاكرة) فغير موجودة بعد وهي مخططة.
+يبيّن الجدول ما يقبله كل منفّذ اليوم. **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية وقت التنفيذ (خطوات/ذاكرة) فموجودة الآن للمفسّر المرجعي فقط (`--max-steps` و`--max-work`)، أما ميزانية الذاكرة فمخططة.
 
 </div>

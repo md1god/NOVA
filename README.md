@@ -411,7 +411,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 - [ ] Optional signatures for authorship (receipts alone do not say who made them).
 
 #### Stage 7 — Language growth
-- [ ] Execution budgets (steps, memory) for the interpreter, kept separate from validation `Limits`.
+- [x] Execution budgets for the interpreter (`Budget`: node steps and estimated work units; CLI `--max-steps`, `--max-work`; fail closed, interpreter only; memory budget still open), kept separate from validation `Limits`.
 - [ ] `i64` and explicit casts; typed error values instead of whole-run failure.
 - [ ] Data-dependent loops with static fuel (a mandatory step bound), so termination stays guaranteed.
 - [ ] Named subgraphs / functions and modules (imports) with content-hash pinning.
