@@ -1,0 +1,138 @@
+# NOVA Baseline Audit — Stage 0
+
+**Audit date:** 2026-12-22  
+**Audited repository:** `md1god/NOVA`  
+**Audited baseline commit:** `96500e98c056945db83fc1c5e319fa994744d2b4`  
+**Audit type:** repository/documentation/source inspection plus GitHub Actions status inspection  
+**Important:** this is not a security audit, formal verification, local performance benchmark, or exhaustive code review.
+
+## 1. Executive assessment
+
+NOVA is an experimental, research-oriented typed graph execution prototype with a small textual authoring language and scientific/reproducibility features. It is not yet a general-purpose programming language, native compiler, production runtime, operating-system language, or universal machine ISA.
+
+The existing implementation is substantial enough to preserve and evolve. The recommended strategy is incremental: freeze and test the current semantic subset, resolve documentation drift, define a versioned Core contract, then add structured control flow and language features before committing to a native backend.
+
+## 2. Evidence inspected
+
+Files inspected on the default branch:
+
+- `README.md`
+- `FINDINGS.md`
+- `docs/support-matrix.md`
+- `docs/architecture.md`
+- `spec/NOVA-IR-v0.1.md`
+- `docs/design-influences.md`
+- `docs/THREAT_MODEL.md`
+- `pyproject.toml`
+- `.github/workflows/tests.yml`
+- `src/nova/core.py`
+- `src/nova/pybackend.py`
+- `src/nova/cli.py`
+- `src/nova/receipt.py`
+- `src/nova/conformance.py`
+- `web/nova-verify.mjs`
+- selected tests: `test_budget.py`, `test_verifier_agreement.py`, `test_conformance_agreement.py`
+
+This is a focused sample, not a complete file-by-file audit. Missing guessed paths were not treated as proof that a feature does not exist; feature status is based on the inspected implementation and the repository's own evidence ledger/support matrix.
+
+## 3. Confirmed implementation baseline
+
+| Area | Evidence-based status |
+|---|---|
+| Typed Core Graph | Implemented as a versioned graph format with typed operations and validation |
+| Validator | Implemented; closed schemas reject unknown fields |
+| Reference interpreter | Implemented for the registered v0.1 operation subset |
+| NOVA Text | Implemented as a limited authoring syntax; not a complete general-purpose language |
+| Python backend | Experimental source-lowering/conformance backend; not native code generation |
+| CLI | Implemented for validation/execution, inputs, tracing, backend selection, and interpreter budgets |
+| Capabilities/effects | Narrow experimental capability model; not a general OS sandbox |
+| Contracts | Runtime `require`/`ensure` checks; not universal or mathematical proofs |
+| Receipts | SHA-256 content-bound reproducibility records; no author identity/signature |
+| Browser verifier | Independent JavaScript implementation for a limited subset; unsupported features are not verified |
+| Scientific track | Statistical/discovery operations, bounded resampling, and discovery/holdout workflow exist |
+| Standard library/package manager | Not established by inspected evidence |
+| Native compiler | Not established by inspected evidence |
+| General-purpose memory/ownership model | Not established by inspected evidence |
+| Production sandbox | Explicitly absent |
+| Full IDE/SDK | Not established by inspected evidence |
+| Full web/mobile/desktop/game targets | Not established by inspected evidence |
+| Self-hosting compiler / OS / custom processor | Future research targets, not current capabilities |
+| Universal AI-agent protocol | Not implemented; roadmap target |
+
+## 4. CI evidence at audit time
+
+GitHub Actions run `51120306119` was triggered by the roadmap README commit. Python 3.12 and 3.13 jobs completed successfully, including unit tests, interpreter and Python-backend conformance, examples, receipt round trips, and the browser verifier. Python 3.10 was still running its unit-test step when inspected.
+
+Therefore: **two matrix jobs passed; one was still in progress.** Do not report the entire workflow as green until the third job completes.
+
+Run: https://github.com/md1god/NOVA/actions/runs/51120306119
+
+## 5. Confirmed limitations and inconsistencies
+
+### 5.1 Execution budgets are partial
+
+`core.py` implements optional interpreter-only `Budget(max_steps, max_work)`. The step counter bounds executed nodes. Work is an estimate that counts nodes, array elements, and selected resampling work. It is not a wall-clock, CPU-time, or memory limit.
+
+The CLI exposes `--max-steps` and `--max-work` only for the reference interpreter. The Python backend and browser verifier do not enforce these budgets. The `Limits` validator bounds selected input/graph dimensions but is not a runtime sandbox.
+
+### 5.2 Documentation drift
+
+The threat model said there were no execution-time step budgets, which is stale. It must say that interpreter-only step/work budgets exist, explain their narrow scope, and retain the warnings about absent memory/time budgets and sandboxing.
+
+### 5.3 Core control flow is incomplete
+
+The architecture and v0.1 specification describe an initial straight-line DAG/dataflow subset. General structured branches, loops, functions, modules, generics, and a full language execution model remain future work.
+
+### 5.4 Backend portability is limited
+
+The Python backend is a conformance/lowering experiment and shares the Python runtime and validator with the reference implementation. It is not an independent native backend. The browser verifier is more independent but supports a narrower operation/type subset. The support matrix must remain explicit and fail closed.
+
+### 5.5 Receipts are not proofs of truth
+
+Receipts establish that a recorded computation reproduces under the declared implementation semantics. They do not establish authorship, hypothesis validity, novelty, real-world truth, universal contract correctness, or safety of arbitrary execution.
+
+### 5.6 Security and supply chain
+
+The inspected materials explicitly state that NOVA is not audited and that the interpreter is not a sandbox. There is no basis to claim production isolation, memory safety, signed provenance, or a secure package supply chain.
+
+## 6. Architecture recommendation
+
+Preserve the current Python implementation as a reference model while designing a versioned, language-neutral semantic Core. Do not make Python syntax, Python object semantics, or Python execution the normative NOVA language definition.
+
+Before native compiler selection, specify and test:
+- source locations and module identity;
+- stable operation identifiers and semantic versions;
+- control-flow regions and block arguments;
+- value and effect dependencies;
+- explicit type conversion and numeric semantics;
+- memory, ownership, aliasing, and resource lifetimes;
+- error propagation and cancellation;
+- determinism classes and floating-point guarantees;
+- capability and effect semantics;
+- serialization/canonicalization and compatibility rules;
+- backend conformance and unsupported behavior.
+
+Prototype candidate compiler infrastructures only after representative NOVA programs and semantic requirements exist. Compare LLVM, MLIR, and Cranelift against the same benchmark and conformance suite; do not select by popularity alone.
+
+## 7. Immediate Stage 0 actions
+
+- [x] Inspect current project overview, specification, architecture, support matrix, findings, source, tests, and CI configuration.
+- [x] Inspect latest relevant CI run and record its partial status accurately.
+- [ ] Correct threat-model budget description.
+- [ ] Add a decision register with explicit provisional status.
+- [ ] Add a language/compiler research matrix.
+- [ ] Link audit and research artifacts from README and the universal roadmap.
+- [ ] Re-run/inspect CI after documentation changes; documentation changes alone do not validate runtime behavior.
+- [ ] Complete full repository tree and test inventory before changing language semantics.
+
+## 8. Exit criteria for Stage 0
+
+Stage 0 is complete only when the repository has:
+1. an evidence-backed baseline and explicit unsupported list;
+2. consistent README, roadmap, support matrix, threat model, and findings;
+3. a decision register separating accepted decisions from hypotheses;
+4. a comparative language/compiler research matrix;
+5. a reproducible CI baseline with all matrix jobs complete;
+6. a reviewed, versioned plan for the Core v1 design.
+
+No compiler rewrite or broad language expansion should begin before these criteria are met.
