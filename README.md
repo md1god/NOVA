@@ -390,7 +390,7 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 
 ### Existing technical tracks
 
-The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
+The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
 
@@ -408,7 +408,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 **المراحل:** تدقيق الأساس؛ تثبيت النواة؛ إكمال اللغة؛ الذاكرة والأمان؛ المترجم الأصلي؛ المكتبات ومدير الحزم؛ الربط باللغات الأخرى؛ WebAssembly والويب؛ بيئة التطوير؛ تطبيقات المكتب والهاتف؛ الألعاب والرسوميات؛ الاكتشاف العلمي؛ الإثبات والأمان؛ التوازي؛ بروتوكول الوكلاء؛ الاستضافة الذاتية؛ الأنظمة المضمنة والتشغيل؛ أبحاث العتاد؛ ثم المواصفة المفتوحة والحوكمة.
 
-التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
+التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
 **سجل التغييرات — 2026-12-22:** أُضيفت خارطة الطريق الشاملة. هذا تعديل توثيقي وتخطيطي فقط، ولا يعني تنفيذ المترجم أو المكتبات أو بيئة التطوير أو بروتوكول الوكلاء أو نظام الإثبات أو العتاد.
 
