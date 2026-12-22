@@ -1,9 +1,18 @@
-# NOVA Roadmap
+# NOVA v0.1 Technical Roadmap Notes (Historical Detail)
 
-**Current status:** Stage 1 — core representation and validator (in progress)  
-**Version:** v0.1 draft  
-**Project overview:** [README (Arabic + English)](../README.md)  
-**Important:** Roadmap items are plans, not claims of completed implementation. The canonical plan now lives in the [README roadmap](../README.md#roadmap); this file keeps older per-stage notes, and the README wins where they differ.
+**Strategic authority:** [NOVA Universal Language & Machine Architecture Roadmap](ROADMAP-UNIVERSAL.md).  
+**Repository overview:** [README](../README.md).  
+**Purpose of this file:** preserve the detailed technical notes and historical implementation sequencing for the current v0.1 prototype and Track S. It is not the master plan for NOVA's full language, SDK, ecosystem, and product targets. If a strategic direction differs, the universal roadmap governs; actual implementation status is determined by code, tests, support matrix, and [FINDINGS.md](../FINDINGS.md).
+
+<div dir="rtl" lang="ar">
+
+# ملاحظات خارطة الطريق التقنية لـ NOVA v0.1
+
+**المرجع الاستراتيجي:** [خارطة طريق NOVA الشاملة](ROADMAP-UNIVERSAL.md).  
+**نظرة عامة:** [README](../README.md).  
+**الغرض من هذا الملف:** الاحتفاظ بالتفاصيل التقنية التاريخية وتسلسل تنفيذ النموذج التجريبي v0.1 والمسار العلمي Track S. لم يعد هذا الملف الخطة الرئيسية لجميع أهداف اللغة وبيئة التطوير والمكتبات والتطبيقات. عند اختلاف الاتجاه الاستراتيجي، تكون الخارطة الشاملة هي المرجع؛ أما حالة التنفيذ الفعلية فتحددها الشيفرة والاختبارات ومصفوفة الدعم و[FINDINGS.md](../FINDINGS.md).
+
+</div>
 
 ## Guiding rule
 
