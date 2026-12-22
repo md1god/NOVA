@@ -1,8 +1,8 @@
 # NOVA Baseline Audit — Stage 0
 
-**Audit date:** 2026-12-22  
+**Audit date:** 2026-12-22 (follow-up evidence appended after the initial baseline)  
 **Audited repository:** `md1god/NOVA`  
-**Audited baseline commit:** `96500e98c056945db83fc1c5e319fa994744d2b4`  
+**Initial audited baseline commit:** `96500e98c056945db83fc1c5e319fa994744d2b4`  
 **Audit type:** repository/documentation/source inspection plus GitHub Actions status inspection  
 **Important:** this is not a security audit, formal verification, local performance benchmark, or exhaustive code review.
 
@@ -78,7 +78,7 @@ The CLI exposes `--max-steps` and `--max-work` only for the reference interprete
 
 ### 5.2 Documentation drift
 
-The threat model said there were no execution-time step budgets, which is stale. It must say that interpreter-only step/work budgets exist, explain their narrow scope, and retain the warnings about absent memory/time budgets and sandboxing.
+The threat model's execution-budget scope has now been corrected: interpreter-only `max_steps`/`max_work` are documented, with the absent wall-clock, CPU-time, memory budgets and OS sandbox stated explicitly. The browser verifier's scalar-`f64` support and remaining `f64[]`/statistics exclusions are also documented. See follow-up commits `a5da51f` (threat model), `c2d6c47` (README), `32b31d1` (roadmap), and `b413ee3` (README).
 
 ### 5.3 Core control flow is incomplete
 
@@ -127,18 +127,18 @@ Prototype candidate compiler infrastructures only after representative NOVA prog
 
 - [x] Inspect current project overview, specification, architecture, support matrix, findings, source, tests, and CI configuration.
 - [x] Inspect latest relevant CI run and record its partial status accurately.
-- [ ] Correct threat-model budget description.
-- [ ] Add a decision register with explicit provisional status.
-- [ ] Add a language/compiler research matrix.
-- [ ] Link audit and research artifacts from README and the universal roadmap.
-- [ ] Re-run/inspect CI after documentation changes; documentation changes alone do not validate runtime behavior.
-- [ ] Complete full repository tree and test inventory before changing language semantics.
+- [x] Correct the threat-model budget description and align its browser-verifier scope with the implemented scalar-`f64` subset.
+- [x] Confirm the decision register exists and explicitly distinguishes ACCEPTED, PROVISIONAL, DEFERRED, REJECTED, and SUPERSEDED decisions.
+- [x] Confirm the language/compiler research matrix exists and separates language design from compiler infrastructure.
+- [x] Link audit, threat model, decision register, and research matrix from README; correct Stage 0 references in the universal roadmap.
+- [x] Complete the recursive Git tree inventory (269 tracked paths) and test/conformance fixture inventory. This closes inventory only, not full content review.
+- [ ] Re-run/inspect CI after the latest documentation changes; the run for README commit `b413ee3` was still in progress when this follow-up was written.
 
 ## 8. Exit criteria for Stage 0
 
 Stage 0 is complete only when the repository has:
 1. an evidence-backed baseline and explicit unsupported list;
-2. consistent README, roadmap, support matrix, threat model, and findings;
+2. consistent README, roadmap, support matrix, threat model, and findings (the threat-model/README/roadmap corrections above are complete; a full cross-document review remains);
 3. a decision register separating accepted decisions from hypotheses;
 4. a comparative language/compiler research matrix;
 5. a reproducible CI baseline with all matrix jobs complete;
@@ -172,3 +172,22 @@ Python package modules:
 The Python test inventory contains 27 `test_*.py` modules. The conformance tree contains 82 valid and 77 invalid fixture paths. The repository has one workflow, `.github/workflows/tests.yml`.
 
 This inventory closes the *tree enumeration* task, not the full source review, semantic freeze, or security audit.
+
+
+## 10. Follow-up verification — 2026-12-22
+
+The following changes were made after the initial audit. They are documentation corrections; no runtime implementation was changed in this follow-up.
+
+| Commit | File(s) | Change |
+|---|---|---|
+| `a5da51f` | `docs/THREAT_MODEL.md` | Corrected interpreter-only budget scope and scalar-`f64` browser verifier coverage. |
+| `c2d6c47` | `README.md` | Linked the threat model and stated its actual limits in English and Arabic. |
+| `32b31d1` | `docs/ROADMAP-UNIVERSAL.ar.md` | Corrected Stage 0 status: Git tree inventory is complete, content review remains partial, and prior CI evidence is distinguished from a newer run. |
+| `b413ee3` | `README.md` | Synchronized Stage 0 status and changelog in English and Arabic. |
+
+Source inspection confirmed that `web/nova-verify.mjs` accepts scalar `f64` and implements the registered scalar operations. `tests/test_browser_f64.py` exercises seeded random and edge-value receipts and checks that a changed result fails verification. It does not establish support for `f64[]`, statistical operations, or universal cross-platform IEEE-754 equivalence.
+
+CI run `51128483634` completed successfully on commit `97ec708` across Python 3.10, 3.12, and 3.13. The later documentation runs were still in progress when this follow-up was recorded; see the current Actions page before claiming the latest commit passed:
+https://github.com/md1god/NOVA/actions
+
+This follow-up does not close Stage 0. The full content review, complete document consistency pass, final compatibility baseline, contribution/RFC policies, and generated feature manifest remain open.
