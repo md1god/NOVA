@@ -201,6 +201,7 @@ Sums use an exactly rounded summation (`math.fsum` semantics), independent of el
 | `core.stats.permutation_test.mean_diff(x, y, permutations, seed)` | two-sided permutation p-value for `mean(x) - mean(y)` on the pooled sample |
 | `core.stats.p_adjust.bonferroni(p)` | `min(1, p*m)`; every `p` must lie in `[0, 1]` |
 | `core.stats.p_adjust.bh(p)` | Benjamini-Hochberg step-up adjusted values, returned in the original order; ties ordered by index |
+| `core.stats.split.discovery(x, holdout_percent, seed)` / `core.stats.split.holdout(x, holdout_percent, seed)` | Seeded discovery/holdout partition. `h = floor(n*percent/100)`; the holdout is the first `h` positions of a SplitMix64 Fisher-Yates permutation of `0..n-1`, the discovery part is the rest; both keep original order. Arrays of equal length are split identically. `percent` in 1..99 and both parts non-empty, else error. Lets a program search on one part and confirm on the other inside a single receipt |
 
 **Random numbers.** The only source of randomness is **SplitMix64** seeded by an `i32` (reduced modulo 2^64):
 `state += 0x9E3779B97F4A7C15; z = (z ^ z>>30) * 0xBF58476D1CE4E5B9; z = (z ^ z>>27) * 0x94D049BB133111EB; out = z ^ z>>31`

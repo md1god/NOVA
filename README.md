@@ -392,6 +392,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 - [x] 4d **Browser verifier**: dependency-free JavaScript (`web/`) that re-executes i32/bool receipts locally with Web Crypto; unsupported operations are reported as "unsupported", never as verified. Cross-checked against the Python receipts in CI with Node.
 - [x] 4e **Remove the local HTTP bridge** (`nova-serve`): verification runs in the browser, so no server, token or loopback port is needed.
 - [x] 4f Explorer integration: MDM1.org PRs #704 (verifier + NOVA lab UI) and #705 (mirror resync that unblocked its CI) merged; Explorer holds a verbatim copy of `web/nova-verify.mjs`, which must be re-copied whenever it changes.
+- [x] 4h Discovery/holdout split as a language operation (`core.stats.split.discovery|holdout`): the exploratory protocol (search on one part, confirm on the other) becomes part of a single replayable receipt instead of living in outside scripts. Next: a family-wise scan primitive that cannot report unadjusted p-values.
 - [ ] 4g A second worked example that is not a known result, clearly labelled as to what was and was not established.
 
 #### Stage 5 — Contracts (Rattle-inspired, runtime-checked first)
