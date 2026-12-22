@@ -34,14 +34,14 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 1 — Core representation and validator
 
-**Status: In progress.** The JSON loader and validator check graph structure, duplicate graph/node identifiers, supported operation versions, exact operation input names, types, constant value ranges, references, and dependency cycles. The test suite has been expanded to cover these rejection cases. A small NOVA Text parser (constants, implemented operations, graph outputs, line-numbered diagnostics) now lowers to the same JSON graph. Complete effect/capability validation remains outstanding.
+**Status: In progress.** The JSON loader and validator check graph structure, duplicate graph/node identifiers, supported operation versions, exact operation input names, types, constant value ranges, references, and dependency cycles. The test suite has been expanded to cover these rejection cases. A small NOVA Text parser (constants, inputs, implemented operations, graph outputs, contracts, capability declarations, effect bindings, bounded compile-time repeat unrolling, and line-numbered diagnostics) lowers to the same Core Graph. Effect/capability validation exists for a narrow first slice; delegation, resource scoping, richer effect composition, and a complete authority lifecycle remain outstanding.
 
 - [x] JSON interchange loader.
 - [x] Closed initial operation registry.
 - [x] Graph/type/reference/cycle validation for the implemented subset.
 - [x] Exact input-name and attribute checks for core operations.
 - [x] Fixed-width integer constant range checks.
-- [x] NOVA Text parser (v0.1 subset) with line-numbered diagnostics; capability/effect syntax not yet included.
+- [x] NOVA Text parser (v0.1 subset) with line-numbered diagnostics, capability/effect syntax, contracts, inputs, and bounded compile-time repeat unrolling.
 - [x] Capability/effect declaration validation (first slice: one effect, authority match, ordering of conflicting effects). Delegation, scoping, and resources remain.
 - [x] Initial data-driven conformance corpus (`conformance/`, runner `nova.conformance`); extend with every new operation or rule.
 - [ ] Broader conformance corpus (more operations, property-based and differential tests).
@@ -50,7 +50,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 2 — Reference interpreter
 
-**Status: In progress (small subset).** The interpreter executes constants, checked i32 arithmetic (including division and remainder), i32 comparisons, and boolean selection.
+**Status: In progress (experimental operation subset).** The interpreter executes constants and inputs, checked/wrapping i32 arithmetic, comparisons and boolean operations, finite f64/f64[] operations, selected array/statistical operations, contracts, and a narrow capability-gated trace effect. The graph remains a constrained dataflow/DAG model; this is not general control flow or a complete language runtime.
 
 - [x] Initial interpreter operation subset.
 - [x] Caller-supplied graph inputs (`core.input`, i32/bool/f64/f64[]) with fail-closed missing/unknown/mistyped checks; CLI `--input` (the HTTP bridge was removed).
@@ -60,7 +60,9 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [ ] Defined cancellation and richer error propagation.
 - [x] Execution traces for debugging (`node_trace` / `--trace-nodes`, interpreter only; no backend trace parity yet).
 - [x] Capability checks at effect boundaries (first slice, fail closed; revocation checked per effect).
-- [x] Validation-time resource limits (graph/node/identifier/capability counts) and hardened handling of hostile JSON/literals; execution-time CPU/memory limits remain.
+- [x] Validation-time limits for selected graph/input dimensions and hardened handling of hostile JSON/literals.
+- [x] Optional interpreter-only execution budgets: node steps and estimated work for selected operations (`--max-steps`, `--max-work`). These are not wall-clock or CPU-time limits and are not enforced by the Python backend or browser verifier.
+- [ ] Common cross-backend execution budgets, runtime memory limits, and OS-enforced sandboxing remain open.
 
 **Exit criteria:** interpreter results match conformance fixtures; resource limits and authority checks are enforced; deterministic test runs produce specified results.
 
@@ -157,7 +159,7 @@ independent oracles (exact rational arithmetic, a separately written reference),
 - [x] Multiple-comparison correction (Bonferroni, Benjamini-Hochberg).
 - [x] Percentile bootstrap CI for the mean and Cohen's d (spec section 17), checked against `statistics` and a coverage simulation.
 - [ ] Rank correlation, Fisher/chi-square tests, bootstrap for other statistics.
-- [ ] Browser verifier (`web/`) supports only the original op subset; extend it or keep it failing closed on numeric ops.
+- [x] Browser verifier (`web/`) independently verifies the supported i32/bool receipt subset and contracts; numeric arrays/statistics and capability/effect graphs remain unsupported and must fail closed.
 - [x] Worked experiment on real data: `examples/experiments/iris.nova` (pre-registered family of 4 tests, seeded permutation p-values, BH/Bonferroni, Cohen's d, bootstrap CIs) with a committed receipt that verifies on both backends; effect sizes and correlation match SciPy to ~1e-15 (`tests/test_iris_experiment.py`). It re-derives well-known facts about Iris; it is **not** a new scientific discovery.
 - [x] Exploratory discovery run with discovery/holdout split, FDR control and replayable receipts on the 114 suras (`examples/experiments/quran-explore/`): 130 tests, 16 candidates, 4 confirmed on the holdout (3 known structural facts, 1 marginal lead). Honest reading in its README.
 - [ ] Explorer's structural permutation test expressed as a NOVA graph and run as a conformance target:
