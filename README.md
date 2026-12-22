@@ -440,6 +440,18 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 </div>
 
+## Documentation consistency follow-up
+
+The language-influence notes now distinguish implemented graph-level runtime contracts and the existing narrow `trace.write` capability effect from future function proofs and file/network integrations. See [design influences](docs/design-influences.md).
+
+<div dir="rtl" lang="ar">
+
+**متابعة توحيد الوثائق**
+
+تم تصحيح ملاحظات استلهام اللغات لتفصل بين عقود الرسم البياني المنفذة وقت التشغيل وأثر الصلاحية المحدود `trace.write`، وبين براهين الدوال وتكاملات الملفات والشبكات المستقبلية. راجع [ملاحظات التأثيرات التصميمية](docs/design-influences.md).
+
+</div>
+
 ## Stage 0 verification status
 
 The full CI matrix passed on `07bf9c4` (Python 3.10, 3.12, 3.13). Newer documentation-only commits have triggered fresh CI runs; check the [Actions history](https://github.com/md1god/NOVA/actions) before accepting the latest commit as the final baseline. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
