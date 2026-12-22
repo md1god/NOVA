@@ -20,6 +20,8 @@ from .core import NovaError, execute_module, load_module
 from .pybackend import execute_module_compiled
 
 FORMAT = "nova.receipt/0.1"
+FORMAT_V2 = "nova.receipt/0.2"
+ENSURE_PREFIX = "ensure:"
 
 
 def canonical(value: Any) -> str:
@@ -43,10 +45,55 @@ def _resolve_graph(module: dict, graph: str | None) -> str:
     return graph
 
 
+def _verdict_run(module: dict, graph: str, inputs: dict, run) -> tuple[dict, dict]:
+    """Run ``graph`` with its ``ensures`` turned into recorded verdicts instead of aborting.
+
+    ``requires`` still abort (a violated precondition means the inputs are outside the program's domain,
+    so there is no result to certify). Each ensured node becomes an extra output ``ensure:<id>``;
+    nothing in the runtimes changes, so every backend computes verdicts the same way.
+    Returns (result, verdicts).
+    """
+    view = copy.deepcopy(module)
+    g = next(x for x in view["graphs"] if x["name"] == graph)
+    ensures = list(g.pop("ensures", []))
+    outputs = g.setdefault("outputs", {})
+    for node_id in ensures:
+        name = ENSURE_PREFIX + node_id
+        if name in outputs:
+            raise NovaError(f"Output name {name!r} is reserved for contract verdicts.")
+        outputs[name] = f"{node_id}.value"
+    got = run(view, graph, {}, dict(inputs))
+    verdicts = {node_id: got.pop(ENSURE_PREFIX + node_id) for node_id in ensures}
+    return got, verdicts
+
+
+def _contracts_block(ensures: list, verdicts: dict) -> dict:
+    holds = all(verdicts[i] is True for i in ensures)
+    return {"ensures": ensures, "verdicts": verdicts, "outcome": "holds" if holds else "violated"}
+
+
+def contract_outcome(receipt: dict) -> str:
+    """'none' (no contracts were checked: unchecked), 'holds' or 'violated'. Meaningful only after verify."""
+    if isinstance(receipt, dict) and receipt.get("format") == FORMAT_V2:
+        return str(receipt["contracts"]["outcome"])
+    return "none"
+
+
 def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -> dict:
     module = load_module(source)
     graph = _resolve_graph(module, graph)
     inputs = dict(inputs or {})
+    ensures = next(g for g in module["graphs"] if g["name"] == graph).get("ensures", [])
+    if ensures:
+        result, verdicts = _verdict_run(module, graph, inputs, execute_module)
+        block = _contracts_block(list(ensures), verdicts)
+        return {
+            "format": FORMAT_V2, "graph": graph, "module": module, "inputs": inputs,
+            "result": result, "contracts": block,
+            "digests": {"module": digest(module), "inputs": digest(inputs), "result": digest(result),
+                        "contracts": digest(block)},
+            "backends": ["interpreter", "python"],
+        }
     result = execute_module(copy.deepcopy(module), graph, {}, inputs)
     return {
         "format": FORMAT,
@@ -63,21 +110,35 @@ def verify_receipt(receipt: Any) -> list[str]:
     """Return a list of problems; an empty list means the receipt reproduces."""
     problems: list[str] = []
     try:
-        if not isinstance(receipt, dict) or receipt.get("format") != FORMAT:
-            return [f"Not a {FORMAT} receipt."]
-        for key in ("graph", "module", "inputs", "result", "digests"):
+        v2 = isinstance(receipt, dict) and receipt.get("format") == FORMAT_V2
+        if not isinstance(receipt, dict) or receipt.get("format") not in (FORMAT, FORMAT_V2):
+            return [f"Not a {FORMAT} or {FORMAT_V2} receipt."]
+        for key in ("graph", "module", "inputs", "result", "digests") + (("contracts",) if v2 else ()):
             if key not in receipt:
                 return [f"Missing field {key!r}."]
+        if not v2 and "contracts" in receipt:
+            return ["A 0.1 receipt cannot carry contract verdicts."]
         d = receipt["digests"]
         if not isinstance(d, dict):
             return ["'digests' must be an object."]
-        for key in ("module", "inputs", "result"):
+        for key in ("module", "inputs", "result") + (("contracts",) if v2 else ()):
             if d.get(key) != digest(receipt[key]):
                 problems.append(f"Digest mismatch for {key}.")
         module = load_module(copy.deepcopy(receipt["module"]))
         graph = _resolve_graph(module, receipt["graph"])
+        declared = next(g for g in module["graphs"] if g["name"] == graph).get("ensures", [])
+        if v2 and not declared:
+            problems.append("A 0.2 receipt requires a graph with ensures.")
+            return problems
+        if not v2 and declared:
+            problems.append("The graph has ensures; its receipt must be nova.receipt/0.2.")
         for backend, run in (("interpreter", execute_module), ("python", execute_module_compiled)):
-            got = run(copy.deepcopy(module), graph, {}, dict(receipt["inputs"]))
+            if v2:
+                got, verdicts = _verdict_run(module, graph, receipt["inputs"], run)
+                if digest(_contracts_block(list(declared), verdicts)) != digest(receipt["contracts"]):
+                    problems.append(f"Contract verdicts do not reproduce on the {backend} backend.")
+            else:
+                got = run(copy.deepcopy(module), graph, {}, dict(receipt["inputs"]))
             if digest(got) != digest(receipt["result"]):
                 problems.append(f"Result does not reproduce on the {backend} backend.")
     except (NovaError, RecursionError, TypeError, ValueError, KeyError) as exc:
@@ -122,7 +183,10 @@ def main(argv=None) -> int:
         for p in problems:
             print(f"FAIL: {p}", file=sys.stderr)
         return 1
-    print("VERIFIED: receipt reproduces on both backends.")
+    outcome = contract_outcome(receipt)
+    note = {"none": "no contracts were checked (unchecked)", "holds": "all ensures hold",
+            "violated": "an ensure is VIOLATED: this reproducibly refutes the program's own claim"}[outcome]
+    print(f"VERIFIED: receipt reproduces on both backends; {note}.")
     return 0
 
 

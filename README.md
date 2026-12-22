@@ -343,7 +343,7 @@ Instead of one word "verified", a result will carry the highest level whose evid
 | Validated | Structure, types and references passed the validator | implemented |
 | Executed | The program ran | implemented |
 | Reproducible | An independent implementation re-executed it to the same digests | implemented (receipts; i32/bool in the browser) |
-| Contract-verified | The stated contracts held on this run, or a violation was recorded as a refutation | planned (Stage 5) |
+| Contract-verified | The stated contracts held on this run, or a violation was recorded as a refutation | implemented for run-time `ensure` (receipt 0.2); runs without contracts are labelled `none` |
 | Proof-checked | A proof artifact was accepted by a small independent checker | planned (Stages 6 and 9) |
 
 Reproducible is not Proof-checked; a run without contracts is labelled as such.
@@ -376,7 +376,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 | 2 | Reference runtime | In progress: checked/wrapping i32, div/rem, bool, inputs, f64 numerics, node traces; lifetimes and execution-time limits remain |
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; Python-only benchmarks |
 | 4 | Verifiable discovery | In progress: receipts, browser verifier, Explorer integration, worked example, `repeat` done; a new-result example (4g) remains |
-| 5 | Contracts | In progress: run-time `require`/`ensure` done; verdicts in receipts next |
+| 5 | Contracts | Done for run-time contracts: `require`/`ensure`, verdicts in receipts (0.2); static proofs are Stage 9 |
 | 6 | Independent checking and trusted-base documentation | Planned |
 | 7 | Language growth | Planned |
 | 8 | More backends (WASM, native) | Planned |
@@ -396,8 +396,8 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 
 #### Stage 5 — Contracts (Rattle-inspired, runtime-checked first)
 - [x] `require NODE` / `ensure NODE` in NOVA Text (graph `requires`/`ensures` lists, spec section 16): a failed precondition or postcondition stops the run, on both backends and in the JS verifier.
-- [ ] Receipts record contract verdicts, including a *violated* `ensure` as a verifiable refutation (today a violated contract aborts the run, so no receipt exists). A failed contract is never reported as verified.
-- [ ] An explicit "unchecked" label for runs executed without contracts, expressed as a level of the trust spectrum above.
+- [x] Receipts record contract verdicts: `nova.receipt/0.2` (used whenever the graph has `ensure`s) stores `contracts: {ensures, verdicts, outcome}` under its own digest, so a *violated* `ensure` is a verifiable refutation instead of an aborted run with no receipt. Verdicts are recomputed on both Python backends and in the browser verifier; forged or resealed verdicts, 0.1/0.2 downgrades and reserved output names are rejected. A failed `require` still aborts (no result to certify). "Verified" still means *reproduces*; the separate `contracts` field says `holds`, `violated` or `none`.
+- [x] An explicit "unchecked" label for runs without contracts: `contracts: "none"` in the verifier result and in the CLI message.
 - [x] Conformance fixtures for passing and failing contracts on every backend (`contracts-hold`, `contract-precondition-fails`, `contract-postcondition-fails`).
 
 #### Stage 6 — Independent checking and trusted base
@@ -449,6 +449,7 @@ Architecture layers as targeted, not implemented: authoring (Text and later fron
 - 2026-12-22: Stage 4d browser verifier (`web/`, cross-checked against Python in CI) and 4e removal of the local HTTP bridge merged. Explorer's `nova-runtime-client.js` still targets the removed bridge until 4f.
 - 2026-12-22: Stage 4f merged. **Soundness fix**: the first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a graph whose contract fails verified as "verified". It now enforces contracts and reports any unknown field as `unsupported`; tests forge such receipts. The copy inside Explorer (`research/nova-verify.mjs`) must be refreshed.
 - 2026-12-22: Standing rules, trust spectrum, Stage R, receipt/proof split, CI gate list, FFI, effects and memory-design items added after the external reviews. Docs only; nothing new is claimed as implemented. Rattle's components (`rattle`, `antt`, `x86-model`, `skills`) checked against its repository page.
+- 2026-12-22: Stage 5 complete for run-time contracts: receipts 0.2 record `ensure` verdicts (a violated `ensure` is a reproducible refutation), verified identically in Python (both backends) and JavaScript. `web/nova-verify.mjs` changed, so Explorer's copy must be refreshed in a separate reviewed PR.
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
