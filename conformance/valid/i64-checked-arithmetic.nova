@@ -1,0 +1,16 @@
+module i64_demo
+graph main {
+  input x: i64
+  big: i64 = const 4611686018427387904
+  s: i64 = core.i64.add.checked(left: x, right: big)
+  d: i64 = core.i64.div.checked(left: s, right: big)
+  r: i64 = core.i64.rem.checked(left: s, right: big)
+  big_enough: bool = core.i64.gt(left: s, right: big)
+  n: i32 = core.i64.to_i32.checked(value: d)
+  w: i64 = core.i32.to_i64(value: n)
+  out sum = s
+  out quotient = d
+  out remainder = r
+  out above = big_enough
+  out widened = w
+}

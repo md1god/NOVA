@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import numeric
+from . import int64, numeric
 from .errors import NovaError
 
 
@@ -71,13 +71,14 @@ OPS = {
     "core.i32.trace": (("value",), ("i32",), "i32"),
 }
 OPS.update(numeric.NUM_OPS)
+OPS.update(int64.I64_OPS)
 # Effect contract per operation: declared effects and the authority a capability must carry.
 # Operations absent from this table are pure and accept no capability.
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
 }
-INPUT_TYPES = {"i32", "bool", "f64", "f64[]"}
-VALUE_TYPES = {"bool", "i32", "f64", "f64[]"}
+INPUT_TYPES = {"i32", "i64", "bool", "f64", "f64[]"}
+VALUE_TYPES = {"bool", "i32", "i64", "f64", "f64[]"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -428,8 +429,11 @@ def check_input_value(value: Any, value_type: str, where: str, limits: Limits | 
     """Validate an input and return its normalized form (f64 -> float, f64[] -> tuple)."""
     if value_type in ("f64", "f64[]"):
         return numeric.normalize(value, value_type, where, (limits or DEFAULT_LIMITS).max_array_length)
-    ok = (type(value) is bool) if value_type == "bool" else (
-        type(value) is int and I32_MIN <= value <= I32_MAX)
+    if value_type == "bool":
+        ok = type(value) is bool
+    else:
+        low, high = INTEGER_RANGES[value_type]
+        ok = type(value) is int and low <= value <= high
     _require(ok, f"{where}: input must be {value_type}, got {repr(value)[:40]}.")
     return value
 
@@ -585,6 +589,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 if grant.handler is not None:
                     grant.handler(args[0])
                 result = args[0]
+            elif op in int64.I64_OPS:
+                result = int64.evaluate(op, args, f"Node {node_id}")
             elif op in numeric.NUM_OPS:
                 result = numeric.evaluate(op, args, f"Node {node_id}", limits)
             else:
