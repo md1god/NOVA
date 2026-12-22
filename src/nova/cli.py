@@ -3,7 +3,7 @@ import argparse
 import json
 import sys
 
-from .core import Capability, NovaError, execute_module, load_module
+from .core import Budget, Capability, NovaError, execute_module, load_module
 
 
 def main() -> int:
@@ -20,6 +20,10 @@ def main() -> int:
                         help="Print each executed node's value to stderr (interpreter backend only)")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
+    parser.add_argument("--max-steps", type=int, metavar="N",
+                        help="Abort if more than N nodes execute (interpreter backend only)")
+    parser.add_argument("--max-work", type=int, metavar="N",
+                        help="Abort if estimated work units exceed N (interpreter backend only)")
     args = parser.parse_args()
     try:
         module = load_module(args.module)
@@ -51,18 +55,26 @@ def main() -> int:
                     except (ValueError, RecursionError):
                         raise NovaError(f"Invalid --input value {raw[:40]!r}; use an integer, float, "
                                         "[array], true, or false.") from None
+        budget = None
+        if args.max_steps is not None or args.max_work is not None:
+            if args.backend != "interpreter":
+                raise NovaError("--max-steps/--max-work are only available with the interpreter backend.")
+            for flag, v in (("--max-steps", args.max_steps), ("--max-work", args.max_work)):
+                if v is not None and v < 1:
+                    raise NovaError(f"{flag} must be at least 1.")
+            budget = Budget(args.max_steps, args.max_work)
         if args.trace_nodes:
             if args.backend != "interpreter":
                 raise NovaError("--trace-nodes is only available with the interpreter backend.")
             node_trace: list = []
-            result = execute_module(module, args.graph, grants, inputs, node_trace=node_trace)
+            result = execute_module(module, args.graph, grants, inputs, node_trace=node_trace, budget=budget)
             for node_id, op, value in node_trace:
                 print(f"node {node_id} [{op}] = {str(value)[:200]}", file=sys.stderr)
         elif args.backend == "python":
             from .pybackend import execute_module_compiled
             result = execute_module_compiled(module, args.graph, grants, inputs)
         else:
-            result = execute_module(module, args.graph, grants, inputs)
+            result = execute_module(module, args.graph, grants, inputs, budget=budget)
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2

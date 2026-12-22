@@ -425,11 +425,38 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
     return bound
 
 
+@dataclass(frozen=True)
+class Budget:
+    """Execution budget of one run; separate from validation ``Limits``.
+
+    ``max_steps`` bounds executed nodes. ``max_work`` bounds estimated work units:
+    1 per node, plus the elements of every array argument, plus permutations (or
+    resamples) x sample size for resampling operations. ``None`` means unbounded.
+    Exceeding a budget aborts the run with ``NovaError`` (fail closed); it is
+    never reported as a result.
+    """
+    max_steps: int | None = None
+    max_work: int | None = None
+
+
+_RESAMPLING = {"core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
+               "core.stats.bootstrap_ci.mean": 1}
+
+
+def _work_units(op: str, args: list[Any]) -> int:
+    work = 1 + sum(len(a) for a in args if isinstance(a, list))
+    index = _RESAMPLING.get(op)
+    if index is not None and isinstance(args[index], int) and not isinstance(args[index], bool):
+        work += max(args[index], 0) * max(len(args[0]), 1)
+    return work
+
+
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    capabilities: Mapping[str, Capability] | None = None,
                    inputs: Mapping[str, Any] | None = None,
                    limits: Limits | None = None,
-                   node_trace: list[tuple[str, str, Any]] | None = None) -> dict[str, Any]:
+                   node_trace: list[tuple[str, str, Any]] | None = None,
+                   budget: Budget | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -463,10 +490,16 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         checked_grant(cap_name, authority, f"Graph {selected}")
 
     required_ids = set(graph.get("requires", []))
+    steps = 0
+    work = 0
     for node_id in orders[selected]:
         node = nodes[node_id]
         op = node["op"]
         attrs = node.get("attributes", {})
+        steps += 1
+        if budget is not None:
+            _require(budget.max_steps is None or steps <= budget.max_steps,
+                     f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
         if op == "core.const":
             result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
                                        limits.max_array_length)
@@ -475,6 +508,10 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         else:
             args = [values[_split_ref(node["inputs"][key], node_id)]
                     for key in OPS[op][0]]
+            if budget is not None and budget.max_work is not None:
+                work += _work_units(op, args)
+                _require(work <= budget.max_work,
+                         f"Node {node_id}: work budget of {budget.max_work} exceeded.")
             if op == "core.i32.add.checked":
                 result = args[0] + args[1]
             elif op == "core.i32.sub.checked":
