@@ -63,3 +63,9 @@ Results below are what the pipeline found; most re-derive known facts.
 - A new, publishable scientific result. This needs an original question and original data. · نتيجة علمية جديدة تحتاج سؤالًا وبيانات أصلية.
 - Any speed or size advantage of NOVA. · أي أفضلية في السرعة أو الحجم.
 - That receipts prove a hypothesis: they prove only that a computation is reproducible. · أن الإيصالات تثبت فرضية؛ هي تثبت قابلية إعادة الإنتاج فقط.
+
+## Engineering verification gaps · فجوات التحقق الهندسي
+
+| Finding · الفجوة | Evidence and boundary · الدليل والحدود |
+|---|---|
+| Scalar `f64.sqrt` cross-platform reproducibility is not independently established · لم يثبت بصورة مستقلة تطابق `f64.sqrt` بين المنصات | The draft spec promises correctly rounded `sqrt` and bit-identical results across conforming platforms. Python's scalar test compares against `math.sqrt` in the same runtime, while the browser differential test currently randomizes only add/sub/mul/div. This is a **verification gap, not a demonstrated numerical defect**. See [baseline audit §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap). Required next evidence: independent high-precision oracle, exact bit-pattern vectors, and cross-runtime/platform execution. · تنص المسودة على التقريب الصحيح والتطابق البِتّي، لكن اختبار Python يقارن مع `math.sqrt` في البيئة نفسها، واختبار المتصفح العشوائي الحالي يغطي الجمع والطرح والضرب والقسمة فقط. هذه **فجوة تحقق وليست عيبًا عدديًا مثبتًا**. المطلوب مرجع عالي الدقة مستقل ومتجهات بتّية واختبارات عبر بيئات ومنصات مختلفة. |
