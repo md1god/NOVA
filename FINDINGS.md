@@ -1,0 +1,55 @@
+# FINDINGS — what was built, proven and discovered · ما نُفِّذ وما ثبت وما اكتُشف
+
+This file is the honest ledger of NOVA. **Update it in the same PR whenever something is finished, verified or found.**
+Categories: *Implemented* (code + tests), *Verified* (checked by an independent means), *Discovered* (a result about the
+world, with its evidence and its limits), *Rejected* (looked promising, did not hold).
+
+<div dir="rtl" lang="ar">
+
+هذا الملف سجل صادق لمشروع NOVA. **يُحدَّث في الـPR نفسه كلما انتهى شيء أو تم التحقق منه أو اكتُشف.**
+الفئات: *منفَّذ* (شيفرة واختبارات)، *متحقَّق* (بوسيلة مستقلة)، *مكتشَف* (نتيجة عن العالم مع دليلها وحدودها)، *مرفوض* (بدا واعدًا ولم يصمد).
+
+</div>
+
+## Implemented · منفَّذ
+
+| Item · البند | Evidence · الدليل |
+|---|---|
+| Typed graph IR, validator, interpreter, NOVA Text, capabilities, limits · التمثيل والمدقّق والمفسّر والصياغة النصية | `src/nova/`, `tests/`, `conformance/` |
+| `f64`, `f64[]`, exact sums, SplitMix64 RNG with reference vectors · الأعداد العلمية والمولّد العشوائي المحدد | spec §14, `tests/test_numeric.py` |
+| Seeded permutation tests, BH/Bonferroni, Cohen's d, bootstrap CI · اختبارات التبديل وتصحيح p وحجم الأثر وbootstrap | spec §14, §17, `tests/test_numeric.py`, `tests/test_bootstrap.py` |
+| Receipts (SHA-256) replayed on two backends · إيصالات قابلة لإعادة التشغيل على تنفيذين | `src/nova/receipt.py`, `tests/` |
+| Run-time contracts `require`/`ensure` · العقود أثناء التشغيل | spec §16, `tests/test_contracts.py` |
+| Browser verifier (no server) · متحقق المتصفح | `web/` |
+
+## Verified · متحقَّق
+
+| Claim · الادعاء | How · بماذا |
+|---|---|
+| Cohen's d and Pearson r equal SciPy's (~1e-15) · حجم الأثر وارتباط بيرسون يطابقان SciPy | `tests/test_iris_experiment.py` |
+| Permutation p-value equals an independently written reference, exactly · قيمة p تطابق تنفيذًا مرجعيًا مستقلًا تمامًا | `tests/test_numeric.py` |
+| Null p-values and bootstrap coverage are calibrated (simulation) · معايرة p والتغطية بالمحاكاة | `tests/test_numeric.py`, `tests/test_bootstrap.py` |
+| Committed receipts replay on both backends; tampering is detected · الإيصالات المحفوظة تُعاد وأي تعديل يُكتشف | `tests/test_iris_experiment.py`, `tests/test_quran_explore.py` |
+
+## Discovered · مكتشَف
+
+**No new scientific discovery has been established so far. · لم يثبت حتى الآن أي اكتشاف علمي جديد.**
+Results below are what the pipeline found; most re-derive known facts.
+
+| Experiment · التجربة | Outcome · النتيجة | Status · الحالة |
+|---|---|---|
+| Iris, 4 pre-registered tests (`examples/experiments/iris.nova`) | All 4 features differ between setosa and versicolor (BH q = 0.0001, the permutation floor); d from -7.9 to +1.9 | Known fact, pipeline check · حقيقة معروفة |
+| Quran suras, exploratory, 130 tests, discovery/holdout split (`examples/experiments/quran-explore/`) | 16 candidates, 4 confirmed on the holdout: Medinan verses are longer (d ≈ +1.9); longer suras come earlier (r ≈ -0.82); verses shorten later in the mushaf (r ≈ -0.65); letter م declines with sura order (r ≈ -0.33, marginal) | First three known; see Rejected for the fourth |
+
+## Rejected · مرفوض
+
+| Candidate · المرشح | Why · السبب |
+|---|---|
+| 12 of 16 discovery candidates (letters ظ, ه, ش, ر, و ...) | Did not replicate on the untouched holdout half · لم تتكرر على النصف المحجوز |
+| Letter م frequency vs sura order | Mostly explained by sura size and verse length: partial r = -0.16, p = 0.094 after controls (`mim_followup.json`) · يتبخر بعد ضبط حجم السورة وطول الآية |
+
+## Not established · لم يثبت
+
+- A new, publishable scientific result. This needs an original question and original data. · نتيجة علمية جديدة تحتاج سؤالًا وبيانات أصلية.
+- Any speed or size advantage of NOVA. · أي أفضلية في السرعة أو الحجم.
+- That receipts prove a hypothesis: they prove only that a computation is reproducible. · أن الإيصالات تثبت فرضية؛ هي تثبت قابلية إعادة الإنتاج فقط.
