@@ -64,7 +64,7 @@
       "status": "implemented",
       "scope": "Finite scalar f64 arithmetic, comparison, negation, absolute value, square root, and i32-to-f64 conversion.",
       "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"],
-      "limits": ["Browser conformance is covered by seeded randomized and edge-value differential tests; arrays and statistics are separate unsupported features."]
+      "limits": ["The browser verifier implements the scalar f64 operation subset, including sqrt; current seeded randomized and edge-value differential tests cover add/sub/mul/div only. Dedicated cross-runtime vectors for sqrt, negation, absolute value, and comparisons remain a verification gap; arrays and statistics are unsupported."]
     },
     {
       "id": "ops.scientific-statistics",
