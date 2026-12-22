@@ -42,6 +42,7 @@ _TYPE = rf"{_IDENT}(?:\[\])?"  # e.g. i32, f64, f64[]
 _QUALIFIED = rf"{_IDENT}(?:\.{_IDENT})*"
 _MODULE = re.compile(rf"^module\s+({_IDENT})$")
 _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
+_ADJUSTED = re.compile(r"^adjusted_only$")
 _CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT})$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(\S+|\[[^\[\]]*\])$")
@@ -203,6 +204,11 @@ def parse_text(source: str) -> dict[str, Any]:
             if cap_name in caps:
                 raise _error(line_no, f"duplicate capability {cap_name!r}.")
             caps[cap_name] = authority
+            continue
+        if _ADJUSTED.match(line):
+            if graph.get("adjusted_only"):
+                raise _error(line_no, "duplicate adjusted_only.")
+            graph["adjusted_only"] = True
             continue
         match = _CONTRACT.match(line)
         if match:

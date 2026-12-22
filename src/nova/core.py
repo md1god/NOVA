@@ -39,7 +39,12 @@ DEFAULT_LIMITS = Limits()
 
 # Closed schema: an unknown field might be meant to carry semantics, so it is rejected, never ignored.
 MODULE_KEYS = {"format", "module", "graphs"}
-GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures"}
+GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures", "adjusted_only"}
+
+# Operations whose result is an unadjusted p-value, and operations that turn p-values into adjusted ones.
+RAW_P_OPS = {"core.stats.permutation_test.corr", "core.stats.permutation_test.mean_diff",
+             "core.stats.scan.corr.p"}
+ADJUSTING_OPS = {"core.stats.p_adjust.bonferroni", "core.stats.p_adjust.bh", "core.stats.confirm.bh"}
 NODE_KEYS = {"id", "op", "version", "inputs", "outputs", "attributes", "capability"}
 
 
@@ -394,6 +399,22 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                          f"Graph {name}: {kind} refers to unknown node {str(ref_id)[:40]!r}.")
                 _require(output_types[(ref_id, "value")] == "bool",
                          f"Graph {name}: {kind} entry {ref_id} must be a bool node.")
+        if "adjusted_only" in graph:
+            _require(graph["adjusted_only"] is True,
+                     f"Graph {name}: adjusted_only must be true when present.")
+            tainted: set[str] = set()
+            for node_id in order:
+                node_op = by_id[node_id]["op"]
+                if node_op in RAW_P_OPS:
+                    tainted.add(node_id)
+                elif node_op in ADJUSTING_OPS:
+                    continue
+                elif any(_split_ref(ref, node_id)[0] in tainted
+                         for ref in by_id[node_id].get("inputs", {}).values()):
+                    tainted.add(node_id)
+            for output_name, ref in graph_outputs.items():
+                _require(_split_ref(ref, f"graph output {output_name}")[0] not in tainted,
+                         f"Graph {name}: adjusted_only: output {output_name} carries an unadjusted p-value.")
         orders[name] = order
 
     return orders

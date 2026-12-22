@@ -1,0 +1,13 @@
+# expect-error: unadjusted p-value
+# inputs: {"x": [1.0, 2.0, 3.0, 4.0, 5.0], "y": [2.0, 1.0, 4.0, 3.0, 5.0]}
+module adj
+graph main {
+  adjusted_only
+  input x: f64[]
+  input y: f64[]
+  b: i32 = const 19
+  seed: i32 = const 3
+  p: f64 = core.stats.permutation_test.corr(x: x, y: y, permutations: b, seed: seed)
+  half: f64 = core.f64.mul(left: p, right: p)
+  out half = half
+}
