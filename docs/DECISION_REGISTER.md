@@ -1,0 +1,124 @@
+# NOVA Architecture Decision Register
+
+**Status:** Initial register; entries marked PROVISIONAL are research directions, not frozen architecture.  
+**Last updated:** 2026-12-22  
+**Canonical roadmap:** [Universal Roadmap](ROADMAP-UNIVERSAL.md)  
+**Baseline audit:** [Stage 0 Audit](AUDIT-BASELINE.md)
+
+## Decision process
+
+Every significant decision records: ID, status, context, alternatives, evidence, consequences, risks, validation plan, and reconsideration trigger. A proposal is not an accepted decision merely because it appears in the roadmap.
+
+Statuses:
+- **PROVISIONAL** — preferred direction pending prototypes and review.
+- **ACCEPTED** — approved for the stated scope and version.
+- **REJECTED** — deliberately not selected, with rationale.
+- **DEFERRED** — insufficient evidence or prerequisites.
+- **SUPERSEDED** — replaced by a later decision.
+
+## NOVA-ADR-0001 — Preserve the existing v0.1 implementation
+
+**Status:** ACCEPTED  
+**Decision:** Preserve the current validator, interpreter, NOVA Text subset, Python lowering experiment, receipts, browser verifier, conformance corpus, and scientific track. Expand incrementally; no wholesale rewrite.
+
+**Rationale:** These components provide executable semantics and test evidence. Rewriting before a stable replacement exists would discard the current reference baseline.
+
+**Consequences:** New semantics need compatibility rules and conformance fixtures. Experimental components may later be replaced only with migration and differential evidence.
+
+## NOVA-ADR-0002 — Python is a reference/tooling language, not NOVA's normative identity
+
+**Status:** PROVISIONAL  
+**Decision:** Continue using Python for the reference interpreter, scientific tooling, test orchestration, and early experiments. Define NOVA semantics independently of Python. Build a native compiler/runtime after the Core contract and representative workloads stabilize.
+
+**Alternatives:** Make Python the permanent execution model; rewrite immediately in Rust or C++; choose LLVM/MLIR/Cranelift immediately.
+
+**Why not decide yet:** The current graph subset is too narrow to benchmark compiler infrastructure fairly. A premature rewrite would couple language semantics to implementation details.
+
+**Validation:** Define representative CLI, numeric, control-flow, memory, and systems workloads; prototype backends against the same semantic and conformance suite.
+
+**Reconsider when:** Core v1 semantics and workload corpus are stable.
+
+## NOVA-ADR-0003 — One normative semantic Core, multiple authoring surfaces
+
+**Status:** PROVISIONAL  
+**Decision:** Human-readable NOVA source, structured agent output, serialized graphs, and domain-specific authoring surfaces must lower to one versioned semantic Core.
+
+**Rationale:** Multiple syntaxes should not create multiple meanings. The Core is the interoperability contract.
+
+**Risks:** The Core can become over-generalized or too large. Keep the trusted semantic base small and use explicit extension/version mechanisms.
+
+**Validation:** Two independently implemented front ends must produce equivalent Core for shared test programs.
+
+## NOVA-ADR-0004 — Fail closed on unknown semantics
+
+**Status:** ACCEPTED for v0.1; proposed as a universal invariant  
+**Decision:** Unknown operation IDs/versions, fields, types, effects, or unsupported backend behavior must be rejected or reported unsupported. Never guess semantics or silently ignore unknown meaning-bearing data.
+
+**Evidence:** Existing closed-schema validation and browser-verifier behavior.
+
+**Validation:** Negative fixtures for every schema layer and backend.
+
+## NOVA-ADR-0005 — Reproducibility, runtime contracts, and formal proof are separate guarantees
+
+**Status:** ACCEPTED  
+**Decision:** Label execution reproducibility, contract verdicts, independent replication, and machine-checked proof separately. A receipt does not prove a hypothesis or universal correctness.
+
+**Evidence:** Current receipt and threat-model semantics.
+
+**Consequences:** UI, CLI, protocol, and reports must not collapse these labels into a generic "verified" claim.
+
+## NOVA-ADR-0006 — Capabilities are explicit authority, not names in source
+
+**Status:** ACCEPTED for the current narrow effect model; broader model PROVISIONAL  
+**Decision:** Programs may request capabilities, but only the host grants authority. Runtime effect boundaries must check scope. A graph declaration never grants access by itself.
+
+**Risks:** The current model is not a general sandbox and lacks complete OS-level enforcement.
+
+**Validation:** Revocation, scope, confused-deputy, effect-ordering, and host-isolation tests.
+
+## NOVA-ADR-0007 — Native compiler infrastructure selection is evidence-gated
+
+**Status:** DEFERRED  
+**Candidates:** LLVM, MLIR, Cranelift, and a small direct backend for constrained targets.
+
+**Decision:** No infrastructure is selected yet. Build comparable prototypes after Core semantics and workload corpus are defined.
+
+**Evaluation dimensions:** semantic fit, compile time, generated code quality, debug information, target coverage, safety, portability, binary size, maintenance cost, ecosystem maturity, and independent conformance.
+
+## NOVA-ADR-0008 — Memory and ownership model is not yet selected
+
+**Status:** DEFERRED  
+**Candidates to evaluate:** ownership/borrowing, regions/arenas, reference counting, tracing garbage collection, explicit allocation, and carefully scoped unsafe operations.
+
+**Decision:** Do not copy Rust, C, or a GC language wholesale. Specify observable memory semantics and safety goals, prototype representative cases, and choose a coherent model.
+
+**Validation:** aliasing, lifetime, concurrency, FFI, resource cleanup, and adversarial tests.
+
+## NOVA-ADR-0009 — Agent interoperability must be provider-neutral
+
+**Status:** PROVISIONAL  
+**Decision:** Define a public schema/protocol for source, Core, capability negotiation, diagnostics, test results, receipts, proof artifacts, provenance, and review handoffs. Provider-specific adapters must not alter Core semantics.
+
+**Security:** Least privilege, scoped credentials, isolated workspaces, human approval for protected actions, and auditable provenance.
+
+**Validation:** Independent agents/providers exchange and validate the same artifacts without relying on shared hidden prompt state.
+
+## NOVA-ADR-0010 — A custom processor is not a prerequisite
+
+**Status:** ACCEPTED as project strategy  
+**Decision:** Target existing CPUs, WebAssembly, and GPUs first. Consider a custom ISA or accelerator only after representative workloads demonstrate a material unmet need.
+
+**Rationale:** A new processor adds fabrication/toolchain/verification complexity and is not required to establish a portable language or semantic architecture.
+
+## Open decisions
+
+- Core v1 control-flow representation and region semantics.
+- Function/module ABI and generic type model.
+- Memory ownership, aliasing, and concurrency semantics.
+- Effect row model and capability lifecycle.
+- Error, exception, cancellation, and resource cleanup model.
+- Canonical binary serialization and signature/provenance envelope.
+- Deterministic floating-point and cross-platform numeric guarantees.
+- Compiler backend and optimization validation strategy.
+- Package identity, dependency resolution, and supply-chain trust.
+- Formal proof language, trusted kernel, and supported theorem classes.
