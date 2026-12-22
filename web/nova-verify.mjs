@@ -1,7 +1,7 @@
 // NOVA receipt verifier for browsers and Node (no dependencies, no network, no server).
 //
 // It re-executes a `nova.receipt/0.1` receipt locally and checks every SHA-256 digest.
-// Scope: i32 and bool programs only. Anything else (floats, i64, arrays, capabilities,
+// Scope: i32, bool and scalar f64 programs. Anything else (i64, arrays, statistics, capabilities,
 // effects) is reported as "unsupported", never as "verified".
 //
 // What "verified" means: the claimed result is reproducible from the embedded program and
@@ -50,9 +50,16 @@ const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "
 const onlyKnown = (obj, allowed, what) => {
   for (const k of Object.keys(obj)) if (!allowed.has(k)) unsupported(`unknown ${what} field ${JSON.stringify(k).slice(0, 40)}`);
 };
-const OTHER_TYPES = new Set(["i64", "u32", "u64", "f32", "f64", "f64[]"]);
+const OTHER_TYPES = new Set(["i64", "u32", "u64", "f32", "f64[]"]);
+const SCALAR_TYPES = new Set(["i32", "bool", "f64"]);
+OPS["core.i32.to_f64"] = [["value"], ["i32"], "f64"];
+for (const n of ["add", "sub", "mul", "div"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "f64"];
+for (const n of ["neg", "abs", "sqrt"]) OPS[`core.f64.${n}`] = [["value"], ["f64"], "f64"];
+for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "bool"];
 
-const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+// An f64 is kept apart from an integer because canonical JSON writes 2.0 and 2 differently.
+class F64 { constructor(v) { this.v = v; } }
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof F64);
 const sameKeys = (obj, keys) => {
   const a = Object.keys(obj).sort();
   const b = [...keys].sort();
@@ -83,7 +90,18 @@ function quote(s) {
   }
   return out + '"';
 }
+// Same text as Python's repr(float): shortest round-trip digits, exponent form outside [1e-4, 1e16).
+function floatRepr(x) {
+  if (!Number.isFinite(x)) unsupported("non-finite number in receipt");
+  if (x === 0) return Object.is(x, -0) ? "-0.0" : "0.0";
+  const [mantissa, exp] = x.toExponential().split("e");
+  const e = Number(exp);
+  if (e < -4 || e >= 16) return `${mantissa}e${e < 0 ? "-" : "+"}${String(Math.abs(e)).padStart(2, "0")}`;
+  const t = String(x);
+  return t.includes(".") ? t : `${t}.0`;
+}
 export function canonical(v) {
+  if (v instanceof F64) return floatRepr(v.v);
   if (typeof v === "boolean") return v ? "true" : "false";
   if (typeof v === "number") {
     if (!Number.isSafeInteger(v)) unsupported("non-integer or unsafe number in receipt");
@@ -148,8 +166,8 @@ function validateGraph(graph) {
       if (Object.keys(inputs).length || Object.keys(attrs).length) fail(`Node ${id}: input takes no inputs or attributes.`);
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: input outputs value only.`);
       const t = outputs.value;
-      if (t !== "i32" && t !== "bool") {
-        if (t === "f64" || t === "f64[]") unsupported(`input type ${t}`);
+      if (!SCALAR_TYPES.has(t)) {
+        if (t === "f64[]") unsupported(`input type ${t}`);
         fail(`Node ${id}: unsupported input type.`);
       }
       types.set(id, t);
@@ -163,6 +181,8 @@ function validateGraph(graph) {
       if (t === "i32") {
         if (typeof v !== "number" || !Number.isSafeInteger(v) || BigInt(v) < I32_MIN || BigInt(v) > I32_MAX)
           fail(`Node ${id}: expected an i32 constant.`);
+      } else if (t === "f64") {
+        if (!(v instanceof F64 ? Number.isFinite(v.v) : Number.isSafeInteger(v))) fail(`Node ${id}: expected a finite numeric constant.`);
       } else if (t === "bool") {
         if (typeof v !== "boolean") fail(`Node ${id}: expected bool constant.`);
       } else if (OTHER_TYPES.has(t)) unsupported(`constant type ${t}`);
@@ -175,8 +195,8 @@ function validateGraph(graph) {
     if (!sameKeys(inputs, names)) fail(`Node ${id}: ${op} inputs must be exactly ${names}.`);
     if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: ${op} must declare one output named value.`);
     if (Object.keys(attrs).length) fail(`Node ${id}: ${op} does not accept attributes.`);
-    if (outputs.value !== "i32" && outputs.value !== "bool") {
-      if (outputs.value === "f64" || outputs.value === "f64[]") unsupported(`type ${outputs.value}`);
+    if (!SCALAR_TYPES.has(outputs.value)) {
+      if (outputs.value === "f64[]") unsupported(`type ${outputs.value}`);
       fail(`Node ${id}: unsupported output type.`);
     }
     for (const ref of Object.values(inputs)) {
@@ -252,6 +272,10 @@ function execute(graph, info, provided) {
     if (t === "bool") {
       if (typeof v !== "boolean") fail(`Node ${id}: input must be bool.`);
       val.set(id, v);
+    } else if (t === "f64") {
+      const n = v instanceof F64 ? v.v : v;
+      if (typeof n !== "number" || !Number.isFinite(n)) fail(`Node ${id}: input must be f64.`);
+      val.set(id, n);
     } else {
       if (typeof v !== "number" || !Number.isSafeInteger(v) || BigInt(v) < I32_MIN || BigInt(v) > I32_MAX)
         fail(`Node ${id}: input must be i32.`);
@@ -262,11 +286,16 @@ function execute(graph, info, provided) {
     if (r < I32_MIN || r > I32_MAX) fail(`Node ${id}: i32 overflow.`);
     return r;
   };
+  const finite = (r, id) => {
+    if (!Number.isFinite(r)) fail(`Node ${id}: floating-point result is not finite.`);
+    return r;
+  };
   for (const id of order) {
     const node = byId.get(id), op = node.op;
     if (op === "core.input") continue;
     if (op === "core.const") {
-      val.set(id, types.get(id) === "bool" ? node.attributes.value : BigInt(node.attributes.value));
+      const t = types.get(id), c = node.attributes.value;
+      val.set(id, t === "bool" ? c : t === "f64" ? (c instanceof F64 ? c.v : c) : BigInt(c));
       continue;
     }
     const [names] = OPS[op];
@@ -295,6 +324,24 @@ function execute(graph, info, provided) {
       case "core.bool.or": r = a[0] || a[1]; break;
       case "core.bool.not": r = !a[0]; break;
       case "core.bool.select": r = a[0] ? a[1] : a[2]; break;
+      case "core.i32.to_f64": r = Number(a[0]); break;
+      case "core.f64.add": r = finite(a[0] + a[1], id); break;
+      case "core.f64.sub": r = finite(a[0] - a[1], id); break;
+      case "core.f64.mul": r = finite(a[0] * a[1], id); break;
+      case "core.f64.div":
+        if (a[1] === 0) fail(`Node ${id}: division by zero.`);
+        r = finite(a[0] / a[1], id); break;
+      case "core.f64.neg": r = -a[0]; break;
+      case "core.f64.abs": r = Math.abs(a[0]); break;
+      case "core.f64.sqrt":
+        if (a[0] < 0) fail(`Node ${id}: square root of a negative number.`);
+        r = Math.sqrt(a[0]); break;
+      case "core.f64.eq": r = a[0] === a[1]; break;
+      case "core.f64.ne": r = a[0] !== a[1]; break;
+      case "core.f64.lt": r = a[0] < a[1]; break;
+      case "core.f64.le": r = a[0] <= a[1]; break;
+      case "core.f64.gt": r = a[0] > a[1]; break;
+      case "core.f64.ge": r = a[0] >= a[1]; break;
       default: unsupported(`operation ${op}`);
     }
     val.set(id, r);
@@ -304,22 +351,24 @@ function execute(graph, info, provided) {
   for (const id of contracts.ensures) if (val.get(id) !== true) fail(`postcondition failed: ${id}.`);
   const result = {};
   for (const [oname, ref] of Object.entries(outs)) {
-    const v = val.get(splitRef(ref, oname)[0]);
-    result[oname] = typeof v === "bigint" ? Number(v) : v;
+    const id = splitRef(ref, oname)[0], v = val.get(id);
+    result[oname] = typeof v === "bigint" ? Number(v) : types.get(id) === "f64" ? new F64(v) : v;
   }
   return result;
 }
 
 // ---- public API -----------------------------------------------------------------------------
-function rejectNonIntegerNumbers(text) {
-  // JSON.parse cannot tell 1 from 1.0 or keep integers beyond 2^53, so scan the raw text.
-  const re = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
-  for (const m of text.matchAll(re)) {
-    const t = m[0];
-    if (t[0] === '"') continue;
-    if (/[.eE]/.test(t)) unsupported("receipt contains a non-integer number");
+function parseReceipt(text) {
+  JSON.parse(text); // reject invalid JSON before rewriting any number
+  // JSON.parse cannot tell 1 from 1.0, so each float literal is tagged with an unguessable key first.
+  const tag = globalThis.crypto.randomUUID();
+  const marked = text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (t) => {
+    if (t[0] === '"') return t;
+    if (/[.eE]/.test(t)) return `{"${tag}":"${t}"}`;
     if (BigInt(t) > 2n ** 53n || BigInt(t) < -(2n ** 53n)) unsupported("integer outside the exact-number range");
-  }
+    return t;
+  });
+  return JSON.parse(marked, (_, v) => (isObj(v) && Object.hasOwn(v, tag) ? new F64(Number(v[tag])) : v));
 }
 
 /** Verify a parsed receipt. Returns {status: "verified"|"failed"|"unsupported", problems, contracts}.
@@ -384,12 +433,11 @@ export async function verifyReceipt(receipt) {
   return { status: problems.length ? "failed" : "verified", problems, contracts: problems.length ? "none" : outcome };
 }
 
-/** Verify receipt text exactly as stored (also rejects numbers JSON.parse cannot represent exactly). */
+/** Verify receipt text exactly as stored. f64 receipts need this entry point, not verifyReceipt. */
 export async function verifyReceiptText(text) {
   let receipt;
   try {
-    rejectNonIntegerNumbers(text);
-    receipt = JSON.parse(text);
+    receipt = parseReceipt(text);
   } catch (e) {
     if (e instanceof Unsupported) return { status: "unsupported", problems: [e.message], contracts: "none" };
     return { status: "failed", problems: ["Receipt is not valid JSON."], contracts: "none" };
