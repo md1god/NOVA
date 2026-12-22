@@ -440,14 +440,16 @@ class Budget:
 
 
 _RESAMPLING = {"core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
-               "core.stats.bootstrap_ci.mean": 1}
+               "core.stats.bootstrap_ci.mean": 1,
+               "core.stats.scan.corr.p": 3}
 
 
 def _work_units(op: str, args: list[Any]) -> int:
-    work = 1 + sum(len(a) for a in args if isinstance(a, list))
+    work = 1 + sum(len(a) for a in args if isinstance(a, (list, tuple)))
     index = _RESAMPLING.get(op)
     if index is not None and isinstance(args[index], int) and not isinstance(args[index], bool):
-        work += max(args[index], 0) * max(len(args[0]), 1)
+        columns = args[2] if op == "core.stats.scan.corr.p" else 1
+        work += max(args[index], 0) * max(len(args[0]), 1) * max(columns, 1)
     return work
 
 

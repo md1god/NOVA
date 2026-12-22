@@ -61,6 +61,9 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.p_adjust.bonferroni": (("p",), ("f64[]",), "f64[]"),
     "core.stats.p_adjust.bh": (("p",), ("f64[]",), "f64[]"),
+    "core.stats.scan.corr.p": (("target", "matrix", "columns", "permutations", "seed"),
+                               ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
+    "core.stats.scan.corr.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
                               ("f64[]", "f64[]", "f64[]", "f64[]", "f64"), "f64[]"),
     "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
@@ -213,6 +216,31 @@ def split_part(x: Sequence[float], percent: int, seed: int, holdout: bool, where
     SplitMix64(seed).shuffle(order)
     chosen = set(order[:h])
     return tuple(v for i, v in enumerate(x) if (i in chosen) == holdout)
+
+
+def _scan_columns(target: Sequence[float], matrix: Sequence[float], k: int, where: str) -> list[list[float]]:
+    """Columns of a row-major flat matrix with ``len(target)`` rows and ``k`` columns."""
+    n = len(target)
+    if k < 1:
+        raise NovaError(f"{where}: columns must be at least 1, got {k}.")
+    if len(matrix) != n * k:
+        raise NovaError(f"{where}: matrix has {len(matrix)} element(s); expected rows x columns = {n} x {k}.")
+    return [list(matrix[j::k]) for j in range(k)]
+
+
+def scan_corr_r(target, matrix, k: int, where: str) -> tuple[float, ...]:
+    return tuple(corr_pearson(col, target, where) for col in _scan_columns(target, matrix, k, where))
+
+
+def scan_corr_p(target, matrix, k: int, b: int, seed: int, where: str, lim: Any) -> tuple[float, ...]:
+    """Permutation p-value of every column against the target. Column j uses seed + j, so the
+    family size k is explicit in the operation and total work k x permutations x rows is bounded."""
+    cols = _scan_columns(target, matrix, k, where)
+    _check_resampling(b, len(target), where, lim)
+    if k * b * len(target) > lim.max_permutation_work:
+        raise NovaError(f"{where}: columns x permutations x length = {k * b * len(target)} exceeds the work "
+                        f"limit of {lim.max_permutation_work}.")
+    return tuple(permutation_corr(col, target, b, seed + j, where, lim) for j, col in enumerate(cols))
 
 
 def confirm_bh(pd: Sequence[float], ed: Sequence[float], ph: Sequence[float], eh: Sequence[float],
@@ -406,6 +434,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
+    if op == "core.stats.scan.corr.r":
+        return scan_corr_r(*args, where)
+    if op == "core.stats.scan.corr.p":
+        return scan_corr_p(*args, where, lim)
     if op == "core.stats.confirm.bh":
         return confirm_bh(*args, where)
     if op in ("core.stats.split.discovery", "core.stats.split.holdout"):

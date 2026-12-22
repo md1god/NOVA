@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Candidate-family scan `core.stats.scan.corr.r|p` (family size explicit, work bounded, column results identical to single tests) · مسح عائلة مرشّحين | `tests/test_scan.py`, conformance `scan-corr-family`, `scan-matrix-shape` |
 | Discovery confirmation operation `core.stats.confirm.bh` (BH on discovery, Bonferroni plus same-sign on holdout) · عملية التأكيد | `tests/test_confirm.py`, conformance `confirm-bh-family`, `confirm-bh-length-mismatch` |
 | Discovery/holdout split as a language operation (`core.stats.split.*`), so search and confirmation live in one replayable receipt · التقسيم اكتشاف/تحقق كعملية في اللغة | `tests/test_split.py`, conformance `split-discovery-holdout`, `split-too-small` |
 | Interpreter execution budget (steps, work units), fails closed · ميزانية تنفيذ للمفسّر | `tests/test_budget.py`; interpreter only |
