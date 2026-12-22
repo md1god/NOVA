@@ -1,0 +1,38 @@
+{
+ "opening_suras": 29,
+ "decoy_suras": 85,
+ "decoys": 10,
+ "permutations": 4999,
+ "measures": {
+  "frequency": {
+   "median_p": 0.1356,
+   "median_d": 0.32121292524934886,
+   "p_range": [
+    0.0334,
+    0.5206
+   ],
+   "bh": 0.1808,
+   "effect": false
+  },
+  "presence": {
+   "median_p": 0.0523,
+   "median_d": 0.4275079753522275,
+   "p_range": [
+    0.005,
+    0.1252
+   ],
+   "bh": 0.15689999999999998,
+   "effect": false
+  },
+  "frequency_strict": {
+   "median_p": 0.18080000000000002,
+   "median_d": 0.28778415205193,
+   "p_range": [
+    0.0346,
+    0.6332
+   ],
+   "bh": 0.1808,
+   "effect": false
+  }
+ }
+}
