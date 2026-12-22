@@ -440,6 +440,18 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 </div>
 
+## Numeric portability review
+
+The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) for the evidence and required conformance work.
+
+<div dir="rtl" lang="ar">
+
+**مراجعة قابلية نقل العمليات العددية**
+
+تحدد مسودة v0.1 عمليات `f64`، ومنها الجذر التربيعي، باعتبارها عمليات مقربة بصورة صحيحة لتأسيس قابلية إعادة الإنتاج بين المنصات. لكن الاختبارات الحالية لا تثبت بصورة مستقلة تطابق نتائج `sqrt` بتًا ببت بين بيئات التشغيل والمنصات. هذه فجوة في أدلة التحقق وليست عيبًا عدديًا مثبتًا؛ راجع [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) للأدلة والاختبارات المطلوبة.
+
+</div>
+
 ## Repository layout
 
 ~~~text
