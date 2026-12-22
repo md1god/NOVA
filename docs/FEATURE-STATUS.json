@@ -1,0 +1,138 @@
+{
+  "schema": "nova-feature-status/1",
+  "as_of": "2026-12-22",
+  "project": "NOVA",
+  "baseline": {
+    "core_graph": "v0.1-draft",
+    "project_status": "experimental-prototype",
+    "production_ready": false
+  },
+  "status_definitions": {
+    "implemented": "Present in the repository and covered by tests; support may still be limited to named executors.",
+    "partial": "A limited subset exists; the listed boundaries are normative for this snapshot.",
+    "proposed": "Design intent only; not an implementation claim.",
+    "unsupported": "The named executor must reject or report unsupported rather than claim successful verification."
+  },
+  "features": [
+    {
+      "id": "core.graph.dag",
+      "status": "implemented",
+      "scope": "Versioned JSON graph with nodes, typed values, dependencies, cycle rejection, and graph outputs.",
+      "executors": ["validator", "reference-interpreter", "python-backend"],
+      "limits": ["Straight-line acyclic dataflow only; no general runtime branches or loops."]
+    },
+    {
+      "id": "frontend.nova-text",
+      "status": "partial",
+      "scope": "Small line-oriented authoring syntax lowering to Core Graph JSON.",
+      "executors": ["nova-text-parser"],
+      "limits": ["Not a general-purpose language; parser subset only."]
+    },
+    {
+      "id": "types.i32-bool",
+      "status": "implemented",
+      "scope": "i32 and bool inputs, constants, operations, and outputs.",
+      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
+    },
+    {
+      "id": "types.f64-f64-array",
+      "status": "partial",
+      "scope": "f64 and immutable one-dimensional f64 arrays for the scientific extension.",
+      "executors": ["validator", "reference-interpreter", "python-backend"],
+      "limits": ["Browser verifier does not support this extension."]
+    },
+    {
+      "id": "types.i64-u32-u64-f32",
+      "status": "partial",
+      "scope": "Accepted in limited constant paths only.",
+      "executors": ["validator", "reference-interpreter"],
+      "limits": ["Not general input or operation types; f32 constant handling does not establish IEEE-754 binary32 rounding semantics."]
+    },
+    {
+      "id": "types.bytes-tensor-tuple",
+      "status": "proposed",
+      "scope": "Future structural, byte-sequence, and tensor types."
+    },
+    {
+      "id": "ops.i32-bool",
+      "status": "implemented",
+      "scope": "Checked and wrapping i32 arithmetic, comparisons, boolean operations, and selection.",
+      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
+    },
+    {
+      "id": "ops.scientific-statistics",
+      "status": "partial",
+      "scope": "f64 arithmetic, array statistics, Pearson correlation, seeded permutation tests, bootstrap, effect size, p-value adjustment, and assertion operations.",
+      "executors": ["validator", "reference-interpreter", "python-backend"],
+      "limits": ["Browser verifier reports this extension unsupported."]
+    },
+    {
+      "id": "contracts.requires-ensures",
+      "status": "implemented",
+      "scope": "Runtime precondition and postcondition checks over bool nodes; these are checks, not formal proofs.",
+      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
+    },
+    {
+      "id": "effects.capabilities",
+      "status": "partial",
+      "scope": "Initial trace effect with declared capability and fail-closed runtime grant checks.",
+      "executors": ["validator", "reference-interpreter", "python-backend"],
+      "limits": ["Browser verifier does not support effects/capabilities; no complete capability lifecycle, delegation, or production sandbox."]
+    },
+    {
+      "id": "runtime.execution-budgets",
+      "status": "partial",
+      "scope": "max_steps and estimated max_work in the reference interpreter.",
+      "executors": ["reference-interpreter"],
+      "limits": ["Not enforced by Python backend or browser verifier; not wall-clock, CPU, memory, or OS isolation."]
+    },
+    {
+      "id": "runtime.memory-model",
+      "status": "proposed",
+      "scope": "Ownership, aliasing, lifetimes, allocation, and resource cleanup."
+    },
+    {
+      "id": "runtime.control-flow",
+      "status": "proposed",
+      "scope": "Explicit branches, runtime loops, function calls, and region semantics."
+    },
+    {
+      "id": "compiler.native-backends",
+      "status": "proposed",
+      "scope": "Native CPU, GPU, WASM/WASI, and other target lowering."
+    },
+    {
+      "id": "tooling.package-manager-ide",
+      "status": "proposed",
+      "scope": "Production SDK, package manager, language server, debugger, profiler, and full IDE."
+    },
+    {
+      "id": "receipts",
+      "status": "partial",
+      "scope": "Execution receipts with content hashes and supported-subset verification.",
+      "limits": ["A hash/receipt is not proof of authorship, host honesty, scientific truth, or formal correctness."]
+    },
+    {
+      "id": "formal-verification",
+      "status": "proposed",
+      "scope": "Independent proof artifacts and trusted proof checking."
+    },
+    {
+      "id": "security.isolation",
+      "status": "proposed",
+      "scope": "Production-grade OS/hardware-enforced isolation and resource quotas."
+    }
+  ],
+  "authoritative_detail": [
+    "docs/support-matrix.md",
+    "docs/TYPE-OPERATION-MATRIX.md",
+    "spec/NOVA-IR-v0.1.md",
+    "docs/THREAT_MODEL.md"
+  ],
+  "policy": [
+    "A feature marked partial must retain its listed limitations in user-facing claims.",
+    "A backend must reject or report unsupported when it cannot preserve required semantics.",
+    "A roadmap item is not implemented merely because it appears in a design document.",
+    "Update this manifest and the support matrix when implementation or executor coverage changes."
+  ]
+}
