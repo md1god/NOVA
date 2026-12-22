@@ -34,8 +34,24 @@ class BudgetTests(unittest.TestCase):
         with self.assertRaisesRegex(NovaError, "step budget"):
             execute_module(_module(), None, None, INPUTS, budget=Budget(max_steps=3))
 
+    def test_work_budget_counts_every_node(self):
+        module = parse_text("""module small
+graph main {
+  input x: i32
+  one: i32 = const 1
+  sum: i32 = core.i32.add.checked(left: x, right: one)
+  out result = sum
+}
+""")
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, None, None, {"x": 1}, budget=Budget(max_work=2))
+        self.assertEqual(
+            execute_module(module, None, None, {"x": 1}, budget=Budget(max_work=3)),
+            {"result": 2},
+        )
+
     def test_work_budget_counts_permutations(self):
-        # 200 permutations x 5 elements = 1000 units: a budget of 500 must abort.
+        # Resampling work (200 x 5) plus node and array-input work exceeds this budget.
         with self.assertRaisesRegex(NovaError, "work budget"):
             execute_module(_module(), None, None, INPUTS, budget=Budget(max_work=500))
 
