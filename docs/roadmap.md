@@ -150,6 +150,7 @@ independent oracles (exact rational arithmetic, a separately written reference),
 - [ ] Rank correlation, Fisher/chi-square tests, bootstrap for other statistics.
 - [ ] Browser verifier (`web/`) supports only the original op subset; extend it or keep it failing closed on numeric ops.
 - [x] Worked experiment on real data: `examples/experiments/iris.nova` (pre-registered family of 4 tests, seeded permutation p-values, BH/Bonferroni, Cohen's d, bootstrap CIs) with a committed receipt that verifies on both backends; effect sizes and correlation match SciPy to ~1e-15 (`tests/test_iris_experiment.py`). It re-derives well-known facts about Iris; it is **not** a new scientific discovery.
+- [x] Exploratory discovery run with discovery/holdout split, FDR control and replayable receipts on the 114 suras (`examples/experiments/quran-explore/`): 130 tests, 16 candidates, 4 confirmed on the holdout (3 known structural facts, 1 marginal lead). Honest reading in its README.
 - [ ] Explorer's structural permutation test expressed as a NOVA graph and run as a conformance target:
       Explorer (JavaScript) and NOVA must produce the same numbers for the same data and seed.
 - [ ] Power and minimum-detectable-effect estimation, so a "null result" can be reported honestly.
