@@ -15,11 +15,11 @@ Sources: [The New Stack](https://thenewstack.io/anthropic-rattle-verified-langua
 
 | Rattle idea | What NOVA does with it |
 |---|---|
-| `requires` / `ensures` contracts on functions | Graph-level `require`/`ensure` contracts (planned, see S5 in the roadmap): preconditions on inputs, postconditions on outputs, checked at run time first, proved later |
+| `requires` / `ensures` contracts on functions | Implemented graph-level `require`/`ensure` checks over boolean nodes in v0.1; they execute at runtime and are not formal proofs. Function-level contracts and proof-backed guarantees remain future work |
 | A failed proof **blocks the build** unless explicitly disabled (`--unproved`) | Any unproven or unchecked claim must be labelled in the result; a `supported` finding is impossible without its checks (S4) |
 | A small, readable trusted base is named openly (front end, proof kernel, hardware model) | Every NOVA result states its trusted base: the validator, the numeric kernel, the Python runtime |
 | Contracts "can say less than they appear to" | A contract report lists *what was checked*, so a weak contract is visible rather than silently comforting |
-| A foreign call's contract is an **axiom**; one false axiom voids every guarantee | Capability-gated effects (files, network) will be recorded as *trusted assumptions* in receipts (today receipts refuse effectful graphs) |
+| A foreign call's contract is an **axiom**; one false axiom voids every guarantee | The current narrow `trace.write` capability effect is checked at runtime; receipts still refuse effectful graphs. Future file/network FFI contracts must be explicit trusted assumptions, not silently trusted guarantees |
 | Stale proof caches once let false statements pass | Receipts (`nova.receipt`, already on main) are content-addressed; a changed module, input or output is detected on replay. Still open: record the trusted base inside the receipt |
 | Agent Skills so AI agents write the implementation *and* the proof | S6: models propose experiments, the validator and replay are the judges |
 | A ~500-line specification instead of a huge one | Specs stay short and exact; each operation has one contract and conformance fixtures |
