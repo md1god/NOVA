@@ -321,6 +321,33 @@ Status key: **Done** / **In progress** / **Planned**.
 
 NOVA is being shaped into a small language for *reproducible, checkable experiments*: a program, its inputs and its result are bound by SHA-256 digests; the program can state contracts that are checked; and anyone, including the MDM1 Explorer **in the browser with no server**, can re-execute the claim on an independent implementation. A language cannot discover anything by itself. What NOVA aims to provide is that a claimed finding (a counterexample, a checked identity over a finite range) can be independently re-checked, with an explicit list of what is proved and what is merely trusted.
 
+### Standing rules
+
+These come from an external review (ChatGPT, 2026-12-22; an earlier review by Gemini produced #34). They bind every stage:
+
+1. Build on the current repository step by step; no unjustified rewrite, and no working feature removed without a tested replacement.
+2. A feature is "done" only with implementation, tests and evidence; a rule not yet enforced is a plan.
+3. Successful execution is not evidence of a correct program; a reproduced result is not evidence of a correct hypothesis; the interpreter and verifier are not a security sandbox.
+4. No backend may change the meaning of an operation silently: it passes the same conformance suite or declares the operation unsupported (the support matrix records which).
+5. Correctness is never traded for speed; any claim that NOVA is faster or safer than another language needs reproducible evidence.
+6. A new idea enters the architecture only through a written Decision Register entry (problem, options, evidence, risks, cost, acceptance test).
+7. Hardware research waits for measured evidence.
+
+### Trust spectrum
+
+Instead of one word "verified", a result will carry the highest level whose evidence it actually has, and never skips one:
+
+| Level | Meaning | Status today |
+|---|---|---|
+| Parsed | The source was read | implemented |
+| Validated | Structure, types and references passed the validator | implemented |
+| Executed | The program ran | implemented |
+| Reproducible | An independent implementation re-executed it to the same digests | implemented (receipts; i32/bool in the browser) |
+| Contract-verified | The stated contracts held on this run, or a violation was recorded as a refutation | planned (Stage 5) |
+| Proof-checked | A proof artifact was accepted by a small independent checker | planned (Stages 6 and 9) |
+
+Reproducible is not Proof-checked; a run without contracts is labelled as such.
+
 ### Ideas taken from other languages
 
 | Source | Idea | Where it lands in NOVA |
@@ -330,6 +357,8 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 | Rattle | Proofs are rechecked by a small independent checker; the self-hosted compiler must reproduce byte for byte | Stage 6: independent re-execution (Python interpreter, Python backend, browser JavaScript) must agree on digests; reproducible-build checks |
 | Rattle | Honest scope: proofs do not catch a flawed specification | Stated in every receipt document: a verified receipt says nothing about whether the program tests the right hypothesis |
 | Rattle | Agent skills that generate an implementation together with its proof | Stage 10: AI-authoring skills that must emit a program plus contracts plus a receipt |
+| Rattle's **AnTT** (proof assistant, dependent types) and **x86-model** (formal model of x86 and Linux processes) | Contracts and proofs written in a small type theory; a formal model of the machine below | Study the interface and principles only (Stage R). Not ported: NOVA gets a proof layer shaped for its own graph model, not a copy of AnTT |
+| Go / Zig / C / C++ / Haskell | Simple concurrency; explicit allocation; ABI and low-level control; zero-cost abstraction; pure functions with explicit effects | Candidates, each admitted only through a Decision Register entry (Stage R): effects (Stage 7), memory and ownership design (Stage 7), FFI (Stage 8) |
 | WebAssembly | Tiny deterministic spec, validate before run, spec-test suite shared by all engines | Already the model (validator, conformance suite); Stage 8 adds a WASM backend |
 | Dafny / Why3 / Lean | Pre/post-conditions, SMT or tactics, proofs as artifacts | Stage 5 (runtime-checked contracts) then Stage 9 (static proofs: exhaustive-range certificates first, an external SMT solver later) |
 | Rust | Explicit ownership, no hidden effects, `Result` instead of exceptions, checked arithmetic by default | Checked arithmetic is already the default; capabilities model effects; Stage 7 adds explicit casts and typed errors |
@@ -354,6 +383,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 | 9 | Static proofs | Planned |
 | 10 | Parallel/GPU scheduling and AI-assisted authoring | Planned |
 | 11 | Hardware architecture research | Conditional on measured evidence |
+| R | Language research and synthesis (parallel track) | Planned |
 
 #### Stage 4 — Verifiable discovery (in progress)
 - [x] 4a Receipt format `nova.receipt/0.1` (canonical JSON, SHA-256) and `nova-receipt make|verify` on two Python backends.
@@ -367,7 +397,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 #### Stage 5 — Contracts (Rattle-inspired, runtime-checked first)
 - [x] `require NODE` / `ensure NODE` in NOVA Text (graph `requires`/`ensures` lists, spec section 16): a failed precondition or postcondition stops the run, on both backends and in the JS verifier.
 - [ ] Receipts record contract verdicts, including a *violated* `ensure` as a verifiable refutation (today a violated contract aborts the run, so no receipt exists). A failed contract is never reported as verified.
-- [ ] An explicit "unchecked" label for runs executed without contracts.
+- [ ] An explicit "unchecked" label for runs executed without contracts, expressed as a level of the trust spectrum above.
 - [x] Conformance fixtures for passing and failing contracts on every backend (`contracts-hold`, `contract-precondition-fails`, `contract-postcondition-fails`).
 
 #### Stage 6 — Independent checking and trusted base
@@ -376,6 +406,8 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 - [ ] Proved-versus-trusted table in the README, updated with every stage.
 - [ ] Digest agreement required across the Python interpreter, Python backend and JavaScript verifier on the whole conformance corpus, in CI.
 - [ ] Reproducible-build check: two clean builds produce identical artifacts.
+- [ ] Split `Execution Receipt` from `Proof Artifact` (a separate format tied to the graph digest and inputs) so a successful run never looks like it carries a proof.
+- [ ] CI gates, each separate: unit, conformance, differential, property-based, fuzz, receipt tampering, proof checker, cross-backend, reproducible build, benchmarks. A green CI is evidence within the tested scope only.
 - [ ] Optional signatures for authorship (receipts alone do not say who made them).
 
 #### Stage 7 — Language growth
@@ -383,11 +415,14 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 - [ ] `i64` and explicit casts; typed error values instead of whole-run failure.
 - [ ] Data-dependent loops with static fuel (a mandatory step bound), so termination stays guaranteed.
 - [ ] Named subgraphs / functions and modules (imports) with content-hash pinning.
-- [ ] Capability scoping and attenuation.
+- [ ] Capability scoping and attenuation; effects generalised beyond `Trace.Write` (memory, file, network, device) and granted only by the host, with a per-operation passport (what, which resource, scope, limits, failure modes).
+- [ ] Memory and ownership: a written design first (ownership, borrowing, lifetimes, what is checked statically and what at run time), then a validator; no full ownership system before its rules are specified and tested.
+- [ ] Per-operation semantic record ("semantic genome"): definition, types, preconditions, effects, failure rules and the backends that support it, generated into the support matrix.
 - [ ] Freeze v0.1 semantics and publish a v0.2 draft.
 
 #### Stage 8 — More backends
 - [ ] WebAssembly backend with differential tests against the interpreter.
+- [ ] Foreign-function interface (Python, C ABI first) with an explicit contract per call: types, memory ownership, effects, errors, trust level; a foreign module is never assumed verified because NOVA called it.
 - [ ] Native CPU baselines (C/C++/Rust) in the benchmark harness, then a native backend. No performance claim before measured evidence.
 
 #### Stage 9 — Static proofs
@@ -401,11 +436,19 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 #### Stage 11 — Hardware research
 - [ ] Only if earlier stages produce measured evidence that justifies it.
 
+#### Stage R — Language research and synthesis (parallel track)
+- [ ] `research/language-matrix/`: one file per source (Rust, C/C++, Python, Go, Zig, Haskell, Lean/Dafny/Why3, Rattle and AnTT, LLVM/MLIR, WebAssembly, OpenMP/CUDA/SYCL) covering types, memory, effects, errors, compiler, safety limits, strengths, weaknesses, what to take, what not to take and why, and cost.
+- [ ] `research/DECISION_REGISTER.md`: every adopted or rejected idea with problem, options, evidence, risks, cost and an acceptance test. Comparisons are small runnable models, not essays.
+- [ ] Draft v0.2 only after the register covers types, memory, effects and contracts; two independent implementations must agree on every case it adds.
+
+Architecture layers as targeted, not implemented: authoring (Text and later front ends) over the Core Graph (single semantic truth) over type/memory, effects, contracts/proofs, scheduling, then backends, with independent verification and receipts across all of them. Naming: *NOVA Language* (authoring), *NOVA Architecture* (graph, verification, execution), *NOVA Ecosystem* (backends, tools, libraries).
+
 ### Roadmap log
 
 - 2026-12-21: Stage 1–3 slices complete (see git history #3–#18); receipts, worked example and `repeat` (Stage 4a–4c) merged; full plan written with Rattle-inspired contracts and trusted-base stages.
 - 2026-12-22: Stage 4d browser verifier (`web/`, cross-checked against Python in CI) and 4e removal of the local HTTP bridge merged. Explorer's `nova-runtime-client.js` still targets the removed bridge until 4f.
 - 2026-12-22: Stage 4f merged. **Soundness fix**: the first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a graph whose contract fails verified as "verified". It now enforces contracts and reports any unknown field as `unsupported`; tests forge such receipts. The copy inside Explorer (`research/nova-verify.mjs`) must be refreshed.
+- 2026-12-22: Standing rules, trust spectrum, Stage R, receipt/proof split, CI gate list, FFI, effects and memory-design items added after the external reviews. Docs only; nothing new is claimed as implemented. Rattle's components (`rattle`, `antt`, `x86-model`, `skills`) checked against its repository page.
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
@@ -431,6 +474,9 @@ See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; whe
 | 9 | البراهين الساكنة | مخططة |
 | 10 | الجدولة المتوازية والتأليف بمساعدة الذكاء الاصطناعي | مخططة |
 | 11 | أبحاث العتاد | مشروطة بأدلة مقيسة |
+| R | بحث اللغات وتركيب أفضل أفكارها (مسار موازٍ) | مخططة |
+
+**قواعد ثابتة** (من مراجعة خارجية): لا إعادة كتابة بلا مبرر؛ لا تُعد ميزة منجزة بلا شيفرة واختبارات؛ نجاح التنفيذ ليس دليل صحة؛ لا يغيّر أي backend دلالة عملية بصمت؛ لا ادعاء أداء بلا قياس؛ لا تدخل فكرة جديدة إلا عبر سجل قرارات. **سلّم الثقة** بدل كلمة «متحقَّق» وحدها: Parsed ثم Validated ثم Executed ثم Reproducible ثم Contract-verified ثم Proof-checked، ولا يُقفز مستوى. والمستوى الأخيران مخططان، أما Reproducible فمنفَّذ.
 
 التفاصيل الكاملة وبنود كل مرحلة وسجل التغييرات في القسم الإنجليزي أعلاه. وللمسار العلمي (أعداد f64 والإحصاء واختبارات التبديل) انظر [docs/roadmap.md](docs/roadmap.md). والنتائج المنجزة والمثبتة والمكتشفة مسجلة في [FINDINGS.md](FINDINGS.md).
 
