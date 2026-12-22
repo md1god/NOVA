@@ -109,6 +109,12 @@ class NovaCoreTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_module(module)
 
+    def test_load_module_accepts_long_single_line_json(self):
+        import json
+        raw = json.dumps(sample_module(), separators=(",", ":"))
+        self.assertGreater(len(raw), 255)
+        self.assertEqual(load_module(raw), sample_module())
+
     def test_load_module_rejects_non_object_json(self):
         with self.assertRaises(NovaError):
             load_module("[]")
