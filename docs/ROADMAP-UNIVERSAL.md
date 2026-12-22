@@ -796,3 +796,14 @@ The current implementation and [FINDINGS.md](../FINDINGS.md) determine what is a
 - [Support matrix](support-matrix.md)
 - [Language design influences](design-influences.md)
 - [Research and decision register](DECISION_REGISTER.md) (to be created)
+
+
+## Stage 1 — Core v1 semantic design (started)
+
+**Design artifact:** [Core v1 semantic blueprint](CORE-V1-SEMANTIC-DESIGN.md).
+
+This stage defines the shared semantic contract before selecting a compiler framework or replacing the reference implementation language. It covers layered types, versioned operation contracts, explicit control flow, memory/resources, effects/capabilities, errors/cancellation, determinism, resource accounting, conformance, and compatibility.
+
+**Current state:** initial blueprint committed. This is not a frozen specification and does not mean these features are implemented.
+
+**Acceptance gates:** reviewed normative definitions or explicit deferrals for every semantic domain; v0.1 migration rules; numeric/data, stateful-resource, and control-flow workloads; agreement between two independent implementations; machine-readable backend support; and security review of authority and resource isolation.
