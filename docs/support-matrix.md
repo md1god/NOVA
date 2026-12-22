@@ -1,0 +1,24 @@
+# Support matrix · مصفوفة الدعم
+
+What each executor accepts today (checked against the code; update with every change).
+**Rule:** a receipt the browser verifier cannot fully re-execute is reported `unsupported`, never `verified`.
+
+| Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) |
+|---|---|---|---|---|
+| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes |
+| `input` of `i32` / `bool` | yes | yes | yes | yes |
+| `f64`, `f64[]` types and inputs | yes | yes | yes | **unsupported** |
+| Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** |
+| `require` / `ensure` contracts | yes | yes | yes | yes |
+| `core.bool.assert` | yes | yes | yes | n/a (numeric track) |
+| Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** |
+| Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset |
+
+**Limits vs budgets.** `Limits` bound the cost of *validating* hostile input (nodes, identifiers, array length,
+permutations, permutation work). There is no execution-time budget (steps, memory) yet; it is planned in the roadmap.
+
+<div dir="rtl" lang="ar">
+
+يبيّن الجدول ما يقبله كل منفّذ اليوم. **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية وقت التنفيذ (خطوات/ذاكرة) فغير موجودة بعد وهي مخططة.
+
+</div>

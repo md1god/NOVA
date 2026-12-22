@@ -198,9 +198,9 @@ The example computes 19 + 23 and returns:
 }
 ~~~
 
-The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.add/sub/mul.wrapping (two's-complement wrap, never fail), core.i32.div.checked, core.i32.rem.checked (truncating; zero divisor and INT_MIN / -1 are errors), core.i32.eq/ne/lt/le/gt/ge, core.bool.and/or/not, core.bool.select, core.input (caller-supplied i32 or bool), and the effectful core.i32.trace (requires a granted Trace.Write capability).
+The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.add/sub/mul.wrapping (two's-complement wrap, never fail), core.i32.div.checked, core.i32.rem.checked (truncating; zero divisor and INT_MIN / -1 are errors), core.i32.eq/ne/lt/le/gt/ge, core.bool.and/or/not, core.bool.select, core.input (caller-supplied i32 or bool), the effectful core.i32.trace (requires a granted Trace.Write capability), and the Track S numeric operations on `f64`/`f64[]` (arithmetic, array statistics, Pearson correlation, seeded permutation tests, bootstrap, Cohen's d, p-value adjustment, `core.bool.assert`; see spec sections 14 and 17). See the [support matrix](docs/support-matrix.md) for what each runtime accepts.
 
-The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
+The file [sketches/racing.nova](sketches/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
 <div dir="rtl" lang="ar">
 
@@ -225,9 +225,9 @@ python -m unittest discover -s tests -v
 }
 ~~~
 
-العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر وINT_MIN / -1 خطآن) وcore.i32.add/sub/mul.wrapping (التفاف المتمم الثنائي، لا تفشل أبدًا) وcore.i32.eq/ne/lt/le/gt/ge وcore.bool.and/or/not وcore.bool.select وcore.input (مدخل i32 أو bool يقدّمه المستدعي).
+العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر وINT_MIN / -1 خطآن) وcore.i32.add/sub/mul.wrapping (التفاف المتمم الثنائي، لا تفشل أبدًا) وcore.i32.eq/ne/lt/le/gt/ge وcore.bool.and/or/not وcore.bool.select وcore.input (مدخل i32 أو bool أو f64 أو f64[] يقدّمه المستدعي) وcore.i32.trace ذات الأثر (تتطلب صلاحية Trace.Write ممنوحة)، وعمليات المسار S العددية على `f64`/`f64[]` (حساب وإحصاء المصفوفات وارتباط بيرسون واختبارات التبديل بالبذرة وbootstrap وCohen's d وتصحيح p وcore.bool.assert؛ انظر قسمي المواصفة 14 و17). وانظر [مصفوفة الدعم](docs/support-matrix.md) لمعرفة ما يقبله كل منفّذ.
 
-الملف [examples/racing.nova](examples/racing.nova) **رسم توضيحي للتصميم وليس كود NOVA Text قابلًا للتنفيذ**. المحلّل يرفضه لأنه يستخدم `capability` وعمليات غير موجودة في v0.1.
+الملف [sketches/racing.nova](sketches/racing.nova) **رسم توضيحي للتصميم وليس كود NOVA Text قابلًا للتنفيذ**. المحلّل يرفضه لأنه يستخدم `capability` وعمليات غير موجودة في v0.1.
 
 </div>
 
@@ -371,6 +371,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 - [x] Conformance fixtures for passing and failing contracts on every backend (`contracts-hold`, `contract-precondition-fails`, `contract-postcondition-fails`).
 
 #### Stage 6 — Independent checking and trusted base
+- [ ] A strict schema validator for NOVA-OBS/0.1 archives, independent of the interpreter, before any archive reader is built into NOVA.
 - [ ] `docs/THREAT_MODEL.md`: what the receipt proves, what it does not, which code is trusted.
 - [ ] Proved-versus-trusted table in the README, updated with every stage.
 - [ ] Digest agreement required across the Python interpreter, Python backend and JavaScript verifier on the whole conformance corpus, in CI.
@@ -378,6 +379,7 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 - [ ] Optional signatures for authorship (receipts alone do not say who made them).
 
 #### Stage 7 — Language growth
+- [ ] Execution budgets (steps, memory) for the interpreter, kept separate from validation `Limits`.
 - [ ] `i64` and explicit casts; typed error values instead of whole-run failure.
 - [ ] Data-dependent loops with static fuel (a mandatory step bound), so termination stays guaranteed.
 - [ ] Named subgraphs / functions and modules (imports) with content-hash pinning.

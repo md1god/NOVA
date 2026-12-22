@@ -43,7 +43,7 @@ graph g {
 
     def test_racing_sketch_is_rejected(self):
         with self.assertRaises(NovaError) as ctx:
-            load_module(ROOT / "examples" / "racing.nova")
+            load_module(ROOT / "sketches" / "racing.nova")
         self.assertIn("line", str(ctx.exception))
 
     def test_diagnostics_include_line_numbers(self):
