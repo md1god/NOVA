@@ -263,11 +263,15 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 `validate_module`, `execute_module`, and `compile_graph` enforce `nova.Limits` before any expensive work: at most 64 graphs, 100,000 nodes per graph, 250,000 nodes in total, 256-character identifiers, and 64 capabilities per graph (override by passing your own `Limits`). The CLI and parser report an oversized integer literal as a normal error. These limits bound validation cost for hostile input; they are not a CPU-time or memory sandbox for execution.
 
+**Execution budget.** Separately from validation `Limits`, the reference interpreter accepts a `Budget` (`max_steps` for executed nodes, `max_work` for estimated work units: one per node, plus array elements, plus permutations × sample size). Exceeding it aborts the run with an error; no partial result is reported. CLI: `--max-steps N`, `--max-work N` (interpreter only; the Python backend and browser verifier do not enforce it; a memory budget is still planned).
+
 <div dir="rtl" lang="ar">
 
 **حدود الموارد**
 
 تفرض `validate_module` و`execute_module` و`compile_graph` الكائن `nova.Limits` قبل أي عمل مكلف: 64 رسمًا كحد أقصى، و100,000 عقدة لكل رسم، و250,000 عقدة إجمالًا، ومعرّفات بطول 256 حرفًا، و64 صلاحية لكل رسم (يمكن تمرير `Limits` خاص). ويُبلغ الـCLI والمحلّل عن العدد الصحيح الضخم كخطأ عادي. هذه الحدود تقيّد كلفة التحقق من مدخلات عدائية، وليست sandbox لوقت المعالج أو الذاكرة أثناء التنفيذ.
+
+وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها)، وميزانية الذاكرة ما زالت مخططة.
 
 </div>
 
@@ -311,9 +315,29 @@ Run it from the command line with `nova-conformance conformance` (or `python -m 
 
 </div>
 
+## Scientific numerics and discovery (Track S)
+
+NOVA has `f64` and `f64[]` (IEEE binary64, finite values only: NaN, infinity, division by zero and negative square roots are errors), and operations for statistics: sums with `math.fsum`, mean, variance, Pearson correlation, Cohen's d, seeded permutation tests, percentile bootstrap intervals, Bonferroni and Benjamini–Hochberg adjustment. Randomness is a fixed SplitMix64 stream, so a seed gives the same answer on every backend.
+
+For exploratory work the protocol is part of the language rather than an outside script: `core.stats.split.discovery` and `core.stats.split.holdout` partition data by seed (equal-length arrays are split alike), and `core.stats.confirm.bh` selects candidates on the discovery half (Benjamini–Hochberg) and confirms them on the holdout half (Bonferroni over the selection, same effect sign). One program and one receipt hold the whole search and its confirmation.
+
+What this does **not** do: it does not make a hypothesis true, it does not choose the right test, and it cannot detect a flawed question. A reproduced result is not a correct result. The worked experiments in `examples/experiments/` report what was and was not established; the ledger is [FINDINGS.md](FINDINGS.md).
+
+<div dir="rtl" lang="ar">
+
+**الأعداد العلمية والاكتشاف (المسار S)**
+
+في NOVA نوعان `f64` و`f64[]` (IEEE binary64 بقيم منتهية فقط: NaN واللانهاية والقسمة على صفر والجذر التربيعي لعدد سالب كلها أخطاء)، وعمليات إحصائية: مجاميع بـ`math.fsum`، والمتوسط والتباين وارتباط بيرسون وCohen's d، واختبارات التبديل ذات البذرة، وفترات bootstrap المئوية، وتصحيحا Bonferroni وBenjamini–Hochberg. العشوائية تيار SplitMix64 ثابت، فالبذرة نفسها تعطي النتيجة نفسها في كل backend.
+
+بروتوكول الاستكشاف جزء من اللغة لا سكريبت خارجي: العمليتان `core.stats.split.discovery` و`core.stats.split.holdout` تقسّمان البيانات بالبذرة (المصفوفات المتساوية الطول تُقسَّم بالطريقة نفسها)، والعملية `core.stats.confirm.bh` تختار المرشّحين على نصف الاكتشاف (Benjamini–Hochberg) وتؤكدهم على نصف التحقق (Bonferroni على المختارين مع اتفاق إشارة الأثر). برنامج واحد وإيصال واحد يضمّان البحث والتأكيد معًا.
+
+ما **لا** تفعله: لا تجعل الفرضية صحيحة، ولا تختار الاختبار المناسب، ولا تكشف سؤالًا معيبًا. النتيجة المعادة ليست بالضرورة نتيجة صحيحة. التجارب في `examples/experiments/` تذكر ما ثبت وما لم يثبت، وسجل النتائج في [FINDINGS.md](FINDINGS.md).
+
+</div>
+
 ## Roadmap
 
-This section is the canonical plan. **Maintenance rule:** every PR that finishes a stage item must tick its box, update the stage status, and add a line to the [Roadmap log](#roadmap-log) in the same PR. Items are plans unless ticked, and a tick requires code and tests.
+This section is the canonical plan. **Maintenance rule:** every PR that finishes a stage item, **and every PR that changes anything the README describes, must update the Arabic block together with the English one** (the Arabic text may be shorter but must never be stale). It must also tick its box, update the stage status, and add a line to the [Roadmap log](#roadmap-log) in the same PR. Items are plans unless ticked, and a tick requires code and tests.
 
 Status key: **Done** / **In progress** / **Planned**.
 
@@ -378,7 +402,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 | 4 | Verifiable discovery | In progress: receipts, browser verifier, Explorer integration, worked example, `repeat` done; a new-result example (4g) remains |
 | 5 | Contracts | Done for run-time contracts: `require`/`ensure`, verdicts in receipts (0.2); static proofs are Stage 9 |
 | 6 | Independent checking and trusted-base documentation | In progress: threat model written; CI digest agreement, receipt/proof split and reproducible build remain |
-| 7 | Language growth | Planned |
+| 7 | Language growth | In progress: interpreter execution budget done; `i64` casts, fuel loops, functions planned |
 | 8 | More backends (WASM, native) | Planned |
 | 9 | Static proofs | Planned |
 | 10 | Parallel/GPU scheduling and AI-assisted authoring | Planned |
@@ -392,7 +416,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 - [x] 4d **Browser verifier**: dependency-free JavaScript (`web/`) that re-executes i32/bool receipts locally with Web Crypto; unsupported operations are reported as "unsupported", never as verified. Cross-checked against the Python receipts in CI with Node.
 - [x] 4e **Remove the local HTTP bridge** (`nova-serve`): verification runs in the browser, so no server, token or loopback port is needed.
 - [x] 4f Explorer integration: MDM1.org PRs #704 (verifier + NOVA lab UI) and #705 (mirror resync that unblocked its CI) merged; Explorer holds a verbatim copy of `web/nova-verify.mjs`, which must be re-copied whenever it changes.
-- [x] 4h Discovery/holdout split as a language operation (`core.stats.split.discovery|holdout`): the exploratory protocol (search on one part, confirm on the other) becomes part of a single replayable receipt instead of living in outside scripts. Next: a family-wise scan primitive that cannot report unadjusted p-values.
+- [x] 4h Discovery/holdout split as a language operation (`core.stats.split.discovery|holdout`): the exploratory protocol (search on one part, confirm on the other) becomes part of a single replayable receipt instead of living in outside scripts. `core.stats.confirm.bh` adds selection on discovery and confirmation on holdout (BH, Bonferroni over the selection, same-sign effect). Next: scan primitives (many candidate tests in one operation) and recording the number of candidates tried inside the receipt.
 - [ ] 4g A second worked example that is not a known result, clearly labelled as to what was and was not established.
 
 #### Stage 5 — Contracts (Rattle-inspired, runtime-checked first)
@@ -452,12 +476,14 @@ Architecture layers as targeted, not implemented: authoring (Text and later fron
 - 2026-12-22: Standing rules, trust spectrum, Stage R, receipt/proof split, CI gate list, FFI, effects and memory-design items added after the external reviews. Docs only; nothing new is claimed as implemented. Rattle's components (`rattle`, `antt`, `x86-model`, `skills`) checked against its repository page.
 - 2026-12-22: Stage 5 complete for run-time contracts: receipts 0.2 record `ensure` verdicts (a violated `ensure` is a reproducible refutation), verified identically in Python (both backends) and JavaScript. `web/nova-verify.mjs` changed, so Explorer's copy must be refreshed in a separate reviewed PR.
 - 2026-12-22: Stage 6 started: `docs/THREAT_MODEL.md` written (what is and is not proved, trusted base, known holes). Docs only.
+- 2026-12-22: Stage 7 started: interpreter execution budget (`Budget`: node steps and estimated work units; `--max-steps`, `--max-work`; interpreter only, memory budget still open).
+- 2026-12-22: Track S discovery operations: `core.stats.split.discovery|holdout` (seeded discovery/holdout partition) and `core.stats.confirm.bh` (BH selection on discovery, Bonferroni over the selection plus same-sign check on holdout). No scientific result is claimed by these; they make the exploratory protocol part of one replayable receipt.
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
 <div dir="rtl" lang="ar">
 
-**قاعدة الصيانة:** كل PR ينهي بندًا في المرحلة يجب أن يحدّث الخانة وحالة المرحلة وسجل الخارطة في الـPR نفسه. البنود خطط ما لم تُعلَّم منجزة، والعلامة تتطلب شيفرة واختبارات.
+**قاعدة الصيانة:** كل PR ينهي بندًا في المرحلة يجب أن يحدّث الخانة وحالة المرحلة وسجل الخارطة في الـPR نفسه. البنود خطط ما لم تُعلَّم منجزة، والعلامة تتطلب شيفرة واختبارات. **وكل PR يغيّر شيئًا يصفه الـREADME يحدّث الكتلة العربية مع الإنجليزية معًا** (قد تكون العربية أقصر لكن لا تتأخر).
 
 **الاتجاه:** تتشكل NOVA كلغة صغيرة لـ**تجارب قابلة لإعادة الإنتاج والتحقق**: البرنامج ومدخلاته ونتيجته مربوطة ببصمات SHA-256، ويمكن للبرنامج أن يصرّح بعقود تُفحص، ويمكن لأي طرف (ومنه Explorer داخل المتصفح بلا خادم) إعادة تنفيذ الادعاء على تنفيذ مستقل. اللغة لا تكتشف شيئًا بنفسها؛ ما تقدمه هو أن أي ادعاء (مثال مضاد، تحقق على مدى منتهٍ) يمكن إعادة فحصه باستقلال مع قائمة صريحة بما أُثبت وما هو موثوق فحسب.
 
@@ -470,14 +496,25 @@ See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; whe
 | 2 | المفسّر المرجعي | قيد التنفيذ |
 | 3 | واجهات التنفيذ | قيد التنفيذ (backend Python تجريبي) |
 | 4 | الاكتشاف القابل للتحقق | قيد التنفيذ: الإيصالات ومتحقق المتصفح وتكامل Explorer وأمثلة منجزة |
-| 5 | العقود | قيد التنفيذ: `require`/`ensure` أثناء التشغيل منجزة |
-| 6 | الفحص المستقل ووثيقة الأساس الموثوق | مخططة |
-| 7 | نمو اللغة (i64، حلقات بوقود، دوال) | مخططة |
+| 5 | العقود | منجزة للعقود أثناء التشغيل: `require`/`ensure` وأحكامها مسجَّلة في الإيصالات (0.2)؛ البراهين الساكنة في المرحلة 9 |
+| 6 | الفحص المستقل ووثيقة الأساس الموثوق | قيد التنفيذ: كُتبت وثيقة نموذج التهديد؛ تطابق البصمات في CI وفصل الإيصال عن البرهان مخططان |
+| 7 | نمو اللغة (i64، حلقات بوقود، دوال) | قيد التنفيذ: ميزانية التنفيذ منجزة؛ والبقية مخططة |
 | 8 | واجهات إضافية (WASM وأصلية) | مخططة |
 | 9 | البراهين الساكنة | مخططة |
 | 10 | الجدولة المتوازية والتأليف بمساعدة الذكاء الاصطناعي | مخططة |
 | 11 | أبحاث العتاد | مشروطة بأدلة مقيسة |
 | R | بحث اللغات وتركيب أفضل أفكارها (مسار موازٍ) | مخططة |
+
+**سجل الخارطة** (ترجمة كاملة لما في القسم الإنجليزي):
+
+- 2026-12-21: اكتملت شرائح المراحل 1–3؛ ودُمجت الإيصالات والمثال التطبيقي و`repeat` (المراحل 4أ–4ج)؛ وكُتبت الخطة الكاملة بعقود مستوحاة من Rattle ومراحل الأساس الموثوق.
+- 2026-12-22: دُمج متحقق المتصفح (4د) وأُزيل جسر HTTP المحلي (4هـ). ما زال `nova-runtime-client.js` في Explorer يشير إلى الجسر المحذوف حتى المرحلة 4و.
+- 2026-12-22: دُمجت المرحلة 4و. **إصلاح سلامة:** أول متحقق متصفح كان يتجاهل `requires`/`ensures`، فكان إيصال مزوَّر لرسم يفشل عقده يُعرض «متحقَّقًا». صار يفرض العقود ويعدّ أي حقل مجهول «غير مدعوم»، والاختبارات تزوّر إيصالات كهذه. ويجب تحديث النسخة داخل Explorer.
+- 2026-12-22: أُضيفت القواعد الثابتة وطيف الثقة والمرحلة R وفصل الإيصال عن البرهان وقائمة بوابات CI وبنود FFI والآثار وتصميم الذاكرة بعد المراجعات الخارجية. توثيق فقط؛ لا يُدّعى جديد منجز. وفُحصت مكوّنات Rattle مقابل صفحة مستودعه.
+- 2026-12-22: اكتملت المرحلة 5 للعقود أثناء التشغيل: إيصالات 0.2 تسجّل أحكام `ensure` (والـ`ensure` المنتهَك دحض قابل للإعادة)، ويُتحقق منها بالطريقة نفسها في Python (الـbackendان) وJavaScript. تغيّر `web/nova-verify.mjs` فتُحدَّث نسخة Explorer في PR مراجَع منفصل.
+- 2026-12-22: بدأت المرحلة 6: كُتبت `docs/THREAT_MODEL.md` (ما يثبت وما لا يثبت والأساس الموثوق والثغرات المعروفة). توثيق فقط.
+- 2026-12-22: بدأت المرحلة 7: ميزانية تنفيذ للمفسّر (خطوات ووحدات عمل؛ `--max-steps` و`--max-work`؛ للمفسّر فقط وميزانية الذاكرة مفتوحة).
+- 2026-12-22: عمليات الاكتشاف في المسار S: `core.stats.split.discovery|holdout` و`core.stats.confirm.bh`. لا تُدّعى بها نتيجة علمية؛ هي تجعل بروتوكول الاستكشاف جزءًا من إيصال واحد قابل للإعادة.
 
 **قواعد ثابتة** (من مراجعة خارجية): لا إعادة كتابة بلا مبرر؛ لا تُعد ميزة منجزة بلا شيفرة واختبارات؛ نجاح التنفيذ ليس دليل صحة؛ لا يغيّر أي backend دلالة عملية بصمت؛ لا ادعاء أداء بلا قياس؛ لا تدخل فكرة جديدة إلا عبر سجل قرارات. **سلّم الثقة** بدل كلمة «متحقَّق» وحدها: Parsed ثم Validated ثم Executed ثم Reproducible ثم Contract-verified ثم Proof-checked، ولا يُقفز مستوى. والمستوى الأخيران مخططان، أما Reproducible فمنفَّذ.
 

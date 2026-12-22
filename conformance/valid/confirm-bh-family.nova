@@ -1,0 +1,12 @@
+module confirm
+graph main {
+  input pd: f64[]
+  input ed: f64[]
+  input ph: f64[]
+  input eh: f64[]
+  alpha: f64 = const 0.05
+  flags: f64[] = core.stats.confirm.bh(p_discovery: pd, effect_discovery: ed, p_holdout: ph, effect_holdout: eh, alpha: alpha)
+  total: f64 = core.f64a.sum(array: flags)
+  out flags = flags
+  out total = total
+}
