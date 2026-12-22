@@ -440,6 +440,14 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 </div>
 
+The machine-readable feature manifest now states the exact browser `f64` differential-test boundary: randomized coverage currently exercises add/sub/mul/div, while dedicated cross-runtime vectors for `sqrt`, negation, absolute value, and comparisons remain open. The verifier's implementation support is not being withdrawn.
+
+<div dir="rtl" lang="ar">
+
+يوضح بيان الميزات الآلي الآن حدود اختبارات `f64` التفاضلية في المتصفح بدقة: الاختبارات العشوائية الحالية تغطي الجمع والطرح والضرب والقسمة، بينما تظل المتجهات المخصصة عبر بيئات التشغيل للجذر والت negation والقيمة المطلقة والمقارنات مفتوحة. لم نسحب دعم التنفيذ الموجود.
+
+</div>
+
 ## Documentation consistency follow-up
 
 The language-influence notes now distinguish implemented graph-level runtime contracts and the existing narrow `trace.write` capability effect from future function proofs and file/network integrations. See [design influences](docs/design-influences.md).
