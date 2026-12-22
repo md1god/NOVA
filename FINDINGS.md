@@ -41,6 +41,8 @@ Results below are what the pipeline found; most re-derive known facts.
 | Iris, 4 pre-registered tests (`examples/experiments/iris.nova`) | All 4 features differ between setosa and versicolor (BH q = 0.0001, the permutation floor); d from -7.9 to +1.9 | Known fact, pipeline check · حقيقة معروفة |
 | Quran suras, exploratory, 130 tests, discovery/holdout split (`examples/experiments/quran-explore/`) | 16 candidates, 4 confirmed on the holdout: Medinan verses are longer (d ≈ +1.9); longer suras come earlier (r ≈ -0.82); verses shorten later in the mushaf (r ≈ -0.65); letter م declines with sura order (r ≈ -0.33, marginal) | First three known; see Rejected for the fourth |
 
+| Muqatta'at lead search, 12 testable opening letters, 3 variants, BH (`examples/experiments/muqattaat/`) | **No lead**: no letter passes in any variant (smallest q = 0.93). Low power for letters opening only 2-4 suras; ك and ن untestable (1 sura each) | Null result · نتيجة صفرية: لا خيط |
+
 ## Rejected · مرفوض
 
 | Candidate · المرشح | Why · السبب |
