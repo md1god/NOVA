@@ -96,6 +96,14 @@ Receipts establish that a recorded computation reproduces under the declared imp
 
 The inspected materials explicitly state that NOVA is not audited and that the interpreter is not a sandbox. There is no basis to claim production isolation, memory safety, signed provenance, or a secure package supply chain.
 
+### 5.7 Type-registry and language-surface gaps
+
+The implementation declares `i64`, `u32`, `u64`, and `f32` among constant types, but the current input/value type sets and operation signatures are narrower: the registered executable operation subset uses `bool`, `i32`, `f64`, and `f64[]`. These extra constant types do not have a corresponding general operator/input ecosystem. In addition, numeric normalization explicitly converts `f64` and `f64[]` but passes other constant values through, so `f32` does not currently have a demonstrated binary32 rounding contract.
+
+NOVA Text is a line-oriented v0.1 authoring subset. It supports graph inputs, constants, registered operations, outputs, contracts, capability declarations, and bounded compile-time `repeat` expansion. The repeat construct unrolls to a finite graph; it is not a runtime loop. General functions, strings, runtime branches, data-dependent loops, and a complete module/type system are not established.
+
+**Action:** before freezing Core v1, publish a type/operation coverage table and decide whether unsupported scalar types are rejected, explicitly marked constant-only, or fully implemented with cross-backend semantics and tests. Do not describe a declared type as generally supported merely because a constant node accepts it.
+
 ## 6. Architecture recommendation
 
 Preserve the current Python implementation as a reference model while designing a versioned, language-neutral semantic Core. Do not make Python syntax, Python object semantics, or Python execution the normative NOVA language definition.
