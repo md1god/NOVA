@@ -523,6 +523,10 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         if budget is not None:
             _require(budget.max_steps is None or steps <= budget.max_steps,
                      f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
+            if budget.max_work is not None:
+                work += 1  # Every executed node consumes one base work unit.
+                _require(work <= budget.max_work,
+                         f"Node {node_id}: work budget of {budget.max_work} exceeded.")
         if op == "core.const":
             result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
                                        limits.max_array_length)
@@ -532,7 +536,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
             args = [values[_split_ref(node["inputs"][key], node_id)]
                     for key in OPS[op][0]]
             if budget is not None and budget.max_work is not None:
-                work += _work_units(op, args)
+                # The base unit was charged above; add only argument/resampling work here.
+                work += _work_units(op, args) - 1
                 _require(work <= budget.max_work,
                          f"Node {node_id}: work budget of {budget.max_work} exceeded.")
             if op == "core.i32.add.checked":
