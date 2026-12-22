@@ -337,7 +337,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 ## Roadmap
 
-The **canonical strategic roadmap** is now [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
+The **canonical strategic roadmap** is [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md), with a [complete Arabic edition](docs/ROADMAP-UNIVERSAL.ar.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
 
 This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, support matrix, and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status.
 
@@ -400,7 +400,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 **خارطة الطريق المعتمدة**
 
-أصبحت [خارطة طريق NOVA الشاملة](docs/ROADMAP-UNIVERSAL.md) المرجع الاستراتيجي الأساسي. وهي توسّع الرؤية من النموذج التجريبي v0.1 إلى لغة برمجة عامة ومعمارية تنفيذ موحدة، مع مترجم وبيئة تشغيل ومكتبات ومدير حزم وبيئة تطوير وتطبيقات ومواقع وألعاب وحوسبة علمية وأنظمة مضمنة، إضافة إلى التحقق المستقل وبروتوكول مفتوح لوكلاء الذكاء الاصطناعي.
+أصبحت [خارطة طريق NOVA الشاملة](docs/ROADMAP-UNIVERSAL.md) المرجع الاستراتيجي الأساسي، وتتوفر [النسخة العربية الكاملة](docs/ROADMAP-UNIVERSAL.ar.md). وهي توسّع الرؤية من النموذج التجريبي v0.1 إلى لغة برمجة عامة ومعمارية تنفيذ موحدة، مع مترجم وبيئة تشغيل ومكتبات ومدير حزم وبيئة تطوير وتطبيقات ومواقع وألعاب وحوسبة علمية وأنظمة مضمنة، إضافة إلى التحقق المستقل وبروتوكول مفتوح لوكلاء الذكاء الاصطناعي.
 
 هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات ومصفوفة الدعم وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً.
 
