@@ -377,7 +377,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; Python-only benchmarks |
 | 4 | Verifiable discovery | In progress: receipts, browser verifier, Explorer integration, worked example, `repeat` done; a new-result example (4g) remains |
 | 5 | Contracts | Done for run-time contracts: `require`/`ensure`, verdicts in receipts (0.2); static proofs are Stage 9 |
-| 6 | Independent checking and trusted-base documentation | Planned |
+| 6 | Independent checking and trusted-base documentation | In progress: threat model written; CI digest agreement, receipt/proof split and reproducible build remain |
 | 7 | Language growth | Planned |
 | 8 | More backends (WASM, native) | Planned |
 | 9 | Static proofs | Planned |
@@ -402,8 +402,8 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 
 #### Stage 6 — Independent checking and trusted base
 - [ ] A strict schema validator for NOVA-OBS/0.1 archives, independent of the interpreter, before any archive reader is built into NOVA.
-- [ ] `docs/THREAT_MODEL.md`: what the receipt proves, what it does not, which code is trusted.
-- [ ] Proved-versus-trusted table in the README, updated with every stage.
+- [x] [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): what the receipt proves, what it does not, which code is trusted, known holes, rules for changing the verifier.
+- [x] Proved-versus-trusted table: see "Trusted base" and "What a receipt does not prove" in the threat model; update it with every stage.
 - [ ] Digest agreement required across the Python interpreter, Python backend and JavaScript verifier on the whole conformance corpus, in CI.
 - [ ] Reproducible-build check: two clean builds produce identical artifacts.
 - [ ] Split `Execution Receipt` from `Proof Artifact` (a separate format tied to the graph digest and inputs) so a successful run never looks like it carries a proof.
@@ -450,6 +450,7 @@ Architecture layers as targeted, not implemented: authoring (Text and later fron
 - 2026-12-22: Stage 4f merged. **Soundness fix**: the first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a graph whose contract fails verified as "verified". It now enforces contracts and reports any unknown field as `unsupported`; tests forge such receipts. The copy inside Explorer (`research/nova-verify.mjs`) must be refreshed.
 - 2026-12-22: Standing rules, trust spectrum, Stage R, receipt/proof split, CI gate list, FFI, effects and memory-design items added after the external reviews. Docs only; nothing new is claimed as implemented. Rattle's components (`rattle`, `antt`, `x86-model`, `skills`) checked against its repository page.
 - 2026-12-22: Stage 5 complete for run-time contracts: receipts 0.2 record `ensure` verdicts (a violated `ensure` is a reproducible refutation), verified identically in Python (both backends) and JavaScript. `web/nova-verify.mjs` changed, so Explorer's copy must be refreshed in a separate reviewed PR.
+- 2026-12-22: Stage 6 started: `docs/THREAT_MODEL.md` written (what is and is not proved, trusted base, known holes). Docs only.
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
