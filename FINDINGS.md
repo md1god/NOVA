@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Discovery/holdout split as a language operation (`core.stats.split.*`), so search and confirmation live in one replayable receipt · التقسيم اكتشاف/تحقق كعملية في اللغة | `tests/test_split.py`, conformance `split-discovery-holdout`, `split-too-small` |
 | Interpreter execution budget (steps, work units), fails closed · ميزانية تنفيذ للمفسّر | `tests/test_budget.py`; interpreter only |
 | Typed graph IR, validator, interpreter, NOVA Text, capabilities, limits · التمثيل والمدقّق والمفسّر والصياغة النصية | `src/nova/`, `tests/`, `conformance/` |
 | `f64`, `f64[]`, exact sums, SplitMix64 RNG with reference vectors · الأعداد العلمية والمولّد العشوائي المحدد | spec §14, `tests/test_numeric.py` |

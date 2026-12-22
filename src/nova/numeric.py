@@ -61,6 +61,8 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.p_adjust.bonferroni": (("p",), ("f64[]",), "f64[]"),
     "core.stats.p_adjust.bh": (("p",), ("f64[]",), "f64[]"),
+    "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
+    "core.stats.split.holdout": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
 }
 
 
@@ -193,6 +195,22 @@ def _check_resampling(b: int, n: int, where: str, lim: Any) -> None:
     if b * n > lim.max_permutation_work:
         raise NovaError(f"{where}: permutations x length = {b * n} exceeds the work limit "
                         f"of {lim.max_permutation_work}.")
+
+
+def split_part(x: Sequence[float], percent: int, seed: int, holdout: bool, where: str) -> tuple[float, ...]:
+    """Seeded discovery/holdout split. The partition depends only on (length, percent, seed),
+    so arrays of equal length are split identically. Holdout = the first floor(n*percent/100)
+    positions of a SplitMix64 Fisher-Yates permutation of 0..n-1; both parts keep original order."""
+    if not 1 <= percent <= 99:
+        raise NovaError(f"{where}: holdout_percent must be between 1 and 99, got {percent}.")
+    n = len(x)
+    h = n * percent // 100
+    if h < 1 or n - h < 1:
+        raise NovaError(f"{where}: cannot split {n} element(s) at {percent}% into two non-empty parts.")
+    order = list(range(n))
+    SplitMix64(seed).shuffle(order)
+    chosen = set(order[:h])
+    return tuple(v for i, v in enumerate(x) if (i in chosen) == holdout)
 
 
 def _at_least_as_extreme(candidate: float, observed: float) -> bool:
@@ -358,6 +376,8 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
+    if op in ("core.stats.split.discovery", "core.stats.split.holdout"):
+        return split_part(args[0], args[1], args[2], op.endswith("holdout"), where)
     if op == "core.stats.p_adjust.bh":
         return p_adjust_bh(args[0], where)
     raise NovaError(f"Unsupported operation {op!r}.")

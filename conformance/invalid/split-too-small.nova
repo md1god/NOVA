@@ -1,0 +1,10 @@
+# expect-error: non-empty parts
+# inputs: {"x": [1.0]}
+module split
+graph main {
+  input x: f64[]
+  pct: i32 = const 50
+  seed: i32 = const 1
+  h: f64[] = core.stats.split.holdout(x: x, holdout_percent: pct, seed: seed)
+  out h = h
+}

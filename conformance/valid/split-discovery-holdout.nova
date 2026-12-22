@@ -1,0 +1,19 @@
+module split
+graph main {
+  input x: f64[]
+  input y: f64[]
+  pct: i32 = const 40
+  seed: i32 = const 11
+  xd: f64[] = core.stats.split.discovery(x: x, holdout_percent: pct, seed: seed)
+  xh: f64[] = core.stats.split.holdout(x: x, holdout_percent: pct, seed: seed)
+  yd: f64[] = core.stats.split.discovery(x: y, holdout_percent: pct, seed: seed)
+  yh: f64[] = core.stats.split.holdout(x: y, holdout_percent: pct, seed: seed)
+  nd: i32 = core.f64a.len(array: xd)
+  nh: i32 = core.f64a.len(array: xh)
+  rd: f64 = core.f64a.corr.pearson(x: xd, y: yd)
+  rh: f64 = core.f64a.corr.pearson(x: xh, y: yh)
+  out nd = nd
+  out nh = nh
+  out rd = rd
+  out rh = rh
+}
