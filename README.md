@@ -1,13 +1,23 @@
 # NOVA
 ### Native Objective Virtual Architecture
 
-**[العربية](README.ar.md) · English**
+**English · العربية** — each section is followed by its Arabic version. Results log: [FINDINGS.md](FINDINGS.md)
 
 NOVA is an experimental architecture project exploring a clearer execution contract between programs and computers.
 
 It is not simply another general-purpose language with different syntax. NOVA investigates a typed execution graph whose operations have explicit inputs, outputs, dependencies, effects, and authority requirements. The long-term goal is to make programs easier to inspect, validate, schedule, and lower to different hardware targets.
 
 > **Status: experimental v0.1 prototype.** This repository contains a Python JSON-graph validator and reference interpreter for a small integer/boolean subset. NOVA is not yet a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
+
+<div dir="rtl" lang="ar">
+
+NOVA مشروع معماري تجريبي يبحث عن عقد تنفيذ أوضح وأكثر صراحة بين البرامج وأجهزة الكمبيوتر.
+
+المشروع ليس مجرد لغة برمجة عامة جديدة بقواعد كتابة مختلفة. نحن ندرس تمثيل البرنامج كرسم بياني من العمليات ذات الأنواع المحددة، بحيث تكون مدخلات كل عملية ومخرجاتها واعتمادياتها وآثارها ومتطلبات صلاحياتها واضحة. الهدف طويل المدى هو جعل البرامج أسهل في الفحص والتحقق والجدولة والتحويل إلى أهداف عتادية مختلفة.
+
+> **الحالة: نموذج أولي تجريبي v0.1.** يحتوي المستودع حاليًا على مدقّق ومفسّر مرجعي بلغة Python لتمثيل بياني بصيغة JSON، ويدعم مجموعة صغيرة من عمليات الأعداد الصحيحة والقيم المنطقية، وشريحة أولى من «مسار العلوم»: أعداد `f64` ومصفوفات `f64[]` وإحصاء واختبارات تبديل بمولّد عشوائي محدد وتصحيح المقارنات المتعددة (انظر Track S في [خارطة الطريق](docs/roadmap.md)). NOVA ليست بعد مترجمًا إنتاجيًا أو بيئة عزل آمنة أو معالجًا أصليًا أو نظام إثبات رسمي، ولم يثبت أنها تحقق تحسنًا في الأداء.
+
+</div>
 
 ## The idea
 
@@ -36,6 +46,37 @@ NOVA changes the **program-to-machine contract**. Instead of treating a program 
 
 The physical hardware still executes its own machine instructions. NOVA does not claim that current CPUs directly execute arbitrary human intent or that a new processor is already implemented. The first target is a precise software representation and runtime that can eventually lower to existing hardware.
 
+<div dir="rtl" lang="ar">
+
+**الفكرة**
+
+~~~text
+نية الإنسان / تأليف بمساعدة الذكاء الاصطناعي
+                    |
+                    v
+             NOVA Text (مجموعة v0.1 فرعية)
+                    |
+             محلّل نصوص (لاحقًا)
+                    |
+                    v
+              NOVA Core Graph
+                    |
+             التحقق وفحص الأنواع
+                    |
+                    v
+              المفسّر المرجعي
+                    |
+            واجهات ترجمة مستقبلية
+               /      |      \
+             CPU     GPU   أجهزة أخرى
+~~~
+
+تسعى NOVA إلى تغيير **العقد بين البرنامج والآلة**. فبدلًا من النظر إلى البرنامج باعتباره سلسلة طويلة من التعليمات منخفضة المستوى فقط، نمثّله كرسم بياني من عمليات ذات أنواع واعتماديات صريحة. هذا التمثيل قد يجعل علاقات البيانات قابلة للفحص، ويكشف العمليات المستقلة، ويوفر مكانًا واضحًا للتحقق من الآثار والصلاحيات.
+
+تظل الأجهزة الفعلية تنفّذ تعليماتها الثنائية الخاصة بها. لا تدّعي NOVA أن المعالجات الحالية تنفّذ نية الإنسان مباشرة، ولا أن لدينا معالجًا جديدًا جاهزًا. البداية هي بناء تمثيل برمجي دقيق ومفسّر مرجعي يمكن لاحقًا ربطه بالأجهزة الموجودة.
+
+</div>
+
 ## Why explore NOVA?
 
 1. **Operations with defined meaning:** every operation has a stable identity, version, typed contract, and specified failure behavior.
@@ -46,6 +87,20 @@ The physical hardware still executes its own machine instructions. NOVA does not
 
 These are design goals, not proven advantages. Claims about speed, compactness, safety, or productivity require tests and reproducible comparisons.
 
+<div dir="rtl" lang="ar">
+
+**لماذا نبحث في NOVA؟**
+
+1. **عمليات ذات معنى محدد:** لكل عملية هوية وإصدار وعقد أنواع وسلوك أخطاء موصوف.
+2. **تدفق بيانات صريح:** تظهر المدخلات والمخرجات والاعتماديات مباشرة، بدل استنتاجها من ترتيب تنفيذ خفي.
+3. **إعلان الآثار والصلاحيات:** يجب أن تكون تغييرات الذاكرة وعمليات الإدخال والإخراج والوصول للأجهزة ظاهرة وخاضعة للصلاحيات.
+4. **استخراج التوازي من الاعتماديات:** يمكن جدولة العمليات المستقلة بالتوازي عندما تسمح آثارها بذلك.
+5. **دلالة قابلة للنقل:** ينبغي أن تحافظ واجهات التنفيذ المختلفة على السلوك المحدد نفسه، أو ترفض العمليات التي لا تدعمها.
+
+هذه أهداف بحث وتصميم وليست مزايا مثبتة. لا بد أن تثبت NOVA أي ادعاء يتعلق بالسرعة أو الاختصار أو الأمان أو الإنتاجية من خلال الاختبارات والمقارنات القابلة لإعادة التنفيذ.
+
+</div>
+
 ## What NOVA is — and is not
 
 | NOVA is | NOVA is not |
@@ -55,6 +110,20 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 | Designed for AI-assisted authoring and deterministic validation | A prompt template or LLM-only framework |
 | Intended to target existing hardware first | A claim that binary machine code is no longer needed |
 | A research path toward possible specialized hardware | A guarantee of universal speed, safety, or zero defects |
+
+<div dir="rtl" lang="ar">
+
+**ما هي NOVA وما الذي ليست عليه؟**
+
+| NOVA هي | NOVA ليست |
+|---|---|
+| معمارية تنفيذ وتمثيل وسيط تجريبي | بديلًا مكتملًا عن Python أو Rust أو C++ أو معمارية المعالجات |
+| رسمًا بيانيًا typed لعمليات ذات إصدارات | لغة طبيعية ينفذها المعالج مباشرة |
+| مصممة لدعم التأليف بمساعدة الذكاء الاصطناعي والتحقق الحتمي | قالب أوامر أو إطارًا يعتمد على نماذج اللغة فقط |
+| تستهدف الأجهزة الحالية أولًا | ادعاءً بأننا لم نعد نحتاج إلى التعليمات الثنائية |
+| مسارًا بحثيًا لاحتمال تطوير عتاد متخصص | ضمانًا للسرعة الشاملة أو الأمان الكامل أو انعدام الأخطاء |
+
+</div>
 
 ## Architecture layers
 
@@ -67,6 +136,21 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
+<div dir="rtl" lang="ar">
+
+**طبقات المعمارية**
+
+- **NOVA Text:** صيغة مقروءة للتأليف والمراجعة. يوجد محلّل لمجموعة فرعية صغيرة في `src/nova/text.py` يحوّلها إلى Core Graph JSON؛ انظر [examples/add.nova](examples/add.nova). لا توجد بعد صيغة للصلاحيات أو الآثار.
+- **NOVA Core Graph:** رسم بياني وسيط بصيغة JSON، ذي إصدار، يصف العمليات والقيم ذات الأنواع والاعتماديات.
+- **المدقّق:** يتحقق النموذج الأولي من بنية الرسم، وهوية العملية وإصدارها، وأسماء المدخلات الدقيقة، والأنواع، ومراجع القيم، والثوابت، ودورات الاعتماديات.
+- **المفسّر المرجعي:** ينفّذ الثوابت والحسابات الصحيحة checked i32 والمقارنات i32 والاختيار المنطقي المدعوم حاليًا.
+- **الآثار والصلاحيات (شريحة أولى):** يعلن الرسم صلاحيات (`capability log: Trace.Write`) ويربط العقد ذات الأثر بها عبر `using log`. يتحقق المدقّق من الإعلانات وتطابق السلطة وترتيب الآثار المتعارضة بسلسلة اعتماد، ويفشل المفسّر مغلقًا ما لم تمنح البيئة صلاحية مطابقة وغير ملغاة، ويعيد فحصها عند كل أثر. يوجد أثر واحد فقط (`trace.write`).
+- **واجهات الترجمة:** تحويل مستقبلي إلى أدوات بناء CPU وGPU الموجودة.
+
+اقرأ [وثيقة المعمارية](docs/architecture.md) و[مسودة مواصفات v0.1](spec/NOVA-IR-v0.1.md).
+
+</div>
+
 ## Experimental integration with Explorer
 
 A bridge in [Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) archives multi-model discovery runs, acoustic measurements, hypotheses, and provenance in portable project records.
@@ -78,6 +162,20 @@ A bridge in [Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) ar
 
 This creates a reproducible data-gathering path for future experiments. It does not claim to abolish mathematics, physical data encoding, or to prove a new communication language.
 
+<div dir="rtl" lang="ar">
+
+**التكامل التجريبي مع مستكشف Explorer**
+
+يوجد جسر تجريبي في مشروع [مستكشف Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) يحفظ تشغيلات الاكتشاف متعدد النماذج وقياسات الصوت والفرضيات في أرشيف مشروع قابل للتصدير.
+
+- صيغة الأرشيف منفصلة عن رسم التنفيذ: `NOVA-OBS/0.1` و`NOVA-OBS-ARCHIVE/0.1`.
+- الجسر يحفظ البيانات الخام والقياسات والفرضيات ومصدرها وحدودها؛ ولا يضع معنى عالمياً للأرقام أو الإشارات.
+- هذا التكامل لا يعني أن مفسّر NOVA الحالي ينفّذ الإشارات أو يفهمها، ولا أن مستكشف يترجم لغة الطيور أو النبات أو الجماد.
+- قارئ الأرشيف داخل NOVA لم يُنفذ بعد؛ التفاصيل والقيود في [وثيقة التكامل](docs/explorer-integration.md).
+
+هذا مسار لجمع بيانات قابلة لإعادة الفحص وبناء تجارب لاحقة، وليس ادعاءً بإلغاء الرياضيات أو الترميز الفيزيائي أو إثبات لغة تواصل جديدة.
+
+</div>
 
 ## Run the reference prototype
 
@@ -104,6 +202,35 @@ The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub
 
 The file [examples/racing.nova](examples/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
+<div dir="rtl" lang="ar">
+
+**تشغيل النموذج الأولي**
+
+يتطلب Python 3.10 أو أحدث.
+
+~~~bash
+python -m pip install -e .
+nova examples/add.json
+nova examples/add.nova   # NOVA Text، النتيجة نفسها
+nova examples/trace.nova --allow-trace   # مثال الآثار والصلاحيات
+nova examples/inputs.nova --input x=40 --input y=2   # مدخلات الرسم
+python -m unittest discover -s tests -v
+~~~
+
+المثال يحسب 19 + 23 ويعيد:
+
+~~~json
+{
+  "answer": 42
+}
+~~~
+
+العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر وINT_MIN / -1 خطآن) وcore.i32.add/sub/mul.wrapping (التفاف المتمم الثنائي، لا تفشل أبدًا) وcore.i32.eq/ne/lt/le/gt/ge وcore.bool.and/or/not وcore.bool.select وcore.input (مدخل i32 أو bool يقدّمه المستدعي).
+
+الملف [examples/racing.nova](examples/racing.nova) **رسم توضيحي للتصميم وليس كود NOVA Text قابلًا للتنفيذ**. المحلّل يرفضه لأنه يستخدم `capability` وعمليات غير موجودة في v0.1.
+
+</div>
+
 ## Browser verifier (no server)
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems}`.
@@ -112,29 +239,77 @@ It supports i32/bool programs only; floats, `i64`, arrays, capabilities and effe
 
 The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs a local server or token any more.
 
+<div dir="rtl" lang="ar">
+
+**متحقق المتصفح (بدون خادم)**
+
+الملف `web/index.html` يتحقق من إيصالات التنفيذ داخل المتصفح فقط: الصق الإيصال أو اختر ملفًا فتُعاد تنفيذه محليًا بواسطة `web/nova-verify.mjs` (بلا اعتماديات، وSHA-256 عبر Web Crypto). لا يُرفع شيء ولا يلزم خادم أو رمز سري. يدعم برامج i32 وbool فقط، وما عداها يُعرض "غير مدعوم" ولا يُعرض أبدًا "متحقَّق". "متحقَّق" تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`.
+
+</div>
+
 ## Validation and tests
 
 The test suite covers arithmetic, dependency ordering, unknown operations, type mismatches, cycles, overflow, exact operation input names, unexpected attributes, integer constant ranges, duplicate graph names, and invalid JSON module roots.
 
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
 
+<div dir="rtl" lang="ar">
+
+تُشغَّل الاختبارات بالأمر `python -m unittest discover -s tests`. وتغطي المدقّق والمفسّر والـbackend والإيصالات والعقود والأعداد العلمية، إضافة إلى مجموعة المطابقة.
+
+</div>
+
 ## Resource limits
 
 `validate_module`, `execute_module`, and `compile_graph` enforce `nova.Limits` before any expensive work: at most 64 graphs, 100,000 nodes per graph, 250,000 nodes in total, 256-character identifiers, and 64 capabilities per graph (override by passing your own `Limits`). The CLI and parser report an oversized integer literal as a normal error. These limits bound validation cost for hostile input; they are not a CPU-time or memory sandbox for execution.
+
+<div dir="rtl" lang="ar">
+
+**حدود الموارد**
+
+تفرض `validate_module` و`execute_module` و`compile_graph` الكائن `nova.Limits` قبل أي عمل مكلف: 64 رسمًا كحد أقصى، و100,000 عقدة لكل رسم، و250,000 عقدة إجمالًا، ومعرّفات بطول 256 حرفًا، و64 صلاحية لكل رسم (يمكن تمرير `Limits` خاص). ويُبلغ الـCLI والمحلّل عن العدد الصحيح الضخم كخطأ عادي. هذه الحدود تقيّد كلفة التحقق من مدخلات عدائية، وليست sandbox لوقت المعالج أو الذاكرة أثناء التنفيذ.
+
+</div>
 
 ## Experimental Python backend
 
 `nova examples/add.nova --backend python` runs the same graph through generated Python; `--emit-python` prints the generated source. It exists to prove that a second implementation can pass the conformance suite and agree with the reference interpreter on 400 seeded random graphs (including overflow errors). It is **not** a native backend, makes no performance claim, and is not a sandbox: the generated code is built only from validated graphs and executed without builtins, but that is defence in depth, not a security boundary.
 
+<div dir="rtl" lang="ar">
+
+**backend تجريبي بلغة Python**
+
+الأمر `nova examples/add.nova --backend python` ينفّذ الرسم نفسه عبر شيفرة Python مولّدة، و`--emit-python` يطبع الشيفرة المولّدة. الهدف إثبات أن تنفيذًا ثانيًا يمرّ بمجموعة المطابقة ويتفق مع المفسّر المرجعي على 400 رسم عشوائي ثابت البذرة (بما فيها أخطاء overflow). هذا **ليس** backend أصليًا، ولا يدّعي أي أداء، وليس sandbox: الشيفرة المولّدة تُبنى من رسوم تم التحقق منها فقط وتُنفّذ بلا builtins، لكن ذلك دفاع إضافي وليس حدًا أمنيًا.
+
+</div>
+
 ## Benchmarks
 
 `python benchmarks/bench.py` compares the interpreter, the Python backend, and hand-written Python on synthetic graphs, with warm-up, repeated samples, and environment disclosure. One sandbox run is recorded in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) with its caveats. These are not native-code measurements and show no advantage over native toolchains.
+
+<div dir="rtl" lang="ar">
+
+**القياسات**
+
+يقارن `python benchmarks/bench.py` بين المفسّر وbackend الـPython وشيفرة Python مكتوبة يدويًا على رسوم اصطناعية، مع تسخين وعينات متكررة وإفصاح عن البيئة. سُجّل تشغيل واحد في بيئة معزولة (sandbox) في [benchmarks/RESULTS.md](benchmarks/RESULTS.md) مع تحفظاته. هذه ليست قياسات لشيفرة أصلية ولا تُظهر أي أفضلية على سلاسل الأدوات الأصلية.
+
+</div>
 
 ## Conformance suite
 
 Run it from the command line with `nova-conformance conformance` (or `python -m nova.conformance conformance --backend python`); it prints failures only (`-v` lists every case) and exits 1 on any non-conformance, 2 if fixtures cannot be loaded. For debugging, `nova FILE --trace-nodes` prints every executed node's value to stderr (interpreter only).
 
 `conformance/` holds data-driven fixtures: `valid/NAME.nova` with `NAME.expected.json` (expected outputs, optional trace, grants, and inputs) and `invalid/NAME.nova` with an `# expect-error:` header. `nova.conformance.run_case(case, execute)` accepts any executor with the signature `execute(module, graph_name, capabilities, inputs)`, so a future backend can be checked against the same cases as the reference interpreter. The corpus is an initial set; passing it does not establish full conformance with the draft specification.
+
+<div dir="rtl" lang="ar">
+
+**مجموعة اختبارات المطابقة**
+
+شغّلها من سطر الأوامر بـ`nova-conformance conformance` (أو `python -m nova.conformance conformance --backend python`)؛ تطبع الإخفاقات فقط (و`-v` يعرض كل الحالات) وتنتهي بالرمز 1 عند أي عدم مطابقة، و2 إذا تعذّر تحميل الحالات. وللتنقيح يطبع `nova FILE --trace-nodes` قيمة كل عقدة منفّذة إلى stderr (للمفسّر فقط).
+
+يحتوي `conformance/` على حالات مبنية على بيانات: `valid/NAME.nova` مع `NAME.expected.json` (المخرجات المتوقعة، وقد يضم التتبع والصلاحيات الممنوحة)، و`invalid/NAME.nova` مع سطر `# expect-error:`. تقبل `nova.conformance.run_case(case, execute)` أي منفّذ بالتوقيع `execute(module, graph_name, capabilities, inputs)`، فيمكن فحص أي backend لاحق بالحالات نفسها التي يُفحص بها المفسّر المرجعي. المجموعة أولية، ونجاحها لا يثبت المطابقة الكاملة للمواصفة المسودة.
+
+</div>
 
 ## Roadmap
 
@@ -232,6 +407,33 @@ NOVA is being shaped into a small language for *reproducible, checkable experime
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
+<div dir="rtl" lang="ar">
+
+**قاعدة الصيانة:** كل PR ينهي بندًا في المرحلة يجب أن يحدّث الخانة وحالة المرحلة وسجل الخارطة في الـPR نفسه. البنود خطط ما لم تُعلَّم منجزة، والعلامة تتطلب شيفرة واختبارات.
+
+**الاتجاه:** تتشكل NOVA كلغة صغيرة لـ**تجارب قابلة لإعادة الإنتاج والتحقق**: البرنامج ومدخلاته ونتيجته مربوطة ببصمات SHA-256، ويمكن للبرنامج أن يصرّح بعقود تُفحص، ويمكن لأي طرف (ومنه Explorer داخل المتصفح بلا خادم) إعادة تنفيذ الادعاء على تنفيذ مستقل. اللغة لا تكتشف شيئًا بنفسها؛ ما تقدمه هو أن أي ادعاء (مثال مضاد، تحقق على مدى منتهٍ) يمكن إعادة فحصه باستقلال مع قائمة صريحة بما أُثبت وما هو موثوق فحسب.
+
+**أفكار مأخوذة من لغات أخرى:** Rattle (من Anthropic): عقود `requires`/`ensures` ونموذج تهديد يذكر الأساس الموثوق؛ WebAssembly: مواصفة صغيرة حتمية وتحقق قبل التنفيذ؛ Dafny/Lean: شروط قبلية وبعدية وبراهين كملفات؛ Rust: لا آثار خفية وحساب مفحوص؛ Nix: إيصالات معنونة بالمحتوى.
+
+| المرحلة | المحور | الحالة |
+|---|---|---|
+| 0 | عقد التنفيذ والمواصفات | قيد التنفيذ (مسودة) |
+| 1 | التمثيل الأساسي والمدقّق والصيغة النصية والصلاحيات والحدود | منجزة لمجموعة v0.1 الفرعية |
+| 2 | المفسّر المرجعي | قيد التنفيذ |
+| 3 | واجهات التنفيذ | قيد التنفيذ (backend Python تجريبي) |
+| 4 | الاكتشاف القابل للتحقق | قيد التنفيذ: الإيصالات ومتحقق المتصفح وتكامل Explorer وأمثلة منجزة |
+| 5 | العقود | قيد التنفيذ: `require`/`ensure` أثناء التشغيل منجزة |
+| 6 | الفحص المستقل ووثيقة الأساس الموثوق | مخططة |
+| 7 | نمو اللغة (i64، حلقات بوقود، دوال) | مخططة |
+| 8 | واجهات إضافية (WASM وأصلية) | مخططة |
+| 9 | البراهين الساكنة | مخططة |
+| 10 | الجدولة المتوازية والتأليف بمساعدة الذكاء الاصطناعي | مخططة |
+| 11 | أبحاث العتاد | مشروطة بأدلة مقيسة |
+
+التفاصيل الكاملة وبنود كل مرحلة وسجل التغييرات في القسم الإنجليزي أعلاه. وللمسار العلمي (أعداد f64 والإحصاء واختبارات التبديل) انظر [docs/roadmap.md](docs/roadmap.md). والنتائج المنجزة والمثبتة والمكتشفة مسجلة في [FINDINGS.md](FINDINGS.md).
+
+</div>
+
 ## Current limitations
 
 - The NOVA Text grammar is a draft. It has no imports, user-defined operations, or runtime control flow; `repeat` is compile-time unrolling only.
@@ -242,12 +444,22 @@ See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; whe
 - No benchmark demonstrates that NOVA is faster, smaller, or more productive than existing alternatives.
 - The interpreter is a reference prototype, not a security boundary.
 
+<div dir="rtl" lang="ar">
+
+- صياغة NOVA Text مسودة: بلا استيراد أو عمليات معرّفة من المستخدم أو تحكم وقت تشغيل؛ و`repeat` فك تجميعي فقط.
+- الإيصالات تثبت قابلية إعادة الإنتاج فقط: بلا توقيعات ولا رسوم ذات آثار.
+- لا يوجد backend أصلي أو بيئة تشغيل إنتاجية أو sandbox آمن أو عتاد.
+- دعم الآثار والصلاحيات شريحة أولى: أثر واحد وبلا تفويض أو انتهاء أو نطاق؛ والمفسّر ليس حدًا أمنيًا.
+- كتالوج العمليات ودلالات v0.1 مسودة.
+- لا يوجد قياس يُظهر أن NOVA أسرع أو أصغر أو أكثر إنتاجية من البدائل.
+
+</div>
+
 ## Repository layout
 
 ~~~text
 .
 ├── README.md
-├── README.ar.md
 ├── src/nova/       # Validator, interpreter, Python backend, CLI, receipts
 ├── tests/          # Validator, parser, receipts, browser-verifier and conformance tests
 ├── web/            # Browser receipt verifier (static, no server)
@@ -257,10 +469,32 @@ See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; whe
 └── examples/
 ~~~
 
+<div dir="rtl" lang="ar">
+
+بنية المستودع موضحة أعلاه بالإنجليزية (الأسماء نفسها).
+
+</div>
+
 ## Contributing
 
 A proposal should include the problem, exact semantics, input/output types, effects and authority requirements, failure cases, security implications, a minimal example, conformance tests, and expected performance costs. Do not describe a feature as implemented until code and tests demonstrate it.
 
+<div dir="rtl" lang="ar">
+
+**المساهمة**
+
+ينبغي أن يتضمن أي اقتراح: المشكلة، والدلالة الدقيقة، وأنواع المدخلات والمخرجات، والآثار ومتطلبات الصلاحيات، وحالات الفشل، والاعتبارات الأمنية، ومثالًا صغيرًا، واختبارات مطابقة، والتكلفة المتوقعة للأداء. لا تصف ميزة بأنها منفذة قبل أن تثبت الشيفرة والاختبارات ذلك.
+
+</div>
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<div dir="rtl" lang="ar">
+
+**الترخيص**
+
+MIT. انظر ملف [LICENSE](LICENSE).
+
+</div>

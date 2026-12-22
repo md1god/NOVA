@@ -2,7 +2,7 @@
 
 **Current status:** Stage 1 — core representation and validator (in progress)  
 **Version:** v0.1 draft  
-**Project overview:** [Arabic README](../README.ar.md)  
+**Project overview:** [README (Arabic + English)](../README.md)  
 **Important:** Roadmap items are plans, not claims of completed implementation. The canonical plan now lives in the [README roadmap](../README.md#roadmap); this file keeps older per-stage notes, and the README wins where they differ.
 
 ## Guiding rule
