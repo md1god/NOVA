@@ -17,7 +17,7 @@ A receipt (`nova.receipt/0.1` or `/0.2`) says: *running the embedded module on t
 | That the result is a new discovery | Reproducing a known fact verifies equally (`examples/euler_primes.nova`). |
 | That `ensure` holds for all inputs | Contracts are checked on the one run in the receipt; they are not proofs. |
 | Anything about effectful graphs | Receipts are made only for graphs that need no capabilities. |
-| Anything outside i32/bool in the browser | f64 and arrays are `unsupported` there, never "verified". |
+| f64 arrays and statistical extensions in the browser | `f64[]` and Track S array/statistical operations remain `unsupported` there, never "verified". Scalar `f64` operations are supported by the current browser verifier. |
 | Isolation or safety of running untrusted programs | The interpreter is not a sandbox (see below). |
 
 ## Trusted base (code you must trust for a "verified" to mean something)
@@ -26,7 +26,7 @@ A receipt (`nova.receipt/0.1` or `/0.2`) says: *running the embedded module on t
 |---|---|---|
 | Python interpreter (`core.py`) | Reference semantics | Reference |
 | Python backend (`pybackend.py`) | Second implementation, differentially tested | Shares the validator and the Python runtime with the interpreter |
-| `web/nova-verify.mjs` | Third implementation, written separately (BigInt, Web Crypto) | Own validator and arithmetic; i32/bool only |
+| `web/nova-verify.mjs` | Third implementation, written separately (BigInt, Web Crypto) | Own validator and arithmetic; i32/bool plus the supported scalar-f64 subset |
 | Python, Node, the browser, Web Crypto | Running all of the above | No |
 | The conformance suite | Defining agreed behaviour | Written by the same authors as the implementations |
 | Explorer's copy of the verifier | Must be byte-identical to NOVA's (header notes the source commit) | Copied manually; no automatic check yet |
@@ -38,7 +38,7 @@ Agreement of three implementations raises confidence in the semantics; it is not
 1. **Not a sandbox.** Validation `Limits` bound selected graph/input dimensions before execution. The reference interpreter additionally supports optional `Budget(max_steps, max_work)`: `max_steps` counts executed nodes; `max_work` estimates work for nodes, array arguments, and selected resampling operations. These are interpreter-only controls, not wall-clock, CPU-time, or memory limits. The Python backend and browser verifier do not enforce them. No runtime memory budget or OS-enforced isolation is provided. A hostile program may still consume excessive resources. Do not run untrusted programs in a process or origin you care about.
 2. **Soundness history.** The first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a failing contract verified (found 2026-12-22, fixed in NOVA #25, mirrored to Explorer). Lesson: every field the verifier does not understand must make it answer `unsupported`, and each fix needs a test that forges the receipt.
 3. **Manual mirroring.** Explorer holds a copy of the verifier. A stale copy fails closed (unknown format or field is `unsupported`), but CI does not yet compare the two files.
-4. **Float semantics.** f64 behaviour is defined for Python only; the browser does not check it.
+4. **Float semantics.** The browser verifier re-executes the supported scalar-f64 subset (arithmetic, comparisons, negation, absolute value, square root, and i32-to-f64 conversion). It does not support `f64[]` or Track S statistical operations. Cross-implementation scalar-f64 agreement is covered by conformance tests, but this is not a proof of universal IEEE-754 equivalence across every target.
 5. **Canonical JSON.** Digests assume sorted keys, ASCII escapes and integers within +/-2^53 in the browser; the verifier rejects anything else rather than guess.
 
 ## Execution-budget scope
@@ -52,7 +52,7 @@ Agreement of three implementations raises confidence in the semantics; it is not
 | Runtime memory budget | no | no | no |
 | OS-enforced sandbox | no | no | no; browser origin isolation is supplied by the host, not NOVA |
 
-The work estimator is a guardrail for selected operations, not a universal cost model. Budgets default to unbounded unless supplied by the caller. A future common execution policy must define consistent semantics across backends and be enforced by a trusted host boundary.
+The work estimator is a guardrail for selected operations, not a universal cost model. Budgets default to unbounded unless supplied by the caller. The current controls do not protect the Python backend or browser verifier from runtime exhaustion. A future common execution policy must define consistent semantics across backends and be enforced by a trusted host boundary.
 
 ## Rules for changing the verifier
 
