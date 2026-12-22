@@ -203,3 +203,20 @@ A cross-document review found one concrete inconsistency: `docs/TYPE-OPERATION-M
 | `b9c66f0` | `README.md` | Added English and Arabic cross-links clarifying scalar-`f64` support versus unsupported arrays/statistics. |
 
 CI run `51129960518` completed successfully on `42dfa94` across Python 3.10, 3.12, and 3.13. The run triggered by the latest README commit, `51135404470` on `b9c66f0`, was still in progress at the time of this update; no conclusion is claimed for it. This is a documentation consistency correction, not a runtime change.
+
+
+
+## 12. Source-review finding — long inline JSON path probing
+
+A targeted review of `load_module` found that a single-line JSON string was first passed to `Path.exists()` as a possible filename. On platforms that raise `OSError: [Errno 36] File name too long`, valid inline JSON longer than the filesystem filename limit failed before JSON parsing. This was reproduced with Python's `pathlib.Path.exists()` using a long single-line string.
+
+The regression test `test_load_module_accepts_long_single_line_json` now serializes a valid sample module to compact one-line JSON and asserts it can be loaded. The loader now catches path-probing `OSError` and falls back to parsing the original string as JSON.
+
+| Commit | File(s) | Change |
+|---|---|---|
+| `c87ce01` | `tests/test_core.py` | Added regression coverage for valid long single-line JSON. |
+| `3ca776d` | `README.md` | Documented the regression test. |
+| `7d169ff` | `src/nova/core.py` | Made failed path probing fall back to JSON parsing. |
+| `5bd9adb` | `README.md` | Documented the loader fix in English and Arabic. |
+
+The test workflow for the latest README commit `5bd9adb` was queued/in progress when this note was written. The fix is not marked CI-verified until all Python 3.10, 3.12, and 3.13 jobs complete successfully.
