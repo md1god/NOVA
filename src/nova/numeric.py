@@ -61,6 +61,8 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.p_adjust.bonferroni": (("p",), ("f64[]",), "f64[]"),
     "core.stats.p_adjust.bh": (("p",), ("f64[]",), "f64[]"),
+    "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
+                              ("f64[]", "f64[]", "f64[]", "f64[]", "f64"), "f64[]"),
     "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
     "core.stats.split.holdout": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
 }
@@ -211,6 +213,34 @@ def split_part(x: Sequence[float], percent: int, seed: int, holdout: bool, where
     SplitMix64(seed).shuffle(order)
     chosen = set(order[:h])
     return tuple(v for i, v in enumerate(x) if (i in chosen) == holdout)
+
+
+def confirm_bh(pd: Sequence[float], ed: Sequence[float], ph: Sequence[float], eh: Sequence[float],
+               alpha: float, where: str) -> tuple[float, ...]:
+    """Discovery-then-confirmation over one family of candidates (same order in all four arrays).
+
+    Selected = BH adjusted discovery p <= alpha. Confirmed (1.0) = selected AND the holdout
+    p-value times the number selected (Bonferroni over the selection) <= alpha AND discovery and
+    holdout effects are non-zero with the same sign. Everything else is 0.0.
+    """
+    k = len(pd)
+    if not (k == len(ed) == len(ph) == len(eh)):
+        raise NovaError(f"{where}: the four arrays must have equal length.")
+    _need(pd, 1, "the family", where)
+    if not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be in (0, 1), got {alpha}.")
+    for name, values in (("p_discovery", pd), ("p_holdout", ph)):
+        if any(not 0.0 <= v <= 1.0 for v in values):
+            raise NovaError(f"{where}: {name} values must lie in [0, 1].")
+    q = p_adjust_bh(pd, where)
+    chosen = [i for i in range(k) if q[i] <= alpha]
+    m = len(chosen)
+    flags = [0.0] * k
+    for i in chosen:
+        same_sign = (ed[i] > 0 and eh[i] > 0) or (ed[i] < 0 and eh[i] < 0)
+        if same_sign and ph[i] * m <= alpha:
+            flags[i] = 1.0
+    return tuple(flags)
 
 
 def _at_least_as_extreme(candidate: float, observed: float) -> bool:
@@ -376,6 +406,8 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
+    if op == "core.stats.confirm.bh":
+        return confirm_bh(*args, where)
     if op in ("core.stats.split.discovery", "core.stats.split.holdout"):
         return split_part(args[0], args[1], args[2], op.endswith("holdout"), where)
     if op == "core.stats.p_adjust.bh":
