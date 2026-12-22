@@ -35,11 +35,24 @@ Agreement of three implementations raises confidence in the semantics; it is not
 
 ## Known holes
 
-1. **Not a sandbox.** Resource limits (`Limits`) bound graph size, depth and numbers at validation time. There are no execution-time step or memory budgets yet (roadmap Stage 7); a hostile graph can still be slow. Do not run untrusted receipts on a server you care about; the browser verifier runs in the page's own origin and is bounded by the same limits.
+1. **Not a sandbox.** Validation `Limits` bound selected graph/input dimensions before execution. The reference interpreter additionally supports optional `Budget(max_steps, max_work)`: `max_steps` counts executed nodes; `max_work` estimates work for nodes, array arguments, and selected resampling operations. These are interpreter-only controls, not wall-clock, CPU-time, or memory limits. The Python backend and browser verifier do not enforce them. No runtime memory budget or OS-enforced isolation is provided. A hostile program may still consume excessive resources. Do not run untrusted programs in a process or origin you care about.
 2. **Soundness history.** The first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a failing contract verified (found 2026-12-22, fixed in NOVA #25, mirrored to Explorer). Lesson: every field the verifier does not understand must make it answer `unsupported`, and each fix needs a test that forges the receipt.
 3. **Manual mirroring.** Explorer holds a copy of the verifier. A stale copy fails closed (unknown format or field is `unsupported`), but CI does not yet compare the two files.
 4. **Float semantics.** f64 behaviour is defined for Python only; the browser does not check it.
 5. **Canonical JSON.** Digests assume sorted keys, ASCII escapes and integers within +/-2^53 in the browser; the verifier rejects anything else rather than guess.
+
+## Execution-budget scope
+
+| Control | Reference interpreter | Python backend | Browser verifier |
+|---|---|---|---|
+| Validation `Limits` | yes | yes (shared validator) | separate subset-specific limits |
+| Node-step budget | optional `max_steps` | no | no |
+| Estimated work budget | optional `max_work` | no | no |
+| Wall-clock / CPU-time budget | no | no | no |
+| Runtime memory budget | no | no | no |
+| OS-enforced sandbox | no | no | no; browser origin isolation is supplied by the host, not NOVA |
+
+The work estimator is a guardrail for selected operations, not a universal cost model. Budgets default to unbounded unless supplied by the caller. A future common execution policy must define consistent semantics across backends and be enforced by a trusted host boundary.
 
 ## Rules for changing the verifier
 
