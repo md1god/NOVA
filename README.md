@@ -339,7 +339,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 The **canonical strategic roadmap** is [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md), with a [complete Arabic edition](docs/ROADMAP-UNIVERSAL.ar.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
 
-This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, support matrix, and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status.
+This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence is tracked in the [baseline audit](docs/AUDIT-BASELINE.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md).
 
 ### Strategic direction
 
@@ -394,7 +394,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
-- 2026-12-22: Added the comprehensive universal-language roadmap. This is a documentation and planning change only; it does not claim that the planned compiler, standard library, SDK, application targets, agent protocol, proof system, or hardware capabilities have been implemented.
+- 2026-12-22: Added the comprehensive universal-language roadmap and Stage 0 audit artifacts. The audit is a focused inspection, not a security audit or exhaustive source review. This is documentation and planning work; it does not claim that the planned compiler, standard library, SDK, application targets, agent protocol, proof system, or hardware capabilities have been implemented.
 
 <div dir="rtl" lang="ar">
 
@@ -402,7 +402,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 أصبحت [خارطة طريق NOVA الشاملة](docs/ROADMAP-UNIVERSAL.md) المرجع الاستراتيجي الأساسي، وتتوفر [النسخة العربية الكاملة](docs/ROADMAP-UNIVERSAL.ar.md). وهي توسّع الرؤية من النموذج التجريبي v0.1 إلى لغة برمجة عامة ومعمارية تنفيذ موحدة، مع مترجم وبيئة تشغيل ومكتبات ومدير حزم وبيئة تطوير وتطبيقات ومواقع وألعاب وحوسبة علمية وأنظمة مضمنة، إضافة إلى التحقق المستقل وبروتوكول مفتوح لوكلاء الذكاء الاصطناعي.
 
-هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات ومصفوفة الدعم وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً.
+هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات و[مصفوفة الدعم](docs/support-matrix.md) وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً. ويمكن مراجعة [تدقيق الأساس](docs/AUDIT-BASELINE.md) و[سجل القرارات](docs/DECISION_REGISTER.md) و[مصفوفة مقارنة اللغات والمترجمات](docs/LANGUAGE-RESEARCH-MATRIX.md).
 
 **مبادئ التنفيذ:** الحفاظ على العمل الحالي، ونواة دلالية واحدة، وعدم تغيير معنى البرنامج بين واجهات التنفيذ، وعدم إعلان ميزة منجزة بلا شيفرة واختبارات وأدلة، والفصل بين التنفيذ وقابلية الإعادة والتحقق من العقود والإثبات الرياضي، واشتراط العزل الأمني الحقيقي، وقياس الأداء قبل ادعاء التفوق. وتخضع تغييرات وكلاء الذكاء الاصطناعي للبوابات نفسها التي تخضع لها تغييرات البشر.
 
@@ -410,7 +410,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
-**سجل التغييرات — 2026-12-22:** أُضيفت خارطة الطريق الشاملة. هذا تعديل توثيقي وتخطيطي فقط، ولا يعني تنفيذ المترجم أو المكتبات أو بيئة التطوير أو بروتوكول الوكلاء أو نظام الإثبات أو العتاد.
+**سجل التغييرات — 2026-12-22:** أُضيفت خارطة الطريق الشاملة وملفات تدقيق المرحلة صفر وسجل القرارات ومصفوفة مقارنة اللغات. التدقيق الحالي فحص مركز وليس تدقيقاً أمنياً أو مراجعة شاملة لكل سطر. هذه تحديثات توثيقية وتخطيطية، ولا تعني تنفيذ المترجم أو المكتبات أو بيئة التطوير أو بروتوكول الوكلاء أو نظام الإثبات أو العتاد.
 
 </div>
 
