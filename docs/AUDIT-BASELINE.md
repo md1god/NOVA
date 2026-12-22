@@ -33,7 +33,7 @@ Files inspected on the default branch:
 - `web/nova-verify.mjs`
 - selected tests: `test_budget.py`, `test_verifier_agreement.py`, `test_conformance_agreement.py`
 
-This is a focused sample, not a complete file-by-file audit. Missing guessed paths were not treated as proof that a feature does not exist; feature status is based on the inspected implementation and the repository's own evidence ledger/support matrix.
+This was followed by a complete recursive Git tree inventory: 269 tracked paths, including 9 Python modules, 27 Python test modules, 82 valid and 77 invalid conformance fixtures, 25 example paths, 11 documentation files, and one GitHub Actions workflow. The tree inventory is complete; content review remains focused rather than a line-by-line audit of every file. Missing guessed paths were not treated as proof that a feature does not exist; feature status is based on inspected implementation and the repository's own evidence ledger/support matrix.
 
 ## 3. Confirmed implementation baseline
 
@@ -61,11 +61,12 @@ This is a focused sample, not a complete file-by-file audit. Missing guessed pat
 
 ## 4. CI evidence at audit time
 
-GitHub Actions run `51120306119` was triggered by the roadmap README commit. Python 3.12 and 3.13 jobs completed successfully, including unit tests, interpreter and Python-backend conformance, examples, receipt round trips, and the browser verifier. Python 3.10 was still running its unit-test step when inspected.
+GitHub Actions run `51120306119` was triggered by the roadmap README commit. On the first inspection, Python 3.12 and 3.13 had passed while 3.10 was running. A later inspection confirmed **all three matrix jobs (3.10, 3.12, 3.13) completed successfully**, including unit tests, interpreter and Python-backend conformance, examples, receipt round trips, and the browser verifier.
 
-Therefore: **two matrix jobs passed; one was still in progress.** Do not report the entire workflow as green until the third job completes.
+A new documentation-only run `51121392501` for the latest audit-documentation commit was queued when checked; its result is not yet known. Do not claim that latest run passed until it completes.
 
-Run: https://github.com/md1god/NOVA/actions/runs/51120306119
+Baseline run: https://github.com/md1god/NOVA/actions/runs/51120306119  
+Latest docs run: https://github.com/md1god/NOVA/actions/runs/51121392501
 
 ## 5. Confirmed limitations and inconsistencies
 
@@ -136,3 +137,30 @@ Stage 0 is complete only when the repository has:
 6. a reviewed, versioned plan for the Core v1 design.
 
 No compiler rewrite or broad language expansion should begin before these criteria are met.
+
+
+## 9. Complete Git tree inventory
+
+A recursive Git tree read of `main` returned 269 tracked paths (not truncated). Top-level counts:
+
+| Area | Paths |
+|---|---:|
+| Root files | 16 |
+| GitHub configuration/workflows | 2 |
+| Benchmarks | 3 |
+| Conformance corpus | 161 |
+| Documentation | 11 |
+| Examples | 25 |
+| Sketches | 1 |
+| Specification | 1 |
+| Python source package | 10 |
+| Tests (including JS test folder/files) | 30 |
+| Tools | 4 |
+| Web verifier/demo | 5 |
+
+Python package modules:
+`__init__.py`, `cli.py`, `conformance.py`, `core.py`, `errors.py`, `numeric.py`, `pybackend.py`, `receipt.py`, and `text.py`.
+
+The Python test inventory contains 27 `test_*.py` modules. The conformance tree contains 82 valid and 77 invalid fixture paths. The repository has one workflow, `.github/workflows/tests.yml`.
+
+This inventory closes the *tree enumeration* task, not the full source review, semantic freeze, or security audit.
