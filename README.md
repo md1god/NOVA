@@ -240,13 +240,15 @@ python -m unittest discover -s tests -v
 
 It supports i32/bool and scalar f64 programs using the implemented arithmetic, comparison, negation, absolute-value, square-root, and i32-to-f64 operations. f64 arrays, statistics, `i64`, capabilities and effects are reported as `unsupported`, never as verified. CI cross-checks it against Python-produced receipts, including seeded randomized and edge-value scalar-f64 cases plus tampering. "Verified" means reproducible, not authentic.
 
+The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes this scalar `f64` subset from `f64[]` and statistical operations, which remain unsupported by the browser verifier.
+
 The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs a local server or token any more.
 
 <div dir="rtl" lang="ar">
 
 **متحقق المتصفح (بدون خادم)**
 
-الملف `web/index.html` يتحقق من إيصالات التنفيذ داخل المتصفح فقط: الصق الإيصال أو اختر ملفًا فتُعاد تنفيذه محليًا بواسطة `web/nova-verify.mjs` (بلا اعتماديات، وSHA-256 عبر Web Crypto). لا يُرفع شيء ولا يلزم خادم أو رمز سري. يدعم برامج i32 وbool، وكذلك العمليات على قيم f64 المفردة (الحساب والمقارنة والسالب والقيمة المطلقة والجذر التربيعي والتحويل من i32 إلى f64). أما مصفوفات f64 والإحصاء وi64 والصلاحيات والآثار فتظل "غير مدعومة" ولا تُعرض أبدًا "متحقَّق". "متحقَّق" تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`.
+الملف `web/index.html` يتحقق من إيصالات التنفيذ داخل المتصفح فقط: الصق الإيصال أو اختر ملفًا فتُعاد تنفيذه محليًا بواسطة `web/nova-verify.mjs` (بلا اعتماديات، وSHA-256 عبر Web Crypto). لا يُرفع شيء ولا يلزم خادم أو رمز سري. يدعم برامج i32 وbool، وكذلك العمليات على قيم f64 المفردة (الحساب والمقارنة والسالب والقيمة المطلقة والجذر التربيعي والتحويل من i32 إلى f64). أما مصفوفات f64 والإحصاء وi64 والصلاحيات والآثار فتظل "غير مدعومة" ولا تُعرض أبدًا "متحقَّق". "متحقَّق" تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. وتفصل [مصفوفة الأنواع والعمليات](docs/TYPE-OPERATION-MATRIX.md) هذا الدعم الجزئي لـ`f64` المفرد عن `f64[]` والعمليات الإحصائية غير المدعومة في المتصفح.
 
 </div>
 
