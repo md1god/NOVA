@@ -37,9 +37,9 @@
     {
       "id": "types.f64-f64-array",
       "status": "partial",
-      "scope": "f64 and immutable one-dimensional f64 arrays for the scientific extension.",
-      "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["Browser verifier does not support this extension."]
+      "scope": "Finite f64 scalar values and immutable one-dimensional f64 arrays for the scientific extension.",
+      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"],
+      "limits": ["Browser verifier supports scalar f64 only; f64[] remains unsupported."]
     },
     {
       "id": "types.i64-u32-u64-f32",
@@ -60,11 +60,18 @@
       "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
     },
     {
+      "id": "ops.f64-scalar",
+      "status": "implemented",
+      "scope": "Finite scalar f64 arithmetic, comparison, negation, absolute value, square root, and i32-to-f64 conversion.",
+      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"],
+      "limits": ["Browser conformance is covered by seeded randomized and edge-value differential tests; arrays and statistics are separate unsupported features."]
+    },
+    {
       "id": "ops.scientific-statistics",
       "status": "partial",
-      "scope": "f64 arithmetic, array statistics, Pearson correlation, seeded permutation tests, bootstrap, effect size, p-value adjustment, and assertion operations.",
+      "scope": "Array statistics, Pearson correlation, seeded permutation tests, bootstrap, effect size, p-value adjustment, and assertion operations.",
       "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["Browser verifier reports this extension unsupported."]
+      "limits": ["Browser verifier reports arrays and this statistical extension unsupported."]
     },
     {
       "id": "contracts.requires-ensures",
