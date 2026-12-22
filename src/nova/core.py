@@ -133,10 +133,14 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             return parse_text(raw)
     else:
         candidate = Path(source)
-        if "\n" not in source and candidate.exists():
-            return load_module(candidate)
-        else:
-            raw = source
+        try:
+            if "\n" not in source and candidate.exists():
+                return load_module(candidate)
+        except OSError:
+            # A valid one-line JSON module can be longer than the platform's
+            # maximum filename length. Failed path probing must not block parsing.
+            pass
+        raw = source
     try:
         data = json.loads(raw)
     except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
