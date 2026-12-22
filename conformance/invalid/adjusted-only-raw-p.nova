@@ -1,0 +1,13 @@
+# expect-error: unadjusted p-value
+# inputs: {"y": [1.0, 2.0, 3.0, 4.0], "m": [1.0, 2.0, 3.0, 4.0]}
+module adj
+graph main {
+  adjusted_only
+  input y: f64[]
+  input m: f64[]
+  k: i32 = const 1
+  b: i32 = const 9
+  seed: i32 = const 5
+  p: f64[] = core.stats.scan.corr.p(target: y, matrix: m, columns: k, permutations: b, seed: seed)
+  out p = p
+}

@@ -243,3 +243,10 @@ NOVA Text: `require NODE` / `ensure NODE`. Contracts are part of the module, so 
   Each of the `B` resamples draws `n` indices with the SplitMix64 `below(n)` stream (one continuing stream per call), the `B`
   resample means (`fsum/n`) are sorted, and with `k = floor(alpha/2 * B)` the result is `[sorted[k], sorted[B-1-k]]`.
   `0 < alpha < 1`; `B` and `B*n` obey the permutation limits.
+
+## 18. `adjusted_only` (multiple-testing discipline)
+
+A graph may carry `"adjusted_only": true` (NOVA Text: a line `adjusted_only`). The validator then performs a static taint check: results of `core.stats.permutation_test.corr`, `core.stats.permutation_test.mean_diff` and `core.stats.scan.corr.p` are *raw p-values*; any node with a raw-p-valued input is tainted too, except that `core.stats.p_adjust.bonferroni`, `core.stats.p_adjust.bh` and `core.stats.confirm.bh` produce untainted results. A graph output that depends on a tainted node is a validation error ("carries an unadjusted p-value"). Any other value of the key is an error.
+
+What this guarantees: no declared output exposes a value computed from an unadjusted p-value without passing through an adjustment operation. What it does not: that the family was the right one, that all tests actually run were included in it (a program can still run a test and leave it out of the family), that an adjustment operation is applied to a complete family, or that contract (`require`/`ensure`) nodes do not read raw p-values (they are not outputs and receipts record only their verdicts). It is a guard against accidental p-hacking in a declared program, not a proof of sound inference.
+
