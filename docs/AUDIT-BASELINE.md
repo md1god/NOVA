@@ -220,3 +220,19 @@ The regression test `test_load_module_accepts_long_single_line_json` now seriali
 | `5bd9adb` | `README.md` | Documented the loader fix in English and Arabic. |
 
 The test workflow for the latest README commit `5bd9adb` was queued/in progress when this note was written. The fix is not marked CI-verified until all Python 3.10, 3.12, and 3.13 jobs complete successfully.
+
+## 13. Numeric portability review — square-root evidence gap
+
+A focused review compared the v0.1 numeric reproducibility claim with the implementation and current tests.
+
+- The specification states that `+`, `-`, `*`, `/`, and `sqrt` are correctly rounded and therefore bit-identical across conforming platforms.
+- The Python numeric path uses Python binary64 arithmetic and delegates square root to `math.sqrt`.
+- The browser verifier registers scalar `core.f64.sqrt`, but `tests/test_browser_f64.py` currently differentially exercises only `add`, `sub`, `mul`, and `div`; its randomized receipt corpus does not cover square root.
+- The scalar test in `tests/test_numeric.py` compares the NOVA result to `math.sqrt` on the same Python runtime. This is a useful regression check, but not an independent correctly-rounded oracle or cross-platform test.
+- No inspected test establishes bit-for-bit square-root agreement across independent runtimes, architectures, or language implementations.
+
+**Finding classification: verification gap, not a demonstrated numerical defect.** The use of `math.sqrt` / JavaScript `Math.sqrt` does not by itself prove that the full portability claim is false; the repository simply lacks evidence sufficient to substantiate the universal claim.
+
+**Recommended before freezing numeric semantics:** publish exact input/output bit-pattern vectors (including subnormals, signed zero, perfect squares, values adjacent to rounding boundaries, and largest finite inputs); test both Python and browser implementations against an independent high-precision correctly-rounded oracle; and run the same vectors across supported runtime/architecture combinations. If that evidence is not practical, narrow the normative portability claim to the guarantees actually established and explicitly identify implementation/runtime assumptions.
+
+No runtime code or numeric semantics were changed for this finding.
