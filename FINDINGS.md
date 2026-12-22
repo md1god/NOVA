@@ -30,6 +30,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Permutation p-value equals an independently written reference, exactly · قيمة p تطابق تنفيذًا مرجعيًا مستقلًا تمامًا | `tests/test_numeric.py` |
 | Null p-values and bootstrap coverage are calibrated (simulation) · معايرة p والتغطية بالمحاكاة | `tests/test_numeric.py`, `tests/test_bootstrap.py` |
 | Committed receipts replay on both backends; tampering is detected · الإيصالات المحفوظة تُعاد وأي تعديل يُكتشف | `tests/test_iris_experiment.py`, `tests/test_quran_explore.py` |
+| Python validator rejects unknown fields and a non-integer `version`, closing two disagreements with the browser verifier · المدقّق يرفض الحقول المجهولة و`version` غير العددي | `tests/test_verifier_agreement.py` |
 
 ## Discovered · مكتشَف
 

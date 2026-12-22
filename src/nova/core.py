@@ -37,6 +37,12 @@ class Limits:
 DEFAULT_LIMITS = Limits()
 
 
+# Closed schema: an unknown field might be meant to carry semantics, so it is rejected, never ignored.
+MODULE_KEYS = {"format", "module", "graphs"}
+GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures"}
+NODE_KEYS = {"id", "op", "version", "inputs", "outputs", "attributes", "capability"}
+
+
 # Closed operation registry: input names and types are both part of the contract.
 OPS = {
     "core.i32.add.checked": (("left", "right"), ("i32", "i32"), "i32"),
@@ -180,6 +186,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
     _require(isinstance(module, dict), "A NOVA module must be an object.")
     _require(module.get("format") == "nova.graph/0.1",
              "Unsupported or missing format; expected nova.graph/0.1.")
+    _require(set(module) <= MODULE_KEYS, "Module has an unknown field.")
     graphs = module.get("graphs")
     _require(isinstance(graphs, list) and graphs,
              "Module must contain a non-empty graphs array.")
@@ -193,6 +200,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
 
     for graph in graphs:
         _require(isinstance(graph, dict), "Each graph must be an object.")
+        _require(set(graph) <= GRAPH_KEYS, "A graph has an unknown field.")
         name = graph.get("name")
         _require(isinstance(name, str) and name.strip(), "Each graph needs a non-empty name.")
         _require(len(name) <= limits.max_identifier_length,
@@ -221,6 +229,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
         by_id: dict[str, dict[str, Any]] = {}
         for node in nodes:
             _require(isinstance(node, dict), f"Graph {name}: each node must be an object.")
+            _require(set(node) <= NODE_KEYS, f"Graph {name}: a node has an unknown field.")
             node_id = node.get("id")
             _require(isinstance(node_id, str) and node_id.strip(),
                      f"Graph {name}: every node needs a non-empty id.")
@@ -236,7 +245,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             op = node.get("op")
             _require(isinstance(op, str) and (op in {"core.const", "core.input"} or op in OPS),
                      f"Graph {name}, node {node_id}: unknown operation {op!r}.")
-            _require(node.get("version") == 1,
+            _require(type(node.get("version")) is int and node["version"] == 1,
                      f"Graph {name}, node {node_id}: unsupported operation version.")
             inputs = node.get("inputs", {})
             outputs = node.get("outputs")
