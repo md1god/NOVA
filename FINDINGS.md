@@ -42,6 +42,7 @@ Results below are what the pipeline found; most re-derive known facts.
 | Quran suras, exploratory, 130 tests, discovery/holdout split (`examples/experiments/quran-explore/`) | 16 candidates, 4 confirmed on the holdout: Medinan verses are longer (d ≈ +1.9); longer suras come earlier (r ≈ -0.82); verses shorten later in the mushaf (r ≈ -0.65); letter م declines with sura order (r ≈ -0.33, marginal) | First three known; see Rejected for the fourth |
 
 | Muqatta'at lead search, 12 testable opening letters, 3 variants, BH (`examples/experiments/muqattaat/`) | **No lead**: no letter passes in any variant (smallest q = 0.93). Low power for letters opening only 2-4 suras; ك and ن untestable (1 sura each) | Null result · نتيجة صفرية: لا خيط |
+| Muqatta'at pooled test, 29 opening suras vs decoy letter sets (`examples/experiments/muqattaat/`) | Not significant under the pre-fixed rule (BH q 0.16-0.18); all three measures lean the same way (d ≈ +0.3 to +0.4), presence at median p = 0.052. A faint consistent direction, **not a finding**; cannot be tested further on one text | Inconclusive · غير حاسم |
 
 ## Rejected · مرفوض
 
