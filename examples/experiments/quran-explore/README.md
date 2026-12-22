@@ -32,3 +32,19 @@ that a single-sample analysis would have reported.
 - Statistics here are correlations across suras; they say nothing about meaning, and test dependence (letters sum
   to 1) is not modelled beyond BH.
 - Re-run: `PYTHONPATH=src python tools/explore_quran.py quran.json examples/experiments/quran-explore`.
+
+## Follow-up: is the م result real? (all 114 suras, post-hoc)
+Partial correlation of م frequency with sura order, residualizing both on the stated controls (residuals computed
+with least squares in Python; correlation and 9999-permutation p-value computed by NOVA; r matches SciPy to 6 digits).
+Numbers in `mim_followup.json`.
+
+| Controls | r | p |
+|---|---|---|
+| none | -0.358 | 0.0001 |
+| verse length | -0.287 | 0.002 |
+| verse length + sura size | -0.161 | 0.094 |
+| + Meccan/Medinan | -0.152 | 0.110 |
+
+**Conclusion: not a robust finding.** The effect mostly disappears once sura size and verse length are controlled, so
+the earlier survivor was largely a reflection of structure that is already known. This is a post-hoc look at all 114
+suras (the holdout is no longer untouched) and the follow-up runs were not saved as receipts.
