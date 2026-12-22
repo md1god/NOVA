@@ -9,7 +9,7 @@
 |---|---:|---:|---:|---|
 | `bool` | yes | yes | yes | Supported in the implemented boolean/i32 subset |
 | `i32` | yes | yes | yes | Supported in the implemented checked/wrapping arithmetic and comparison subset |
-| `f64` | yes | yes | yes | Supported by Python implementations; browser verifier does not support it |
+| `f64` | yes | yes | yes | Supported by Python implementations; browser verifier supports the documented scalar arithmetic/comparison subset |
 | `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier does not support it |
 | `i64` | yes | no | no | Constant-only; not a general executable value type |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
@@ -29,7 +29,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | Checked and wrapping i32 arithmetic | Implemented |
 | i32 comparisons and boolean logic/select | Implemented |
 | Capability-gated trace effect | Narrow experimental slice |
-| f64 scalar arithmetic/comparison | Implemented in Python paths |
+| f64 scalar arithmetic/comparison | Implemented in Python paths; browser verifier supports the documented scalar subset |
 | f64[] array access/aggregation and selected vector operations | Implemented in Python paths |
 | Statistical operations | Implemented in Python paths: seeded permutation tests, bootstrap CI, p-value adjustment, discovery scan/split/confirmation, effect size and correlation |
 | General functions, generics, records, enums, traits/interfaces | Not implemented as a complete language feature set |
