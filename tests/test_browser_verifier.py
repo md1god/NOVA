@@ -66,12 +66,13 @@ class BrowserVerifierTests(unittest.TestCase):
                                "bad_input": "failed", "garbage": "failed", "notjson": "failed", "list": "failed"})
 
     def test_unsupported_is_never_verified(self):
-        f64 = make_receipt(parse_text("module m\ngraph g {\n a: f64 = const 1.5\n out r = a\n}\n"))
+        array = make_receipt(parse_text("module m\ngraph g {\n a: f64[] = const [1.5]\n out r = a\n}\n"))
         i64 = make_receipt(parse_text("module m\ngraph g {\n a: i64 = const 5\n out r = a\n}\n"))
         floaty = json.dumps(make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n")))
         floaty = floaty.replace('"value": 5', '"value": 5.0')  # JSON.parse cannot tell 5.0 from 5
-        got = run_js({"f64": f64, "i64": i64, "floaty": floaty})
-        self.assertEqual(got, {"f64": "unsupported", "i64": "unsupported", "floaty": "unsupported"})
+        got = run_js({"array": array, "i64": i64, "floaty": floaty})
+        # A float where an i32 belongs is invalid, as it is for the Python validator.
+        self.assertEqual(got, {"array": "unsupported", "i64": "unsupported", "floaty": "failed"})
 
     def test_edge_arithmetic_matches(self):
         src = """module m
