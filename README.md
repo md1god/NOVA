@@ -238,7 +238,7 @@ python -m unittest discover -s tests -v
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems}`.
 
-It supports i32/bool programs only; floats, `i64`, arrays, capabilities and effects are reported as `unsupported`, never as verified. CI cross-checks it against receipts produced by the Python implementation (valid, tampered and forged). "Verified" means reproducible, not authentic.
+It supports i32/bool and scalar f64 programs using the implemented arithmetic, comparison, negation, absolute-value, square-root, and i32-to-f64 operations. f64 arrays, statistics, `i64`, capabilities and effects are reported as `unsupported`, never as verified. CI cross-checks it against Python-produced receipts, including seeded randomized and edge-value scalar-f64 cases plus tampering. "Verified" means reproducible, not authentic.
 
 The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs a local server or token any more.
 
@@ -246,7 +246,7 @@ The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs 
 
 **متحقق المتصفح (بدون خادم)**
 
-الملف `web/index.html` يتحقق من إيصالات التنفيذ داخل المتصفح فقط: الصق الإيصال أو اختر ملفًا فتُعاد تنفيذه محليًا بواسطة `web/nova-verify.mjs` (بلا اعتماديات، وSHA-256 عبر Web Crypto). لا يُرفع شيء ولا يلزم خادم أو رمز سري. يدعم برامج i32 وbool فقط، وما عداها يُعرض "غير مدعوم" ولا يُعرض أبدًا "متحقَّق". "متحقَّق" تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`.
+الملف `web/index.html` يتحقق من إيصالات التنفيذ داخل المتصفح فقط: الصق الإيصال أو اختر ملفًا فتُعاد تنفيذه محليًا بواسطة `web/nova-verify.mjs` (بلا اعتماديات، وSHA-256 عبر Web Crypto). لا يُرفع شيء ولا يلزم خادم أو رمز سري. يدعم برامج i32 وbool، وكذلك العمليات على قيم f64 المفردة (الحساب والمقارنة والسالب والقيمة المطلقة والجذر التربيعي والتحويل من i32 إلى f64). أما مصفوفات f64 والإحصاء وi64 والصلاحيات والآثار فتظل "غير مدعومة" ولا تُعرض أبدًا "متحقَّق". "متحقَّق" تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`.
 
 </div>
 
