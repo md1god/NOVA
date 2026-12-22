@@ -102,7 +102,7 @@ The implementation declares `i64`, `u32`, `u64`, and `f32` among constant types,
 
 NOVA Text is a line-oriented v0.1 authoring subset. It supports graph inputs, constants, registered operations, outputs, contracts, capability declarations, and bounded compile-time `repeat` expansion. The repeat construct unrolls to a finite graph; it is not a runtime loop. General functions, strings, runtime branches, data-dependent loops, and a complete module/type system are not established.
 
-**Action:** before freezing Core v1, publish a type/operation coverage table and decide whether unsupported scalar types are rejected, explicitly marked constant-only, or fully implemented with cross-backend semantics and tests. Do not describe a declared type as generally supported merely because a constant node accepts it.
+**Action:** before freezing Core v1, decide whether unsupported scalar types are rejected, explicitly marked constant-only, or fully implemented with cross-backend semantics and tests. The detailed [type and operation coverage matrix](TYPE-OPERATION-MATRIX.md) now records the current boundary. Do not describe a declared type as generally supported merely because a constant node accepts it.
 
 ## 6. Architecture recommendation
 
