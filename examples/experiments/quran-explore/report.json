@@ -1,0 +1,138 @@
+{
+ "tests_run": 130,
+ "discovery_candidates": 16,
+ "confirmed": 4,
+ "permutations": 1999,
+ "fdr": 0.05,
+ "split_seed": 20261222,
+ "rows": [
+  {
+   "test": "medinan-vs-meccan:words_per_verse",
+   "effect_discovery": 1.5648384617345013,
+   "bh_discovery": 0.010833333333333334,
+   "effect_holdout": 1.8873271546298416,
+   "bh_holdout": 0.0026666666666666666,
+   "confirmed": true
+  },
+  {
+   "test": "medinan-vs-meccan:mean_word_len",
+   "effect_discovery": 0.9716197987048159,
+   "bh_discovery": 0.021666666666666667,
+   "effect_holdout": 0.40359370640592823,
+   "bh_holdout": 0.25266666666666665,
+   "confirmed": false
+  },
+  {
+   "test": "medinan-vs-meccan:freq_ه",
+   "effect_discovery": 1.2385480594289715,
+   "bh_discovery": 0.01625,
+   "effect_holdout": 0.4072081510082657,
+   "bh_holdout": 0.25266666666666665,
+   "confirmed": false
+  },
+  {
+   "test": "corr:log_verses~order",
+   "effect_discovery": -0.8653785610756692,
+   "bh_discovery": 0.010833333333333334,
+   "effect_holdout": -0.8165898927566311,
+   "bh_holdout": 0.0026666666666666666,
+   "confirmed": true
+  },
+  {
+   "test": "corr:words_per_verse~order",
+   "effect_discovery": -0.682002198016314,
+   "bh_discovery": 0.010833333333333334,
+   "effect_holdout": -0.6497546591141368,
+   "bh_holdout": 0.0026666666666666666,
+   "confirmed": true
+  },
+  {
+   "test": "corr:freq_ر~order",
+   "effect_discovery": 0.37951047180623776,
+   "bh_discovery": 0.021666666666666667,
+   "effect_holdout": 0.10317580521494418,
+   "bh_holdout": 0.49493333333333334,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_ش~order",
+   "effect_discovery": 0.3740508630318132,
+   "bh_discovery": 0.025,
+   "effect_holdout": -0.20024423300103028,
+   "bh_holdout": 0.2504,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_ظ~order",
+   "effect_discovery": -0.4947475081617453,
+   "bh_discovery": 0.010833333333333334,
+   "effect_holdout": -0.21881096413360446,
+   "bh_holdout": 0.21485714285714286,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_م~order",
+   "effect_discovery": -0.3958069029224052,
+   "bh_discovery": 0.0195,
+   "effect_holdout": -0.3284620501762493,
+   "bh_holdout": 0.046,
+   "confirmed": true
+  },
+  {
+   "test": "corr:freq_و~order",
+   "effect_discovery": -0.3845869097472352,
+   "bh_discovery": 0.027857142857142858,
+   "effect_holdout": -0.030393641618803674,
+   "bh_holdout": 0.8235,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_ر~log_verses",
+   "effect_discovery": -0.3558667235149316,
+   "bh_discovery": 0.04875,
+   "effect_holdout": -0.11372044069422155,
+   "bh_holdout": 0.47828571428571426,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_ظ~log_verses",
+   "effect_discovery": 0.6073448835509359,
+   "bh_discovery": 0.010833333333333334,
+   "effect_holdout": 0.2433211406057783,
+   "bh_holdout": 0.16933333333333334,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_م~log_verses",
+   "effect_discovery": 0.4059643926640685,
+   "bh_discovery": 0.0195,
+   "effect_holdout": 0.1875988994200499,
+   "bh_holdout": 0.2504,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_ر~words_per_verse",
+   "effect_discovery": -0.3876298562143594,
+   "bh_discovery": 0.030333333333333334,
+   "effect_holdout": -0.17139856301293152,
+   "bh_holdout": 0.2609230769230769,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_ه~words_per_verse",
+   "effect_discovery": 0.5021984851936243,
+   "bh_discovery": 0.010833333333333334,
+   "effect_holdout": 0.25479281269058984,
+   "bh_holdout": 0.16933333333333334,
+   "confirmed": false
+  },
+  {
+   "test": "corr:freq_و~words_per_verse",
+   "effect_discovery": 0.4123709429786873,
+   "bh_discovery": 0.01625,
+   "effect_holdout": 0.18697753871002012,
+   "bh_holdout": 0.2504,
+   "confirmed": false
+  }
+ ]
+}
