@@ -191,3 +191,15 @@ CI run `51128483634` completed successfully on commit `97ec708` across Python 3.
 https://github.com/md1god/NOVA/actions
 
 This follow-up does not close Stage 0. The full content review, complete document consistency pass, final compatibility baseline, contribution/RFC policies, and generated feature manifest remain open.
+
+
+## 11. Follow-up verification — coverage-matrix correction
+
+A cross-document review found one concrete inconsistency: `docs/TYPE-OPERATION-MATRIX.md` described browser verification as unsupported for all `f64`, while `docs/support-matrix.md`, `docs/FEATURE-STATUS.json`, `README.md`, the browser verifier, and its differential tests establish support for a limited scalar-`f64` subset. The matrix was corrected to distinguish scalar `f64` from `f64[]` and statistical operations, which remain unsupported in the browser.
+
+| Commit | File(s) | Change |
+|---|---|---|
+| `cf5fa33` | `docs/TYPE-OPERATION-MATRIX.md` | Corrected the browser scalar-`f64` coverage statement and operation-family summary. |
+| `b9c66f0` | `README.md` | Added English and Arabic cross-links clarifying scalar-`f64` support versus unsupported arrays/statistics. |
+
+CI run `51129960518` completed successfully on `42dfa94` across Python 3.10, 3.12, and 3.13. The run triggered by the latest README commit, `51135404470` on `b9c66f0`, was still in progress at the time of this update; no conclusion is claimed for it. This is a documentation consistency correction, not a runtime change.
