@@ -136,6 +136,9 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
+The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). It is a proposal, not an implemented feature set.
+
+
 <div dir="rtl" lang="ar">
 
 **طبقات المعمارية**
