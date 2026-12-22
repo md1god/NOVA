@@ -442,13 +442,13 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ## Stage 0 verification status
 
-The full CI matrix passed on `07bf9c4` (Python 3.10, 3.12, 3.13). The newer documentation-only baseline is still pending; the latest known test run at this update is [run 51144709146](https://github.com/md1god/NOVA/actions/runs/51144709146). Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
+The full CI matrix passed on `07bf9c4` (Python 3.10, 3.12, 3.13). Newer documentation-only commits have triggered fresh CI runs; check the [Actions history](https://github.com/md1god/NOVA/actions) before accepting the latest commit as the final baseline. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
 
 <div dir="rtl" lang="ar">
 
 **حالة التحقق في المرحلة صفر**
 
-اجتازت مصفوفة CI الكاملة الالتزام `07bf9c4` على Python 3.10 و3.12 و3.13. أما تشغيل التوثيق الأحدث فما زال معلقًا؛ وآخر تشغيل معروف وقت هذا التحديث هو [التشغيل 51144709146](https://github.com/md1god/NOVA/actions/runs/51144709146). تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق وسياسات المشروع لم تكتمل.
+اجتازت مصفوفة CI الكاملة الالتزام `07bf9c4` على Python 3.10 و3.12 و3.13. أما التغييرات التوثيقية الأحدث فقد أطلقت تشغيلات CI جديدة؛ راجع [سجل Actions](https://github.com/md1god/NOVA/actions) قبل اعتماد أحدث التزام كخط أساس نهائي. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق وسياسات المشروع لم تكتمل.
 
 </div>
 
