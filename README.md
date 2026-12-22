@@ -401,7 +401,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 | 3 | Backends | In progress: experimental Python backend (differentially tested); no native backend; Python-only benchmarks |
 | 4 | Verifiable discovery | In progress: receipts, browser verifier, Explorer integration, worked example, `repeat` done; a new-result example (4g) remains |
 | 5 | Contracts | Done for run-time contracts: `require`/`ensure`, verdicts in receipts (0.2); static proofs are Stage 9 |
-| 6 | Independent checking and trusted-base documentation | In progress: threat model written; CI digest agreement, receipt/proof split and reproducible build remain |
+| 6 | Independent checking and trusted-base documentation | In progress: threat model and corpus digest agreement done; receipt/proof split, mirror check and reproducible build remain |
 | 7 | Language growth | In progress: interpreter execution budget done; `i64` casts, fuel loops, functions planned |
 | 8 | More backends (WASM, native) | Planned |
 | 9 | Static proofs | Planned |
@@ -429,7 +429,7 @@ Reproducible is not Proof-checked; a run without contracts is labelled as such.
 - [ ] A strict schema validator for NOVA-OBS/0.1 archives, independent of the interpreter, before any archive reader is built into NOVA.
 - [x] [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): what the receipt proves, what it does not, which code is trusted, known holes, rules for changing the verifier.
 - [x] Proved-versus-trusted table: see "Trusted base" and "What a receipt does not prove" in the threat model; update it with every stage.
-- [ ] Digest agreement required across the Python interpreter, Python backend and JavaScript verifier on the whole conformance corpus, in CI.
+- [x] Digest agreement across the Python interpreter, Python backend and JavaScript verifier on the valid conformance corpus, in CI (`tests/test_corpus_agreement.py`): 39 receipts match the fixtures' result digests on both Python backends; 27 are re-verified in JavaScript and the other 12 (f64, arrays) are reported `unsupported` there, never `failed`. Invalid cases and effectful cases are out of scope for receipts.
 - [ ] Reproducible-build check: two clean builds produce identical artifacts.
 - [ ] Split `Execution Receipt` from `Proof Artifact` (a separate format tied to the graph digest and inputs) so a successful run never looks like it carries a proof.
 - [ ] CI gates, each separate: unit, conformance, differential, property-based, fuzz, receipt tampering, proof checker, cross-backend, reproducible build, benchmarks. A green CI is evidence within the tested scope only.
@@ -480,6 +480,7 @@ Architecture layers as targeted, not implemented: authoring (Text and later fron
 - 2026-12-22: Track S discovery operations: `core.stats.split.discovery|holdout` (seeded discovery/holdout partition) and `core.stats.confirm.bh` (BH selection on discovery, Bonferroni over the selection plus same-sign check on holdout). No scientific result is claimed by these; they make the exploratory protocol part of one replayable receipt.
 - 2026-12-22: Track S scan operations `core.stats.scan.corr.r|p`: a family of candidate correlations in one operation with explicit family size and bounded work (counted in the execution budget). The number of candidates is visible in the graph and result length; there is no separate field in the receipt.
 - 2026-12-22: `adjusted_only` (spec §18): a graph can declare that no output may depend on an unadjusted p-value; a static taint check in the validator. Limits are listed in the spec; it does not prove the family was complete.
+- 2026-12-22: Stage 6: digest agreement on the conformance corpus added to CI (39 receipts; 27 re-verified in the browser verifier).
 
 See also [docs/roadmap.md](docs/roadmap.md) for the earlier per-stage notes; where the two differ, this section wins.
 
