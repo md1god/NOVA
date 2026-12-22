@@ -31,6 +31,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Null p-values and bootstrap coverage are calibrated (simulation) · معايرة p والتغطية بالمحاكاة | `tests/test_numeric.py`, `tests/test_bootstrap.py` |
 | Committed receipts replay on both backends; tampering is detected · الإيصالات المحفوظة تُعاد وأي تعديل يُكتشف | `tests/test_iris_experiment.py`, `tests/test_quran_explore.py` |
 | Python validator rejects unknown fields and a non-integer `version`, closing two disagreements with the browser verifier · المدقّق يرفض الحقول المجهولة و`version` غير العددي | `tests/test_verifier_agreement.py` |
+| On the conformance corpus the browser verifier never contradicts Python: 27 valid receipts verified, 8 unsupported, no invalid case accepted (cases needing grants or rejected by the parser are not covered) · مدقق المتصفح لا يناقض بايثون على حالات المطابقة المفحوصة | `tests/test_conformance_agreement.py` |
 
 ## Discovered · مكتشَف
 
