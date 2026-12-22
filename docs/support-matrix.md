@@ -1,6 +1,6 @@
 # Support matrix · مصفوفة الدعم
 
-What each executor accepts today (checked against the code; update with every change). See the detailed [type and operation coverage](TYPE-OPERATION-MATRIX.md).
+What each executor accepts today (checked against the code; update with every change). See the detailed [type and operation coverage](TYPE-OPERATION-MATRIX.md). The machine-readable snapshot is [FEATURE-STATUS.json](FEATURE-STATUS.json).
 **Rule:** a receipt the browser verifier cannot fully re-execute is reported `unsupported`, never `verified`.
 
 | Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) |
