@@ -987,6 +987,14 @@ The English roadmap checklist now includes the graph-count preflight fix and its
 
 </div>
 
+The expansion-bomb regression now checks the actual bounded-work diagnostic (`repeat expansion exceeds ... work units`) emitted by the parser, rather than the older expanded-line-limit wording.
+
+<div dir="rtl" lang="ar">
+
+أصبح اختبار تضخم `repeat` يتحقق من رسالة حد العمل الفعلية التي يصدرها المحلل (`repeat expansion exceeds ... work units`) بدلاً من رسالة حد عدد الأسطر القديمة.
+
+</div>
+
 ## Stage 0 verification status
 
 The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commits—including the repeat and browser i64 test-fixture corrections—are queued for CI, so those later changes are not yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
