@@ -899,15 +899,23 @@ The repeat-expansion regression fixtures now contain real multiline NOVA Text in
 
 </div>
 
+The Stage 0 audit now records the repeat-test fixture correction and its pending CI status in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#19-repeat-regression-fixture-newline-escaping--corrected-ci-pending).
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير تدقيق المرحلة صفر الآن تصحيح أسطر اختبارات `repeat` وحالة CI المعلقة في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#19-repeat-regression-fixture-newline-escaping--corrected-ci-pending).
+
+</div>
+
 ## Stage 0 verification status
 
-The full CI matrix passed on `07bf9c4` (Python 3.10, 3.12, 3.13). Newer documentation-only commits have triggered fresh CI runs; check the [Actions history](https://github.com/md1god/NOVA/actions) before accepting the latest commit as the final baseline. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
+The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commit `a8f7a77` is queued for CI, so none of those later changes are yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
 
 <div dir="rtl" lang="ar">
 
 **حالة التحقق في المرحلة صفر**
 
-اجتازت مصفوفة CI الكاملة الالتزام `07bf9c4` على Python 3.10 و3.12 و3.13. أما التغييرات التوثيقية الأحدث فقد أطلقت تشغيلات CI جديدة؛ راجع [سجل Actions](https://github.com/md1god/NOVA/actions) قبل اعتماد أحدث التزام كخط أساس نهائي. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق وسياسات المشروع لم تكتمل.
+آخر خط أساس اجتاز مصفوفة CI بالكامل هو `b5eb99b` على Python 3.10 و3.12 و3.13. تضمنت الالتزامات اللاحقة تغييرات في المدقق والحلقات وموسع NOVA Text ومتحقق المتصفح والاختبارات والوثائق؛ والالتزام الأحدث على `main` وهو `a8f7a77` ما زال في قائمة انتظار CI، لذلك لم تدخل هذه التغييرات اللاحقة بعد في خط أساس اجتاز التحقق بالكامل. راجع [سجل Actions](https://github.com/md1god/NOVA/actions) قبل اعتبار أحدث التزام متحققاً. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق وسياسات المشروع لم تكتمل.
 
 </div>
 
