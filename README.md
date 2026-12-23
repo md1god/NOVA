@@ -463,6 +463,14 @@ The machine-readable feature manifest now states the exact browser `f64` differe
 
 </div>
 
+Effect-order validation no longer builds a full transitive-ancestor bitset for every node. It propagates only the latest ancestor position per effect kind, reducing this analysis from quadratic ancestor storage to (O(V \times K + E \times K)), where (K) is the number of distinct effect kinds in the graph.
+
+<div dir="rtl" lang="ar">
+
+لم يعد التحقق من ترتيب الآثار يبني مجموعة بتّية كاملة لكل أسلاف كل عقدة. أصبح يمرر موضع أحدث سلف لكل نوع أثر فقط، ما يخفض تكلفة هذا التحليل من تخزين تربيعي للأسلاف إلى (O(V \times K + E \times K))، حيث (K) عدد أنواع الآثار المختلفة في الرسم.
+
+</div>
+
 The validator now has a scale regression test for a 25,000-node ordered effect chain, guarding the effect-order analysis against quadratic ancestor storage.
 
 <div dir="rtl" lang="ar">
