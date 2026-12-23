@@ -258,7 +258,7 @@ What this guarantees: no declared output exposes a value computed from an unadju
 
 ## 19. Bounded scalar loop-fold extension (experimental)
 
-The current Python executors implement an experimental operation, `core.loop.fold`. This section records the implemented boundary; it does not freeze the extension as part of the normative Core v0.1 contract.
+The current Python executors and browser verifier implement an experimental operation, `core.loop.fold`. The browser verifier accepts bounded loops only up to its fixed 5,000,000 body-node evaluation cap; longer replays return `unsupported`. This section records the implemented boundary; it does not freeze the extension as part of the normative Core v0.1 contract.
 
 A loop node names a body graph and declares `max_iters` and a result state name. Its input references initialize the loop state. The body graph's `core.input` node IDs and types MUST match the loop input names and types exactly. The body graph MUST expose exactly `continue: bool` and `next_<state>` for every state variable, with each next-state output matching that variable's type.
 
@@ -266,4 +266,14 @@ All nodes in a loop body MUST produce only scalar `bool`, `i32`, `i64`, or `f64`
 
 Execution starts with the supplied state and evaluates the body. If `continue` is false, the loop returns the current state's named result. If `continue` is true and `max_iters` advances have already occurred, execution fails with an iteration-limit error; otherwise the state is replaced by the `next_<state>` outputs. Thus the loop permits at most `max_iters` state advances and may evaluate the body once more to observe termination. The limit is never a silent truncation.
 
-The reference interpreter charges the body node count on each body evaluation to its optional `max_steps` and `max_work` budgets. Those budgets remain interpreter-only estimates, not wall-clock, CPU, or memory limits. The Python backend does not enforce them. The browser verifier reports this operation as `unsupported`.
+The reference interpreter charges the body node count on each body evaluation to its optional `max_steps` and `max_work` budgets. Those budgets remain interpreter-only estimates, not wall-clock, CPU, or memory limits. The Python backend does not enforce them. The browser verifier instead enforces its fixed 5,000,000 body-node evaluation cap and reports longer loops as `unsupported`.
+
+## 20. Signed i64 extension (experimental)
+
+The Python executors and browser verifier implement signed 64-bit integer values as an experimental extension. This section records the current implementation boundary; it does not freeze the extension as part of the normative Core v0.1 contract.
+
+- `i64` constants, graph inputs, and graph outputs use the signed range `[-2^63, 2^63-1]`.
+- `core.i64.add.checked`, `sub.checked`, `mul.checked`, `div.checked`, and `rem.checked` operate on signed i64 values and fail if the result is outside that range. Division truncates toward zero; remainder has the sign of the dividend. Division and remainder by zero fail. `INT64_MIN / -1` is checked overflow; `INT64_MIN rem -1` is zero.
+- `core.i64.eq`, `ne`, `lt`, `le`, `gt`, and `ge` return `bool`.
+- `core.i32.to_i64` widens exactly; `core.i64.to_i32.checked` fails if the value does not fit signed i32. There are no implicit conversions.
+- The Python reference interpreter and Python backend share `src/nova/int64.py`; they are not independent implementations of i64. The browser verifier uses JavaScript `BigInt` as a separate implementation. Differential browser tests cover arithmetic/overflow, all six comparisons, and both explicit casts.
