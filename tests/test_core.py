@@ -56,6 +56,12 @@ class NovaCoreTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_module(module)
 
+    def test_unhashable_operation_output_type_is_a_nova_error(self):
+        module = sample_module()
+        module["graphs"][0]["nodes"][2]["outputs"]["value"] = []
+        with self.assertRaisesRegex(NovaError, "unsupported output type"):
+            validate_module(module)
+
     def test_cycle_is_rejected(self):
         module = sample_module()
         nodes = module["graphs"][0]["nodes"]
