@@ -995,11 +995,11 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions validation is temporarily manual-only while accumulated stale runs are drained and the failure burst is investigated. Automatic push and pull-request test triggers are paused; a separate `drain-stale-tests.yml` workflow cancels queued and running `NOVA tests` runs on `main`. The Python 3.10/3.12/3.13 matrix will be restored to automatic triggers only after the queue is cleared and the current main revision passes.
+GitHub Actions validation runs automatically on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. A per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The normal Python 3.10/3.12/3.13 matrix is enabled again; the latest revision must still pass that matrix before it is considered verified.
 
 <div dir="rtl" lang="ar">
 
-أصبح GitHub Actions يتجاهل تغييرات Markdown والوثائق وحدها، ويستخدم مجموعة تزامن لكل فرع أو PR لإلغاء التشغيلات التي استُبدلت بتشغيل أحدث. تظل تغييرات الشيفرة والاختبارات والأمثلة وملفات Workflow تشغّل مصفوفة التحقق؛ وهذا يمنع تحديثات README وتقارير التدقيق من إنشاء تشغيلات مكررة.
+تعمل اختبارات GitHub Actions تلقائيًا عند الدفع أو طلبات الدمج التي تغيّر الشيفرة أو الاختبارات أو الأمثلة أو الإعدادات أو ملفات Workflow؛ أما تغييرات Markdown وحدها ومجلد `docs/**` فتُستثنى. تستخدم الاختبارات مجموعة تزامن لكل مرجع لإلغاء التشغيلات التي استُبدلت بتشغيل أحدث. اكتملت عملية تصريف التشغيلات القديمة مؤقتًا في 2026-12-23 وألغت 37 تشغيلًا لاختبارات NOVA كانت في الانتظار أو قيد التنفيذ. أُعيد تفعيل مصفوفة Python 3.10/3.12/3.13 التلقائية؛ ولا تُعد أحدث نسخة متحققة إلا بعد اجتياز المصفوفة.
 
 </div>
 
