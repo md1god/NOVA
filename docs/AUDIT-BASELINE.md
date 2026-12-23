@@ -243,7 +243,7 @@ A source review found that effect-order validation constructed and retained a tr
 
 The implementation was changed to propagate only the latest ancestor position per distinct effect kind. The ordering condition is unchanged: the immediately previous operation of a given effect kind must be an ancestor of the current operation. Complexity for this analysis is now `O(VK + EK)` time and `O(VK)` auxiliary storage, where `K` is the number of effect kinds.
 
-A 25,000-node ordered effect-chain regression test was added. Existing tests retain coverage for unordered-effect rejection and ordered-effect acceptance. CI on the commit containing this correction is required before calling the fix verified.
+A 25,000-node ordered effect-chain regression test was added. Existing tests retain coverage for unordered-effect rejection and ordered-effect acceptance. The correction and 25,000-node regression test passed the full Python 3.10/3.12/3.13 CI matrix on commit `b5eb99b` ([run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)).
 
 ## 15. Empty correlation scan allocation — corrected
 
