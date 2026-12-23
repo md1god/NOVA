@@ -136,7 +136,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
-The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). It is a proposal, not an implemented feature set.
+The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). It is a proposal, not an implemented feature set. The current [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) is a draft that defines candidate branch and bounded-loop semantics; it is not implemented or accepted.
 
 
 <div dir="rtl" lang="ar">
@@ -151,6 +151,8 @@ The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprin
 - **واجهات الترجمة:** تحويل مستقبلي إلى أدوات بناء CPU وGPU الموجودة.
 
 اقرأ [وثيقة المعمارية](docs/architecture.md) و[مسودة مواصفات v0.1](spec/NOVA-IR-v0.1.md).
+
+وتابع [مخطط Core v1](docs/CORE-V1-SEMANTIC-DESIGN.md) و[مسودة RFC لتدفق التحكم](docs/RFC-CONTROL-FLOW-001.md). اقتراح تدفق التحكم غير منفّذ وغير معتمد بعد.
 
 </div>
 
