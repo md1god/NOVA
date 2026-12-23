@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The support matrix now lists browser `i64` support and bounded loop replay, including the browser's fixed 5,000,000 body-node evaluation cap.
+
+<div dir="rtl" lang="ar">
+
+تسجل مصفوفة الدعم الآن دعم المتصفح لـ`i64` والحلقات المحدودة، مع توضيح سقف المتصفح الثابت البالغ 5 ملايين تقييم لعقد جسم الحلقة.
+
+</div>
+
 The feature-status manifest now reflects the merged browser implementation: checked `i64` operations/casts and bounded scalar loops are supported, with a fixed 5,000,000 body-node replay ceiling for loops.
 
 <div dir="rtl" lang="ar">
