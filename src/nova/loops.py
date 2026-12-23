@@ -1,0 +1,77 @@
+"""Bounded data-dependent loops: ``core.loop.fold``.
+
+A loop node names a *body graph* of the same module. The body's ``core.input`` nodes are the loop's state
+variables and must match the loop node's inputs by name and type. The body outputs ``next_<state>`` for every
+state variable and a bool ``continue``. Semantics (identical in every executor):
+
+    state = initial values
+    repeat: evaluate body on state; if continue is false, the loop's value is state[result];
+            otherwise, if max_iters advances have already happened, that is an error
+            (the iteration limit is never a silent truncation); else state = next values.
+
+So a loop performs at most ``max_iters`` advances, always terminates, and fails closed. Body graphs may not
+declare capabilities or contracts and may not contain loops, so effects stay out and nesting is impossible.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Mapping
+
+from .errors import NovaError
+
+LOOP_OP = "core.loop.fold"
+STATE_TYPES = {"bool", "i32", "i64", "f64"}
+MAX_ITERS_LIMIT = 1_000_000_000
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise NovaError(message)
+
+
+def check_attributes(node_id: str, attrs: Any) -> None:
+    _require(isinstance(attrs, dict) and set(attrs) == {"body", "max_iters", "result"},
+             f"Node {node_id}: {LOOP_OP} needs exactly the attributes body, max_iters and result.")
+    _require(isinstance(attrs["body"], str) and isinstance(attrs["result"], str),
+             f"Node {node_id}: body and result must be names.")
+    _require(type(attrs["max_iters"]) is int and 1 <= attrs["max_iters"] <= MAX_ITERS_LIMIT,
+             f"Node {node_id}: max_iters must be an integer from 1 to {MAX_ITERS_LIMIT}.")
+
+
+def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, dict]) -> None:
+    """Type-check a loop node against its body graph. ``state_types`` maps input names to initial value types."""
+    node_id, attrs = node["id"], node["attributes"]
+    where = f"Node {node_id}"
+    body = graphs.get(attrs["body"])
+    _require(body is not None, f"{where}: unknown body graph {attrs['body']!r}.")
+    _require(not body.get("capabilities") and not body.get("requires") and not body.get("ensures"),
+             f"{where}: a loop body may not declare capabilities or contracts.")
+    _require(all(n["op"] != LOOP_OP for n in body["nodes"]), f"{where}: loops cannot be nested.")
+    _require(state_types and set(state_types.values()) <= STATE_TYPES,
+             f"{where}: loop state must be bool, i32, i64 or f64 values.")
+    declared = {n["id"]: n["outputs"]["value"] for n in body["nodes"] if n["op"] == "core.input"}
+    _require(declared == dict(state_types),
+             f"{where}: body inputs must match the loop's inputs by name and type.")
+    by_id = {n["id"]: n for n in body["nodes"]}
+    outs = body.get("outputs", {})
+    _require(set(outs) == {"continue"} | {f"next_{name}" for name in state_types},
+             f"{where}: body must output continue and next_<state> for every state variable.")
+    for name, ref in outs.items():
+        producer = ref.split(".", 1)[0]
+        want = "bool" if name == "continue" else state_types[name[5:]]
+        _require(by_id[producer]["outputs"]["value"] == want, f"{where}: body output {name} must be {want}.")
+    _require(attrs["result"] in state_types, f"{where}: result must name a state variable.")
+    _require(node["outputs"]["value"] == state_types[attrs["result"]],
+             f"{where}: loop output type must equal the type of state {attrs['result']}.")
+
+
+def run(attrs: Mapping[str, Any], state: dict, body_run: Callable[[dict], Mapping[str, Any]],
+        charge: Callable[[], None], where: str) -> Any:
+    for advance in range(attrs["max_iters"] + 1):
+        charge()
+        out = body_run(state)
+        if out["continue"] is not True:
+            return state[attrs["result"]]
+        if advance == attrs["max_iters"]:
+            raise NovaError(f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.")
+        state = {name: out[f"next_{name}"] for name in state}
+    raise AssertionError("unreachable")

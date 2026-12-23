@@ -1,0 +1,107 @@
+import copy
+import random
+import unittest
+
+from nova.core import Budget, NovaError, execute_module
+from nova.pybackend import execute_module_compiled
+from nova.receipt import make_receipt, verify_receipt
+from nova.text import parse_text
+
+from test_browser_verifier import NODE, run_js
+
+SRC = open(__import__("pathlib").Path(__file__).resolve().parents[1] / "examples" / "collatz_loop.nova",
+           encoding="utf-8").read()
+
+
+def collatz(n):
+    k = 0
+    while n > 1:
+        n = 3 * n + 1 if n % 2 else n // 2
+        k += 1
+    return k
+
+
+def run_both(module, inputs):
+    return execute_module(module, "main", {}, inputs), execute_module_compiled(module, "main", {}, inputs)
+
+
+class LoopTests(unittest.TestCase):
+    def test_matches_a_python_reference_on_both_executors(self):
+        module = parse_text(SRC)
+        rng = random.Random(7)
+        for n in [1, 2, 3, 27, 97, 871] + [rng.randrange(1, 10**6) for _ in range(60)]:
+            a, b = run_both(module, {"start": n})
+            self.assertEqual(a, b)
+            self.assertEqual(a, {"steps": collatz(n)})
+
+    def test_iteration_limit_is_an_error_not_a_truncation(self):
+        module = parse_text(SRC.replace("@max_iters: 1000", "@max_iters: 111"))
+        self.assertEqual(run_both(module, {"start": 27})[0], {"steps": 111})  # exactly enough advances
+        module = parse_text(SRC.replace("@max_iters: 1000", "@max_iters: 110"))
+        for run in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "iteration limit"):
+                run(module, "main", {}, {"start": 27})
+
+    def test_budget_counts_loop_work(self):
+        module = parse_text(SRC)
+        with self.assertRaisesRegex(NovaError, "budget"):
+            execute_module(module, "main", {}, {"start": 27}, None, None, Budget(max_steps=500))
+        execute_module(module, "main", {}, {"start": 27}, None, None, Budget(max_steps=5000))
+
+    def test_overflow_inside_the_body_propagates(self):
+        module = parse_text(SRC)
+        for run in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "overflow"):
+                run(module, "main", {}, {"start": 2**63 - 1})
+
+    def mutated(self, change):
+        module = parse_text(SRC)
+        change(module)
+        return module
+
+    def test_validation_rejects_malformed_loops(self):
+        body = lambda m: m["graphs"][0]
+        main = lambda m: m["graphs"][1]
+        loop = lambda m: main(m)["nodes"][2]
+        cases = {
+            "unknown body": lambda m: loop(m)["attributes"].update(body="nope"),
+            "bad max_iters": lambda m: loop(m)["attributes"].update(max_iters=0),
+            "bool max_iters": lambda m: loop(m)["attributes"].update(max_iters=True),
+            "unknown result": lambda m: loop(m)["attributes"].update(result="zzz"),
+            "extra attribute": lambda m: loop(m)["attributes"].update(extra=1),
+            "input mismatch": lambda m: loop(m)["inputs"].pop("steps"),
+            "missing next": lambda m: body(m)["outputs"].pop("next_steps"),
+            "continue not bool": lambda m: body(m)["outputs"].update({"continue": "next.value"}),
+            "capability in body": lambda m: body(m).update({"capabilities": {"t": "Trace.Write"}}),
+            "contract in body": lambda m: body(m).update({"requires": ["go"]}),
+            "wrong output type": lambda m: loop(m)["outputs"].update(value="bool"),
+        }
+        for name, change in cases.items():
+            with self.assertRaises(NovaError, msg=name):
+                execute_module(self.mutated(change), "main", {}, {"start": 3})
+
+    def test_nested_loops_are_rejected(self):
+        module = parse_text(SRC)
+        module["graphs"][0]["nodes"].append(copy.deepcopy(module["graphs"][1]["nodes"][2]))
+        with self.assertRaises(NovaError):
+            execute_module(module, "main", {}, {"start": 3})
+
+    def test_false_claim_is_refuted_by_a_verifiable_receipt(self):
+        path = __import__("pathlib").Path(__file__).resolve().parents[1] / "examples" / "collatz_claim.nova"
+        module = parse_text(path.read_text(encoding="utf-8"))
+        r = make_receipt(module, "main", {"start": 837799})
+        self.assertEqual(r["result"], {"steps": 524})
+        self.assertEqual(r["contracts"]["outcome"], "violated")
+        self.assertEqual(verify_receipt(r), [])
+        self.assertEqual(make_receipt(module, "main", {"start": 27})["contracts"]["outcome"], "holds")
+
+    def test_receipt_roundtrip_and_browser_is_unsupported(self):
+        r = make_receipt(parse_text(SRC), "main", {"start": 27})
+        self.assertEqual(r["result"], {"steps": 111})
+        self.assertEqual(verify_receipt(r), [])
+        if NODE:
+            self.assertEqual(run_js({"loop": r}), {"loop": "unsupported"})
+
+
+if __name__ == "__main__":
+    unittest.main()

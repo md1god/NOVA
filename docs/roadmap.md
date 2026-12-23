@@ -220,7 +220,7 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 - [x] Receipt format `nova.receipt/0.1` and verifier; tamper and garbage-input tests.
 - [ ] Explorer integration: submit a receipt, re-execute, show verified/failed (MDM1.org change; separate reviewed PR).
 - [x] Explicit casts and i64 arithmetic (2026-12-23; Python executors share one implementation, browser unsupported).
-- [x] Compile-time `repeat i in A..B { ... }` unrolling in NOVA Text (literal bounds, depth <= 4, <= 250,000 expanded lines). It is a macro, not a runtime loop: the IR and both backends are unchanged. Data-dependent loops and `i64` remain open.
+- [x] Compile-time `repeat i in A..B { ... }` unrolling in NOVA Text (literal bounds, depth <= 4, <= 250,000 expanded lines). It is a macro, not a runtime loop: the IR and both backends are unchanged. Bounded data-dependent loops (`core.loop.fold`, 2026-12-23) and `i64` are now implemented in the Python executors; see examples/collatz_loop.nova and examples/collatz_claim.nova.
 - [x] Worked example: `examples/euler_primes.nova` (a 30-line source using `repeat`) finds the known counterexample n=40 to Euler's `n*n+n+41` primality claim; its receipt verifies on both backends. This re-derives a known fact; it demonstrates the pipeline, not a new discovery.
 - [ ] More worked examples (identity checks over a finite range) once loops exist; unrolled graphs grow quickly.
 - [ ] Optional signatures for authorship (receipts alone do not prove who made them).

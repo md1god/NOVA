@@ -49,6 +49,13 @@
       "limits": ["Both Python executors share src/nova/int64.py, so i64 is not independently implemented.", "Browser verifier reports i64 receipts as unsupported."]
     },
     {
+      "id": "control.loop-fold",
+      "status": "partial",
+      "scope": "core.loop.fold: bounded data-dependent loop over a body graph (state variables, continue flag, max_iters; hitting the limit is an error).",
+      "executors": ["validator", "reference-interpreter", "python-backend"],
+      "limits": ["No nesting; body graphs cannot declare capabilities or contracts.", "Browser verifier reports loops as unsupported.", "Not yet in the formal specification."]
+    },
+    {
       "id": "types.u32-u64-f32",
       "status": "partial",
       "scope": "Accepted in limited constant paths only.",

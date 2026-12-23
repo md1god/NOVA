@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import int64, numeric
+from . import int64, loops, numeric
 from .errors import NovaError
 
 
@@ -202,6 +202,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
              "Module must contain a non-empty graphs array.")
 
     limits = limits or DEFAULT_LIMITS
+    graphs_by_name = {g.get("name"): g for g in graphs if isinstance(g, dict)}
     _require(len(graphs) <= limits.max_graphs,
              f"Module has {len(graphs)} graphs; the limit is {limits.max_graphs}.")
     orders: dict[str, list[str]] = {}
@@ -253,7 +254,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
 
         for node_id, node in by_id.items():
             op = node.get("op")
-            _require(isinstance(op, str) and (op in {"core.const", "core.input"} or op in OPS),
+            _require(isinstance(op, str) and (op in {"core.const", "core.input", loops.LOOP_OP} or op in OPS),
                      f"Graph {name}, node {node_id}: unknown operation {op!r}.")
             _require(type(node.get("version")) is int and node["version"] == 1,
                      f"Graph {name}, node {node_id}: unsupported operation version.")
@@ -296,6 +297,17 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                 output_types[(node_id, "value")] = value_type
                 continue
 
+            if op == loops.LOOP_OP:
+                loops.check_attributes(node_id, attrs)
+                _require(isinstance(inputs, dict) and inputs, f"Node {node_id}: a loop needs state inputs.")
+                _require(isinstance(outputs, dict) and set(outputs) == {"value"} and outputs["value"] in VALUE_TYPES,
+                         f"Node {node_id}: a loop declares one output named value.")
+                for ref in inputs.values():
+                    producer, _ = _split_ref(ref, node_id)
+                    _require(producer in by_id, f"Node {node_id}: missing producer node {producer}.")
+                    dependencies[node_id].add(producer)
+                output_types[(node_id, "value")] = outputs["value"]
+                continue
             input_names, _, output_type = OPS[op]
             _require(set(inputs) == set(input_names),
                      f"Node {node_id}: {op} inputs must be exactly {input_names}.")
@@ -314,6 +326,15 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
         for node_id, node in by_id.items():
             op = node["op"]
             if op in {"core.const", "core.input"}:
+                continue
+            if op == loops.LOOP_OP:
+                state_types = {}
+                for key, ref in node["inputs"].items():
+                    producer, output_name = _split_ref(ref, node_id)
+                    _require((producer, output_name) in output_types,
+                             f"Node {node_id}: producer {producer} has no output {output_name}.")
+                    state_types[key] = output_types[(producer, output_name)]
+                loops.validate(node, state_types, graphs_by_name)
                 continue
             input_names, expected_types, output_type = OPS[op]
             input_types = []
@@ -487,7 +508,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    inputs: Mapping[str, Any] | None = None,
                    limits: Limits | None = None,
                    node_trace: list[tuple[str, str, Any]] | None = None,
-                   budget: Budget | None = None) -> dict[str, Any]:
+                   budget: Budget | None = None,
+                   _orders: dict[str, list[str]] | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -497,7 +519,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     If ``node_trace`` is a list, each executed node appends ``(node_id, op, value)`` in
     execution order (a debugging aid for the reference interpreter; effects are unchanged).
     """
-    orders = validate_module(module, limits)
+    orders = _orders or validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = graph_name or next(iter(graphs))
     _require(selected in graphs, f"Unknown graph {selected!r}.")
@@ -540,6 +562,23 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                                        limits.max_array_length)
         elif op == "core.input":
             result = bound[node_id]
+        elif op == loops.LOOP_OP:
+            body_nodes = len(graphs[attrs["body"]]["nodes"])
+
+            def charge() -> None:
+                nonlocal steps, work
+                steps += body_nodes
+                if budget is not None:
+                    _require(budget.max_steps is None or steps <= budget.max_steps,
+                             f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
+                    if budget.max_work is not None:
+                        work += body_nodes
+                        _require(work <= budget.max_work,
+                                 f"Node {node_id}: work budget of {budget.max_work} exceeded.")
+
+            state = {key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items()}
+            result = loops.run(attrs, state, lambda st: execute_module(
+                module, attrs["body"], None, st, limits, None, None, orders), charge, f"Node {node_id}")
         else:
             args = [values[_split_ref(node["inputs"][key], node_id)]
                     for key in OPS[op][0]]
