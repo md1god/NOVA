@@ -39,5 +39,9 @@ jobs:
         run: |
           nova-receipt make examples/euler_primes.nova > euler.json
           nova-receipt verify euler.json
+      - name: Loop refutation receipt (loop, i64 and a violated ensure)
+        run: |
+          nova-receipt make examples/collatz_claim.nova --graph main --input start=837799 > collatz.json
+          nova-receipt verify collatz.json | grep VIOLATED
       - name: Browser verifier on a Python receipt
         run: node tests/js/verify.mjs euler.json

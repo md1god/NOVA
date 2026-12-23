@@ -1,0 +1,32 @@
+# A deliberately false claim, refuted by a reproducible receipt (a known fact, used to demonstrate the pipeline).
+# Claim: every start below one million reaches 1 in fewer than 400 steps.
+# The trajectory of 837799 needs 524 steps and peaks above 2^31, so this also needs i64.
+module collatz_claim
+graph step {
+  input n: i64
+  input steps: i64
+  one: i64 = const 1
+  two: i64 = const 2
+  three: i64 = const 3
+  zero: i64 = const 0
+  r: i64 = core.i64.rem.checked(left: n, right: two)
+  odd: bool = core.i64.ne(left: r, right: zero)
+  tn: i64 = core.i64.mul.checked(left: n, right: three)
+  up: i64 = core.i64.add.checked(left: tn, right: one)
+  down: i64 = core.i64.div.checked(left: n, right: two)
+  next: i64 = core.bool.select(condition: odd, if_true: up, if_false: down)
+  s1: i64 = core.i64.add.checked(left: steps, right: one)
+  go: bool = core.i64.gt(left: n, right: one)
+  out continue = go
+  out next_n = next
+  out next_steps = s1
+}
+graph main {
+  input start: i64
+  zero: i64 = const 0
+  limit: i64 = const 400
+  count: i64 = core.loop.fold(n: start, steps: zero, @body: step, @max_iters: 100000, @result: steps)
+  below_limit: bool = core.i64.lt(left: count, right: limit)
+  ensure below_limit
+  out steps = count
+}

@@ -236,9 +236,20 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _NODE.match(line)
         if match:
             node_id, value_type, op, args, using = match.groups()
+            attributes: dict[str, Any] = {}
+            if op == "core.loop.fold":  # attributes are written @body: g, @max_iters: N, @result: s
+                kept = []
+                for part in args.split(","):
+                    attr = re.match(r"^\s*@(body|max_iters|result)\s*:\s*(\S+)\s*$", part)
+                    if attr:
+                        key, raw = attr.groups()
+                        attributes[key] = int(raw) if key == "max_iters" and _INT.match(raw) else raw
+                    else:
+                        kept.append(part)
+                args = ",".join(kept)
             node = {
                 "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
-                "outputs": {"value": value_type}, "attributes": {},
+                "outputs": {"value": value_type}, "attributes": attributes,
             }
             if using:
                 node["capability"] = using

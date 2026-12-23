@@ -1,0 +1,28 @@
+# Collatz stopping time with a data-dependent, bounded loop (not unrolled).
+# steps = number of 3n+1 / n/2 moves until n reaches 1.
+module collatz
+graph step {
+  input n: i64
+  input steps: i64
+  one: i64 = const 1
+  two: i64 = const 2
+  three: i64 = const 3
+  zero: i64 = const 0
+  r: i64 = core.i64.rem.checked(left: n, right: two)
+  odd: bool = core.i64.ne(left: r, right: zero)
+  tn: i64 = core.i64.mul.checked(left: n, right: three)
+  up: i64 = core.i64.add.checked(left: tn, right: one)
+  down: i64 = core.i64.div.checked(left: n, right: two)
+  next: i64 = core.bool.select(condition: odd, if_true: up, if_false: down)
+  s1: i64 = core.i64.add.checked(left: steps, right: one)
+  go: bool = core.i64.gt(left: n, right: one)
+  out continue = go
+  out next_n = next
+  out next_steps = s1
+}
+graph main {
+  input start: i64
+  zero: i64 = const 0
+  result: i64 = core.loop.fold(n: start, steps: zero, @body: step, @max_iters: 1000, @result: steps)
+  out steps = result
+}
