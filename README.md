@@ -995,7 +995,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions validation is temporarily manual-only while the accumulated stale runs are drained and the failure burst is investigated. The workflow retains the Python 3.10/3.12/3.13 test matrix, but automatic push and pull-request triggers are paused; they will be restored only after the queue is cleared and the current main revision passes. Documentation-only Markdown changes are intended to remain excluded when automatic validation resumes.
+GitHub Actions validation is temporarily manual-only while accumulated stale runs are drained and the failure burst is investigated. Automatic push and pull-request test triggers are paused; a separate `drain-stale-tests.yml` workflow cancels queued and running `NOVA tests` runs on `main`. The Python 3.10/3.12/3.13 matrix will be restored to automatic triggers only after the queue is cleared and the current main revision passes.
 
 <div dir="rtl" lang="ar">
 
