@@ -595,6 +595,14 @@ The NOVA Text expander now enforces a separate total-iteration limit of 250,000 
 
 </div>
 
+The nested-empty-block test now exceeds the separate one-million-iteration budget, while leaving the existing 250,000-line expansion limit independent.
+
+<div dir="rtl" lang="ar">
+
+يتجاوز اختبار الكتل الفارغة المتداخلة الآن حد المليون دورة المستقل، مع إبقاء حد 250 ألف سطر موسّع منفصلاً.
+
+</div>
+
 A parser regression test now covers deeply repeated empty blocks, where expanded line count alone previously failed to bound the work spent iterating.
 
 <div dir="rtl" lang="ar">
