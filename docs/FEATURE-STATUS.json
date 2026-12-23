@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-22",
+  "as_of": "2026-12-23",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -18,49 +18,91 @@
       "id": "core.graph.dag",
       "status": "implemented",
       "scope": "Versioned JSON graph with nodes, typed values, dependencies, cycle rejection, and graph outputs.",
-      "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["Straight-line acyclic dataflow only; no general runtime branches or loops."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Straight-line acyclic dataflow only; no general runtime branches or loops."
+      ]
     },
     {
       "id": "frontend.nova-text",
       "status": "partial",
       "scope": "Small line-oriented authoring syntax lowering to Core Graph JSON.",
-      "executors": ["nova-text-parser"],
-      "limits": ["Not a general-purpose language; parser subset only."]
+      "executors": [
+        "nova-text-parser"
+      ],
+      "limits": [
+        "Not a general-purpose language; parser subset only."
+      ]
     },
     {
       "id": "types.i32-bool",
       "status": "implemented",
       "scope": "i32 and bool inputs, constants, operations, and outputs.",
-      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend",
+        "browser-verifier"
+      ]
     },
     {
       "id": "types.f64-f64-array",
       "status": "partial",
       "scope": "Finite f64 scalar values and immutable one-dimensional f64 arrays for the scientific extension.",
-      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"],
-      "limits": ["Browser verifier supports scalar f64 only; f64[] remains unsupported."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend",
+        "browser-verifier"
+      ],
+      "limits": [
+        "Browser verifier supports scalar f64 only; f64[] remains unsupported."
+      ]
     },
     {
       "id": "types.i64",
       "status": "partial",
       "scope": "Checked add/sub/mul/div/rem, comparisons, inputs, constants and explicit casts (core.i32.to_i64, core.i64.to_i32.checked).",
-      "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["Both Python executors share src/nova/int64.py, so i64 is not independently implemented.", "Browser verifier reports i64 receipts as unsupported."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Both Python executors share src/nova/int64.py, so i64 is not independently implemented.",
+        "Browser verifier reports i64 receipts as unsupported."
+      ]
     },
     {
       "id": "control.loop-fold",
       "status": "partial",
       "scope": "core.loop.fold: bounded data-dependent loop over a body graph (state variables, continue flag, max_iters; hitting the limit is an error).",
-      "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["No nesting; body graphs cannot declare capabilities or contracts.", "Browser verifier reports loops as unsupported.", "Not yet in the formal specification."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "No nesting; body graphs cannot declare capabilities or contracts.",
+        "Browser verifier reports loops as unsupported.",
+        "Not yet in the formal specification."
+      ]
     },
     {
       "id": "types.u32-u64-f32",
       "status": "partial",
       "scope": "Accepted in limited constant paths only.",
-      "executors": ["validator", "reference-interpreter"],
-      "limits": ["Not general input or operation types; f32 constant handling does not establish IEEE-754 binary32 rounding semantics."]
+      "executors": [
+        "validator",
+        "reference-interpreter"
+      ],
+      "limits": [
+        "Not general input or operation types; f32 constant handling does not establish IEEE-754 binary32 rounding semantics."
+      ]
     },
     {
       "id": "types.bytes-tensor-tuple",
@@ -71,41 +113,74 @@
       "id": "ops.i32-bool",
       "status": "implemented",
       "scope": "Checked and wrapping i32 arithmetic, comparisons, boolean operations, and selection.",
-      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend",
+        "browser-verifier"
+      ]
     },
     {
       "id": "ops.f64-scalar",
       "status": "implemented",
       "scope": "Finite scalar f64 arithmetic, comparison, negation, absolute value, square root, and i32-to-f64 conversion.",
-      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"],
-      "limits": ["The browser verifier implements the scalar f64 operation subset, including sqrt; current seeded randomized and edge-value differential tests cover add/sub/mul/div only. Dedicated cross-runtime vectors for sqrt, negation, absolute value, and comparisons remain a verification gap; arrays and statistics are unsupported."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend",
+        "browser-verifier"
+      ],
+      "limits": [
+        "The browser verifier implements the scalar f64 operation subset, including sqrt; current seeded randomized and edge-value differential tests cover add/sub/mul/div only. Dedicated cross-runtime vectors for sqrt, negation, absolute value, and comparisons remain a verification gap; arrays and statistics are unsupported."
+      ]
     },
     {
       "id": "ops.scientific-statistics",
       "status": "partial",
       "scope": "Array statistics, Pearson correlation, seeded permutation tests, bootstrap, effect size, p-value adjustment, and assertion operations.",
-      "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["Browser verifier reports arrays and this statistical extension unsupported."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Browser verifier reports arrays and this statistical extension unsupported."
+      ]
     },
     {
       "id": "contracts.requires-ensures",
       "status": "implemented",
       "scope": "Runtime precondition and postcondition checks over bool nodes; these are checks, not formal proofs.",
-      "executors": ["validator", "reference-interpreter", "python-backend", "browser-verifier"]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend",
+        "browser-verifier"
+      ]
     },
     {
       "id": "effects.capabilities",
       "status": "partial",
       "scope": "Initial trace effect with declared capability and fail-closed runtime grant checks.",
-      "executors": ["validator", "reference-interpreter", "python-backend"],
-      "limits": ["Browser verifier does not support effects/capabilities; no complete capability lifecycle, delegation, or production sandbox."]
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Browser verifier does not support effects/capabilities; no complete capability lifecycle, delegation, or production sandbox."
+      ]
     },
     {
       "id": "runtime.execution-budgets",
       "status": "partial",
       "scope": "max_steps and estimated max_work in the reference interpreter.",
-      "executors": ["reference-interpreter"],
-      "limits": ["Not enforced by Python backend or browser verifier; not wall-clock, CPU, memory, or OS isolation."]
+      "executors": [
+        "reference-interpreter"
+      ],
+      "limits": [
+        "Not enforced by Python backend or browser verifier; not wall-clock, CPU, memory, or OS isolation."
+      ]
     },
     {
       "id": "runtime.memory-model",
@@ -131,7 +206,9 @@
       "id": "receipts",
       "status": "partial",
       "scope": "Execution receipts with content hashes and supported-subset verification.",
-      "limits": ["A hash/receipt is not proof of authorship, host honesty, scientific truth, or formal correctness."]
+      "limits": [
+        "A hash/receipt is not proof of authorship, host honesty, scientific truth, or formal correctness."
+      ]
     },
     {
       "id": "formal-verification",
