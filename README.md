@@ -491,6 +491,14 @@ The language-influence notes now distinguish implemented graph-level runtime con
 
 </div>
 
+A regression test now covers the empty-target scan edge case with the maximum `i32` column count, ensuring invalid scans are rejected before any column allocation.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار انحدار لحالة هدف فارغ مع أكبر عدد أعمدة من نوع `i32)، لضمان رفض المسح غير الصالح قبل إنشاء الأعمدة أو تخصيص الذاكرة.
+
+</div>
+
 The Stage 0 audit now records the validator scalability correction and its regression-test evidence in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#14-validator-ancestor-memory-complexity--corrected).
 
 <div dir="rtl" lang="ar">
