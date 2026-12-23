@@ -10,7 +10,8 @@ state variable and a bool ``continue``. Semantics (identical in every executor):
             (the iteration limit is never a silent truncation); else state = next values.
 
 So a loop performs at most ``max_iters`` advances, always terminates, and fails closed. Body graphs may not
-declare capabilities or contracts and may not contain loops, so effects stay out and nesting is impossible.
+declare capabilities or contracts, contain loops, or produce array values. Only scalar bool/i32/i64/f64 values
+are allowed, keeping each body node's work bounded and making the interpreter's per-node loop budget meaningful.
 """
 from __future__ import annotations
 
@@ -46,6 +47,8 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
     _require(not body.get("capabilities") and not body.get("requires") and not body.get("ensures"),
              f"{where}: a loop body may not declare capabilities or contracts.")
     _require(all(n["op"] != LOOP_OP for n in body["nodes"]), f"{where}: loops cannot be nested.")
+    _require(all(n["outputs"]["value"] in STATE_TYPES for n in body["nodes"]),
+             f"{where}: loop bodies may only use scalar values (bool, i32, i64 or f64).")
     _require(state_types and set(state_types.values()) <= STATE_TYPES,
              f"{where}: loop state must be bool, i32, i64 or f64 values.")
     declared = {n["id"]: n["outputs"]["value"] for n in body["nodes"] if n["op"] == "core.input"}
