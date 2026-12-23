@@ -56,7 +56,7 @@ _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+
 _REPEAT = re.compile(r"^repeat\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(-?[0-9]{1,7})\s*\.\.\s*(-?[0-9]{1,7})\s*\{$")
 _SUBST = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?:([+-])([0-9]{1,7}))?\}")
 MAX_EXPANDED_LINES = 250_000
-MAX_REPEAT_ITERATIONS = 250_000
+MAX_REPEAT_ITERATIONS = 1_000_000
 MAX_REPEAT_DEPTH = 4
 
 
