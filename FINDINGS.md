@@ -76,9 +76,9 @@ Results below are what the pipeline found; most re-derive known facts.
 
 ## Validator scalability · قابلية توسع المدقق
 
-**Finding and correction:** effect-order validation previously retained a transitive-ancestor integer bitset for every node, even when a graph had no effectful operations. For a dependency chain of (V) nodes, the total retained ancestor bits grow as (V(V-1)/2), giving quadratic memory growth. At the configured 100,000-node per-graph limit, the bit payload alone can approach 625,000,000 bytes (about 596 MiB), excluding Python object overhead.
+**Finding and correction:** effect-order validation previously retained a transitive-ancestor integer bitset for every node, even when a graph had no effectful operations. For a dependency chain of `V` nodes, the total retained ancestor bits grow as `V(V-1)/2`, giving quadratic memory growth. At the configured 100,000-node per-graph limit, the bit payload alone can approach 625,000,000 bytes (about 596 MiB), excluding Python object overhead.
 
-The validator now propagates only the latest ancestor position for each distinct effect kind. Its effect-order analysis is (O(VK + EK)) time and (O(VK)) auxiliary storage, where (E) is the dependency-edge count and (K) is the number of distinct effect kinds. The ordering rule is preserved: every later operation with a conflicting effect must be transitively dependent on the previous operation of that effect.
+The validator now propagates only the latest ancestor position for each distinct effect kind. Its effect-order analysis is `O(VK + EK)` time and `O(VK)` auxiliary storage, where `E` is the dependency-edge count and `K` is the number of distinct effect kinds. The ordering rule is preserved: every later operation with a conflicting effect must be transitively dependent on the previous operation of that effect.
 
 A 25,000-node ordered effect-chain regression test was added. Existing tests continue to cover rejection of unordered conflicting effects and acceptance of explicitly ordered effects. This is a bounded implementation improvement; it does not imply that the full validator or runtime has linear cost in all dimensions.
 
