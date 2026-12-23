@@ -88,6 +88,34 @@ graph g {
         with self.assertRaises(NovaError):
             validate_module(module)
 
+    def test_large_ordered_effect_chain_validates(self):
+        # Exercise the validator's effect-order check at a scale where storing every
+        # transitive ancestor per node would create quadratic memory growth.
+        count = 25_000
+        nodes = [{
+            "id": "seed", "op": "core.const", "version": 1, "inputs": {},
+            "outputs": {"value": "i32"}, "attributes": {"value": 1},
+        }]
+        previous = "seed"
+        for index in range(count):
+            current = f"trace_{index}"
+            nodes.append({
+                "id": current, "op": "core.i32.trace", "version": 1,
+                "inputs": {"value": f"{previous}.value"},
+                "outputs": {"value": "i32"}, "attributes": {},
+                "capability": "log",
+            })
+            previous = current
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "large_effect_chain", "capabilities": {"log": "Trace.Write"},
+                "nodes": nodes, "outputs": {"last": f"{previous}.value"},
+            }],
+        }
+        order = validate_module(module)["large_effect_chain"]
+        self.assertEqual(len(order), count + 1)
+
     def test_pure_graphs_unchanged_without_capabilities(self):
         module = parse_text("graph g {\n  a: i32 = const 2\n  out r = a\n}")
         self.assertEqual(execute_module(module), {"r": 2})
