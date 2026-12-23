@@ -58,9 +58,12 @@ The archive contains `format`, `formatVersion`, `producer`, `project`, `exported
 
 ## Not implemented yet
 
-- A NOVA-side parser/importer for `NOVA-OBS-ARCHIVE/0.1`.
 - A typed tensor/stream operation package for NOVA Core.
 - Cross-model latent-state alignment or direct activation exchange.
 - A universal semantic space shared by humans, models, animals, plants, or physical systems.
 
-The next step is to build a validated NOVA-side archive reader and replay fixtures from Explorer exports. Only after the schema and provenance checks pass should any observation be converted into a typed graph or analysis pipeline.
+## NOVA-side reader
+
+`nova-obs ARCHIVE.json` (`src/nova/obs.py`) validates an export: exact fields, record count, unique ids, size and depth limits, finite numbers, no duplicate keys. It executes nothing, and a valid file is not evidence that its contents are true or authentic. The fixture `tests/fixtures/explorer-archive.json` is produced by Explorer's own exporter (`tools/make_obs_fixture.js`).
+
+Next step: only after a separate typed operation contract is specified should any observation be converted into a typed graph.
