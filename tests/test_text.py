@@ -143,7 +143,16 @@ class RepeatTests(unittest.TestCase):
                "  }\\n"
                " }\\n"
                "}\\n")
-        with self.assertRaisesRegex(NovaError, "repeat expansion performs more than"):
+        with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
+            parse_text(src)
+
+    def test_zero_range_repeat_blocks_inside_outer_loop_are_counted(self):
+        empty_blocks = "".join(
+            f"  repeat empty_{index} in 0..0 {{\\n  }}\\n"
+            for index in range(1001)
+        )
+        src = "module t\\ngraph main {\\n repeat outer in 0..1000 {\\n" + empty_blocks + " }\\n}\\n"
+        with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
             parse_text(src)
 
     def test_expansion_bomb_is_bounded(self):
