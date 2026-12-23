@@ -313,8 +313,11 @@ function checkLoops([, info], infos) {
     if (!sameKeys(inner.outs, ["continue", ...[...state.keys()].map((k) => `next_${k}`)]))
       fail(`Node ${id}: body must output continue and next_<state> for every state variable.`);
     for (const [name, ref] of Object.entries(inner.outs)) {
+      const [producer, output] = splitRef(ref, id);
+      if (output !== "value" || !inner.byId.has(producer))
+        fail(`Node ${id}: body output ${name} has invalid reference ${JSON.stringify(ref)}.`);
       const want = name === "continue" ? "bool" : state.get(name.slice(5));
-      if (inner.types.get(splitRef(ref, id)[0]) !== want) fail(`Node ${id}: body output ${name} must be ${want}.`);
+      if (inner.types.get(producer) !== want) fail(`Node ${id}: body output ${name} must be ${want}.`);
     }
     if (!state.has(result)) fail(`Node ${id}: result must name a state variable.`);
     if (node.outputs.value !== state.get(result)) fail(`Node ${id}: loop output type must equal the result state type.`);
