@@ -1095,6 +1095,14 @@ The merged-branch cleanup workflow now deletes only branches whose pull requests
 
 </div>
 
+The Python validator now checks that operation and loop output types are strings before set membership, so malformed JSON-like values produce a controlled `NovaError` rather than leaking `TypeError`; regression tests cover both paths.
+
+<div dir="rtl" lang="ar">
+
+يفحص مدقق Python الآن أن نوع مخرج العملية أو الحلقة نص قبل اختباره داخل مجموعة الأنواع؛ لذلك تتحول القيم المشوهة إلى `NovaError` واضح بدلاً من تسريب `TypeError`. أضيفت اختبارات انحدار للمسارين.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
