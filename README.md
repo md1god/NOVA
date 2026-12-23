@@ -282,13 +282,13 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 ## Experimental Python backend
 
-`nova examples/add.nova --backend python` runs the same graph through generated Python; `--emit-python` prints the generated source. It exists to prove that a second implementation can pass the conformance suite and agree with the reference interpreter on 400 seeded random graphs (including overflow errors). It is **not** a native backend, makes no performance claim, and is not a sandbox: the generated code is built only from validated graphs and executed without builtins, but that is defence in depth, not a security boundary.
+`nova examples/add.nova --backend python` runs the same graph through generated Python; `--emit-python` prints the generated source. It exists to prove that a second implementation can pass the conformance suite and agree with the reference interpreter on 400 seeded random graphs (including overflow errors). It is **not** a native backend, makes no performance claim, and is not a sandbox: the generated code is built only from validated graphs and executed without builtins, but that is defence in depth, not a security boundary. The backend currently supports the graph, capability, input, and validation-limit arguments; optional interpreter node tracing and execution `Budget` controls are not implemented. A regression test also checks that `require` predicates depending on effectful trace results are enforced by both implementations.
 
 <div dir="rtl" lang="ar">
 
 **backend تجريبي بلغة Python**
 
-الأمر `nova examples/add.nova --backend python` ينفّذ الرسم نفسه عبر شيفرة Python مولّدة، و`--emit-python` يطبع الشيفرة المولّدة. الهدف إثبات أن تنفيذًا ثانيًا يمرّ بمجموعة المطابقة ويتفق مع المفسّر المرجعي على 400 رسم عشوائي ثابت البذرة (بما فيها أخطاء overflow). هذا **ليس** backend أصليًا، ولا يدّعي أي أداء، وليس sandbox: الشيفرة المولّدة تُبنى من رسوم تم التحقق منها فقط وتُنفّذ بلا builtins، لكن ذلك دفاع إضافي وليس حدًا أمنيًا.
+الأمر `nova examples/add.nova --backend python` ينفّذ الرسم نفسه عبر شيفرة Python مولّدة، و`--emit-python` يطبع الشيفرة المولّدة. الهدف إثبات أن تنفيذًا ثانيًا يمرّ بمجموعة المطابقة ويتفق مع المفسّر المرجعي على 400 رسم عشوائي ثابت البذرة (بما فيها أخطاء overflow). هذا **ليس** backend أصليًا، ولا يدّعي أي أداء، وليس sandbox: الشيفرة المولّدة تُبنى من رسوم تم التحقق منها فقط وتُنفّذ بلا builtins، لكن ذلك دفاع إضافي وليس حدًا أمنيًا. يدعم الـbackend حاليًا معاملات الرسم والصلاحيات والمدخلات وحدود التحقق، لكنه لا ينفّذ تتبّع العقد الاختياري أو ميزانية التنفيذ `Budget` الخاصة بالمفسّر. ويختبر انحدار إضافي أن شروط `require` المعتمدة على نتائج عمليات `trace` ذات الأثر تُفحص في التنفيذين.
 
 </div>
 

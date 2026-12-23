@@ -17,6 +17,26 @@ class PythonBackendConformance(unittest.TestCase):
             with self.subTest(case=case.name):
                 run_case(case, execute_module_compiled)
 
+    def test_require_depending_on_effect_is_checked_by_both_backends(self):
+        module = parse_text("""
+graph g {
+  capability log: Trace.Write
+  seed: i32 = const 1
+  zero: i32 = const 0
+  traced: i32 = core.i32.trace(value: seed) using log
+  condition: bool = core.i32.eq(left: traced, right: zero)
+  require condition
+  out result = traced
+}
+""")
+        for executor in (execute_module, execute_module_compiled):
+            with self.subTest(executor=executor.__name__):
+                seen = []
+                grants = {"log": Capability("Trace.Write", seen.append)}
+                with self.assertRaisesRegex(NovaError, "precondition failed"):
+                    executor(module, None, grants)
+                self.assertEqual(seen, [1])
+
 
 def _random_graph(rng: random.Random) -> dict:
     nodes = []

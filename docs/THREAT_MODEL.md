@@ -42,9 +42,11 @@ Agreement of three implementations raises confidence in the semantics; it is not
 5. **Canonical JSON.** Digests assume sorted keys, ASCII escapes and integers within +/-2^53 in the browser; the verifier rejects anything else rather than guess.
 
 
+6. **i64 independence.** The browser verifier implements signed i64 with JavaScript `BigInt` and has differential tests for arithmetic/overflow, comparisons, and casts. The Python reference interpreter and Python backend share `src/nova/int64.py`, so agreement between those two Python paths is not independent evidence for i64.
+
 7. **Loop-reference verifier parity.** A review found that the browser verifier checked a loop body's output producer type but did not reject a non-`value` output port. Python rejected that malformed reference while the browser could accept it. The browser now checks the exact `.value` port and producer existence; a forged-receipt regression test covers the old failure mode (2026-12-23).
 
-6. **i64 independence.** The browser verifier implements signed i64 with JavaScript `BigInt` and has differential tests for arithmetic/overflow, comparisons, and casts. The Python reference interpreter and Python backend share `src/nova/int64.py`, so agreement between those two Python paths is not independent evidence for i64.
+8. **Python backend precondition parity.** A review found that code generation reused the variable holding `requires` node IDs for the authority of `core.i32.trace`. When a required boolean node depended on a trace result, the generated backend could omit the precondition check while the reference interpreter enforced it. The variables are now separate, and a differential regression test covers effect-dependent preconditions (2026-12-23).
 
 ## Execution-budget scope
 

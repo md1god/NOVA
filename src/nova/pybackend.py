@@ -6,8 +6,9 @@ to straight-line Python in topological order, and executes it with no builtins. 
 contains only constants taken from validated literals; node ids appear solely inside string
 literals, never as identifiers or expressions.
 
-The executor ``execute_module_compiled`` has the same signature as ``nova.core.execute_module``,
-so it can be checked against the conformance suite and against the reference interpreter.
+The executor ``execute_module_compiled`` preserves the graph, capability, input, and validation-limit
+arguments used by the reference interpreter. It does not implement the interpreter's optional
+node-trace or execution-budget arguments.
 """
 from __future__ import annotations
 
@@ -142,8 +143,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         elif op == "core.bool.select":
             lines.append(f"    {target} = {args[1]} if {args[0]} else {args[2]}")
         elif op == "core.i32.trace":
-            required = OP_EFFECTS[op]["requires"]
-            lines.append(f"    _g = _grant(grants, {node['capability']!r}, {required!r}, {where!r})")
+            authority = OP_EFFECTS[op]["requires"]
+            lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
             lines.append(f"    {target} = {args[0]}")
         elif op in int64.I64_OPS:
@@ -166,5 +167,5 @@ def execute_module_compiled(module: dict[str, Any], graph_name: str | None = Non
                             capabilities: Mapping[str, Capability] | None = None,
                             inputs: Mapping[str, Any] | None = None,
                             limits: Limits | None = None) -> dict[str, Any]:
-    """Drop-in executor: lower the graph to Python and run it."""
+    """Lower the selected graph to Python and execute it."""
     return compile_graph(module, graph_name, limits).run(capabilities, inputs)
