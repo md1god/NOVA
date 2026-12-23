@@ -506,7 +506,9 @@ class Budget:
     Exceeding a budget aborts the run with ``NovaError`` (fail closed); it is
     never reported as a result. ``max_cells`` bounds the memory held by node results: one
     cell per scalar and one per array element, summed over all results of the run (the
-    interpreter keeps every result until the run ends, so the sum is the peak).
+    interpreter keeps every result until the run ends, so the sum is the peak). Each loop
+    body iteration is limited by the remaining cells and body results do not accumulate
+    across iterations.
     """
     max_steps: int | None = None
     max_work: int | None = None
@@ -608,8 +610,9 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                                  f"Node {node_id}: work budget of {budget.max_work} exceeded.")
 
             state = {key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items()}
+            body_budget = None if budget is None or budget.max_cells is None else Budget(max_cells=budget.max_cells - cells)
             result = loops.run(attrs, state, lambda st: execute_module(
-                module, attrs["body"], None, st, limits, None, None, orders), charge, f"Node {node_id}")
+                module, attrs["body"], None, st, limits, None, body_budget, orders), charge, f"Node {node_id}")
         else:
             args = [values[_split_ref(node["inputs"][key], node_id)]
                     for key in OPS[op][0]]
