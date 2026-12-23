@@ -995,7 +995,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions now ignores documentation-only Markdown changes (including root-level `*.md` files as well as nested `**/*.md` files), uses a per-branch/PR concurrency group, and starts by cancelling older queued or running test-workflow runs before validating the latest commit. Code, tests, examples, and workflow changes still trigger the validation matrix; this prevents README/audit updates from generating redundant runs and drains stale CI work instead of emailing results from superseded commits.
+GitHub Actions validation is temporarily manual-only while the accumulated stale runs are drained and the failure burst is investigated. The workflow retains the Python 3.10/3.12/3.13 test matrix, but automatic push and pull-request triggers are paused; they will be restored only after the queue is cleared and the current main revision passes. Documentation-only Markdown changes are intended to remain excluded when automatic validation resumes.
 
 <div dir="rtl" lang="ar">
 
