@@ -86,7 +86,7 @@ A 25,000-node ordered effect-chain regression test was added. Existing tests con
 
 **Finding and correction:** `_scan_columns` previously checked only that `len(matrix) == len(target) * columns` before constructing one list per column. For an empty target and empty matrix, this equality holds for any positive column count, including the largest `i32`; the implementation could therefore attempt an enormous allocation before the correlation primitive rejected the zero-length data.
 
-The scan now rejects targets shorter than three rows before shape multiplication and column construction. Three rows is already the minimum required by the correlation implementation. Regression coverage calls both the correlation-value scan and permutation-p scan with empty arrays and `2**31 - 1` columns, and expects an immediate `NovaError`.
+The scan now rejects targets shorter than three rows before shape multiplication and column construction. Three rows is already the minimum required by the correlation implementation. Regression coverage calls both the correlation-value scan and permutation-p scan with empty arrays and `2**31 - 1` columns, and expects an immediate `NovaError`; the tests passed in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358) on Python 3.10, 3.12, and 3.13.
 
 ## Loop work-budget undercount · نقص حساب ميزانية عمل الحلقات
 
@@ -94,7 +94,7 @@ The scan now rejects targets shorter than three rows before shape multiplication
 
 Loop validation now requires every body node to produce a scalar `bool`, `i32`, `i64`, or `f64` value. This excludes array and statistical operations from loop bodies while preserving the existing scalar loop subset. A regression test injects an array-valued node into a body and requires both Python executors to reject the module. The draft specification, threat model, feature manifest, and support matrices now state this boundary.
 
-The code and test are committed; the full CI matrix is pending. This does not make the interpreter a sandbox or turn its estimated work budget into a wall-clock or memory limit.
+The code and regression test passed the complete Python 3.10/3.12/3.13 workflow ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)). This does not make the interpreter a sandbox or turn its estimated work budget into a wall-clock or memory limit.
 
 ## Empty nested repeat expansion work · كلفة توسعة repeat الفارغة
 
@@ -102,14 +102,14 @@ The code and test are committed; the full CI matrix is pending. This does not ma
 
 The expander now counts each repeat-block visit, every actual iteration, and every source line scanned while finding a block boundary, rejecting expansion after 1,000,000 total work units. Counting block visits and boundary scans matters because zero-range blocks can be revisited or rescanned many times from an outer loop without emitting lines or performing inner iterations. The existing 250,000 emitted-line limit and depth limit remain separate. Regression tests cover nested empty ranges, 1,001 zero-range blocks revisited from an outer loop, and repeated scanning of a large empty body.
 
-The code and test are committed; the full CI matrix is pending.
+The code and regression tests passed the complete Python 3.10/3.12/3.13 workflow ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)).
 
 ## Unhashable graph names · أسماء رسوم غير قابلة للتجزئة
 
 **Finding and correction:** `validate_module` built its body-graph lookup using every dictionary graph's raw `name` value before validating that the name was a string. A malformed list/dictionary name therefore raised an unhandled Python `TypeError` instead of the expected `NovaError` validation diagnostic.
 
-The lookup now includes only string names, allowing the normal graph-name validation to reject malformed values. A regression test supplies a list-valued graph name and expects the ordinary non-empty-name `NovaError`. CI is pending.
+The lookup now includes only string names, allowing the normal graph-name validation to reject malformed values. A regression test supplies a list-valued graph name and expects the ordinary non-empty-name `NovaError`; it passed in the complete Python 3.10/3.12/3.13 workflow ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)).
 
 ## Graph-count limit checked after graph-name indexing · فحص حد الرسوم بعد فهرسة الأسماء
 
-**Finding and correction:** `validate_module` previously built the graph-name lookup before checking `Limits.max_graphs`. An over-limit module therefore incurred avoidable indexing work before the configured graph-count limit rejected it. The count check now runs first. A regression test uses dictionary objects whose `.get()` raises, proving that graph-name inspection does not begin when the module already exceeds the limit.
+**Finding and correction:** `validate_module` previously built the graph-name lookup before checking `Limits.max_graphs`. An over-limit module therefore incurred avoidable indexing work before the configured graph-count limit rejected it. The count check now runs first. A regression test uses dictionary objects whose `.get()` raises, proving that graph-name inspection does not begin when the module already exceeds the limit. The regression passed in the full Python 3.10/3.12/3.13 workflow ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)).

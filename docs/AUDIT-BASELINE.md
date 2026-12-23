@@ -1,6 +1,6 @@
 # NOVA Baseline Audit — Stage 0
 
-**Audit date:** 2026-12-22 (follow-up evidence appended after the initial baseline)  
+**Audit date:** 2026-12-23 (follow-up evidence appended after the initial baseline)
 **Audited repository:** `md1god/NOVA`  
 **Initial audited baseline commit:** `96500e98c056945db83fc1c5e319fa994744d2b4`  
 **Audit type:** repository/documentation/source inspection plus GitHub Actions status inspection  
@@ -235,7 +235,7 @@ A focused review compared the v0.1 numeric reproducibility claim with the implem
 
 **Recommended before freezing numeric semantics:** publish exact input/output bit-pattern vectors (including subnormals, signed zero, perfect squares, values adjacent to rounding boundaries, and largest finite inputs); test both Python and browser implementations against an independent high-precision correctly-rounded oracle; and run the same vectors across supported runtime/architecture combinations. If that evidence is not practical, narrow the normative portability claim to the guarantees actually established and explicitly identify implementation/runtime assumptions.
 
-No runtime code or numeric semantics were changed for this finding. The added cross-runtime regression coverage does not by itself prove the universal correctly-rounded portability claim.
+No runtime code or numeric semantics were changed for this finding. The cross-runtime regression test passed on Python 3.10, 3.12, and 3.13 in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358); it does not by itself prove the universal correctly-rounded portability claim.
 
 ## 14. Validator ancestor-memory complexity — corrected
 
@@ -251,49 +251,49 @@ A source review found that `_scan_columns` accepted an empty target with an empt
 
 The implementation now rejects targets with fewer than three rows before shape multiplication and column allocation. This matches the minimum sample size required by the correlation operation. Regression tests cover both `scan_corr_r` and `scan_corr_p` with empty inputs and `2**31 - 1` columns.
 
-CI on the commit containing this correction is required before calling the fix verified.
+The correction and hostile-input regression tests passed the complete Python 3.10/3.12/3.13 workflow in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 16. Loop work-budget undercount — corrected, CI pending
+## 16. Loop work-budget undercount — corrected, CI verified
 
 A loop body could previously contain `f64[]` constants and statistical operations. The outer interpreter's loop charge counted body nodes only, while nested body execution received no shared `Budget`; therefore array-element and resampling work could exceed the caller's `max_work` without being charged.
 
 The loop validator now restricts every body node result to scalar `bool`, `i32`, `i64`, or `f64`. This excludes arrays and the variable-cost statistical operations that consume them. The regression test adds an array-valued node to an otherwise valid loop body and checks rejection by both Python executors. The implementation boundary is now reflected in the draft spec, threat model, support matrix, and feature manifest.
 
-The code and test are committed. The complete Python 3.10/3.12/3.13 CI matrix is pending; do not treat the correction as verified until it passes.
+The implementation and regression test passed the complete Python 3.10/3.12/3.13 workflow in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 17. Empty nested repeat expansion work — corrected, CI pending
+## 17. Empty nested repeat expansion work — corrected, CI verified
 
 The NOVA Text expander previously limited the number of emitted lines and the size/depth of individual repeat ranges, but it did not cap the total number of iterations across nested repeat blocks. Empty nested blocks emit no lines, so they could perform combinatorial work without approaching the emitted-line limit.
 
 The expander now increments a shared work counter for every repeat-block visit, every actual iteration, and every source line scanned while finding a block boundary, rejecting expansion after 1,000,000 total work units. Counting visits and boundary scans prevents zero-range blocks and large empty bodies from being revisited or rescanned combinatorially inside an outer loop without consuming the budget. The 250,000 emitted-line cap and nesting-depth cap remain independent. Regression tests cover nested empty ranges, zero-range blocks repeatedly visited from an outer loop, and repeated scanning of a large empty body.
 
-The code and test are committed. Full CI on Python 3.10, 3.12, and 3.13 is pending.
+The implementation and regression tests passed the full Python 3.10/3.12/3.13 workflow in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 18. Unhashable graph names — corrected, CI pending
+## 18. Unhashable graph names — corrected, CI verified
 
 `validate_module` previously constructed the loop-body graph lookup before validating graph names. A graph whose `name` was a list or dictionary caused Python to raise `TypeError` while hashing the key, bypassing the normal `NovaError` validation path.
 
-The lookup now includes only graphs whose names are strings. A regression test verifies that a list-valued name is rejected with the ordinary graph-name validation error. Full CI is pending.
+The lookup now includes only graphs whose names are strings. The list-valued graph-name regression passed as part of the full Python 3.10/3.12/3.13 workflow in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 19. Repeat regression fixture newline escaping — corrected, CI pending
+## 19. Repeat regression fixture newline escaping — corrected, CI verified
 
 A source-level review found that three newly added NOVA Text repeat-budget regression tests used double-escaped newline sequences (`\\n`) in their Python string literals. Those fixtures therefore did not construct the intended multiline source programs. The literals were corrected to ordinary newline escapes (`\n`) so the tests exercise nested empty repeats, repeated zero-range blocks, and repeated boundary scanning as designed.
 
-The corrected test source was fetched again and inspected to confirm the fixtures contain normal Python `\n` escapes. The CI run for the resulting commit is queued; the tests are not considered verified until all supported Python jobs pass.
+The corrected fixtures contain ordinary Python `\\n` escapes. The repeat-expansion regression tests passed on Python 3.10, 3.12, and 3.13 in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 20. Browser i64 comparison/cast fixture newline escaping — corrected, CI pending
+## 20. Browser i64 comparison/cast fixture newline escaping — corrected, CI verified
 
 The browser i64 comparison and explicit-cast conformance test also contained double-escaped newline sequences in its NOVA Text source strings. This would prevent those cases from constructing the intended multiline programs. The test literals were corrected to ordinary `\n` escapes. A repository-wide scan of all Python files under `tests/` found no other double-escaped `\\n` source fixtures after correcting the repeat tests and this i64 test.
 
-The correction is committed; the full Python 3.10/3.12/3.13 CI matrix remains pending.
+The corrected browser i64 comparison/cast fixtures passed the full Python 3.10/3.12/3.13 workflow in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 21. Graph-count limit preflight — corrected, CI pending
+## 21. Graph-count limit preflight — corrected, CI verified
 
 `validate_module` previously constructed the graph-name lookup before enforcing `Limits.max_graphs`. This performed avoidable work on modules that were already over the configured graph-count limit. The limit check now precedes graph-name indexing. A regression test supplies graph dictionaries whose `.get()` method raises, and verifies that an over-limit module is rejected with the configured `NovaError` before any graph-name lookup occurs.
 
-The source and regression test are committed; the full Python 3.10/3.12/3.13 CI matrix is pending.
+The source and regression test passed the full Python 3.10/3.12/3.13 workflow in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358).
 
-## 22. GitHub Actions failure burst and trigger correction — fixes committed, latest CI pending
+## 22. GitHub Actions failure burst and trigger correction — latest CI verified
 
 A review of the repository's recent Actions history found eight failed `NOVA tests` workflow runs during rapid one-file-at-a-time pushes. The failures were not all independent defects:
 
@@ -302,4 +302,4 @@ A review of the repository's recent Actions history found eight failed `NOVA tes
 
 The workflow previously ran on every push, including README and documentation-only commits, and had no concurrency policy. `.github/workflows/tests.yml` now ignores Markdown/documentation-only changes and cancels superseded runs within the same branch/PR concurrency group. Code, tests, examples, and workflow changes still trigger the three-version Python matrix.
 
-The latest workflow run for the workflow-policy change is queued, not yet green. Existing runs queued before the concurrency policy was added are not retroactively cancelled by that policy. Do not treat the historical failures as proof that the current HEAD fails, and do not treat the current HEAD as verified until its new CI run completes successfully.
+The current HEAD `1dcf651` completed [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358) successfully: all 351 unit tests and every remaining workflow step passed on Python 3.10, 3.12, and 3.13. The workflow is therefore verified on the current source/test commit. Historical failed and cancelled runs remain in GitHub Actions history; they are not evidence that the current HEAD fails. No queued or in-progress NOVA test run remained at the time of the final check.

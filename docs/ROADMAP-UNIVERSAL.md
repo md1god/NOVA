@@ -470,7 +470,7 @@ Every adopted idea enters the Decision Register. Rejected ideas remain documente
 The stages below are ordered by dependency. Parallel research is allowed, but a later product track cannot be declared complete before its prerequisites pass.
 
 ### Stage 0 — Baseline audit and project charter
-**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The latest fully green CI baseline is commit `b5eb99b` (Python 3.10, 3.12, and 3.13; [run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)). Later implementation and test changes cover loop work-budget enforcement, NOVA Text repeat-expansion work accounting, malformed graph-name rejection, browser i64 and bounded-loop verification, and corrections to double-escaped test fixtures. Those later changes are awaiting CI, so the final compatibility baseline is not yet frozen. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
+**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The latest fully green CI baseline is commit `1dcf651` ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)): Python 3.10, 3.12, and 3.13 each passed 351 unit tests and all conformance, example, receipt, loop-refutation, and browser-verifier steps. The run includes the effect-dependent `require`/`trace` regression and cross-runtime `f64.sqrt` receipt vectors. Stage 0 is not frozen: content review remains partial, and independent correctly-rounded square-root oracle / cross-architecture evidence is still open. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
 
 - [x] Enumerate the complete recursive Git tree (269 tracked paths) and record module, test, fixture, documentation, example, and workflow counts in [AUDIT-BASELINE.md](AUDIT-BASELINE.md).
 - [x] Inspect the current overview, Core specification, architecture, support matrix, findings, threat model, key runtime/backend/receipt/verifier modules, selected tests, and CI workflow.
@@ -478,16 +478,16 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Create the initial [Decision Register](DECISION_REGISTER.md), distinguishing accepted decisions from provisional hypotheses and deferred choices.
 - [x] Create the comparative [Language and Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md).
 - [x] Correct the stale threat-model description of interpreter-only step/work budgets.
-- [x] Record the scalar `f64.sqrt` cross-runtime verification gap without claiming a demonstrated numerical defect.
+- [x] Add seeded random and curated edge-value browser receipt differential coverage for scalar `f64.sqrt`; retain the independent high-precision oracle and cross-architecture vectors as open verification work.
 - [x] Align design-influence notes with implemented runtime contracts and the current `trace.write` capability effect.
 - [x] Replace quadratic effect-ancestor storage with latest-ancestor propagation and add a 25,000-node ordered-chain regression test (CI passed on `b5eb99b`).
-- [x] Reject correlation scans with fewer than three rows before allocating column lists; add an empty-input / maximum-column regression test (CI pending).
-- [x] Restrict experimental loop bodies to scalar values so array/statistical work cannot bypass the reference interpreter's estimated work budget (CI pending).
-- [x] Bound total NOVA Text `repeat` expansion work, including iterations, block visits, and boundary scanning (CI pending).
-- [x] Reject non-string graph names through the normal `NovaError` validation path rather than an unhandled Python exception (CI pending).
-- [x] Check `max_graphs` before constructing the graph-name index, with a hostile-input regression proving over-limit graph names are not inspected (CI pending).
-- [x] Extend the browser verifier for `i64` and bounded scalar loops with independent conformance tests (CI pending).
-- [x] Correct double-escaped newline fixtures in repeat and browser i64 tests; scan Python test files for similar cases.
+- [x] Reject correlation scans with fewer than three rows before allocating column lists; add an empty-input / maximum-column regression test (CI verified in run 51290353358).
+- [x] Restrict experimental loop bodies to scalar values so array/statistical work cannot bypass the reference interpreter's estimated work budget (CI verified in run 51290353358).
+- [x] Bound total NOVA Text `repeat` expansion work, including iterations, block visits, and boundary scanning (CI verified in run 51290353358).
+- [x] Reject non-string graph names through the normal `NovaError` validation path rather than an unhandled Python exception (CI verified in run 51290353358).
+- [x] Check `max_graphs` before constructing the graph-name index, with a hostile-input regression proving over-limit graph names are not inspected (CI verified in run 51290353358).
+- [x] Extend the browser verifier for `i64` and bounded scalar loops with independent conformance tests (CI verified in run 51290353358).
+- [x] Correct double-escaped newline fixtures in repeat and browser i64 tests; scan Python test files for similar cases (CI verified in run 51290353358).
 
 - [ ] Complete content-level review of every source module, spec, test, workflow, example, and documented claim (tree enumeration is complete; content review is not).
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
