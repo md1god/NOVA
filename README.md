@@ -667,7 +667,15 @@ The empty nested-repeat work issue and the new one-million total-work guard are 
 
 </div>
 
-The NOVA Text expander now enforces a separate total-work limit of 1,000,000 units across all repeat blocks. It counts both each block visit and each actual iteration, so zero-range nested blocks cannot evade the budget. The existing 250,000 emitted-line limit and nesting-depth limit remain separate.
+The NOVA Text expander now enforces a separate total-work limit of 1,000,000 units across all repeat blocks. It counts each block visit, every actual iteration, and every source line scanned while finding a block boundary, so zero-range nested blocks and repeatedly rescanned empty bodies cannot evade the budget. The existing 250,000 emitted-line limit and nesting-depth limit remain separate.
+
+<div dir="rtl" lang="ar">
+
+يفرض موسّع NOVA Text الآن حداً مستقلاً لإجمالي عمل التوسيع مقداره مليون وحدة عبر جميع كتل `repeat`. ويحتسب زيارة كل كتلة وكل دورة فعلية وكل سطر يُفحص لتحديد نهاية الكتلة، حتى لا تتجاوز الكتل ذات المدى الصفري أو الأجسام الفارغة التي يعاد فحصها الميزانية. ويظل حدا 250 ألف سطر ناتج وعمق التداخل مستقلين.
+
+</div>
+
+ across all repeat blocks. It counts both each block visit and each actual iteration, so zero-range nested blocks cannot evade the budget. The existing 250,000 emitted-line limit and nesting-depth limit remain separate.
 
 <div dir="rtl" lang="ar">
 
