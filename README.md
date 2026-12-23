@@ -907,6 +907,14 @@ The Stage 0 audit now records the repeat-test fixture correction and its pending
 
 </div>
 
+The browser i64 comparison/cast regression now constructs real multiline NOVA Text programs; a double-escaped fixture was corrected during source review.
+
+<div dir="rtl" lang="ar">
+
+أُصلح اختبار مقارنات وتحويلات `i64` في المتصفح ليبني برامج NOVA متعددة الأسطر فعلياً، بعد اكتشاف تهريب مزدوج لمحارف الأسطر في نص الاختبار.
+
+</div>
+
 ## Stage 0 verification status
 
 The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commit `a8f7a77` is queued for CI, so none of those later changes are yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
