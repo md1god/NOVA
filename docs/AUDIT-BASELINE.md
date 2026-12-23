@@ -260,3 +260,11 @@ A loop body could previously contain `f64[]` constants and statistical operation
 The loop validator now restricts every body node result to scalar `bool`, `i32`, `i64`, or `f64`. This excludes arrays and the variable-cost statistical operations that consume them. The regression test adds an array-valued node to an otherwise valid loop body and checks rejection by both Python executors. The implementation boundary is now reflected in the draft spec, threat model, support matrix, and feature manifest.
 
 The code and test are committed. The complete Python 3.10/3.12/3.13 CI matrix is pending; do not treat the correction as verified until it passes.
+
+## 17. Empty nested repeat expansion work — corrected, CI pending
+
+The NOVA Text expander previously limited the number of emitted lines and the size/depth of individual repeat ranges, but it did not cap the total number of iterations across nested repeat blocks. Empty nested blocks emit no lines, so they could perform combinatorial work without approaching the emitted-line limit.
+
+The expander now increments a shared counter for every iteration and rejects expansion after 1,000,000 total iterations. The 250,000 emitted-line cap and nesting-depth cap remain independent. A regression test uses nested empty ranges of 2,000 iterations each to exercise the work bound without producing lines.
+
+The code and test are committed. Full CI on Python 3.10, 3.12, and 3.13 is pending.
