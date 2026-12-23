@@ -24,7 +24,7 @@
         "python-backend"
       ],
       "limits": [
-        "Straight-line acyclic dataflow only; no general runtime branches or loops."
+        "Straight-line acyclic dataflow is the base model; a partial bounded scalar loop-fold extension exists, but general runtime branches are not implemented."
       ]
     },
     {
@@ -70,11 +70,12 @@
       "executors": [
         "validator",
         "reference-interpreter",
-        "python-backend"
+        "python-backend",
+        "browser-verifier"
       ],
       "limits": [
-        "Both Python executors share src/nova/int64.py, so i64 is not independently implemented.",
-        "Browser verifier reports i64 receipts as unsupported."
+        "Both Python executors share src/nova/int64.py, so i64 is not independently implemented there.",
+        "The browser verifier uses a separate BigInt implementation; differential tests cover arithmetic/overflow, all six comparisons, and both explicit casts."
       ]
     },
     {
@@ -84,13 +85,14 @@
       "executors": [
         "validator",
         "reference-interpreter",
-        "python-backend"
+        "python-backend",
+        "browser-verifier"
       ],
       "limits": [
         "Loop body nodes may produce only scalar bool/i32/i64/f64 values; arrays and variable-cost statistical operations are rejected.",
         "No nesting; body graphs cannot declare capabilities or contracts.",
-        "Browser verifier reports loops as unsupported.",
-        "Not yet frozen in the formal specification; the draft now documents the experimental boundary."
+        "Browser verifier replays up to 5,000,000 body-node evaluations; longer loops report unsupported.",
+        "Not yet frozen in the formal specification; the draft documents the experimental boundary."
       ]
     },
     {
@@ -191,7 +193,7 @@
     {
       "id": "runtime.control-flow",
       "status": "proposed",
-      "scope": "Explicit branches, runtime loops, function calls, and region semantics."
+      "scope": "General branches, function calls, and region semantics beyond the bounded scalar core.loop.fold extension."
     },
     {
       "id": "compiler.native-backends",
