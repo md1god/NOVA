@@ -280,3 +280,9 @@ The lookup now includes only graphs whose names are strings. A regression test v
 A source-level review found that three newly added NOVA Text repeat-budget regression tests used double-escaped newline sequences (`\\n`) in their Python string literals. Those fixtures therefore did not construct the intended multiline source programs. The literals were corrected to ordinary newline escapes (`\n`) so the tests exercise nested empty repeats, repeated zero-range blocks, and repeated boundary scanning as designed.
 
 The corrected test source was fetched again and inspected to confirm the fixtures contain normal Python `\n` escapes. The CI run for the resulting commit is queued; the tests are not considered verified until all supported Python jobs pass.
+
+## 20. Browser i64 comparison/cast fixture newline escaping — corrected, CI pending
+
+The browser i64 comparison and explicit-cast conformance test also contained double-escaped newline sequences in its NOVA Text source strings. This would prevent those cases from constructing the intended multiline programs. The test literals were corrected to ordinary `\n` escapes. A repository-wide scan of all Python files under `tests/` found no other double-escaped `\\n` source fixtures after correcting the repeat tests and this i64 test.
+
+The correction is committed; the full Python 3.10/3.12/3.13 CI matrix remains pending.
