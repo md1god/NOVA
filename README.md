@@ -1039,6 +1039,14 @@ Loop-body output references are now checked for type, producer existence, and th
 
 </div>
 
+Regression coverage now includes missing loop-body producers, non-string references, and references to unsupported output ports.
+
+<div dir="rtl" lang="ar">
+
+أضيفت اختبارات انحدار لمراجع جسم الحلقة التي تشير إلى عقد منتجة غير موجودة، أو قيم ليست نصوصًا، أو منافذ مخرجات غير مدعومة.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
