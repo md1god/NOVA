@@ -178,9 +178,17 @@ and strings are rejected. Arrays are returned as JSON lists.
 **Finiteness rule.** No `f64` value is ever NaN or infinite. An operation whose result would be non-finite
 (overflow, `x/0`, `0/0`, `sqrt` of a negative number) fails with an error instead.
 
-**Reproducibility rule.** Only correctly rounded primitives are used (`+ - * /`, `sqrt`); there are no
-transcendental functions in this extension, so results are bit-identical on every conforming platform.
+**Reproducibility rule (normative).** Only correctly rounded primitives are permitted (`+ - * /`, `sqrt`); there are no
+transcendental functions in this extension, so conforming implementations must produce bit-identical results.
 Sums use an exactly rounded summation (`math.fsum` semantics), independent of element order.
+
+**Implementation-evidence note.** This is the required semantic contract, not a claim that every current executor
+has been proven to satisfy it for every binary64 input. The Python interpreter and generated Python backend share
+the `numeric.evaluate` implementation for `core.f64.sqrt`; the browser verifier uses JavaScript `Math.sqrt`.
+The independent 800-digit Decimal oracle currently checks 12 curated boundaries and 128 deterministic finite
+inputs. The CI workflow additionally checks the resulting 140 bit-pattern vectors on Ubuntu x64, Ubuntu ARM64,
+and macOS ARM64. These finite vectors are differential evidence, not an exhaustive proof; current run status and
+limitations are tracked in [AUDIT-BASELINE.md](../docs/AUDIT-BASELINE.md).
 
 **Operations (all pure).**
 
