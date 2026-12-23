@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The baseline audit now records why scalar-only loop bodies are necessary for the current work-budget model and marks CI verification as pending.
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير التدقيق الأساسي الآن سبب ضرورة قصر أجسام الحلقات على القيم المفردة في نموذج ميزانية العمل الحالي، ويحدد أن التحقق عبر CI ما زال معلقاً.
+
+</div>
+
 The loop-budget undercount and scalar-only validation correction are recorded in the engineering findings ledger; CI is still pending.
 
 <div dir="rtl" lang="ar">
