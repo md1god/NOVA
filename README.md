@@ -399,6 +399,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-23: Track S: percentile bootstrap intervals for effect sizes: `core.stats.bootstrap_ci.corr` (resampling pairs) and `core.stats.bootstrap_ci.mean_diff` (resampling each group). They report how large an effect is, not whether it is real; they do not replace holdout confirmation.
 - 2026-12-23: Track S: `core.stats.scan.spearman.r|p`, the candidate-family scan with rank correlation (same family-size, work-limit and `adjusted_only` rules as the Pearson scan).
 - 2026-12-23: Track S: `core.f64a.rank`, `core.f64a.corr.spearman`, `core.stats.permutation_test.spearman` (rank correlation, robust to outliers and monotone non-linearity; counted as raw p-values by `adjusted_only`).
 - 2026-12-23: Worked example `examples/experiments/diabetes-scan/`: public diabetes data, split/scan/confirm and `adjusted_only` in one program with a replayable receipt (6 of 10 features confirmed; known associations, not a discovery, so 4g stays open). Explorer's `data.json` holds company configuration, not observations, so it was not analysed.
@@ -422,6 +423,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
 **سجل التغييرات — 2026-12-23:** مثال تطبيقي `examples/experiments/diabetes-scan/`: بيانات سكري عامة مع التقسيم والمسح والتأكيد و`adjusted_only` في برنامج واحد وإيصال قابل للإعادة (تأكدت 6 من 10 خصائص؛ ارتباطات معروفة وليست اكتشافًا، فيبقى بند 4g مفتوحًا). ملف Explorer `data.json` يحوي إعدادات الشركة لا ملاحظات فلم يُحلَّل. وفي نفس اليوم دمجت الجلسة الأخرى نوع `i64` والحلقات المحدودة `core.loop.fold` وقياس إنتاجية الحلقات.
+
+**سجل التغييرات — 2026-12-23 (المسار S، فترات الثقة):** أُضيفت فترات bootstrap المئوية لأحجام الأثر: `core.stats.bootstrap_ci.corr` (إعادة سحب الأزواج) و`core.stats.bootstrap_ci.mean_diff` (إعادة سحب كل مجموعة). تبيّن حجم الأثر لا حقيقته، ولا تحلّ محل التأكيد على نصف التحقق.
 
 **سجل التغييرات — 2026-12-23 (المسار S، مسح الرتب):** أُضيفت `core.stats.scan.spearman.r|p`: مسح عائلة المرشّحين بارتباط الرتب بالقواعد نفسها (حجم العائلة وحد العمل و`adjusted_only`).
 

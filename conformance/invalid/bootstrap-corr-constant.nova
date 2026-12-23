@@ -1,0 +1,12 @@
+# expect-error: zero variance
+# inputs: {"x": [1.0, 1.0, 1.0, 1.0], "y": [1.0, 2.0, 3.0, 4.0]}
+module boot
+graph main {
+  input x: f64[]
+  input y: f64[]
+  b: i32 = const 99
+  seed: i32 = const 1
+  alpha: f64 = const 0.05
+  ci: f64[] = core.stats.bootstrap_ci.corr(x: x, y: y, resamples: b, seed: seed, alpha: alpha)
+  out ci = ci
+}

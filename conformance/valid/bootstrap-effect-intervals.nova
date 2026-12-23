@@ -1,0 +1,12 @@
+module boot
+graph main {
+  input x: f64[]
+  input y: f64[]
+  b: i32 = const 999
+  seed: i32 = const 17
+  alpha: f64 = const 0.05
+  rci: f64[] = core.stats.bootstrap_ci.corr(x: x, y: y, resamples: b, seed: seed, alpha: alpha)
+  dci: f64[] = core.stats.bootstrap_ci.mean_diff(x: x, y: y, resamples: b, seed: seed, alpha: alpha)
+  out rci = rci
+  out dci = dci
+}
