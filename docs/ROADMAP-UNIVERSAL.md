@@ -485,6 +485,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Restrict experimental loop bodies to scalar values so array/statistical work cannot bypass the reference interpreter's estimated work budget (CI pending).
 - [x] Bound total NOVA Text `repeat` expansion work, including iterations, block visits, and boundary scanning (CI pending).
 - [x] Reject non-string graph names through the normal `NovaError` validation path rather than an unhandled Python exception (CI pending).
+- [x] Check `max_graphs` before constructing the graph-name index, with a hostile-input regression proving over-limit graph names are not inspected (CI pending).
 - [x] Extend the browser verifier for `i64` and bounded scalar loops with independent conformance tests (CI pending).
 - [x] Correct double-escaped newline fixtures in repeat and browser i64 tests; scan Python test files for similar cases.
 
