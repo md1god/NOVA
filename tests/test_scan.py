@@ -33,6 +33,14 @@ class ScanTests(unittest.TestCase):
         with self.assertRaisesRegex(NovaError, "work limit"):
             scan_corr_p(y2, flat2, 400, 99_999, 1, "t", DEFAULT_LIMITS)
 
+    def test_empty_target_rejects_huge_column_count_before_allocation(self):
+        # With zero rows, len(matrix) == rows * columns is true for any column
+        # count. Reject the invalid correlation input before constructing columns.
+        with self.assertRaisesRegex(NovaError, "at least 3"):
+            scan_corr_r([], [], 2**31 - 1, "empty-scan")
+        with self.assertRaisesRegex(NovaError, "at least 3"):
+            scan_corr_p([], [], 2**31 - 1, 1, 0, "empty-scan", DEFAULT_LIMITS)
+
     def test_budget_counts_columns(self):
         src = open("conformance/valid/scan-corr-family.nova").read()
         import json
