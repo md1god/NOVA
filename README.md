@@ -587,6 +587,14 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
+The malformed graph-name validation issue and its regression test are recorded in [FINDINGS.md](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة); CI is pending.
+
+<div dir="rtl" lang="ar">
+
+تم تسجيل مشكلة أسماء الرسوم المعطوبة واختبار الانحدار الخاص بها في [سجل النتائج](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة)؛ وما زال CI معلقاً.
+
+</div>
+
 The validator now builds its body-graph lookup only from string graph names; malformed list/object names proceed to the normal NOVA name validation instead of raising an unhandled Python exception.
 
 <div dir="rtl" lang="ar">
