@@ -3,8 +3,8 @@
 There is no implicit conversion: ``core.i32.to_i64`` widens (always exact) and
 ``core.i64.to_i32.checked`` narrows (an error if the value does not fit). Division truncates toward zero
 and every checked operation that leaves the i64 range is an error, as for i32. Both Python executors share
-this implementation, so i64 is not yet independently implemented; the browser verifier reports i64
-receipts as ``unsupported``.
+this implementation, so i64 is not yet independently implemented in Python. The browser verifier has a
+separate BigInt implementation with differential tests for arithmetic, overflow, comparisons, and casts.
 """
 from __future__ import annotations
 
