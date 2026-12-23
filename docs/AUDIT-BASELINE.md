@@ -244,3 +244,11 @@ A source review found that effect-order validation constructed and retained a tr
 The implementation was changed to propagate only the latest ancestor position per distinct effect kind. The ordering condition is unchanged: the immediately previous operation of a given effect kind must be an ancestor of the current operation. Complexity for this analysis is now (O(VK + EK)) time and (O(VK)) auxiliary storage, where (K) is the number of effect kinds.
 
 A 25,000-node ordered effect-chain regression test was added. Existing tests retain coverage for unordered-effect rejection and ordered-effect acceptance. CI on the commit containing this correction is required before calling the fix verified.
+
+## 15. Empty correlation scan allocation — corrected
+
+A source review found that `_scan_columns` accepted an empty target with an empty matrix for any positive column count because the shape check `0 == 0 * columns` always succeeds. It then attempted to construct one empty list per requested column. A caller could supply the maximum positive `i32` column count and trigger an impractically large allocation before the downstream correlation routine rejected the empty sample.
+
+The implementation now rejects targets with fewer than three rows before shape multiplication and column allocation. This matches the minimum sample size required by the correlation operation. Regression tests cover both `scan_corr_r` and `scan_corr_p` with empty inputs and `2**31 - 1` columns.
+
+CI on the commit containing this correction is required before calling the fix verified.
