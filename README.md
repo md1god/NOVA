@@ -507,6 +507,14 @@ The Stage 0 audit records the empty correlation-scan allocation path and the thr
 
 </div>
 
+The complexity notation in the engineering findings is formatted as code identifiers and asymptotic expressions, avoiding ambiguous plain parentheses.
+
+<div dir="rtl" lang="ar">
+
+تم تنسيق تعبيرات التعقيد في سجل النتائج بصيغة شيفرة واضحة لتجنب ظهورها كأقواس نصية عادية.
+
+</div>
+
 The empty-scan allocation issue and its early-rejection fix are recorded in [FINDINGS.md](FINDINGS.md#empty-correlation-scan-allocation--تخصيص-ذاكرة-المسح-الفارغ).
 
 <div dir="rtl" lang="ar">
