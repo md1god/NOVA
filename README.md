@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The machine-readable `control.loop-fold` feature record now includes the scalar-only body rule and its budget-accounting rationale.
+
+<div dir="rtl" lang="ar">
+
+يتضمن سجل ميزة `control.loop-fold` في بيان الميزات الآلي الآن قاعدة القيم المفردة داخل جسم الحلقة وسببها المتعلق بحساب ميزانية العمل.
+
+</div>
+
 The detailed type/operation matrix now separates the implemented bounded scalar loop extension from general branches, functions, and unbounded loops, which remain unimplemented.
 
 <div dir="rtl" lang="ar">
