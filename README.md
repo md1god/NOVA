@@ -635,6 +635,14 @@ The Stage 0 audit now records the one-million repeat-expansion work-unit limit, 
 
 </div>
 
+The repeat-expansion finding now includes block-boundary scanning in its work accounting; tests cover nested zero-range blocks and repeatedly scanned empty bodies.
+
+<div dir="rtl" lang="ar">
+
+يشمل سجل مشكلة توسعة `repeat` الآن مسح حدود الكتل ضمن حساب العمل؛ وتغطي الاختبارات الكتل ذات المدى الصفري والأجسام الفارغة التي يعاد فحصها.
+
+</div>
+
 A third parser test covers repeated scanning of a large empty repeat body, ensuring the work cap includes block-boundary scans rather than counting only loop visits.
 
 <div dir="rtl" lang="ar">
