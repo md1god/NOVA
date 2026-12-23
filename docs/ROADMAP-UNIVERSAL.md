@@ -470,7 +470,7 @@ Every adopted idea enters the Decision Register. Rejected ideas remain documente
 The stages below are ordered by dependency. Parallel research is allowed, but a later product track cannot be declared complete before its prerequisites pass.
 
 ### Stage 0 — Baseline audit and project charter
-**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The validator scalability correction and its 25,000-node regression test passed the full CI matrix on commit `b5eb99b` (Python 3.10, 3.12, and 3.13; [run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)). The later empty-scan allocation correction is committed but its CI is still pending, so the final compatibility baseline is not yet frozen. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
+**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The latest fully green CI baseline is commit `b5eb99b` (Python 3.10, 3.12, and 3.13; [run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)). Later implementation and test changes cover loop work-budget enforcement, NOVA Text repeat-expansion work accounting, malformed graph-name rejection, browser i64 and bounded-loop verification, and corrections to double-escaped test fixtures. Those later changes are awaiting CI, so the final compatibility baseline is not yet frozen. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
 
 - [x] Enumerate the complete recursive Git tree (269 tracked paths) and record module, test, fixture, documentation, example, and workflow counts in [AUDIT-BASELINE.md](AUDIT-BASELINE.md).
 - [x] Inspect the current overview, Core specification, architecture, support matrix, findings, threat model, key runtime/backend/receipt/verifier modules, selected tests, and CI workflow.
@@ -482,6 +482,12 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Align design-influence notes with implemented runtime contracts and the current `trace.write` capability effect.
 - [x] Replace quadratic effect-ancestor storage with latest-ancestor propagation and add a 25,000-node ordered-chain regression test (CI passed on `b5eb99b`).
 - [x] Reject correlation scans with fewer than three rows before allocating column lists; add an empty-input / maximum-column regression test (CI pending).
+- [x] Restrict experimental loop bodies to scalar values so array/statistical work cannot bypass the reference interpreter's estimated work budget (CI pending).
+- [x] Bound total NOVA Text `repeat` expansion work, including iterations, block visits, and boundary scanning (CI pending).
+- [x] Reject non-string graph names through the normal `NovaError` validation path rather than an unhandled Python exception (CI pending).
+- [x] Extend the browser verifier for `i64` and bounded scalar loops with independent conformance tests (CI pending).
+- [x] Correct double-escaped newline fixtures in repeat and browser i64 tests; scan Python test files for similar cases.
+
 - [ ] Complete content-level review of every source module, spec, test, workflow, example, and documented claim (tree enumeration is complete; content review is not).
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
 - [ ] Freeze current v0.1 behavior as a compatibility baseline with a recorded full CI run.
