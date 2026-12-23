@@ -51,6 +51,15 @@ class LimitTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_module(module([graph("g", [], capabilities=caps)]), Limits(max_capabilities_per_graph=2))
 
+    def test_graph_count_limit_precedes_graph_name_indexing(self):
+        class UninspectableGraph(dict):
+            def get(self, key, default=None):
+                raise AssertionError("graph names were inspected before the graph-count limit")
+
+        hostile = module([UninspectableGraph(name="a"), UninspectableGraph(name="b")])
+        with self.assertRaisesRegex(NovaError, "limit is 1"):
+            validate_module(hostile, Limits(max_graphs=1))
+
     def test_oversized_graph_is_rejected_before_expensive_work(self):
         nodes = [const(f"n{i}") for i in range(DEFAULT_LIMITS.max_nodes_per_graph + 1)]
         start = time.monotonic()
