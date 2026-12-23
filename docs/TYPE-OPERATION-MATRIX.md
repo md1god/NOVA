@@ -33,7 +33,8 @@ A type accepted on a constant node is not automatically supported as an input, o
 | f64[] array access/aggregation and selected vector operations | Implemented in Python paths |
 | Statistical operations | Implemented in Python paths: seeded permutation tests, bootstrap CI, p-value adjustment, discovery scan/split/confirmation, effect size and correlation |
 | General functions, generics, records, enums, traits/interfaces | Not implemented as a complete language feature set |
-| Runtime branches and data-dependent loops | Not implemented in Core v0.1 |
+| Bounded scalar `core.loop.fold` | Partial experimental extension: interpreter and Python backend; scalar body values only; no nesting, capabilities, contracts, or arrays; browser unsupported |
+| General runtime branches, functions, and unbounded loops | Not implemented as a complete language feature set |
 | `repeat` in NOVA Text | Bounded compile-time unrolling only; it does not add runtime control flow |
 | Memory allocation, ownership, borrowing, pointers | Not implemented as a general memory model |
 | Strings, Unicode, files, networking, processes, databases | No general standard-library/API surface established |
