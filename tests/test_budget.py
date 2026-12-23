@@ -76,3 +76,40 @@ class MemoryBudgetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopCellBudgetTests(unittest.TestCase):
+    def _module(self):
+        return parse_text("""module m
+graph step {
+  input i: i32
+  input limit: i32
+  one: i32 = const 1
+  next: i32 = core.i32.add.checked(left: i, right: one)
+  cont: bool = core.i32.lt(left: i, right: limit)
+  out continue = cont
+  out next_i = next
+  out next_limit = limit
+}
+graph main {
+  input limit: i32
+  zero: i32 = const 0
+  r: i32 = core.loop.fold(i: zero, limit: limit, @body: step, @max_iters: 100, @result: i)
+  out r = r
+}
+""")
+
+    def test_loop_body_cells_not_accumulated_across_iterations(self):
+        module = self._module()
+        with self.assertRaisesRegex(NovaError, "memory budget"):
+            execute_module(module, "main", None, {"limit": 10}, budget=Budget(max_cells=6))
+        self.assertEqual(execute_module(module, "main", None, {"limit": 10}, budget=Budget(max_cells=7)),
+                         {"r": 10})
+
+    def test_loop_body_cell_budget_same_result_across_limits(self):
+        module = self._module()
+        for limit in (0, 1, 99):
+            with self.subTest(limit=limit):
+                self.assertEqual(
+                    execute_module(module, "main", None, {"limit": limit}, budget=Budget(max_cells=7)),
+                    {"r": limit})
