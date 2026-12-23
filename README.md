@@ -1079,6 +1079,14 @@ A forged-receipt regression test now changes a valid loop body's `continue` refe
 
 </div>
 
+The threat model now records the browser loop-output-port mismatch and the forged-receipt regression test that closes it.
+
+<div dir="rtl" lang="ar">
+
+يسجل نموذج التهديد الآن اختلاف التحقق السابق في منافذ مخرجات الحلقات بين المتصفح وPython، واختبار الإيصال المزور الذي يغلق هذا الخلل.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
