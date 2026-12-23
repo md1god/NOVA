@@ -265,7 +265,7 @@ The code and test are committed. The complete Python 3.10/3.12/3.13 CI matrix is
 
 The NOVA Text expander previously limited the number of emitted lines and the size/depth of individual repeat ranges, but it did not cap the total number of iterations across nested repeat blocks. Empty nested blocks emit no lines, so they could perform combinatorial work without approaching the emitted-line limit.
 
-The expander now increments a shared work counter for every repeat-block visit and every actual iteration, rejecting expansion after 1,000,000 total work units. Counting block visits prevents zero-range blocks from being revisited combinatorially inside an outer loop without consuming the budget. The 250,000 emitted-line cap and nesting-depth cap remain independent. Regression tests cover both nested empty ranges and zero-range blocks repeatedly visited from an outer loop.
+The expander now increments a shared work counter for every repeat-block visit, every actual iteration, and every source line scanned while finding a block boundary, rejecting expansion after 1,000,000 total work units. Counting visits and boundary scans prevents zero-range blocks and large empty bodies from being revisited or rescanned combinatorially inside an outer loop without consuming the budget. The 250,000 emitted-line cap and nesting-depth cap remain independent. Regression tests cover nested empty ranges, zero-range blocks repeatedly visited from an outer loop, and repeated scanning of a large empty body.
 
 The code and test are committed. Full CI on Python 3.10, 3.12, and 3.13 is pending.
 
