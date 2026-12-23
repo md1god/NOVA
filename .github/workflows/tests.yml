@@ -1,15 +1,8 @@
 name: NOVA tests
 
 on:
-  push:
-    paths-ignore:
-      - '*.md'
-      - '**/*.md'
-      - 'docs/**'
-  pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
+  # Temporarily manual-only while the accumulated stale Actions runs are drained.
+  workflow_dispatch:
 
 # Keep only the newest validation run per branch/PR; superseded runs waste queue slots.
 concurrency:
