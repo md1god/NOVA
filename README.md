@@ -399,6 +399,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-23: Worked example `examples/experiments/diabetes-scan/`: public diabetes data, split/scan/confirm and `adjusted_only` in one program with a replayable receipt (6 of 10 features confirmed; known associations, not a discovery, so 4g stays open). Explorer's `data.json` holds company configuration, not observations, so it was not analysed.
 - 2026-12-23: Measured loop throughput on one cloud CPU (single run, `examples/collatz_loop.nova`, indicative only): Python backend about 170,000 body iterations per second, reference interpreter about 30,000. A Collatz-style search up to 10^9 starts would need about 10^11 iterations (days). Conclusion: classical number-theory ranges that are still open need native or WASM backends (Stage 8) and are mostly already exhausted by others; near-term discovery effort belongs on data that has not been mined (e.g. the Explorer corpora) with held-out validation, and every claim needs an independent reference check.
 - 2026-12-23: Bounded data-dependent loops (`core.loop.fold`: body graph, state variables, `continue`, `max_iters`; the limit is an error, never a truncation). `examples/collatz_claim.nova` refutes a deliberately false claim with a verifiable receipt (a known fact; it demonstrates loop + i64 + violated `ensure`, not a discovery). Python executors only; browser verifier reports loops `unsupported`.
 - 2026-12-23: `i64` added as a general type (checked arithmetic, comparisons, explicit casts); Python executors only, browser verifier reports it `unsupported`. See docs/TYPE-OPERATION-MATRIX.md.
@@ -417,6 +418,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 **المراحل:** تدقيق الأساس؛ تثبيت النواة؛ إكمال اللغة؛ الذاكرة والأمان؛ المترجم الأصلي؛ المكتبات ومدير الحزم؛ الربط باللغات الأخرى؛ WebAssembly والويب؛ بيئة التطوير؛ تطبيقات المكتب والهاتف؛ الألعاب والرسوميات؛ الاكتشاف العلمي؛ الإثبات والأمان؛ التوازي؛ بروتوكول الوكلاء؛ الاستضافة الذاتية؛ الأنظمة المضمنة والتشغيل؛ أبحاث العتاد؛ ثم المواصفة المفتوحة والحوكمة.
 
 التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
+
+**سجل التغييرات — 2026-12-23:** مثال تطبيقي `examples/experiments/diabetes-scan/`: بيانات سكري عامة مع التقسيم والمسح والتأكيد و`adjusted_only` في برنامج واحد وإيصال قابل للإعادة (تأكدت 6 من 10 خصائص؛ ارتباطات معروفة وليست اكتشافًا، فيبقى بند 4g مفتوحًا). ملف Explorer `data.json` يحوي إعدادات الشركة لا ملاحظات فلم يُحلَّل. وفي نفس اليوم دمجت الجلسة الأخرى نوع `i64` والحلقات المحدودة `core.loop.fold` وقياس إنتاجية الحلقات.
 
 **سجل التغييرات — 2026-12-22:** أُضيفت خارطة الطريق الشاملة وملفات تدقيق المرحلة صفر وسجل القرارات ومصفوفة مقارنة اللغات. صُحح نموذج التهديد لنطاق `f64` في المتصفح وميزانيات التنفيذ، ووُحّدت حالة المرحلة صفر مع الأدلة الحالية، وأُضيف تحديث تدقيق يوثق ما تم فحصه وما لا يزال مفتوحاً ونتائج CI دون ادعاء اكتمال المرحلة. التدقيق الحالي فحص مركز وليس تدقيقاً أمنياً أو مراجعة شاملة لكل سطر. هذه تحديثات توثيقية وتخطيطية، ولا تعني تنفيذ المترجم أو المكتبات أو بيئة التطوير أو بروتوكول الوكلاء أو نظام الإثبات أو العتاد.
 

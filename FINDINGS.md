@@ -46,6 +46,7 @@ Results below are what the pipeline found; most re-derive known facts.
 | Experiment · التجربة | Outcome · النتيجة | Status · الحالة |
 |---|---|---|
 | Iris, 4 pre-registered tests (`examples/experiments/iris.nova`) | All 4 features differ between setosa and versicolor (BH q = 0.0001, the permutation floor); d from -7.9 to +1.9 | Known fact, pipeline check · حقيقة معروفة |
+| Diabetes progression, 10 features, split/scan/confirm in one program (`examples/experiments/diabetes-scan/`) | 8 selected on discovery, 6 confirmed on holdout (bmi, bp, s3, s4, s5, s6); Pearson r matches SciPy to 2.2e-16 with an independent split re-implementation | Known associations; pipeline demonstration, **not** a new result and does not close roadmap 4g |
 | Quran suras, exploratory, 130 tests, discovery/holdout split (`examples/experiments/quran-explore/`) | 16 candidates, 4 confirmed on the holdout: Medinan verses are longer (d ≈ +1.9); longer suras come earlier (r ≈ -0.82); verses shorten later in the mushaf (r ≈ -0.65); letter م declines with sura order (r ≈ -0.33, marginal) | First three known; see Rejected for the fourth |
 
 | Muqatta'at lead search, 12 testable opening letters, 3 variants, BH (`examples/experiments/muqattaat/`) | **No lead**: no letter passes in any variant (smallest q = 0.93). Low power for letters opening only 2-4 suras; ك and ن untestable (1 sura each) | Null result · نتيجة صفرية: لا خيط |
