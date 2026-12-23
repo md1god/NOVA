@@ -138,8 +138,8 @@ class RepeatTests(unittest.TestCase):
 
     def test_empty_nested_repeat_work_is_bounded(self):
         src = ("module t\\ngraph main {\\n"
-               " repeat a in 0..600 {\\n"
-               "  repeat b in 0..600 {\\n"
+               " repeat a in 0..2000 {\\n"
+               "  repeat b in 0..2000 {\\n"
                "  }\\n"
                " }\\n"
                "}\\n")
