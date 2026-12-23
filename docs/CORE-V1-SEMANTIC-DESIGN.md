@@ -161,7 +161,7 @@ No v1 freeze until the compatibility policy, canonical identity/hash scope, erro
 
 1. Close the v0.1 audit: verify every public claim against code/tests; publish an implemented/proposed/deferred manifest; review all fixtures and test categories.
 2. Semantic invariants: write normative definitions for values, operation identity, errors, effects, determinism, and budgets.
-3. Control-flow RFC: propose regions, branches, loops, function calls, and SSA merge semantics independently of a backend.
+3. Control-flow RFC: specify structured regions, branch selection, bounded-loop state and limit semantics, and typed yields independently of a backend. Function calls, recursion, and their ABI remain a follow-up design so this first RFC does not silently settle those separate decisions.
 4. Memory/resource RFC: define ownership, aliasing, lifetime, and resource cleanup.
 5. Capability RFC: define host grants, scope, expiry, revocation, and delegation.
 6. Executable spec: add a small reference implementation plus language-neutral conformance fixtures for each accepted semantic feature.
