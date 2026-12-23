@@ -268,7 +268,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 `validate_module`, `execute_module`, and `compile_graph` enforce `nova.Limits` before any expensive work: at most 64 graphs, 100,000 nodes per graph, 250,000 nodes in total, 256-character identifiers, and 64 capabilities per graph (override by passing your own `Limits`). The CLI and parser report an oversized integer literal as a normal error. These limits bound validation cost for hostile input; they are not a CPU-time or memory sandbox for execution.
 
-**Execution budget.** Separately from validation `Limits`, the reference interpreter accepts a `Budget` (`max_steps` for executed nodes, `max_work` for estimated work units: one per node, plus array elements, plus permutations × sample size). Exceeding it aborts the run with an error; no partial result is reported. CLI: `--max-steps N`, `--max-work N` (interpreter only; the Python backend and browser verifier do not enforce it; the browser separately caps loop replay at 5,000,000 body-node evaluations; a memory budget is still planned).
+**Execution budget.** Separately from validation `Limits`, the reference interpreter accepts a `Budget` (`max_steps` for executed nodes, `max_work` for estimated work units: one per node, plus array elements, plus permutations × sample size). Exceeding it aborts the run with an error; no partial result is reported. CLI: `--max-steps N`, `--max-work N` (interpreter only; the Python backend and browser verifier do not enforce it; the browser separately caps loop replay at 5,000,000 body-node evaluations; `max_cells` bounds the memory held by node results, counted as one cell per scalar and per array element; CLI `--max-cells N`).
 
 <div dir="rtl" lang="ar">
 
@@ -276,7 +276,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 تفرض `validate_module` و`execute_module` و`compile_graph` الكائن `nova.Limits` قبل أي عمل مكلف: 64 رسمًا كحد أقصى، و100,000 عقدة لكل رسم، و250,000 عقدة إجمالًا، ومعرّفات بطول 256 حرفًا، و64 صلاحية لكل رسم (يمكن تمرير `Limits` خاص). ويُبلغ الـCLI والمحلّل عن العدد الصحيح الضخم كخطأ عادي. هذه الحدود تقيّد كلفة التحقق من مدخلات عدائية، وليست sandbox لوقت المعالج أو الذاكرة أثناء التنفيذ.
 
-وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها)، وميزانية الذاكرة ما زالت مخططة.
+وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها)، . وتوجد أيضًا ميزانية للذاكرة `max_cells` (`--max-cells N`): خلية لكل عدد مفرد ولكل عنصر مصفوفة، مجموعها على مدى التشغيل (المفسّر يحتفظ بكل النتائج حتى النهاية فالمجموع هو الذروة). عدد مجرّد لا بايتات.
 
 </div>
 
@@ -399,6 +399,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-23: Stage 7: memory budget `max_cells` (`--max-cells N`) for the interpreter: cells held by node results, fail closed, abstract count not bytes.
 - 2026-12-23: Track S: percentile bootstrap intervals for effect sizes: `core.stats.bootstrap_ci.corr` (resampling pairs) and `core.stats.bootstrap_ci.mean_diff` (resampling each group). They report how large an effect is, not whether it is real; they do not replace holdout confirmation.
 - 2026-12-23: Track S: `core.stats.scan.spearman.r|p`, the candidate-family scan with rank correlation (same family-size, work-limit and `adjusted_only` rules as the Pearson scan).
 - 2026-12-23: Track S: `core.f64a.rank`, `core.f64a.corr.spearman`, `core.stats.permutation_test.spearman` (rank correlation, robust to outliers and monotone non-linearity; counted as raw p-values by `adjusted_only`).
@@ -423,6 +424,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
 **سجل التغييرات — 2026-12-23:** مثال تطبيقي `examples/experiments/diabetes-scan/`: بيانات سكري عامة مع التقسيم والمسح والتأكيد و`adjusted_only` في برنامج واحد وإيصال قابل للإعادة (تأكدت 6 من 10 خصائص؛ ارتباطات معروفة وليست اكتشافًا، فيبقى بند 4g مفتوحًا). ملف Explorer `data.json` يحوي إعدادات الشركة لا ملاحظات فلم يُحلَّل. وفي نفس اليوم دمجت الجلسة الأخرى نوع `i64` والحلقات المحدودة `core.loop.fold` وقياس إنتاجية الحلقات.
+
+**سجل التغييرات — 2026-12-23 (المرحلة 7):** أُضيفت ميزانية الذاكرة `max_cells` (`--max-cells N`) للمفسّر: خلايا نتائج العقد، تفشل مغلقةً، وهي عدد مجرّد لا بايتات.
 
 **سجل التغييرات — 2026-12-23 (المسار S، فترات الثقة):** أُضيفت فترات bootstrap المئوية لأحجام الأثر: `core.stats.bootstrap_ci.corr` (إعادة سحب الأزواج) و`core.stats.bootstrap_ci.mean_diff` (إعادة سحب كل مجموعة). تبيّن حجم الأثر لا حقيقته، ولا تحلّ محل التأكيد على نصف التحقق.
 

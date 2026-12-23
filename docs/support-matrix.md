@@ -22,7 +22,7 @@ What each executor accepts today (checked against the code; update with every ch
 **Type caveat.** The validator accepts a few additional constant-only types (`u32`, `u64`, `f32`; `i64` is a general type in the Python executors and browser verifier) that are not general input or operation types. In particular, the `f32` constant path does not yet establish binary32 rounding semantics. See [TYPE-OPERATION-MATRIX.md](TYPE-OPERATION-MATRIX.md).
 
 **Limits vs budgets.** `Limits` bound the cost of *validating* hostile input (nodes, identifiers, array length,
-permutations, permutation work). `Budget` (steps, estimated work units) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`); the Python backend and browser verifier do not enforce it, and a memory budget is still planned.
+permutations, permutation work). `Budget` (steps, estimated work units, result cells) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`, `--max-cells`); the Python backend and browser verifier do not enforce it, with memory counted abstractly in cells, not bytes.
 
 <div dir="rtl" lang="ar">
 

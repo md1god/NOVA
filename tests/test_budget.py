@@ -56,5 +56,23 @@ graph main {
             execute_module(_module(), None, None, INPUTS, budget=Budget(max_work=500))
 
 
+
+class MemoryBudgetTests(unittest.TestCase):
+    def test_cells_budget_fails_closed(self):
+        # inputs x and y hold 5 cells each; constants and results add more.
+        with self.assertRaisesRegex(NovaError, "memory budget"):
+            execute_module(_module(), None, None, INPUTS, budget=Budget(max_cells=10))
+
+    def test_cells_budget_generous_same_result(self):
+        a = execute_module(_module(), None, None, INPUTS)
+        b = execute_module(_module(), None, None, INPUTS, budget=Budget(max_cells=13))
+        self.assertEqual(a, b)
+
+    def test_exact_boundary(self):
+        # 5 + 5 + 1 + 1 + 1 cells in total: 13 passes (above), 12 fails.
+        with self.assertRaisesRegex(NovaError, "memory budget"):
+            execute_module(_module(), None, None, INPUTS, budget=Budget(max_cells=12))
+
+
 if __name__ == "__main__":
     unittest.main()

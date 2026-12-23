@@ -24,6 +24,9 @@ def main() -> int:
                         help="Abort if more than N nodes execute (interpreter backend only)")
     parser.add_argument("--max-work", type=int, metavar="N",
                         help="Abort if estimated work units exceed N (interpreter backend only)")
+    parser.add_argument("--max-cells", type=int, metavar="N",
+                        help="Abort if node results hold more than N cells (scalars and array elements; "
+                             "interpreter backend only)")
     args = parser.parse_args()
     try:
         module = load_module(args.module)
@@ -56,13 +59,13 @@ def main() -> int:
                         raise NovaError(f"Invalid --input value {raw[:40]!r}; use an integer, float, "
                                         "[array], true, or false.") from None
         budget = None
-        if args.max_steps is not None or args.max_work is not None:
+        if args.max_steps is not None or args.max_work is not None or args.max_cells is not None:
             if args.backend != "interpreter":
-                raise NovaError("--max-steps/--max-work are only available with the interpreter backend.")
-            for flag, v in (("--max-steps", args.max_steps), ("--max-work", args.max_work)):
+                raise NovaError("--max-steps/--max-work/--max-cells are only available with the interpreter backend.")
+            for flag, v in (("--max-steps", args.max_steps), ("--max-work", args.max_work), ("--max-cells", args.max_cells)):
                 if v is not None and v < 1:
                     raise NovaError(f"{flag} must be at least 1.")
-            budget = Budget(args.max_steps, args.max_work)
+            budget = Budget(args.max_steps, args.max_work, args.max_cells)
         if args.trace_nodes:
             if args.backend != "interpreter":
                 raise NovaError("--trace-nodes is only available with the interpreter backend.")
