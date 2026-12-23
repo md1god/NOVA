@@ -292,3 +292,14 @@ The correction is committed; the full Python 3.10/3.12/3.13 CI matrix remains pe
 `validate_module` previously constructed the graph-name lookup before enforcing `Limits.max_graphs`. This performed avoidable work on modules that were already over the configured graph-count limit. The limit check now precedes graph-name indexing. A regression test supplies graph dictionaries whose `.get()` method raises, and verifies that an over-limit module is rejected with the configured `NovaError` before any graph-name lookup occurs.
 
 The source and regression test are committed; the full Python 3.10/3.12/3.13 CI matrix is pending.
+
+## 22. GitHub Actions failure burst and trigger correction — fixes committed, latest CI pending
+
+A review of the repository's recent Actions history found eight failed `NOVA tests` workflow runs during rapid one-file-at-a-time pushes. The failures were not all independent defects:
+
+- Two earlier runs (`51279042187`, `51279034420`) failed the new loop-body array rejection regression before the implementation commit `e77500cb` added the scalar-only body validation. The current `src/nova/loops.py` contains that guard, and `tests/test_loops.py` retains the regression.
+- Six later runs (`51279550688`, `51279558221`, `51279588112`, `51279595064`, `51279638986`, `51279643914`) failed NOVA Text repeat tests. The initial nested-repeat fixture used double-escaped newlines, so it was parsed as one invalid line; another assertion expected the old expanded-line diagnostic instead of the parser's current repeat-work-limit diagnostic. The fixtures are now real multiline source strings, and the expansion-bomb assertion now matches `repeat expansion exceeds`.
+
+The workflow previously ran on every push, including README and documentation-only commits, and had no concurrency policy. `.github/workflows/tests.yml` now ignores Markdown/documentation-only changes and cancels superseded runs within the same branch/PR concurrency group. Code, tests, examples, and workflow changes still trigger the three-version Python matrix.
+
+The latest workflow run for the workflow-policy change is queued, not yet green. Existing runs queued before the concurrency policy was added are not retroactively cancelled by that policy. Do not treat the historical failures as proof that the current HEAD fails, and do not treat the current HEAD as verified until its new CI run completes successfully.
