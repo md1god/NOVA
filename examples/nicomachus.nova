@@ -1,0 +1,33 @@
+# Finite check of Nicomachus's theorem (a known result): 1^3 + ... + k^3 = (1 + ... + k)^2 for k = 1..10000.
+# This checks the listed values only. It is not a proof for every k.
+module nicomachus
+graph step {
+  input k: i64
+  input sum: i64
+  input cubes: i64
+  input ok: bool
+  one: i64 = const 1
+  limit: i64 = const 10000
+  square_k: i64 = core.i64.mul.checked(left: k, right: k)
+  cube: i64 = core.i64.mul.checked(left: square_k, right: k)
+  next_sum: i64 = core.i64.add.checked(left: sum, right: k)
+  next_cubes: i64 = core.i64.add.checked(left: cubes, right: cube)
+  square: i64 = core.i64.mul.checked(left: next_sum, right: next_sum)
+  same: bool = core.i64.eq(left: next_cubes, right: square)
+  next_ok: bool = core.bool.and(left: ok, right: same)
+  next_k: i64 = core.i64.add.checked(left: k, right: one)
+  go: bool = core.i64.le(left: k, right: limit)
+  out continue = go
+  out next_k = next_k
+  out next_sum = next_sum
+  out next_cubes = next_cubes
+  out next_ok = next_ok
+}
+graph main {
+  first: i64 = const 1
+  zero: i64 = const 0
+  yes: bool = const true
+  holds: bool = core.loop.fold(k: first, sum: zero, cubes: zero, ok: yes, @body: step, @max_iters: 10000, @result: ok)
+  ensure holds
+  out holds = holds
+}
