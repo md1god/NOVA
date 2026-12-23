@@ -470,7 +470,7 @@ Every adopted idea enters the Decision Register. Rejected ideas remain documente
 The stages below are ordered by dependency. Parallel research is allowed, but a later product track cannot be declared complete before its prerequisites pass.
 
 ### Stage 0 — Baseline audit and project charter
-**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The latest fully green CI matrix is commit `1e53dd1` on Python 3.10, 3.12, and 3.13. Subsequent validator scalability and empty-scan allocation corrections have been committed, but their own CI runs are still pending; `1e53dd1` is therefore not the final compatibility baseline. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
+**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The validator scalability correction and its 25,000-node regression test passed the full CI matrix on commit `b5eb99b` (Python 3.10, 3.12, and 3.13; [run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)). The later empty-scan allocation correction is committed but its CI is still pending, so the final compatibility baseline is not yet frozen. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
 
 - [x] Enumerate the complete recursive Git tree (269 tracked paths) and record module, test, fixture, documentation, example, and workflow counts in [AUDIT-BASELINE.md](AUDIT-BASELINE.md).
 - [x] Inspect the current overview, Core specification, architecture, support matrix, findings, threat model, key runtime/backend/receipt/verifier modules, selected tests, and CI workflow.
@@ -480,7 +480,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Correct the stale threat-model description of interpreter-only step/work budgets.
 - [x] Record the scalar `f64.sqrt` cross-runtime verification gap without claiming a demonstrated numerical defect.
 - [x] Align design-influence notes with implemented runtime contracts and the current `trace.write` capability effect.
-- [x] Replace quadratic effect-ancestor storage with latest-ancestor propagation and add a 25,000-node ordered-chain regression test (CI pending).
+- [x] Replace quadratic effect-ancestor storage with latest-ancestor propagation and add a 25,000-node ordered-chain regression test (CI passed on `b5eb99b`).
 - [x] Reject correlation scans with fewer than three rows before allocating column lists; add an empty-input / maximum-column regression test (CI pending).
 - [ ] Complete content-level review of every source module, spec, test, workflow, example, and documented claim (tree enumeration is complete; content review is not).
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
