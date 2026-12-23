@@ -539,6 +539,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+The machine-readable feature-status snapshot date has been refreshed to 2026-12-23; its feature boundaries remain unchanged until the pending runtime CI completes.
+
+<div dir="rtl" lang="ar">
+
+تم تحديث تاريخ لقطة بيان حالة الميزات الآلي إلى 2026-12-23، مع إبقاء حدود الميزات كما هي حتى اكتمال CI الخاص بتعديلات التنفيذ المعلقة.
+
+</div>
+
 The English universal roadmap is now synchronized with the Arabic Stage 0 status: repository tree inventory is complete, content review remains partial, and the latest runtime corrections are explicitly marked as awaiting CI. See [the universal roadmap](docs/ROADMAP-UNIVERSAL.md).
 
 <div dir="rtl" lang="ar">
