@@ -587,7 +587,15 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
-The NOVA Text expander now enforces a separate total-iteration limit of 250,000 across all repeat blocks, in addition to the existing expanded-line and nesting-depth limits. Empty nested blocks can no longer evade the expansion budget.
+The NOVA Text expander now enforces a separate total-iteration limit of 1,000,000 across all repeat blocks, in addition to the existing expanded-line and nesting-depth limits. Empty nested blocks can no longer evade the expansion budget.
+
+<div dir="rtl" lang="ar">
+
+يفرض موسّع NOVA Text الآن حداً مستقلاً لإجمالي التكرارات مقداره مليون دورة عبر جميع كتل `repeat`، إضافة إلى حدي الأسطر الناتجة وعمق التداخل الموجودين. لم تعد الكتل الفارغة المتداخلة قادرة على تجاوز ميزانية التوسيع.
+
+</div>
+
+ across all repeat blocks, in addition to the existing expanded-line and nesting-depth limits. Empty nested blocks can no longer evade the expansion budget.
 
 <div dir="rtl" lang="ar">
 
