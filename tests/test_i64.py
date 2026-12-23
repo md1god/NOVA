@@ -52,14 +52,14 @@ class I64Tests(unittest.TestCase):
         with self.assertRaises(NovaError):
             execute_module(parse_text(src), None, {}, {"a": 1, "b": 2})
 
-    def test_receipt_roundtrip_and_browser_is_unsupported(self):
+    def test_receipt_roundtrip_and_browser_verifies(self):
         r = make_receipt(parse_text(TEMPLATE.format(op="mul")), inputs={"a": 2**40, "b": 2**20})
         self.assertEqual(r["result"], {"r": 2**60})
         self.assertEqual(verify_receipt(r), [])
         if NODE:
-            self.assertEqual(run_js({"big": r}), {"big": "unsupported"})
+            self.assertEqual(run_js({"big": r}), {"big": "verified"})
             small = make_receipt(parse_text(TEMPLATE.format(op="add")), inputs={"a": 1, "b": 2})
-            self.assertEqual(run_js({"small": small}), {"small": "unsupported"})
+            self.assertEqual(run_js({"small": small}), {"small": "verified"})
 
 
 if __name__ == "__main__":
