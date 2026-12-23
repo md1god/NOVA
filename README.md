@@ -619,7 +619,15 @@ A malformed graph-name regression test now checks that list/object names are rej
 
 </div>
 
-The Stage 0 audit now records the independent total-iteration limit for NOVA Text repeat expansion; its CI verification remains pending.
+The Stage 0 audit now records the one-million repeat-expansion work-unit limit, including zero-range block visits.
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير تدقيق المرحلة صفر الآن حد المليون وحدة لعمل توسعة `repeat`، بما يشمل زيارات الكتل ذات المدى الصفري.
+
+</div>
+
+ for NOVA Text repeat expansion; its CI verification remains pending.
 
 <div dir="rtl" lang="ar">
 
