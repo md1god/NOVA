@@ -1087,6 +1087,14 @@ The threat model now records the browser loop-output-port mismatch and the forge
 
 </div>
 
+The merged-branch cleanup workflow now deletes only branches whose pull requests have actually been merged; an explicit exception that could delete a branch from an unmerged PR was removed.
+
+<div dir="rtl" lang="ar">
+
+أصبح Workflow تنظيف الفروع يحذف فقط الفروع المرتبطة بطلبات دمج أُغلقت بالدمج فعليًا؛ وأزيل استثناء صريح كان يمكنه حذف فرع تابع لطلب دمج لم يُدمج.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
