@@ -995,7 +995,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions validation runs automatically on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. A per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The normal Python 3.10/3.12/3.13 matrix is enabled again; the latest revision must still pass that matrix before it is considered verified.
+GitHub Actions validation runs automatically on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. A per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. Automatic validation was restored, but its first run exposed an obsolete job dependency left behind during the cleanup; that workflow configuration was removed immediately. The Python 3.10/3.12/3.13 matrix is enabled and the corrected run is pending.
 
 <div dir="rtl" lang="ar">
 
