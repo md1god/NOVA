@@ -1,0 +1,10 @@
+# expect-error: rows x columns
+# inputs: {"y": [1.0, 2.0, 3.0], "m": [1.0, 2.0, 3.0, 4.0]}
+module scansp
+graph main {
+  input y: f64[]
+  input m: f64[]
+  k: i32 = const 2
+  r: f64[] = core.stats.scan.spearman.r(target: y, matrix: m, columns: k)
+  out r = r
+}

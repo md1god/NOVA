@@ -46,3 +46,31 @@ class SpearmanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScanSpearmanTests(unittest.TestCase):
+    def test_columns_match_single_tests(self):
+        from nova.core import DEFAULT_LIMITS
+        from nova.numeric import permutation_corr, scan_spearman_p, scan_spearman_r
+        rnd = random.Random(6)
+        n, k = 14, 3
+        y = [rnd.randint(0, 5) + 0.0 for _ in range(n)]
+        cols = [[rnd.randint(0, 5) + 0.0 for _ in range(n)] for _ in range(k)]
+        flat = [cols[j][i] for i in range(n) for j in range(k)]
+        self.assertEqual(list(scan_spearman_r(y, flat, k, "t")), [corr_spearman(c, y, "t") for c in cols])
+        p = scan_spearman_p(y, flat, k, 49, 3, "t", DEFAULT_LIMITS)
+        for j, c in enumerate(cols):
+            self.assertEqual(p[j], permutation_corr(rank_average(c, "t"), rank_average(y, "t"),
+                                                    49, 3 + j, "t", DEFAULT_LIMITS))
+
+    def test_scan_p_is_raw_and_budgeted(self):
+        from nova.core import Budget, execute_module
+        src = open("conformance/valid/scan-spearman-family.nova").read().replace(
+            "module scansp\ngraph main {", "module scansp\ngraph main {\n  adjusted_only")
+        src = src.replace("  out p = p\n", "")  # p stays internal; q is adjusted
+        module = parse_text(src)
+        import json
+        inputs = json.load(open("conformance/valid/scan-spearman-family.expected.json"))["inputs"]
+        execute_module(module, None, None, inputs)
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, None, None, inputs, budget=__import__("nova.core").core.Budget(max_work=500))

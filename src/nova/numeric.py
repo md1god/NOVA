@@ -68,6 +68,9 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.f64a.corr.spearman": (("x", "y"), ("f64[]", "f64[]"), "f64"),
     "core.stats.permutation_test.spearman": (
         ("x", "y", "permutations", "seed"), ("f64[]", "f64[]", "i32", "i32"), "f64"),
+    "core.stats.scan.spearman.p": (("target", "matrix", "columns", "permutations", "seed"),
+                                   ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
+    "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
                               ("f64[]", "f64[]", "f64[]", "f64[]", "f64"), "f64[]"),
     "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
@@ -264,6 +267,22 @@ def _scan_columns(target: Sequence[float], matrix: Sequence[float], k: int, wher
 
 def scan_corr_r(target, matrix, k: int, where: str) -> tuple[float, ...]:
     return tuple(corr_pearson(col, target, where) for col in _scan_columns(target, matrix, k, where))
+
+
+def scan_spearman_r(target, matrix, k: int, where: str) -> tuple[float, ...]:
+    return tuple(corr_spearman(col, target, where) for col in _scan_columns(target, matrix, k, where))
+
+
+def scan_spearman_p(target, matrix, k: int, b: int, seed: int, where: str, lim: Any) -> tuple[float, ...]:
+    """As scan_corr_p, on ranks: column j is tested with seed + j."""
+    cols = _scan_columns(target, matrix, k, where)
+    _check_resampling(b, len(target), where, lim)
+    if k * b * len(target) > lim.max_permutation_work:
+        raise NovaError(f"{where}: columns x permutations x length = {k * b * len(target)} exceeds the work "
+                        f"limit of {lim.max_permutation_work}.")
+    ry = rank_average(target, where)
+    return tuple(permutation_corr(rank_average(col, where), ry, b, seed + j, where, lim)
+                 for j, col in enumerate(cols))
 
 
 def scan_corr_p(target, matrix, k: int, b: int, seed: int, where: str, lim: Any) -> tuple[float, ...]:
@@ -474,6 +493,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return corr_spearman(args[0], args[1], where)
     if op == "core.stats.permutation_test.spearman":
         return permutation_spearman(*args, where, lim)
+    if op == "core.stats.scan.spearman.r":
+        return scan_spearman_r(*args, where)
+    if op == "core.stats.scan.spearman.p":
+        return scan_spearman_p(*args, where, lim)
     if op == "core.stats.scan.corr.r":
         return scan_corr_r(*args, where)
     if op == "core.stats.scan.corr.p":

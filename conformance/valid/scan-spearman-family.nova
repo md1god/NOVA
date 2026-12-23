@@ -1,0 +1,14 @@
+module scansp
+graph main {
+  input y: f64[]
+  input m: f64[]
+  k: i32 = const 3
+  b: i32 = const 199
+  seed: i32 = const 5
+  r: f64[] = core.stats.scan.spearman.r(target: y, matrix: m, columns: k)
+  p: f64[] = core.stats.scan.spearman.p(target: y, matrix: m, columns: k, permutations: b, seed: seed)
+  q: f64[] = core.stats.p_adjust.bh(p: p)
+  out r = r
+  out p = p
+  out q = q
+}

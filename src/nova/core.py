@@ -44,7 +44,7 @@ GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures",
 # Operations whose result is an unadjusted p-value, and operations that turn p-values into adjusted ones.
 RAW_P_OPS = {"core.stats.permutation_test.corr", "core.stats.permutation_test.mean_diff",
              "core.stats.permutation_test.spearman",
-             "core.stats.scan.corr.p"}
+             "core.stats.scan.corr.p", "core.stats.scan.spearman.p"}
 ADJUSTING_OPS = {"core.stats.p_adjust.bonferroni", "core.stats.p_adjust.bh", "core.stats.confirm.bh"}
 NODE_KEYS = {"id", "op", "version", "inputs", "outputs", "attributes", "capability"}
 
@@ -492,14 +492,14 @@ class Budget:
 
 _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
                "core.stats.bootstrap_ci.mean": 1,
-               "core.stats.scan.corr.p": 3}
+               "core.stats.scan.corr.p": 3, "core.stats.scan.spearman.p": 3}
 
 
 def _work_units(op: str, args: list[Any]) -> int:
     work = 1 + sum(len(a) for a in args if isinstance(a, (list, tuple)))
     index = _RESAMPLING.get(op)
     if index is not None and isinstance(args[index], int) and not isinstance(args[index], bool):
-        columns = args[2] if op == "core.stats.scan.corr.p" else 1
+        columns = args[2] if op.startswith("core.stats.scan.") else 1
         work += max(args[index], 0) * max(len(args[0]), 1) * max(columns, 1)
     return work
 
