@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The threat model now distinguishes the browser's fixed loop-replay cap from the interpreter's optional caller-supplied budgets, and records the separate BigInt i64 implementation.
+
+<div dir="rtl" lang="ar">
+
+يميز نموذج التهديد الآن بين سقف إعادة تشغيل الحلقات الثابت في المتصفح وميزانيات التنفيذ الاختيارية في المفسر، ويسجل تنفيذ i64 المستقل باستخدام BigInt.
+
+</div>
+
 The draft Core specification now records the experimental i64 operation set and the browser verifier's bounded-loop replay ceiling, while keeping both extensions explicitly non-frozen.
 
 <div dir="rtl" lang="ar">
