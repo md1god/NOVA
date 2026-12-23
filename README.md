@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The browser `i64` test suite now also differentially verifies all six comparisons and both explicit casts, not just arithmetic and overflow.
+
+<div dir="rtl" lang="ar">
+
+تغطي اختبارات `i64` في المتصفح الآن المقارنات الست والتحويلين الصريحين بالمقارنة مع Python، وليس الحسابات وتجاوز السعة فقط.
+
+</div>
+
 The support matrix now explicitly lists `core.loop.fold` as partial support in the two Python executors and `unsupported` in the browser verifier.
 
 <div dir="rtl" lang="ar">
