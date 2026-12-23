@@ -136,6 +136,16 @@ class RepeatTests(unittest.TestCase):
             with self.assertRaises(NovaError, msg=src):
                 parse_text(src)
 
+    def test_empty_nested_repeat_work_is_bounded(self):
+        src = ("module t\\ngraph main {\\n"
+               " repeat a in 0..600 {\\n"
+               "  repeat b in 0..600 {\\n"
+               "  }\\n"
+               " }\\n"
+               "}\\n")
+        with self.assertRaisesRegex(NovaError, "repeat expansion performs more than"):
+            parse_text(src)
+
     def test_expansion_bomb_is_bounded(self):
         src = ("module t\ngraph main {\n repeat a in 0..600 {\n  repeat b in 0..600 {\n"
                "   x{a}_{b}: i32 = const 1\n  }\n }\n}\n")
