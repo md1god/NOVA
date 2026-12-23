@@ -1,0 +1,79 @@
+{
+  "format": "NOVA-OBS-ARCHIVE/0.1",
+  "formatVersion": 1,
+  "producer": {
+    "name": "NOVA",
+    "repository": "https://github.com/md1god/NOVA",
+    "adapter": "Explorer Nova Bridge"
+  },
+  "project": {
+    "id": "p1",
+    "name": "مختبر الإشارات"
+  },
+  "exportedAt": "2026-12-23T17:45:41.733Z",
+  "recordCount": 2,
+  "observations": [
+    {
+      "id": "nova-observation-87f72ff4-8d1c-4614-9cdd-c02be81fd7ad",
+      "format": "NOVA-OBS/0.1",
+      "kind": "discovery-result",
+      "modality": [
+        "model-output"
+      ],
+      "title": "نتيجة اكتشاف",
+      "observedAt": "2026-12-23T17:45:41.717Z",
+      "source": {
+        "type": "model-run"
+      },
+      "conditions": {},
+      "raw": {
+        "prompt": "اختبار محايد",
+        "response": "ناتج تجريبي"
+      },
+      "measurements": {},
+      "hypothesis": null,
+      "analysis": null,
+      "references": [],
+      "tags": [],
+      "limitations": [],
+      "provenance": {
+        "provider": "test",
+        "model": "fixture-1"
+      }
+    },
+    {
+      "id": "nova-observation-9b4a4cb1-f0f7-4a02-91fe-035c687d56a2",
+      "format": "NOVA-OBS/0.1",
+      "kind": "observation",
+      "modality": [
+        "electrical"
+      ],
+      "title": "قراءة تجريبية",
+      "observedAt": "2026-12-23T17:45:41.711Z",
+      "source": {
+        "sensor": "test-sensor"
+      },
+      "conditions": {},
+      "raw": {
+        "samples": [
+          0.12,
+          -3,
+          1e-7
+        ]
+      },
+      "measurements": {},
+      "hypothesis": null,
+      "analysis": null,
+      "references": [],
+      "tags": [],
+      "limitations": [
+        "بيانات اختبار مصطنعة"
+      ],
+      "provenance": {}
+    }
+  ],
+  "compatibility": {
+    "novaCoreGraph": false,
+    "note": "هذا أرشيف ملاحظات وتجارب، وليس وحدة NOVA-IR قابلة للتنفيذ. لا يحمل الأرقام أو الإشارات معنى ذاتياً."
+  }
+}
