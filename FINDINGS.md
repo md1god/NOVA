@@ -109,3 +109,7 @@ The code and test are committed; the full CI matrix is pending.
 **Finding and correction:** `validate_module` built its body-graph lookup using every dictionary graph's raw `name` value before validating that the name was a string. A malformed list/dictionary name therefore raised an unhandled Python `TypeError` instead of the expected `NovaError` validation diagnostic.
 
 The lookup now includes only string names, allowing the normal graph-name validation to reject malformed values. A regression test supplies a list-valued graph name and expects the ordinary non-empty-name `NovaError`. CI is pending.
+
+## Graph-count limit checked after graph-name indexing · فحص حد الرسوم بعد فهرسة الأسماء
+
+**Finding and correction:** `validate_module` previously built the graph-name lookup before checking `Limits.max_graphs`. An over-limit module therefore incurred avoidable indexing work before the configured graph-count limit rejected it. The count check now runs first. A regression test uses dictionary objects whose `.get()` raises, proving that graph-name inspection does not begin when the module already exceeds the limit.
