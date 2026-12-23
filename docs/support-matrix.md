@@ -11,9 +11,12 @@ What each executor accepts today (checked against the code; update with every ch
 | `f64[]` types, inputs, and array operations | yes | yes | yes | **unsupported** |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** |
 | `require` / `ensure` contracts | yes | yes | yes | yes |
+| Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | **unsupported** |
 | `core.bool.assert` | yes | yes | yes | n/a (numeric track) |
 | Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** |
 | Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset |
+
+**Loop boundary.** `core.loop.fold` is a partial experimental extension supported by the validator, reference interpreter, and Python backend; the browser verifier reports it as `unsupported`. Loop bodies may contain only scalar `bool`, `i32`, `i64`, and `f64` results, with no arrays, capabilities, contracts, or nested loops. This keeps the reference interpreter's per-body-node work estimate meaningful.
 
 **Type caveat.** The validator accepts a few additional constant-only types (`u32`, `u64`, `f32`; `i64` is now a general type, Python executors only) that are not general input or operation types. In particular, the `f32` constant path does not yet establish binary32 rounding semantics. See [TYPE-OPERATION-MATRIX.md](TYPE-OPERATION-MATRIX.md).
 
@@ -23,6 +26,8 @@ permutations, permutation work). `Budget` (steps, estimated work units) bounds *
 <div dir="rtl" lang="ar">
 
 يبيّن الجدول ما يقبله كل منفّذ اليوم. راجع [مصفوفة الأنواع والعمليات التفصيلية](TYPE-OPERATION-MATRIX.md). **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية التنفيذ الاختيارية (عدد الخطوات وتقدير وحدات العمل) فموجودة للمفسّر المرجعي فقط (`--max-steps` و`--max-work`). ليست هذه حدوداً للوقت الفعلي أو استهلاك المعالج أو الذاكرة؛ وميزانية الذاكرة والعزل المفروض من نظام التشغيل ما زالا غير متاحين.
+
+**حدود الحلقات:** يدعم المدقق والمفسر المرجعي وPython backend الامتداد التجريبي الجزئي `core.loop.fold`، بينما يرفضه متحقق المتصفح بوصفه غير مدعوم. يقتصر جسم الحلقة على نتائج مفردة من `bool` و`i32` و`i64` و`f64`، ولا يسمح بالمصفوفات أو الصلاحيات أو العقود أو الحلقات المتداخلة، حتى يظل تقدير العمل لكل عقدة ذا معنى.
 
 **تغطية الأعداد العائمة في المتصفح:** يدعم المتحقق العمليات العددية على قيمة `f64` المفردة فقط. لا يدعم `f64[]` أو العمليات الإحصائية حتى الآن.
 
