@@ -2,6 +2,11 @@ name: CI failure recovery
 
 on:
   workflow_run:
+    workflows:
+      - "drain-stale-tests.yml"
+      - "prune-merged-branches.yml"
+      - "repository-maintenance-trigger.yml"
+      - "tests.yml"
     types: [completed]
 
 permissions:
