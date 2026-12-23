@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The feature-status manifest now reflects the merged browser implementation: checked `i64` operations/casts and bounded scalar loops are supported, with a fixed 5,000,000 body-node replay ceiling for loops.
+
+<div dir="rtl" lang="ar">
+
+يعكس بيان حالة الميزات الآن دعم المتصفح المدمج: عمليات وتحويلات `i64` والحلقات العددية المحدودة، مع سقف ثابت قدره 5 ملايين تقييم لعقد جسم الحلقة.
+
+</div>
+
 The browser `i64` test suite now also differentially verifies all six comparisons and both explicit casts, not just arithmetic and overflow.
 
 <div dir="rtl" lang="ar">
