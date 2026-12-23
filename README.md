@@ -619,6 +619,14 @@ A malformed graph-name regression test now checks that list/object names are rej
 
 </div>
 
+The Stage 0 audit now specifies that repeat work units include block visits, actual iterations, and lines scanned while locating block boundaries.
+
+<div dir="rtl" lang="ar">
+
+يوضح تقرير تدقيق المرحلة صفر الآن أن وحدات عمل `repeat` تشمل زيارات الكتل والدورات الفعلية والأسطر التي تُفحص لتحديد نهايات الكتل.
+
+</div>
+
 The Stage 0 audit now records the one-million repeat-expansion work-unit limit, including zero-range block visits.
 
 <div dir="rtl" lang="ar">
