@@ -488,7 +488,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Check `max_graphs` before constructing the graph-name index, with a hostile-input regression proving over-limit graph names are not inspected (CI verified in run 51290353358).
 - [x] Extend the browser verifier for `i64` and bounded scalar loops with independent conformance tests (CI verified in run 51290353358).
 - [x] Correct double-escaped newline fixtures in repeat and browser i64 tests; scan Python test files for similar cases (CI verified in run 51290353358).
-- [ ] Add `tests/test_sqrt_oracle.py`: an independent 200-digit `Decimal` oracle covering 11 curated binary64 boundary values and 128 seeded positive finite samples, with bitwise checks against the reference interpreter and Python backend. The regression test is committed on the development branch; CI verification is pending.
+- [x] Add `tests/test_sqrt_oracle.py`: an independent 200-digit `Decimal` oracle covering 11 curated binary64 boundary values and 128 seeded positive finite samples, with bitwise checks against the reference interpreter and Python backend. CI passed on Python 3.10, 3.12, and 3.13 in run 51384912169.
 
 - [ ] Complete content-level review of every source module, spec, test, workflow, example, and documented claim (tree enumeration is complete; content review is not).
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
