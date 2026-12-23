@@ -239,9 +239,9 @@ No runtime code or numeric semantics were changed for this finding.
 
 ## 14. Validator ancestor-memory complexity — corrected
 
-A source review found that effect-order validation constructed and retained a transitive-ancestor bitset for every node, although those sets were used only to check ordering between operations with matching effect kinds. On a long dependency chain this retained (V(V-1)/2) ancestor bits, a quadratic memory pattern. With the configured 100,000-node graph limit, the bit payload could approach 625 MB before Python object overhead.
+A source review found that effect-order validation constructed and retained a transitive-ancestor bitset for every node, although those sets were used only to check ordering between operations with matching effect kinds. On a long dependency chain this retained `V(V-1)/2` ancestor bits, a quadratic memory pattern. With the configured 100,000-node graph limit, the bit payload could approach 625 MB before Python object overhead.
 
-The implementation was changed to propagate only the latest ancestor position per distinct effect kind. The ordering condition is unchanged: the immediately previous operation of a given effect kind must be an ancestor of the current operation. Complexity for this analysis is now (O(VK + EK)) time and (O(VK)) auxiliary storage, where (K) is the number of effect kinds.
+The implementation was changed to propagate only the latest ancestor position per distinct effect kind. The ordering condition is unchanged: the immediately previous operation of a given effect kind must be an ancestor of the current operation. Complexity for this analysis is now `O(VK + EK)` time and `O(VK)` auxiliary storage, where `K` is the number of effect kinds.
 
 A 25,000-node ordered effect-chain regression test was added. Existing tests retain coverage for unordered-effect rejection and ordered-effect acceptance. CI on the commit containing this correction is required before calling the fix verified.
 
