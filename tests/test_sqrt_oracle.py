@@ -45,7 +45,7 @@ class SqrtOracle(unittest.TestCase):
         values = [
             0.0,
             math.ulp(0.0),
-            math.nextafter(0.0, 1.0),
+            math.nextafter(math.ulp(0.0), 1.0),
             float.fromhex("0x1.0000000000000p-1022"),
             float.fromhex("0x1.fffffffffffffp-1022"),
             0.5,
