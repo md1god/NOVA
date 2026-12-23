@@ -499,6 +499,14 @@ The scan implementation now rejects targets shorter than three rows before valid
 
 </div>
 
+The empty-scan allocation issue and its early-rejection fix are recorded in [FINDINGS.md](FINDINGS.md#empty-correlation-scan-allocation--تخصيص-ذاكرة-المسح-الفارغ).
+
+<div dir="rtl" lang="ar">
+
+تم تسجيل مشكلة تخصيص الذاكرة في المسح الفارغ وإصلاح الرفض المبكر في [سجل النتائج](FINDINGS.md#empty-correlation-scan-allocation--تخصيص-ذاكرة-المسح-الفارغ).
+
+</div>
+
 A regression test now covers the empty-target scan edge case with the maximum `i32` column count, ensuring invalid scans are rejected before any column allocation.
 
 <div dir="rtl" lang="ar">
