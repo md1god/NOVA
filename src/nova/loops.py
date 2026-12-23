@@ -50,6 +50,10 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
              f"{where}: a loop body may not declare capabilities or contracts.")
     for body_node in body_nodes:
         _require(isinstance(body_node, dict), f"{where}: every loop body node must be an object.")
+        _require(isinstance(body_node.get("id"), str) and bool(body_node["id"].strip()),
+                 f"{where}: every loop body node must have a non-empty id.")
+        _require(isinstance(body_node.get("op"), str),
+                 f"{where}: every loop body node must have an operation name.")
         _require(isinstance(body_node.get("outputs"), dict)
                  and isinstance(body_node["outputs"].get("value"), str),
                  f"{where}: every loop body node must declare a value output.")
