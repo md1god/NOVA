@@ -1055,6 +1055,14 @@ Loop-body validation now checks the body graph, node list, node objects, output 
 
 </div>
 
+Additional regression cases exercise non-object loop-body nodes, missing node output maps, and non-object body output maps.
+
+<div dir="rtl" lang="ar">
+
+تغطي اختبارات الانحدار الإضافية عقد جسم الحلقة غير الكائنية، وخرائط مخرجات العقد المفقودة، وخرائط مخرجات الجسم ذات النوع غير الصحيح.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
