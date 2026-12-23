@@ -6,7 +6,10 @@ from test_sqrt_oracle import _bits, _curated_values, _decimal_sqrt_oracle, _seed
 
 values = _curated_values() + _seeded_values()
 vectors = [
-    {"input_bits": _bits(value), "sqrt_bits": _bits(_decimal_sqrt_oracle(value))}
+    {
+        "input_bits": _bits(value).hex(),
+        "sqrt_bits": _bits(_decimal_sqrt_oracle(value)).hex(),
+    }
     for value in values
 ]
 print(json.dumps({
