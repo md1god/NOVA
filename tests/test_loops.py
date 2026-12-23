@@ -106,12 +106,12 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(verify_receipt(r), [])
         self.assertEqual(make_receipt(module, "main", {"start": 27})["contracts"]["outcome"], "holds")
 
-    def test_receipt_roundtrip_and_browser_is_unsupported(self):
+    def test_receipt_roundtrip_and_browser_verifies(self):
         r = make_receipt(parse_text(SRC), "main", {"start": 27})
         self.assertEqual(r["result"], {"steps": 111})
         self.assertEqual(verify_receipt(r), [])
         if NODE:
-            self.assertEqual(run_js({"loop": r}), {"loop": "unsupported"})
+            self.assertEqual(run_js({"loop": r}), {"loop": "verified"})
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 // NOVA receipt verifier for browsers and Node (no dependencies, no network, no server).
 //
 // It re-executes a `nova.receipt/0.1` receipt locally and checks every SHA-256 digest.
-// Scope: i32, bool and scalar f64 programs. Anything else (i64, arrays, statistics, capabilities,
+// Scope: i32, i64, bool and scalar f64 programs, including bounded loops. Anything else (arrays, statistics, capabilities,
 // effects) is reported as "unsupported", never as "verified".
 //
 // What "verified" means: the claimed result is reproducible from the embedded program and
@@ -15,6 +15,11 @@ const I32_MAX = 2n ** 31n - 1n;
 const MAX_NODES = 100000;
 const MAX_GRAPHS = 64;
 const MAX_ID = 256;
+const I64_MIN = -(2n ** 63n);
+const I64_MAX = 2n ** 63n - 1n;
+const LOOP_OP = "core.loop.fold";
+const MAX_ITERS_LIMIT = 1000000000;
+const MAX_LOOP_WORK = 5000000; // body nodes evaluated in loops before the browser gives up
 
 class Failed extends Error {}
 class Unsupported extends Error {}
@@ -50,8 +55,12 @@ const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "
 const onlyKnown = (obj, allowed, what) => {
   for (const k of Object.keys(obj)) if (!allowed.has(k)) unsupported(`unknown ${what} field ${JSON.stringify(k).slice(0, 40)}`);
 };
-const OTHER_TYPES = new Set(["i64", "u32", "u64", "f32", "f64[]"]);
-const SCALAR_TYPES = new Set(["i32", "bool", "f64"]);
+const OTHER_TYPES = new Set(["u32", "u64", "f32", "f64[]"]);
+const SCALAR_TYPES = new Set(["i32", "i64", "bool", "f64"]);
+for (const n of ["add", "sub", "mul", "div", "rem"]) OPS[`core.i64.${n}.checked`] = [["left", "right"], ["i64", "i64"], "i64"];
+for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.i64.${n}`] = [["left", "right"], ["i64", "i64"], "bool"];
+OPS["core.i32.to_i64"] = [["value"], ["i32"], "i64"];
+OPS["core.i64.to_i32.checked"] = [["value"], ["i64"], "i32"];
 OPS["core.i32.to_f64"] = [["value"], ["i32"], "f64"];
 for (const n of ["add", "sub", "mul", "div"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "f64"];
 for (const n of ["neg", "abs", "sqrt"]) OPS[`core.f64.${n}`] = [["value"], ["f64"], "f64"];
@@ -102,6 +111,7 @@ function floatRepr(x) {
 }
 export function canonical(v) {
   if (v instanceof F64) return floatRepr(v.v);
+  if (typeof v === "bigint") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
   if (typeof v === "number") {
     if (!Number.isSafeInteger(v)) unsupported("non-integer or unsafe number in receipt");
@@ -122,6 +132,13 @@ export async function sha256Hex(text) {
 const digest = async (v) => sha256Hex(canonical(v));
 
 // ---- validation -------------------------------------------------------------------------
+// An integer of the given type, as a BigInt, or null if the value is not one.
+function asInt(v, type) {
+  if (typeof v !== "bigint" && !(typeof v === "number" && Number.isSafeInteger(v))) return null;
+  const n = BigInt(v);
+  const [low, high] = type === "i32" ? [I32_MIN, I32_MAX] : [I64_MIN, I64_MAX];
+  return n < low || n > high ? null : n;
+}
 function splitRef(ref, id) {
   if (typeof ref !== "string" || !ref.includes(".")) fail(`Node ${id}: references must use node_id.output_name.`);
   const k = ref.indexOf(".");
@@ -178,9 +195,8 @@ function validateGraph(graph) {
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: const outputs value only.`);
       if (!sameKeys(attrs, ["value"])) fail(`Node ${id}: const requires exactly one value attribute.`);
       const t = outputs.value, v = attrs.value;
-      if (t === "i32") {
-        if (typeof v !== "number" || !Number.isSafeInteger(v) || BigInt(v) < I32_MIN || BigInt(v) > I32_MAX)
-          fail(`Node ${id}: expected an i32 constant.`);
+      if (t === "i32" || t === "i64") {
+        if (asInt(v, t) === null) fail(`Node ${id}: expected an ${t} constant.`);
       } else if (t === "f64") {
         if (!(v instanceof F64 ? Number.isFinite(v.v) : Number.isSafeInteger(v))) fail(`Node ${id}: expected a finite numeric constant.`);
       } else if (t === "bool") {
@@ -188,6 +204,21 @@ function validateGraph(graph) {
       } else if (OTHER_TYPES.has(t)) unsupported(`constant type ${t}`);
       else fail(`Node ${id}: unsupported constant type.`);
       types.set(id, t);
+      continue;
+    }
+    if (op === LOOP_OP) {
+      if (!sameKeys(attrs, ["body", "max_iters", "result"])) fail(`Node ${id}: a loop needs exactly body, max_iters and result.`);
+      if (typeof attrs.body !== "string" || typeof attrs.result !== "string") fail(`Node ${id}: body and result must be names.`);
+      if (!Number.isInteger(attrs.max_iters) || attrs.max_iters < 1 || attrs.max_iters > MAX_ITERS_LIMIT)
+        fail(`Node ${id}: invalid max_iters.`);
+      if (!Object.keys(inputs).length) fail(`Node ${id}: a loop needs state inputs.`);
+      if (!sameKeys(outputs, ["value"]) || !SCALAR_TYPES.has(outputs.value)) fail(`Node ${id}: a loop declares one scalar output.`);
+      for (const ref of Object.values(inputs)) {
+        const [p] = splitRef(ref, id);
+        if (!byId.has(p)) fail(`Node ${id}: missing producer node ${p}.`);
+        deps.get(id).add(p);
+      }
+      types.set(id, outputs.value);
       continue;
     }
     if (!Object.hasOwn(OPS, op)) unsupported(`operation ${op}`);
@@ -209,6 +240,13 @@ function validateGraph(graph) {
   for (const [id, node] of byId) {
     const op = node.op;
     if (op === "core.const" || op === "core.input") continue;
+    if (op === LOOP_OP) {
+      for (const ref of Object.values(node.inputs)) {
+        const [p, o] = splitRef(ref, id);
+        if (o !== "value") fail(`Node ${id}: producer ${p} has no output ${o}.`);
+      }
+      continue; // the body is checked once every graph has been validated
+    }
     const [names, expected, outType] = OPS[op];
     const got = names.map((n) => {
       const [p, o] = splitRef(node.inputs[n], id);
@@ -259,15 +297,39 @@ function validateGraph(graph) {
   return { byId, order, types, outs, contracts };
 }
 
-// ---- execution (BigInt so i32 multiplication cannot lose precision) ------------------------
-function execute(graph, info, provided) {
-  const { byId, order, types, outs, contracts } = info;
+function checkLoops([, info], infos) {
+  for (const [id, node] of info.byId) {
+    if (node.op !== LOOP_OP) continue;
+    const { body, result } = node.attributes;
+    if (!infos.has(body)) fail(`Node ${id}: unknown body graph.`);
+    const [graph, inner] = infos.get(body);
+    if (Object.keys(graph.capabilities ?? {}).length || inner.contracts.requires.length || inner.contracts.ensures.length)
+      fail(`Node ${id}: a loop body may not declare capabilities or contracts.`);
+    if ([...inner.byId.values()].some((n) => n.op === LOOP_OP)) fail(`Node ${id}: loops cannot be nested.`);
+    const state = new Map(Object.entries(node.inputs).map(([k, ref]) => [k, info.types.get(splitRef(ref, id)[0])]));
+    const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([k]) => k);
+    if (declared.length !== state.size || declared.some((k) => state.get(k) !== inner.types.get(k)))
+      fail(`Node ${id}: body inputs must match the loop's inputs by name and type.`);
+    if (!sameKeys(inner.outs, ["continue", ...[...state.keys()].map((k) => `next_${k}`)]))
+      fail(`Node ${id}: body must output continue and next_<state> for every state variable.`);
+    for (const [name, ref] of Object.entries(inner.outs)) {
+      const want = name === "continue" ? "bool" : state.get(name.slice(5));
+      if (inner.types.get(splitRef(ref, id)[0]) !== want) fail(`Node ${id}: body output ${name} must be ${want}.`);
+    }
+    if (!state.has(result)) fail(`Node ${id}: result must name a state variable.`);
+    if (node.outputs.value !== state.get(result)) fail(`Node ${id}: loop output type must equal the result state type.`);
+  }
+}
+
+// ---- execution (BigInt so i32 and i64 arithmetic cannot lose precision) ---------------------
+function execute(info, provided, infos) {
+  const { byId, types, outs, contracts } = info;
   if (!isObj(provided)) fail("Inputs must be an object.");
   const declared = [...byId].filter(([, n]) => n.op === "core.input").map(([id]) => id);
   for (const k of Object.keys(provided)) if (!declared.includes(k)) fail(`Unknown input ${JSON.stringify(k)}.`);
   const val = new Map();
   for (const id of declared) {
-    if (!(id in provided)) fail(`Node ${id}: missing input value.`);
+    if (!Object.hasOwn(provided, id)) fail(`Node ${id}: missing input value.`);
     const v = provided[id], t = types.get(id);
     if (t === "bool") {
       if (typeof v !== "boolean") fail(`Node ${id}: input must be bool.`);
@@ -277,13 +339,47 @@ function execute(graph, info, provided) {
       if (typeof n !== "number" || !Number.isFinite(n)) fail(`Node ${id}: input must be f64.`);
       val.set(id, n);
     } else {
-      if (typeof v !== "number" || !Number.isSafeInteger(v) || BigInt(v) < I32_MIN || BigInt(v) > I32_MAX)
-        fail(`Node ${id}: input must be i32.`);
-      val.set(id, BigInt(v));
+      const n = asInt(v, t);
+      if (n === null) fail(`Node ${id}: input must be ${t}.`);
+      val.set(id, n);
     }
   }
+  run(info, val, infos, { work: 0 });
+  // Contracts are run-time checks: a failed one stops the run, so no valid receipt can exist for it.
+  for (const id of contracts.requires) if (val.get(id) !== true) fail(`precondition failed: ${id}.`);
+  for (const id of contracts.ensures) if (val.get(id) !== true) fail(`postcondition failed: ${id}.`);
+  const result = {};
+  for (const [oname, ref] of Object.entries(outs)) {
+    const id = splitRef(ref, oname)[0], v = val.get(id);
+    result[oname] = types.get(id) === "f64" ? new F64(v) : v;
+  }
+  return result;
+}
+
+function loop(node, state, infos, meter) {
+  const { body, max_iters: max, result } = node.attributes;
+  const [, inner] = infos.get(body);
+  for (let advance = 0; ; advance++) {
+    meter.work += inner.byId.size;
+    if (meter.work > MAX_LOOP_WORK) unsupported("loop is too long to replay in the browser");
+    const val = new Map(state);
+    run(inner, val, infos, meter);
+    const out = (name) => val.get(splitRef(inner.outs[name], node.id)[0]);
+    if (out("continue") !== true) return state.get(result);
+    if (advance === max) fail(`Node ${node.id}: iteration limit reached while the loop still continues.`);
+    state = new Map([...state.keys()].map((k) => [k, out(`next_${k}`)]));
+  }
+}
+
+// Evaluates every non-input node into `val`, which already holds the inputs.
+function run(info, val, infos, meter) {
+  const { byId, order, types } = info;
   const checked = (r, id) => {
     if (r < I32_MIN || r > I32_MAX) fail(`Node ${id}: i32 overflow.`);
+    return r;
+  };
+  const checked64 = (r, id) => {
+    if (r < I64_MIN || r > I64_MAX) fail(`Node ${id}: i64 overflow.`);
     return r;
   };
   const finite = (r, id) => {
@@ -296,6 +392,11 @@ function execute(graph, info, provided) {
     if (op === "core.const") {
       const t = types.get(id), c = node.attributes.value;
       val.set(id, t === "bool" ? c : t === "f64" ? (c instanceof F64 ? c.v : c) : BigInt(c));
+      continue;
+    }
+    if (op === LOOP_OP) {
+      const state = new Map(Object.entries(node.inputs).map(([k, ref]) => [k, val.get(splitRef(ref, id)[0])]));
+      val.set(id, loop(node, state, infos, meter));
       continue;
     }
     const [names] = OPS[op];
@@ -325,6 +426,25 @@ function execute(graph, info, provided) {
       case "core.bool.not": r = !a[0]; break;
       case "core.bool.select": r = a[0] ? a[1] : a[2]; break;
       case "core.i32.to_f64": r = Number(a[0]); break;
+      case "core.i32.to_i64": r = a[0]; break;
+      case "core.i64.to_i32.checked":
+        if (a[0] < I32_MIN || a[0] > I32_MAX) fail(`Node ${id}: value does not fit in i32.`);
+        r = a[0]; break;
+      case "core.i64.add.checked": r = checked64(a[0] + a[1], id); break;
+      case "core.i64.sub.checked": r = checked64(a[0] - a[1], id); break;
+      case "core.i64.mul.checked": r = checked64(a[0] * a[1], id); break;
+      case "core.i64.div.checked":
+        if (a[1] === 0n) fail(`Node ${id}: division by zero.`);
+        r = checked64(a[0] / a[1], id); break;
+      case "core.i64.rem.checked":
+        if (a[1] === 0n) fail(`Node ${id}: remainder by zero.`);
+        r = a[0] % a[1]; break;
+      case "core.i64.eq": r = a[0] === a[1]; break;
+      case "core.i64.ne": r = a[0] !== a[1]; break;
+      case "core.i64.lt": r = a[0] < a[1]; break;
+      case "core.i64.le": r = a[0] <= a[1]; break;
+      case "core.i64.gt": r = a[0] > a[1]; break;
+      case "core.i64.ge": r = a[0] >= a[1]; break;
       case "core.f64.add": r = finite(a[0] + a[1], id); break;
       case "core.f64.sub": r = finite(a[0] - a[1], id); break;
       case "core.f64.mul": r = finite(a[0] * a[1], id); break;
@@ -346,15 +466,6 @@ function execute(graph, info, provided) {
     }
     val.set(id, r);
   }
-  // Contracts are run-time checks: a failed one stops the run, so no valid receipt can exist for it.
-  for (const id of contracts.requires) if (val.get(id) !== true) fail(`precondition failed: ${id}.`);
-  for (const id of contracts.ensures) if (val.get(id) !== true) fail(`postcondition failed: ${id}.`);
-  const result = {};
-  for (const [oname, ref] of Object.entries(outs)) {
-    const id = splitRef(ref, oname)[0], v = val.get(id);
-    result[oname] = typeof v === "bigint" ? Number(v) : types.get(id) === "f64" ? new F64(v) : v;
-  }
-  return result;
 }
 
 // ---- public API -----------------------------------------------------------------------------
@@ -365,10 +476,14 @@ function parseReceipt(text) {
   const marked = text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (t) => {
     if (t[0] === '"') return t;
     if (/[.eE]/.test(t)) return `{"${tag}":"${t}"}`;
-    if (BigInt(t) > 2n ** 53n || BigInt(t) < -(2n ** 53n)) unsupported("integer outside the exact-number range");
-    return t;
+    if (t.length > 20) unsupported("integer wider than 64 bits");
+    const n = BigInt(t);
+    return n > 2n ** 53n - 1n || n < 1n - 2n ** 53n ? `{"${tag}i":"${t}"}` : t;
   });
-  return JSON.parse(marked, (_, v) => (isObj(v) && Object.hasOwn(v, tag) ? new F64(Number(v[tag])) : v));
+  return JSON.parse(marked, (_, v) => {
+    if (isObj(v) && Object.hasOwn(v, tag)) return new F64(Number(v[tag]));
+    return isObj(v) && Object.hasOwn(v, `${tag}i`) ? BigInt(v[`${tag}i`]) : v;
+  });
 }
 
 /** Verify a parsed receipt. Returns {status: "verified"|"failed"|"unsupported", problems, contracts}.
@@ -399,8 +514,9 @@ export async function verifyReceipt(receipt) {
       if (infos.has(g.name)) fail(`Duplicate graph name ${g.name}.`);
       infos.set(g.name, [g, info]);
     }
-    if (!infos.has(receipt.graph)) fail(`Unknown graph ${JSON.stringify(receipt.graph)}.`);
-    const [g, info] = infos.get(receipt.graph);
+    for (const entry of infos.values()) checkLoops(entry, infos);
+    if (!infos.has(receipt.graph)) fail(`Unknown graph ${String(receipt.graph).slice(0, 40)}.`);
+    const [, info] = infos.get(receipt.graph);
     const declared = info.contracts.ensures;
     if (v2 && !declared.length) fail("A 0.2 receipt requires a graph with ensures.");
     if (!v2 && declared.length) fail("The graph has ensures; its receipt must be nova.receipt/0.2.");
@@ -412,7 +528,7 @@ export async function verifyReceipt(receipt) {
         if (name in outs2) fail(`Output name ${JSON.stringify(name)} is reserved for contract verdicts.`);
         outs2[name] = `${id}.value`;
       }
-      const got = execute(g, { ...info, outs: outs2, contracts: { requires: info.contracts.requires, ensures: [] } }, receipt.inputs);
+      const got = execute({ ...info, outs: outs2, contracts: { requires: info.contracts.requires, ensures: [] } }, receipt.inputs, infos);
       const verdicts = {};
       for (const id of declared) { verdicts[id] = got[ENSURE_PREFIX + id]; delete got[ENSURE_PREFIX + id]; }
       const holds = declared.every((id) => verdicts[id] === true);
@@ -421,7 +537,7 @@ export async function verifyReceipt(receipt) {
       if (canonical(got) !== canonical(receipt.result)) problems.push("Result does not reproduce in the browser verifier.");
       outcome = problems.length ? "none" : block.outcome;
     } else {
-      const got = execute(g, info, receipt.inputs);
+      const got = execute(info, receipt.inputs, infos);
       if (canonical(got) !== canonical(receipt.result)) problems.push("Result does not reproduce in the browser verifier.");
     }
   } catch (e) {
