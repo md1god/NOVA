@@ -491,6 +491,14 @@ The language-influence notes now distinguish implemented graph-level runtime con
 
 </div>
 
+The effect-order validator's quadratic ancestor storage was replaced with per-effect latest-ancestor propagation. A 25,000-node ordered-chain regression test covers the path; see [FINDINGS.md](FINDINGS.md#validator-scalability--قابلية-توسع-المدقق).
+
+<div dir="rtl" lang="ar">
+
+تم استبدال تخزين الأسلاف التربيعي في مدقق ترتيب الآثار بتمرير أحدث سلف لكل نوع أثر. ويغطي اختبار انحدار سلسلة مرتبة من 25 ألف عقدة هذا المسار؛ راجع [سجل النتائج](FINDINGS.md#validator-scalability--قابلية-توسع-المدقق).
+
+</div>
+
 ## Stage 0 verification status
 
 The full CI matrix passed on `07bf9c4` (Python 3.10, 3.12, 3.13). Newer documentation-only commits have triggered fresh CI runs; check the [Actions history](https://github.com/md1god/NOVA/actions) before accepting the latest commit as the final baseline. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
