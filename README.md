@@ -587,6 +587,14 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
+The validator now builds its body-graph lookup only from string graph names; malformed list/object names proceed to the normal NOVA name validation instead of raising an unhandled Python exception.
+
+<div dir="rtl" lang="ar">
+
+يبني المدقق خريطة الرسوم المستخدمة كأجسام للحلقات من الأسماء النصية فقط؛ أما الأسماء المعطوبة كالقوائم والكائنات فتصل إلى فحص الاسم المعتاد وتُرفض برسالة NOVA واضحة.
+
+</div>
+
 A malformed graph-name regression test now checks that list/object names are rejected as NOVA validation errors rather than leaking Python `TypeError`.
 
 <div dir="rtl" lang="ar">
