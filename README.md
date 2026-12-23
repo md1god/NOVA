@@ -507,6 +507,14 @@ The Stage 0 audit records the empty correlation-scan allocation path and the thr
 
 </div>
 
+The baseline audit now uses the same explicit code-style complexity notation as FINDINGS.md.
+
+<div dir="rtl" lang="ar">
+
+يوحد تقرير التدقيق الأساسي الآن تنسيق تعبيرات التعقيد مع سجل النتائج.
+
+</div>
+
 The complexity notation in the engineering findings is formatted as code identifiers and asymptotic expressions, avoiding ambiguous plain parentheses.
 
 <div dir="rtl" lang="ar">
