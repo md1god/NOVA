@@ -486,7 +486,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
 - [ ] Freeze current v0.1 behavior as a compatibility baseline with a recorded full CI run.
 - [ ] Define release/version, contribution, RFC, and evidence policies.
-- [ ] Add a machine-readable feature/status manifest generated from implementation and conformance evidence.
+- [ ] Automate generation of the existing machine-readable feature/status manifest from implementation and conformance evidence.
 
 **Exit:** complete inventory; consistent documentation; decision and research records reviewed; all CI matrix jobs green on the recorded commit; compatibility corpus frozen; implemented and planned status unambiguous.
 
