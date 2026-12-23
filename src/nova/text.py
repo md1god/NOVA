@@ -56,7 +56,7 @@ _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+
 _REPEAT = re.compile(r"^repeat\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(-?[0-9]{1,7})\s*\.\.\s*(-?[0-9]{1,7})\s*\{$")
 _SUBST = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?:([+-])([0-9]{1,7}))?\}")
 MAX_EXPANDED_LINES = 250_000
-MAX_REPEAT_ITERATIONS = 1_000_000
+MAX_REPEAT_WORK_UNITS = 1_000_000
 MAX_REPEAT_DEPTH = 4
 
 
@@ -104,7 +104,7 @@ def _expand(source: str):
         if line:
             lines.append((line_no, line))
     emitted = 0
-    iterations = 0
+    work_units = 0
     in_graph = False
 
     def block_end(start: int, depth_line: int) -> int:
@@ -120,12 +120,15 @@ def _expand(source: str):
         raise _error(depth_line, "'repeat' block is missing its closing '}'.")
 
     def emit(lo: int, hi: int, env: dict[str, int], depth: int):
-        nonlocal emitted, iterations, in_graph
+        nonlocal emitted, work_units, in_graph
         i = lo
         while i < hi:
             line_no, text = lines[i]
             match = _REPEAT.match(text)
             if match:
+                work_units += 1  # Count visiting a repeat block, even when its range is empty.
+                if work_units > MAX_REPEAT_WORK_UNITS:
+                    raise _error(line_no, f"repeat expansion exceeds {MAX_REPEAT_WORK_UNITS} work units.")
                 if not in_graph:
                     raise _error(line_no, "'repeat' is only allowed inside a graph.")
                 if depth >= MAX_REPEAT_DEPTH:
@@ -137,9 +140,9 @@ def _expand(source: str):
                 if b - a > MAX_EXPANDED_LINES:
                     raise _error(line_no, "repeat range is too large.")
                 for value in range(a, b):
-                    iterations += 1
-                    if iterations > MAX_REPEAT_ITERATIONS:
-                        raise _error(line_no, f"repeat expansion performs more than {MAX_REPEAT_ITERATIONS} iterations.")
+                    work_units += 1
+                    if work_units > MAX_REPEAT_WORK_UNITS:
+                        raise _error(line_no, f"repeat expansion exceeds {MAX_REPEAT_WORK_UNITS} work units.")
                     yield from emit(i + 1, end, {**env, var: value}, depth + 1)
                 i = end + 1
                 continue
