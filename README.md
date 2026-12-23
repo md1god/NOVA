@@ -587,6 +587,14 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
+A parser regression test now covers deeply repeated empty blocks, where expanded line count alone previously failed to bound the work spent iterating.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار لمحلّل اللغة يغطي كتل `repeat` الفارغة المتداخلة، التي لم يكن حد الأسطر الناتجة وحده يقيّد كلفة تكرارها.
+
+</div>
+
 The loop-budget undercount and scalar-only validation correction are recorded in the engineering findings ledger; CI is still pending.
 
 <div dir="rtl" lang="ar">
