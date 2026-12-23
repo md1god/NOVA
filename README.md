@@ -1063,6 +1063,14 @@ Additional regression cases exercise non-object loop-body nodes, missing node ou
 
 </div>
 
+The browser receipt verifier now rejects malformed loop-body output references (including non-`value` ports and missing producers) instead of accepting a receipt that the Python validator rejects.
+
+<div dir="rtl" lang="ar">
+
+يرفض الآن مدقق الإيصالات في المتصفح مراجع مخرجات جسم الحلقة المشوهة، بما فيها منافذ غير `value` أو العقد المنتجة غير الموجودة، بدلاً من قبول إيصال يرفضه مدقق Python.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
