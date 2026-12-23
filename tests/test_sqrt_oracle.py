@@ -40,39 +40,47 @@ def _execute(value, backend):
     return backend(module, None, None, {"x": value})["y"]
 
 
+def _curated_values():
+    values = [
+        -0.0,
+        0.0,
+        math.ulp(0.0),
+        math.nextafter(math.ulp(0.0), 1.0),
+        float.fromhex("0x1.0000000000000p-1022"),
+        float.fromhex("0x1.fffffffffffffp-1022"),
+        0.5,
+        math.nextafter(1.0, 0.0),
+        1.0,
+        math.nextafter(1.0, math.inf),
+        2.0,
+        float.fromhex("0x1.fffffffffffffp+1023"),
+    ]
+    if len(values) != len({_bits(value) for value in values}):
+        raise AssertionError("Curated binary64 oracle inputs must be unique.")
+    return values
+
+
+def _seeded_values():
+    rng = random.Random(0x4E4F5641)
+    values = []
+    while len(values) < 128:
+        raw = rng.getrandbits(63)  # sign bit clear
+        value = struct.unpack(">d", raw.to_bytes(8, "big"))[0]
+        if math.isfinite(value):
+            values.append(value)
+    return values
+
+
 class SqrtOracle(unittest.TestCase):
     def test_curated_binary64_boundaries_match_decimal_oracle(self):
-        values = [
-            -0.0,
-            0.0,
-            math.ulp(0.0),
-            math.nextafter(math.ulp(0.0), 1.0),
-            float.fromhex("0x1.0000000000000p-1022"),
-            float.fromhex("0x1.fffffffffffffp-1022"),
-            0.5,
-            math.nextafter(1.0, 0.0),
-            1.0,
-            math.nextafter(1.0, math.inf),
-            2.0,
-            float.fromhex("0x1.fffffffffffffp+1023"),
-        ]
-        self.assertEqual(len(values), len({_bits(value) for value in values}))
-        for value in values:
+        for value in _curated_values():
             expected = _decimal_sqrt_oracle(value)
             for backend in (execute_module, execute_module_compiled):
                 with self.subTest(value=value.hex(), backend=backend.__module__):
                     self.assertEqual(_bits(_execute(value, backend)), _bits(expected))
 
     def test_seeded_positive_finite_binary64_samples_match_decimal_oracle(self):
-        rng = random.Random(0x4E4F5641)
-        values = []
-        while len(values) < 128:
-            raw = rng.getrandbits(63)  # sign bit clear
-            value = struct.unpack(">d", raw.to_bytes(8, "big"))[0]
-            if math.isfinite(value):
-                values.append(value)
-
-        for value in values:
+        for value in _seeded_values():
             expected = _decimal_sqrt_oracle(value)
             for backend in (execute_module, execute_module_compiled):
                 with self.subTest(value=value.hex(), backend=backend.__module__):
