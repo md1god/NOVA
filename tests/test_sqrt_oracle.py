@@ -20,10 +20,10 @@ def _bits(value):
 
 
 def _decimal_sqrt_oracle(value):
-    # 200 decimal digits leave a very large guard precision before binary64 rounding.
+    # 800 decimal digits leave a very large guard precision before binary64 rounding.
     # Decimal.sqrt is correctly rounded in the active Decimal context.
     with localcontext() as context:
-        context.prec = 200
+        context.prec = 800
         context.rounding = ROUND_HALF_EVEN
         return float(Decimal.from_float(value).sqrt())
 
@@ -43,6 +43,7 @@ def _execute(value, backend):
 class SqrtOracle(unittest.TestCase):
     def test_curated_binary64_boundaries_match_decimal_oracle(self):
         values = [
+            -0.0,
             0.0,
             math.ulp(0.0),
             math.nextafter(math.ulp(0.0), 1.0),
@@ -55,6 +56,7 @@ class SqrtOracle(unittest.TestCase):
             2.0,
             float.fromhex("0x1.fffffffffffffp+1023"),
         ]
+        self.assertEqual(len(values), len({_bits(value) for value in values}))
         for value in values:
             expected = _decimal_sqrt_oracle(value)
             for backend in (execute_module, execute_module_compiled):
