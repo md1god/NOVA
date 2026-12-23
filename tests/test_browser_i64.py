@@ -41,6 +41,20 @@ class BrowserI64(unittest.TestCase):
         self.assertEqual({k: got[k] for k in good if got[k]["status"] != "verified"}, {})
         self.assertEqual({k for k in bad if got[k]["status"] != "failed"}, set())
 
+    def test_comparisons_and_explicit_casts(self):
+        receipts = {}
+        for op in ("eq", "ne", "lt", "le", "gt", "ge"):
+            src = (f"module m\\ngraph g {{\\n input x: i64\\n input y: i64\\n"
+                   f" r: bool = core.i64.{op}(left: x, right: y)\\n out r = r\\n}}\\n")
+            receipts[op] = make_receipt(parse_text(src), inputs={"x": HIGH, "y": LOW})
+
+        up = parse_text("module m\\ngraph g {\\n input x: i32\\n r: i64 = core.i32.to_i64(value: x)\\n out r = r\\n}\\n")
+        down = parse_text("module m\\ngraph g {\\n input x: i64\\n r: i32 = core.i64.to_i32.checked(value: x)\\n out r = r\\n}\\n")
+        receipts["to_i64"] = make_receipt(up, inputs={"x": -(2**31)})
+        receipts["to_i32"] = make_receipt(down, inputs={"x": 2**31 - 1})
+        got = run_js(receipts)
+        self.assertEqual(got, {name: "verified" for name in receipts})
+
     def test_loop_receipts(self):
         claim = make_receipt(str(ROOT / "examples" / "collatz_claim.nova"), "main", {"start": 837799})
         holds = make_receipt(str(ROOT / "examples" / "nicomachus.nova"), "main")
