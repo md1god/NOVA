@@ -52,7 +52,8 @@ class ArchiveTests(unittest.TestCase):
 
     def test_hostile_json(self):
         for data in (b"", b"\xff", b"[" * 100_000, b'{"a":1,"a":2}', b'{"__proto__":1}',
-                     b'{"a":NaN}', b'{"a":1e999}', b'{"a":' + b"9" * 10_000 + b"}"):
+                     b'{"a":NaN}', b'{"a":1e999}', b'{"a":' + b"9" * 400 + b"}",
+                     b'{"a":' + b"9" * 10_000 + b"}"):
             with self.subTest(data=data[:20]):
                 self.rejects(data)
 
