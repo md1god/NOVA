@@ -167,5 +167,5 @@ class RepeatTests(unittest.TestCase):
     def test_expansion_bomb_is_bounded(self):
         src = ("module t\ngraph main {\n repeat a in 0..600 {\n  repeat b in 0..600 {\n"
                "   x{a}_{b}: i32 = const 1\n  }\n }\n}\n")
-        with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
+        with self.assertRaisesRegex(NovaError, "program expands to more than 250000 lines"):
             parse_text(src)

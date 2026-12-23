@@ -53,7 +53,10 @@ class BrowserI64(unittest.TestCase):
         receipts["to_i64"] = make_receipt(up, inputs={"x": -(2**31)})
         receipts["to_i32"] = make_receipt(down, inputs={"x": 2**31 - 1})
         got = run_js(receipts)
-        self.assertEqual(got, {name: "verified" for name in receipts})
+        self.assertEqual(
+            {name: result["status"] for name, result in got.items()},
+            {name: "verified" for name in receipts},
+        )
 
     def test_loop_receipts(self):
         claim = make_receipt(str(ROOT / "examples" / "collatz_claim.nova"), "main", {"start": 837799})

@@ -67,7 +67,7 @@ class BrowserVerifierTests(unittest.TestCase):
 
     def test_loop_body_invalid_output_ports_are_not_verified(self):
         source = ROOT / "examples" / "collatz_loop.nova"
-        receipt = make_receipt(str(source), inputs={"start": 27})
+        receipt = make_receipt(str(source), "main", {"start": 27})
         forged = copy.deepcopy(receipt)
         body = next(g for g in forged["module"]["graphs"] if g["name"] == "step")
         body["outputs"]["continue"] = "go.missing"
