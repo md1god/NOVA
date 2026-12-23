@@ -252,3 +252,11 @@ A source review found that `_scan_columns` accepted an empty target with an empt
 The implementation now rejects targets with fewer than three rows before shape multiplication and column allocation. This matches the minimum sample size required by the correlation operation. Regression tests cover both `scan_corr_r` and `scan_corr_p` with empty inputs and `2**31 - 1` columns.
 
 CI on the commit containing this correction is required before calling the fix verified.
+
+## 16. Loop work-budget undercount — corrected, CI pending
+
+A loop body could previously contain `f64[]` constants and statistical operations. The outer interpreter's loop charge counted body nodes only, while nested body execution received no shared `Budget`; therefore array-element and resampling work could exceed the caller's `max_work` without being charged.
+
+The loop validator now restricts every body node result to scalar `bool`, `i32`, `i64`, or `f64`. This excludes arrays and the variable-cost statistical operations that consume them. The regression test adds an array-valued node to an otherwise valid loop body and checks rejection by both Python executors. The implementation boundary is now reflected in the draft spec, threat model, support matrix, and feature manifest.
+
+The code and test are committed. The complete Python 3.10/3.12/3.13 CI matrix is pending; do not treat the correction as verified until it passes.
