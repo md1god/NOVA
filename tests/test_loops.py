@@ -78,6 +78,9 @@ class LoopTests(unittest.TestCase):
             "unknown body output producer": lambda m: body(m)["outputs"].update({"continue": "missing.value"}),
             "non-string body output reference": lambda m: body(m)["outputs"].update({"continue": 17}),
             "wrong body output port": lambda m: body(m)["outputs"].update({"continue": "go.missing"}),
+            "non-object body node": lambda m: body(m)["nodes"].__setitem__(0, 17),
+            "missing body node outputs": lambda m: body(m)["nodes"][0].pop("outputs"),
+            "non-object body outputs": lambda m: body(m).update(outputs=None),
         }
         for name, change in cases.items():
             with self.assertRaises(NovaError, msg=name):
