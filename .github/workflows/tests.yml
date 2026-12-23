@@ -19,13 +19,11 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  actions: write
   contents: read
 
 jobs:
   test:
-    needs: cancel_stale_runs
-    runs-on: ubuntu-latest
+      runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
