@@ -81,3 +81,10 @@ Results below are what the pipeline found; most re-derive known facts.
 The validator now propagates only the latest ancestor position for each distinct effect kind. Its effect-order analysis is (O(VK + EK)) time and (O(VK)) auxiliary storage, where (E) is the dependency-edge count and (K) is the number of distinct effect kinds. The ordering rule is preserved: every later operation with a conflicting effect must be transitively dependent on the previous operation of that effect.
 
 A 25,000-node ordered effect-chain regression test was added. Existing tests continue to cover rejection of unordered conflicting effects and acceptance of explicitly ordered effects. This is a bounded implementation improvement; it does not imply that the full validator or runtime has linear cost in all dimensions.
+
+## Empty correlation scan allocation · تخصيص ذاكرة المسح الفارغ
+
+**Finding and correction:** `_scan_columns` previously checked only that `len(matrix) == len(target) * columns` before constructing one list per column. For an empty target and empty matrix, this equality holds for any positive column count, including the largest `i32`; the implementation could therefore attempt an enormous allocation before the correlation primitive rejected the zero-length data.
+
+The scan now rejects targets shorter than three rows before shape multiplication and column construction. Three rows is already the minimum required by the correlation implementation. Regression coverage calls both the correlation-value scan and permutation-p scan with empty arrays and `2**31 - 1` columns, and expects an immediate `NovaError`.
+
