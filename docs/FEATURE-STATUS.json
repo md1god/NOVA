@@ -198,7 +198,21 @@
     {
       "id": "compiler.native-backends",
       "status": "proposed",
-      "scope": "Native CPU, GPU, WASM/WASI, and other target lowering."
+      "scope": "Native CPU, GPU, WASI, and other target lowering (the small WebAssembly subset in Node is tracked under compiler.wasm-backend)."
+    },
+    {
+      "id": "compiler.wasm-backend",
+      "status": "partial",
+      "scope": "src/nova/wasm.py lowers validated bool/i32/i64 graphs (checked and wrapping i32, checked i64, comparisons, bool ops and select, casts, constants, inputs, outputs, requires/ensures, core.loop.fold) to a .wasm binary and runs it in Node; `nova-conformance conformance --backend wasm` reports 93 passes, 36 skipped as unsupported and 0 failures on this snapshot.",
+      "executors": [
+        "wasm-backend"
+      ],
+      "limits": [
+        "Subset only: f64, f64[], statistics, capabilities, effects and trace raise 'unsupported by the wasm backend' at compile time; unsupported conformance cases are reported as skipped, never as passes.",
+        "The hand-written binary encoder and the lowering are one maintainer-written component and part of the trusted base; correctness evidence is differential testing (conformance fixtures, 900 seeded random i32/i64 runs, loop examples) against the reference interpreter, not a proof.",
+        "No sandbox claim: execution happens in Node with no isolation added by NOVA, and execution budgets are not enforced.",
+        "No performance claim beyond one indicative run recorded in benchmarks/RESULTS.md."
+      ]
     },
     {
       "id": "tooling.package-manager-ide",

@@ -1,0 +1,272 @@
+"""Differential tests of the experimental WebAssembly backend against the reference interpreter."""
+import random
+import unittest
+from pathlib import Path
+
+from nova import wasm
+from nova.conformance import Skipped, load_cases, run_case
+from nova.core import NovaError, execute_module, load_module
+from nova.text import parse_text
+
+ROOT = Path(__file__).resolve().parent.parent
+NODE = wasm.node_path()
+
+I32B = [0, 1, -1, 2, -2, 3, 7, 65535, 65536, 2**31 - 1, -2**31, 2**31 - 2, -2**31 + 1, 46340, 46341]
+I64B = [0, 1, -1, 2, -2, 3, 2**31, -2**31 - 1, 2**32, 2**62, 2**63 - 1, -2**63, -2**63 + 1, 3037000499,
+        3037000500, 2**63 // 3]
+
+
+def outcome(fn):
+    try:
+        return ("ok", fn())
+    except NovaError as exc:
+        return ("err", str(exc))
+
+
+def node(nid, op, typ, inputs=None, attrs=None):
+    return {"id": nid, "op": op, "version": 1, "inputs": {k: v + ".value" for k, v in (inputs or {}).items()},
+            "outputs": {"value": typ}, "attributes": attrs or {}}
+
+
+def random_module(rng):
+    nodes, pools = [], {"i32": [], "i64": [], "bool": []}
+    values = {"i32": I32B, "i64": I64B}
+    for typ in ("i32", "i64", "bool"):
+        for i in range(rng.randint(1, 3)):
+            nid = f"in_{typ}{i}"
+            nodes.append(node(nid, "core.input", typ))
+            pools[typ].append(nid)
+    for i in range(rng.randint(1, 3)):
+        typ = rng.choice(["i32", "i64"])
+        nodes.append(node(f"k{i}", "core.const", typ, attrs={"value": rng.choice(values[typ])}))
+        pools[typ].append(f"k{i}")
+    for i in range(rng.randint(3, 16)):
+        nid = f"n{i}"
+        kind = rng.choice(["arith", "arith", "cmp", "bool", "select", "cast"])
+        typ = rng.choice(["i32", "i64"])
+        pick = lambda t: rng.choice(pools[t])  # noqa: E731
+        if kind == "arith":
+            ops = ["add.checked", "sub.checked", "mul.checked", "div.checked", "rem.checked"]
+            if typ == "i32":
+                ops += ["add.wrapping", "sub.wrapping", "mul.wrapping"]
+            nodes.append(node(nid, f"core.{typ}.{rng.choice(ops)}", typ, {"left": pick(typ), "right": pick(typ)}))
+            pools[typ].append(nid)
+        elif kind == "cmp":
+            nodes.append(node(nid, f"core.{typ}.{rng.choice(['eq', 'ne', 'lt', 'le', 'gt', 'ge'])}", "bool",
+                              {"left": pick(typ), "right": pick(typ)}))
+            pools["bool"].append(nid)
+        elif kind == "bool":
+            op = rng.choice(["and", "or", "not"])
+            ins = {"value": pick("bool")} if op == "not" else {"left": pick("bool"), "right": pick("bool")}
+            nodes.append(node(nid, f"core.bool.{op}", "bool", ins))
+            pools["bool"].append(nid)
+        elif kind == "select":
+            t = rng.choice(["i32", "i64", "bool"])
+            nodes.append(node(nid, "core.bool.select", t,
+                              {"condition": pick("bool"), "if_true": pick(t), "if_false": pick(t)}))
+            pools[t].append(nid)
+        elif rng.random() < 0.5:
+            nodes.append(node(nid, "core.i32.to_i64", "i64", {"value": pick("i32")}))
+            pools["i64"].append(nid)
+        else:
+            nodes.append(node(nid, "core.i64.to_i32.checked", "i32", {"value": pick("i64")}))
+            pools["i32"].append(nid)
+    all_ids = [(n["id"], n["outputs"]["value"]) for n in nodes if n["op"] != "core.input" or True]
+    graph = {"name": "main", "nodes": nodes,
+             "outputs": {f"o{i}": f"{nid}.value" for i, (nid, _) in enumerate(rng.sample(all_ids, min(4, len(all_ids))))}}
+    bools = [n["id"] for n in nodes if n["outputs"]["value"] == "bool"]
+    if rng.random() < 0.3:
+        graph["requires"] = rng.sample(bools, 1)
+    if rng.random() < 0.3:
+        graph["ensures"] = rng.sample(bools, 1)
+    inputs = [(n["id"], n["outputs"]["value"]) for n in nodes if n["op"] == "core.input"]
+    return {"format": "nova.graph/0.1", "module": "rand", "graphs": [graph]}, inputs
+
+
+def random_inputs(rng, inputs):
+    return {name: (rng.random() < 0.5 if t == "bool" else rng.choice(I32B if t == "i32" else I64B))
+            if rng.random() < 0.8 else
+            (rng.random() < 0.5 if t == "bool" else rng.randint(-2**31, 2**31 - 1) if t == "i32"
+             else rng.randint(-2**63, 2**63 - 1)) for name, t in inputs}
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class ConformanceDifferential(unittest.TestCase):
+    def test_every_supported_case_conforms_and_the_rest_is_reported_unsupported(self):
+        passed = skipped = 0
+        for case in load_cases(ROOT / "conformance"):
+            try:
+                run_case(case, wasm.execute_module_wasm)
+            except Skipped as exc:
+                self.assertIn("unsupported by the wasm backend", str(exc))
+                skipped += 1
+            else:
+                passed += 1
+        self.assertGreaterEqual(passed, 80)
+        self.assertGreater(skipped, 0)
+
+    def test_supported_valid_and_invalid_cases_both_present(self):
+        kinds = set()
+        for case in load_cases(ROOT / "conformance"):
+            try:
+                run_case(case, wasm.execute_module_wasm)
+                kinds.add(case.kind)
+            except Skipped:
+                pass
+        self.assertEqual(kinds, {"valid", "invalid"})
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class RandomDifferential(unittest.TestCase):
+    def test_random_i32_i64_graphs_match_the_interpreter(self):
+        rng = random.Random(20261223)
+        jobs, expected = [], []
+        for _ in range(300):
+            module, inputs = random_module(rng)
+            program = wasm.compile_graph(module)
+            for _ in range(3):
+                given = random_inputs(rng, inputs)
+                jobs.append((program, given))
+                expected.append(outcome(lambda: execute_module(module, None, None, given)))
+        got = wasm.run_batch(jobs)
+        errors = oks = 0
+        for (program, given), want, have in zip(jobs, expected, got):
+            have = ("err", str(have)) if isinstance(have, NovaError) else ("ok", have)
+            self.assertEqual(have, want, f"inputs {given}")
+            errors += want[0] == "err"
+            oks += want[0] == "ok"
+        self.assertEqual(len(jobs), 900)
+        self.assertGreater(errors, 50)  # the generator must exercise failure paths too
+        self.assertGreater(oks, 200)
+
+    def test_each_error_kind_is_reached_with_interpreter_messages(self):
+        src = """module m
+graph g {
+  input a: i64
+  input b: i64
+  input c: i32
+  d: i64 = core.i64.div.checked(left: a, right: b)
+  out d = d
+}
+graph h {
+  input a: i64
+  input b: i64
+  m: i64 = core.i64.mul.checked(left: a, right: b)
+  s: i64 = core.i64.add.checked(left: a, right: b)
+  n: i32 = core.i64.to_i32.checked(value: m)
+  out s = s
+  out n = n
+}
+"""
+        module = parse_text(src)
+        cases = [("g", {"a": -2**63, "b": -1, "c": 0}), ("g", {"a": 5, "b": 0, "c": 0}),
+                 ("h", {"a": 2**62, "b": 2}), ("h", {"a": 2**63 - 1, "b": 1}), ("h", {"a": 70000, "b": 70000}),
+                 ("h", {"a": -2**63, "b": -1}), ("h", {"a": 3, "b": 4}), ("h", {"a": 1}), ("h", {"a": 1, "b": 2**63})]
+        for graph, given in cases:
+            want = outcome(lambda: execute_module(module, graph, None, given))
+            have = outcome(lambda: wasm.execute_module_wasm(module, graph, None, given))
+            self.assertEqual(have, want, (graph, given))
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class LoopTests(unittest.TestCase):
+    def test_collatz_loop_example_matches(self):
+        module = load_module(ROOT / "examples" / "collatz_loop.nova")
+        for start in [1, 2, 3, 6, 7, 27, 97, 871, 6171, 837799]:
+            self.assertEqual(wasm.execute_module_wasm(module, None, None, {"start": start}),
+                             execute_module(module, None, None, {"start": start}))
+        self.assertEqual(wasm.execute_module_wasm(module, "main", None, {"start": 27}), {"steps": 111})
+
+    def test_collatz_claim_holds_then_is_refuted(self):
+        module = load_module(ROOT / "examples" / "collatz_claim.nova")
+        self.assertEqual(wasm.execute_module_wasm(module, "main", None, {"start": 27}), {"steps": 111})
+        want = outcome(lambda: execute_module(module, "main", None, {"start": 837799}))
+        have = outcome(lambda: wasm.execute_module_wasm(module, "main", None, {"start": 837799}))
+        self.assertEqual(have, want)
+        self.assertEqual(have[0], "err")
+        self.assertIn("postcondition failed", have[1])
+
+    def test_iteration_limit_and_body_overflow_are_errors(self):
+        module = load_module(ROOT / "examples" / "collatz_loop.nova")
+        tight = load_module(ROOT / "examples" / "collatz_loop.nova")
+        for n in tight["graphs"][1]["nodes"]:
+            if n["op"] == "core.loop.fold":
+                n["attributes"]["max_iters"] = 10
+        want = outcome(lambda: execute_module(tight, None, None, {"start": 27}))
+        have = outcome(lambda: wasm.execute_module_wasm(tight, None, None, {"start": 27}))
+        self.assertEqual(have, want)
+        self.assertIn("iteration limit", have[1])
+        # exactly at the limit: 111 advances are needed for 27
+        for n in tight["graphs"][1]["nodes"]:
+            if n["op"] == "core.loop.fold":
+                n["attributes"]["max_iters"] = 111
+        self.assertEqual(wasm.execute_module_wasm(tight, None, None, {"start": 27}), {"steps": 111})
+        for n in tight["graphs"][1]["nodes"]:
+            if n["op"] == "core.loop.fold":
+                n["attributes"]["max_iters"] = 110
+        self.assertEqual(outcome(lambda: wasm.execute_module_wasm(tight, None, None, {"start": 27}))[0], "err")
+        # 3n+1 overflows i64 inside the body
+        big = {"start": 2**63 - 1}
+        self.assertEqual(outcome(lambda: wasm.execute_module_wasm(module, None, None, big)),
+                         outcome(lambda: execute_module(module, None, None, big)))
+
+    def test_i32_and_bool_state(self):
+        src = """module m
+graph body {
+  input i: i32
+  input flag: bool
+  one: i32 = const 1
+  lim: i32 = const 5
+  j: i32 = core.i32.add.checked(left: i, right: one)
+  nf: bool = core.bool.not(value: flag)
+  go: bool = core.i32.lt(left: i, right: lim)
+  out continue = go
+  out next_i = j
+  out next_flag = nf
+}
+graph main {
+  input start: i32
+  f: bool = const false
+  r: bool = core.loop.fold(i: start, flag: f, @body: body, @max_iters: 100, @result: flag)
+  out r = r
+}
+"""
+        module = parse_text(src)
+        for start in [-3, 0, 4, 5, 6, 50]:
+            self.assertEqual(outcome(lambda: wasm.execute_module_wasm(module, None, None, {"start": start})),
+                             outcome(lambda: execute_module(module, None, None, {"start": start})), start)
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class UnsupportedTests(unittest.TestCase):
+    def check(self, src, **inputs):
+        with self.assertRaises(wasm.WasmUnsupported) as ctx:
+            wasm.execute_module_wasm(parse_text(src), None, None, inputs)
+        self.assertIn("unsupported by the wasm backend", str(ctx.exception))
+
+    def test_f64(self):
+        self.check("module m\ngraph main {\n  input x: f64\n  y: f64 = core.f64.add(left: x, right: x)\n  out y = y\n}\n", x=1.0)
+
+    def test_f64_array(self):
+        self.check("module m\ngraph main {\n  input x: f64[]\n  out x = x\n}\n", x=[1.0])
+
+    def test_capability_and_trace(self):
+        self.check("module m\ngraph main {\n  capability log: Trace.Write\n  input x: i32\n"
+                   "  t: i32 = core.i32.trace(value: x) using log\n  out t = t\n}\n", x=1)
+
+    def test_validation_errors_are_still_the_interpreters(self):
+        module = {"format": "nova.graph/0.1", "graphs": [{"name": "g", "nodes": [
+            node("a", "core.const", "i32", attrs={"value": 1}),
+            node("b", "core.i32.add.checked", "i32", {"left": "a", "right": "missing"})]}]}
+        self.assertEqual(outcome(lambda: wasm.execute_module_wasm(module)), outcome(lambda: execute_module(module)))
+
+
+class NoNodeTest(unittest.TestCase):
+    def test_compilation_needs_no_node(self):
+        module = load_module(ROOT / "examples" / "collatz_loop.nova")
+        program = wasm.compile_graph(module)
+        self.assertTrue(program.wasm.startswith(b"\x00asm\x01\x00\x00\x00"))
+
+
+if __name__ == "__main__":
+    unittest.main()

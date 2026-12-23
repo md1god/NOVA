@@ -43,6 +43,8 @@ jobs:
         run: nova-conformance conformance
       - name: Conformance (python backend)
         run: nova-conformance conformance --backend python
+      - name: Conformance (wasm backend, supported subset; unsupported cases are reported as skipped)
+        run: nova-conformance conformance --backend wasm
       - name: Execute examples
         run: |
           nova examples/add.json

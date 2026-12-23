@@ -3,19 +3,21 @@
 What each executor accepts today (checked against the code; update with every change). See the detailed [type and operation coverage](TYPE-OPERATION-MATRIX.md). The machine-readable snapshot is [FEATURE-STATUS.json](FEATURE-STATUS.json).
 **Rule:** a receipt the browser verifier cannot fully re-execute is reported `unsupported`, never `verified`.
 
-| Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) |
-|---|---|---|---|---|
-| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes |
-| `input` of `i32` / `bool` | yes | yes | yes | yes |
-| `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes |
-| Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes |
-| `f64[]` types, inputs, and array operations | yes | yes | yes | **unsupported** |
-| Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** |
-| `require` / `ensure` contracts | yes | yes | yes | yes |
-| Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | yes (5,000,000 body-node replay cap) |
-| `core.bool.assert` | yes | yes | yes | n/a (numeric track) |
-| Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** |
-| Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset |
+| Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) | WASM backend (Node, subset) |
+|---|---|---|---|---|---|
+| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes |
+| `input` of `i32` / `bool` | yes | yes | yes | yes | yes |
+| `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes |
+| Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** |
+| `f64[]` types, inputs, and array operations | yes | yes | yes | **unsupported** | **unsupported** |
+| Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** | **unsupported** |
+| `require` / `ensure` contracts | yes | yes | yes | yes | yes |
+| Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | yes (5,000,000 body-node replay cap) | yes (`max_iters` exceeded is an error) |
+| `core.bool.assert` | yes | yes | yes | n/a (numeric track) | **unsupported** |
+| Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** | **unsupported** |
+| Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset | no |
+
+**WASM backend.** `src/nova/wasm.py` (experimental, `partial`) supports only `bool`, `i32` and `i64` graphs, contracts and `core.loop.fold`; anything else raises "unsupported by the wasm backend" at compile time, and the conformance runner reports such cases as skipped, not passed. It needs `node` to run code, is not a sandbox, and its hand-written encoder is part of the trusted base.
 
 **Loop boundary.** `core.loop.fold` is a partial experimental extension supported by the validator, reference interpreter, and Python backend; the browser verifier supports it up to 5,000,000 body-node evaluations, after which it reports `unsupported`. Loop bodies may contain only scalar `bool`, `i32`, `i64`, and `f64` results, with no arrays, capabilities, contracts, or nested loops. This keeps the reference interpreter's per-body-node work estimate meaningful.
 
