@@ -73,3 +73,11 @@ Results below are what the pipeline found; most re-derive known facts.
 | Finding · الفجوة | Evidence and boundary · الدليل والحدود |
 |---|---|
 | Scalar `f64.sqrt` cross-platform reproducibility is not independently established · لم يثبت بصورة مستقلة تطابق `f64.sqrt` بين المنصات | The draft spec promises correctly rounded `sqrt` and bit-identical results across conforming platforms. Python's scalar test compares against `math.sqrt` in the same runtime, while the browser differential test currently randomizes only add/sub/mul/div. This is a **verification gap, not a demonstrated numerical defect**. See [baseline audit §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap). Required next evidence: independent high-precision oracle, exact bit-pattern vectors, and cross-runtime/platform execution. · تنص المسودة على التقريب الصحيح والتطابق البِتّي، لكن اختبار Python يقارن مع `math.sqrt` في البيئة نفسها، واختبار المتصفح العشوائي الحالي يغطي الجمع والطرح والضرب والقسمة فقط. هذه **فجوة تحقق وليست عيبًا عدديًا مثبتًا**. المطلوب مرجع عالي الدقة مستقل ومتجهات بتّية واختبارات عبر بيئات ومنصات مختلفة. |
+
+## Validator scalability · قابلية توسع المدقق
+
+**Finding and correction:** effect-order validation previously retained a transitive-ancestor integer bitset for every node, even when a graph had no effectful operations. For a dependency chain of (V) nodes, the total retained ancestor bits grow as (V(V-1)/2), giving quadratic memory growth. At the configured 100,000-node per-graph limit, the bit payload alone can approach 625,000,000 bytes (about 596 MiB), excluding Python object overhead.
+
+The validator now propagates only the latest ancestor position for each distinct effect kind. Its effect-order analysis is (O(VK + EK)) time and (O(VK)) auxiliary storage, where (E) is the dependency-edge count and (K) is the number of distinct effect kinds. The ordering rule is preserved: every later operation with a conflicting effect must be transitively dependent on the previous operation of that effect.
+
+A 25,000-node ordered effect-chain regression test was added. Existing tests continue to cover rejection of unordered conflicting effects and acceptance of explicitly ordered effects. This is a bounded implementation improvement; it does not imply that the full validator or runtime has linear cost in all dimensions.
