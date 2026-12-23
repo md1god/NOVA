@@ -7,7 +7,7 @@ NOVA is an experimental architecture project exploring a clearer execution contr
 
 It is not simply another general-purpose language with different syntax. NOVA investigates a typed execution graph whose operations have explicit inputs, outputs, dependencies, effects, and authority requirements. The long-term goal is to make programs easier to inspect, validate, schedule, and lower to different hardware targets.
 
-> **Status: experimental v0.1 prototype.** This repository contains a Python JSON-graph validator and reference interpreter for a small integer/boolean subset. NOVA is not yet a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
+> **Status: experimental v0.1 prototype.** This repository contains a versioned JSON-graph validator, Python reference interpreter and backend, a limited NOVA Text authoring syntax, scalar `i32`/`i64`/`f64` and boolean operations, one-dimensional `f64[]` scientific operations, an experimental bounded scalar loop-fold, and a browser receipt verifier for a narrower supported subset. These features have explicit executor-specific limits; they do not make NOVA a general-purpose production language yet. NOVA is not a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
 
 <div dir="rtl" lang="ar">
 
@@ -15,7 +15,7 @@ NOVA مشروع معماري تجريبي يبحث عن عقد تنفيذ أوض
 
 المشروع ليس مجرد لغة برمجة عامة جديدة بقواعد كتابة مختلفة. نحن ندرس تمثيل البرنامج كرسم بياني من العمليات ذات الأنواع المحددة، بحيث تكون مدخلات كل عملية ومخرجاتها واعتمادياتها وآثارها ومتطلبات صلاحياتها واضحة. الهدف طويل المدى هو جعل البرامج أسهل في الفحص والتحقق والجدولة والتحويل إلى أهداف عتادية مختلفة.
 
-> **الحالة: نموذج أولي تجريبي v0.1.** يحتوي المستودع حاليًا على مدقّق ومفسّر مرجعي بلغة Python لتمثيل بياني بصيغة JSON، ويدعم مجموعة صغيرة من عمليات الأعداد الصحيحة والقيم المنطقية، وشريحة أولى من «مسار العلوم»: أعداد `f64` ومصفوفات `f64[]` وإحصاء واختبارات تبديل بمولّد عشوائي محدد وتصحيح المقارنات المتعددة (انظر Track S في [خارطة الطريق](docs/roadmap.md)). NOVA ليست بعد مترجمًا إنتاجيًا أو بيئة عزل آمنة أو معالجًا أصليًا أو نظام إثبات رسمي، ولم يثبت أنها تحقق تحسنًا في الأداء.
+> **الحالة: نموذج أولي تجريبي v0.1.** يحتوي المستودع على مدقّق لتمثيل بياني مُرقّم الإصدارات، ومفسّر مرجعي وواجهة تنفيذ بلغة Python، وصياغة محدودة باسم NOVA Text، وعمليات مفردة للأنواع `i32` و`i64` و`f64` والقيم المنطقية، وعمليات علمية على مصفوفات أحادية البعد من `f64[]`، وامتداد تجريبي محدود للحلقات العددية، ومتحقق إيصالات في المتصفح لنطاق دعم أضيق. لكل منفّذ حدود موثقة واختبارات خاصة به؛ وهذه الميزات لا تجعل NOVA بعدُ لغة عامة جاهزة للإنتاج. ليست NOVA مترجمًا إنتاجيًا أو بيئة عزل آمنة أو معالجًا أصليًا أو نظام إثبات رسمي، ولم يثبت أنها تحقق تحسنًا في الأداء.
 
 </div>
 
