@@ -389,22 +389,38 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                  f"Graph {name}: dependency cycle detected.")
 
         # Conflicting effects must be ordered by an explicit dependency chain.
+        # Keep only the latest ancestor position for each effect kind, not a full
+        # transitive-ancestor bitset for every node (which is quadratic on long chains).
         position = {node_id: i for i, node_id in enumerate(order)}
-        ancestors = [0] * len(order)
-        for node_id in order:
-            mask = 0
-            for dep in dependencies[node_id]:
-                mask |= ancestors[position[dep]] | (1 << position[dep])
-            ancestors[position[node_id]] = mask
+        effect_kinds = {
+            effect
+            for node_id in order
+            for effect in OP_EFFECTS.get(by_id[node_id]["op"], {}).get("effects", ())
+        }
+        latest_effect_at: dict[str, list[int]] = {
+            effect: [-1] * len(order) for effect in effect_kinds
+        }
         last_by_effect: dict[str, str] = {}
-        for node_id in order:
-            for effect in OP_EFFECTS.get(by_id[node_id]["op"], {}).get("effects", ()):
+        for index, node_id in enumerate(order):
+            latest_ancestors = {effect: -1 for effect in effect_kinds}
+            for dep in dependencies[node_id]:
+                dep_index = position[dep]
+                for effect in effect_kinds:
+                    candidate = latest_effect_at[effect][dep_index]
+                    if candidate > latest_ancestors[effect]:
+                        latest_ancestors[effect] = candidate
+            current_effects = OP_EFFECTS.get(by_id[node_id]["op"], {}).get("effects", ())
+            for effect in current_effects:
                 previous = last_by_effect.get(effect)
                 if previous is not None:
-                    _require(ancestors[position[node_id]] >> position[previous] & 1,
+                    _require(latest_ancestors[effect] == position[previous],
                              f"Graph {name}: nodes {previous} and {node_id} both perform {effect} "
                              f"without an explicit ordering dependency.")
                 last_by_effect[effect] = node_id
+            for effect in effect_kinds:
+                latest_effect_at[effect][index] = (
+                    index if effect in current_effects else latest_ancestors[effect]
+                )
 
         graph_outputs = graph.get("outputs", {})
         _require(isinstance(graph_outputs, dict), f"Graph {name}: outputs must be an object.")
