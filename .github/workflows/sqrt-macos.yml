@@ -1,9 +1,9 @@
-name: NOVA sqrt oracle (macOS)
+name: NOVA f64 oracle (macOS)
 
 # Hosted macOS ARM64 runners occasionally leave queued jobs unassigned and GitHub cancels
-# them after about 15 minutes with zero steps. Running this oracle in its own scheduled
-# and manually dispatched workflow keeps that platform capacity issue from failing the
-# per-commit test matrix or blocking Pages deployment.
+# them after about 15 minutes with zero steps. Running the f64 oracles in their own
+# scheduled and manually dispatched workflow keeps that platform capacity issue from
+# failing the per-commit test matrix or blocking Pages deployment.
 
 on:
   schedule:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   sqrt-macos:
-    name: f64.sqrt oracle (macOS ARM64)
+    name: f64 oracle (macOS ARM64)
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -41,3 +41,7 @@ jobs:
         run: python -m unittest discover -s tests -p test_sqrt_oracle.py -v
       - name: Check JavaScript Math.sqrt against the independent oracle
         run: python tests/generate_sqrt_oracle_vectors.py | node tests/js/test_sqrt_oracle.mjs
+      - name: Run independent f64 arithmetic oracle
+        run: python -m unittest discover -s tests -p test_f64_oracle.py -v
+      - name: Check JavaScript f64 arithmetic against the rational oracle
+        run: python tests/generate_f64_oracle_vectors.py | node tests/js/test_f64_oracle.mjs

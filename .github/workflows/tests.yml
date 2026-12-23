@@ -65,8 +65,8 @@ jobs:
       - name: Browser verifier on a Python receipt
         run: node tests/js/verify.mjs euler.json
 
-  sqrt-portability:
-    name: f64.sqrt oracle (${{ matrix.platform }})
+  f64-portability:
+    name: f64 oracle (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -100,10 +100,14 @@ jobs:
         run: python -m unittest discover -s tests -p test_sqrt_oracle.py -v
       - name: Check JavaScript Math.sqrt against the independent oracle
         run: python tests/generate_sqrt_oracle_vectors.py | node tests/js/test_sqrt_oracle.mjs
+      - name: Run independent f64 arithmetic oracle
+        run: python -m unittest discover -s tests -p test_f64_oracle.py -v
+      - name: Check JavaScript f64 arithmetic against the rational oracle
+        run: python tests/generate_f64_oracle_vectors.py | node tests/js/test_f64_oracle.mjs
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    needs: [test, sqrt-portability]
+    needs: [test, f64-portability]
     runs-on: ubuntu-latest
     permissions:
       contents: read

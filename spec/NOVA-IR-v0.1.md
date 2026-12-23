@@ -184,11 +184,14 @@ Sums use an exactly rounded summation (`math.fsum` semantics), independent of el
 
 **Implementation-evidence note.** This is the required semantic contract, not a claim that every current executor
 has been proven to satisfy it for every binary64 input. The Python interpreter and generated Python backend share
-the `numeric.evaluate` implementation for `core.f64.sqrt`; the browser verifier uses JavaScript `Math.sqrt`.
-The independent 800-digit Decimal oracle currently checks 12 curated boundaries and 128 deterministic finite
-inputs. The CI workflow additionally checks the resulting 140 bit-pattern vectors on Ubuntu x64, Ubuntu ARM64,
-and macOS ARM64. These finite vectors are differential evidence, not an exhaustive proof; current run status and
-limitations are tracked in [AUDIT-BASELINE.md](../docs/AUDIT-BASELINE.md).
+the `numeric.evaluate` implementation for scalar `f64` operations; the browser verifier uses JavaScript number
+operations and `Math.sqrt`. An independent 800-digit `Decimal` oracle checks `sqrt` over 12 curated boundaries and
+128 deterministic finite inputs (140 bit-pattern vectors). An exact-rational (`fractions.Fraction`) oracle checks
+`add`, `sub`, `mul`, `div`, all six comparisons, `neg`, and `abs` over 41 curated pairs and 128 deterministic seeded
+pairs (169 unique input pairs; 2,028 JavaScript checks), including signed zeros, subnormals, overflow, underflow
+signs, and zero divisors. CI runs both oracle suites on Ubuntu x64 and Ubuntu ARM64 per commit and in the separate
+scheduled/manual macOS ARM64 workflow. These finite vectors are differential evidence, not an exhaustive proof;
+current run status and limitations are tracked in [AUDIT-BASELINE.md](../docs/AUDIT-BASELINE.md).
 
 **Operations (all pure).**
 
