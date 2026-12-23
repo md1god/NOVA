@@ -80,6 +80,17 @@ class LoopTests(unittest.TestCase):
             with self.assertRaises(NovaError, msg=name):
                 execute_module(self.mutated(change), "main", {}, {"start": 3})
 
+    def test_loop_body_rejects_array_values_for_bounded_work_accounting(self):
+        module = parse_text(SRC)
+        body = module["graphs"][0]
+        body["nodes"].append({
+            "id": "array_work", "op": "core.const", "version": 1, "inputs": {},
+            "outputs": {"value": "f64[]"}, "attributes": {"value": [1.0]},
+        })
+        for run in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "scalar values"):
+                run(module, "main", {}, {"start": 3})
+
     def test_nested_loops_are_rejected(self):
         module = parse_text(SRC)
         module["graphs"][0]["nodes"].append(copy.deepcopy(module["graphs"][1]["nodes"][2]))
