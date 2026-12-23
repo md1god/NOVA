@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The detailed type/operation matrix now separates the implemented bounded scalar loop extension from general branches, functions, and unbounded loops, which remain unimplemented.
+
+<div dir="rtl" lang="ar">
+
+تفصل مصفوفة الأنواع والعمليات الآن بين امتداد الحلقات العددية المحدودة المنفذ وبين الفروع العامة والدوال والحلقات غير المحدودة التي لم تُنفذ بعد.
+
+</div>
+
 The support matrix now explicitly lists `core.loop.fold` as partial support in the two Python executors and `unsupported` in the browser verifier.
 
 <div dir="rtl" lang="ar">
