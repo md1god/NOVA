@@ -304,8 +304,9 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             if op == loops.LOOP_OP:
                 loops.check_attributes(node_id, attrs)
                 _require(isinstance(inputs, dict) and inputs, f"Node {node_id}: a loop needs state inputs.")
-                _require(isinstance(outputs, dict) and set(outputs) == {"value"} and outputs["value"] in VALUE_TYPES,
-                         f"Node {node_id}: a loop declares one output named value.")
+                _require(isinstance(outputs, dict) and set(outputs) == {"value"}
+                         and isinstance(outputs["value"], str) and outputs["value"] in VALUE_TYPES,
+                         f"Node {node_id}: a loop declares one supported scalar output named value.")
                 for ref in inputs.values():
                     producer, _ = _split_ref(ref, node_id)
                     _require(producer in by_id, f"Node {node_id}: missing producer node {producer}.")
@@ -318,7 +319,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             _require(set(outputs) == {"value"},
                      f"Node {node_id}: {op} must declare one output named value.")
             _require(not attrs, f"Node {node_id}: {op} does not accept attributes.")
-            _require(outputs["value"] in VALUE_TYPES,
+            _require(isinstance(outputs["value"], str) and outputs["value"] in VALUE_TYPES,
                      f"Node {node_id}: unsupported output type.")
             for ref in inputs.values():
                 producer, _ = _split_ref(ref, node_id)
