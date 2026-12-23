@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The `src/nova/int64.py` module header no longer says browser i64 is unsupported; it now describes the independent BigInt verifier and its differential test coverage.
+
+<div dir="rtl" lang="ar">
+
+لم يعد رأس ملف `src/nova/int64.py` يصف دعم المتصفح لـi64 بأنه غير موجود؛ بل يوضح الآن منفذ BigInt المستقل واختباراته التفاضلية.
+
+</div>
+
 The detailed operation matrix now records the BigInt browser implementation for `i64` and the bounded browser loop replay ceiling.
 
 <div dir="rtl" lang="ar">
