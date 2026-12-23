@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The loop-budget undercount and scalar-only validation correction are recorded in the engineering findings ledger; CI is still pending.
+
+<div dir="rtl" lang="ar">
+
+تم تسجيل نقص حساب ميزانية الحلقات وتصحيح قصر أجسامها على القيم المفردة في سجل النتائج الهندسية؛ وما زال CI معلقاً.
+
+</div>
+
 The machine-readable `control.loop-fold` feature record now includes the scalar-only body rule and its budget-accounting rationale.
 
 <div dir="rtl" lang="ar">
