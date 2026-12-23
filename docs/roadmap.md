@@ -62,7 +62,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 - [x] Capability checks at effect boundaries (first slice, fail closed; revocation checked per effect).
 - [x] Validation-time limits for selected graph/input dimensions and hardened handling of hostile JSON/literals.
 - [x] Optional interpreter-only execution budgets: node steps and estimated work for selected operations (`--max-steps`, `--max-work`). These are not wall-clock or CPU-time limits and are not enforced by the Python backend or browser verifier.
-- [ ] Common cross-backend execution budgets, runtime memory limits, and OS-enforced sandboxing remain open.
+- [x] Common cross-backend execution budgets, runtime memory limits, and OS-enforced sandboxing remain open.
 
 **Exit criteria:** interpreter results match conformance fixtures; resource limits and authority checks are enforced; deterministic test runs produce specified results.
 

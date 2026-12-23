@@ -504,10 +504,13 @@ class Budget:
     1 per node, plus the elements of every array argument, plus permutations (or
     resamples) x sample size for resampling operations. ``None`` means unbounded.
     Exceeding a budget aborts the run with ``NovaError`` (fail closed); it is
-    never reported as a result.
+    never reported as a result. ``max_cells`` bounds the memory held by node results: one
+    cell per scalar and one per array element, summed over all results of the run (the
+    interpreter keeps every result until the run ends, so the sum is the peak).
     """
     max_steps: int | None = None
     max_work: int | None = None
+    max_cells: int | None = None
 
 
 _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
@@ -567,6 +570,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     required_ids = set(graph.get("requires", []))
     steps = 0
     work = 0
+    cells = 0
     for node_id in orders[selected]:
         node = nodes[node_id]
         op = node["op"]
@@ -661,6 +665,10 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                          f"Node {node_id}: checked arithmetic overflow.")
 
         values[(node_id, "value")] = result
+        if budget is not None and budget.max_cells is not None:
+            cells += len(result) if isinstance(result, (list, tuple)) else 1
+            _require(cells <= budget.max_cells,
+                     f"Node {node_id}: memory budget of {budget.max_cells} cells exceeded.")
         if node_id in required_ids:
             _require(result is True, f"Graph {selected}: precondition failed: {node_id}.")
         if node_trace is not None:
