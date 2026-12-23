@@ -971,6 +971,14 @@ The Stage 0 baseline audit now records the `max_graphs` preflight correction and
 
 </div>
 
+The Arabic roadmap checklist now includes the graph-count preflight fix and its hostile-input regression test; CI remains pending. See [the Arabic roadmap](docs/ROADMAP-UNIVERSAL.ar.md).
+
+<div dir="rtl" lang="ar">
+
+أضيف إلى قائمة الخارطة العربية تصحيح الفحص المسبق لعدد الرسوم واختبار المدخلات العدائية؛ وما زال CI معلقاً. راجع [الخارطة العربية](docs/ROADMAP-UNIVERSAL.ar.md).
+
+</div>
+
 ## Stage 0 verification status
 
 The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commits—including the repeat and browser i64 test-fixture corrections—are queued for CI, so those later changes are not yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
