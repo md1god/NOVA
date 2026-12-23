@@ -43,11 +43,18 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
     node_id, attrs = node["id"], node["attributes"]
     where = f"Node {node_id}"
     body = graphs.get(attrs["body"])
-    _require(body is not None, f"{where}: unknown body graph {attrs['body']!r}.")
+    _require(isinstance(body, dict), f"{where}: unknown or malformed body graph {attrs['body']!r}.")
+    body_nodes = body.get("nodes")
+    _require(isinstance(body_nodes, list), f"{where}: loop body nodes must be an array.")
     _require(not body.get("capabilities") and not body.get("requires") and not body.get("ensures"),
              f"{where}: a loop body may not declare capabilities or contracts.")
-    _require(all(n["op"] != LOOP_OP for n in body["nodes"]), f"{where}: loops cannot be nested.")
-    _require(all(n["outputs"]["value"] in STATE_TYPES for n in body["nodes"]),
+    for body_node in body_nodes:
+        _require(isinstance(body_node, dict), f"{where}: every loop body node must be an object.")
+        _require(isinstance(body_node.get("outputs"), dict)
+                 and isinstance(body_node["outputs"].get("value"), str),
+                 f"{where}: every loop body node must declare a value output.")
+    _require(all(n.get("op") != LOOP_OP for n in body_nodes), f"{where}: loops cannot be nested.")
+    _require(all(n["outputs"]["value"] in STATE_TYPES for n in body_nodes),
              f"{where}: loop bodies may only use scalar values (bool, i32, i64 or f64).")
     _require(state_types and set(state_types.values()) <= STATE_TYPES,
              f"{where}: loop state must be bool, i32, i64 or f64 values.")
@@ -56,6 +63,7 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
              f"{where}: body inputs must match the loop's inputs by name and type.")
     by_id = {n["id"]: n for n in body["nodes"]}
     outs = body.get("outputs", {})
+    _require(isinstance(outs, dict), f"{where}: loop body outputs must be an object.")
     _require(set(outs) == {"continue"} | {f"next_{name}" for name in state_types},
              f"{where}: body must output continue and next_<state> for every state variable.")
     for name, ref in outs.items():
