@@ -1049,7 +1049,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions validation runs on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. The per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The current workflow runs the Python 3.10/3.12/3.13 test matrix, interpreter/Python/WASM conformance, Ubuntu x64/ARM64 numeric oracle jobs, and deploys Pages only after both required jobs pass. macOS ARM64 is isolated in a scheduled/manual workflow. The latest per-commit run [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871) passed all six jobs.
+GitHub Actions validation runs on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. The per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The current workflow runs the Python 3.10/3.12/3.13 test matrix, interpreter/Python/WASM conformance, Ubuntu x64/ARM64 numeric oracle jobs, and deploys Pages only after both required jobs pass. macOS ARM64 is isolated in a scheduled/manual workflow. All five `actions/checkout` steps now set `persist-credentials: false`; the Dependabot cleaner receives its API token explicitly as `GITHUB_TOKEN` and does not need authenticated Git operations. The latest per-commit code/test run [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871) passed all six jobs.
 
 <div dir="rtl" lang="ar">
 
