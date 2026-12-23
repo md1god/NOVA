@@ -539,6 +539,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+Both universal roadmaps now agree on the latest fully green CI baseline (`1e53dd1`) and identify the two newer runtime corrections as pending CI. The existing feature-status manifest is present; automating its generation remains open.
+
+<div dir="rtl" lang="ar">
+
+تتفق الخارطتان الشاملة العربية والإنجليزية الآن على آخر خط أساس اجتاز CI بالكامل (`1e53dd1))، وتوضحان أن تصحيحي التنفيذ الأحدث ينتظران CI. بيان حالة الميزات موجود بالفعل، وما زالت أتمتة توليده مهمة مفتوحة.
+
+</div>
+
 The machine-readable feature-status snapshot date has been refreshed to 2026-12-23; its feature boundaries remain unchanged until the pending runtime CI completes.
 
 <div dir="rtl" lang="ar">
