@@ -2,7 +2,18 @@ name: NOVA tests
 
 on:
   push:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+# Keep only the newest validation run per branch/PR; superseded runs waste queue slots.
+concurrency:
+  group: nova-tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
