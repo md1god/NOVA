@@ -939,6 +939,14 @@ The English universal roadmap now records the bounded-loop, NOVA Text repeat-wor
 
 </div>
 
+The validator now checks `max_graphs` before constructing its graph-name index. The index is still built only after the module passes the configured count limit.
+
+<div dir="rtl" lang="ar">
+
+يفحص المدقق الآن حد `max_graphs` قبل إنشاء فهرس أسماء الرسوم؛ ولا ينشئ الفهرس إلا بعد اجتياز الوحدة للحد المحدد.
+
+</div>
+
 A hostile-input regression now ensures the graph-count limit is checked before building the graph-name index, preventing over-limit modules from triggering avoidable indexing work.
 
 <div dir="rtl" lang="ar">
