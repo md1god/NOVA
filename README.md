@@ -491,6 +491,14 @@ The language-influence notes now distinguish implemented graph-level runtime con
 
 </div>
 
+The scan implementation now rejects targets shorter than three rows before validating matrix shape or allocating per-column lists. This closes the zero-row / huge-column allocation path while matching the minimum sample size already enforced by the correlation primitive.
+
+<div dir="rtl" lang="ar">
+
+يرفض تنفيذ المسح الآن الهدف الذي يقل عن ثلاثة صفوف قبل فحص شكل المصفوفة أو تخصيص قوائم الأعمدة. يغلق هذا مسار تخصيص ذاكرة هائل عند صفر صفوف وعدد أعمدة ضخم، ويتوافق مع الحد الأدنى الموجود أصلاً في عملية الارتباط.
+
+</div>
+
 A regression test now covers the empty-target scan edge case with the maximum `i32` column count, ensuring invalid scans are rejected before any column allocation.
 
 <div dir="rtl" lang="ar">
