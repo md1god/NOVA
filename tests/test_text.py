@@ -137,30 +137,30 @@ class RepeatTests(unittest.TestCase):
                 parse_text(src)
 
     def test_empty_nested_repeat_work_is_bounded(self):
-        src = ("module t\\ngraph main {\\n"
-               " repeat a in 0..2000 {\\n"
-               "  repeat b in 0..2000 {\\n"
-               "  }\\n"
-               " }\\n"
-               "}\\n")
+        src = ("module t\ngraph main {\n"
+               " repeat a in 0..2000 {\n"
+               "  repeat b in 0..2000 {\n"
+               "  }\n"
+               " }\n"
+               "}\n")
         with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
             parse_text(src)
 
     def test_zero_range_repeat_blocks_inside_outer_loop_are_counted(self):
         empty_blocks = "".join(
-            f"  repeat empty_{index} in 0..0 {{\\n  }}\\n"
+            f"  repeat empty_{index} in 0..0 {{\n  }}\n"
             for index in range(1001)
         )
-        src = "module t\\ngraph main {\\n repeat outer in 0..1000 {\\n" + empty_blocks + " }\\n}\\n"
+        src = "module t\ngraph main {\n repeat outer in 0..1000 {\n" + empty_blocks + " }\n}\n"
         with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
             parse_text(src)
 
     def test_repeated_empty_block_scanning_is_bounded(self):
-        hidden_body = "    ignored\\n" * 600
-        src = ("module t\\ngraph main {\\n"
-               " repeat outer in 0..2000 {\\n"
-               "  repeat empty in 0..0 {\\n" + hidden_body +
-               "  }\\n }\\n}\\n")
+        hidden_body = "    ignored\n" * 600
+        src = ("module t\ngraph main {\n"
+               " repeat outer in 0..2000 {\n"
+               "  repeat empty in 0..0 {\n" + hidden_body +
+               "  }\n }\n}\n")
         with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
             parse_text(src)
 
