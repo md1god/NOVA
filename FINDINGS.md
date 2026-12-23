@@ -100,7 +100,7 @@ The code and test are committed; the full CI matrix is pending. This does not ma
 
 **Finding and correction:** NOVA Text expansion previously bounded emitted lines, individual range sizes, and nesting depth, but did not bound total loop iterations across nested `repeat` blocks. Empty nested bodies emit no lines, so the expanded-line limit never advances even while the parser performs a combinatorial number of iterations.
 
-The expander now counts both each repeat-block visit and each actual iteration, rejecting expansion after 1,000,000 total work units. Counting block visits matters because a zero-range repeat can be revisited many times from an outer loop without performing an iteration. The existing 250,000 emitted-line limit and depth limit remain separate. Regression tests cover nested 2,000-iteration empty blocks and 1,001 zero-range blocks revisited from an outer loop.
+The expander now counts each repeat-block visit, every actual iteration, and every source line scanned while finding a block boundary, rejecting expansion after 1,000,000 total work units. Counting block visits and boundary scans matters because zero-range blocks can be revisited or rescanned many times from an outer loop without emitting lines or performing inner iterations. The existing 250,000 emitted-line limit and depth limit remain separate. Regression tests cover nested empty ranges, 1,001 zero-range blocks revisited from an outer loop, and repeated scanning of a large empty body.
 
 The code and test are committed; the full CI matrix is pending.
 
