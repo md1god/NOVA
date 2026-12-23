@@ -571,6 +571,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+The Arabic roadmap now carries the same evidence: effect-order scalability passed all CI versions; the empty-scan correction remains pending.
+
+<div dir="rtl" lang="ar">
+
+تحمل الخارطة العربية الدليل نفسه: اجتاز تصحيح قابلية توسع ترتيب الآثار جميع إصدارات CI، وما زال تصحيح المسح الفارغ معلقاً.
+
+</div>
+
 The English roadmap now records the effect-order correction as CI-verified on `b5eb99b`, while the empty-scan guard remains pending CI.
 
 <div dir="rtl" lang="ar">
