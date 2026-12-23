@@ -87,9 +87,10 @@
         "python-backend"
       ],
       "limits": [
+        "Loop body nodes may produce only scalar bool/i32/i64/f64 values; arrays and variable-cost statistical operations are rejected.",
         "No nesting; body graphs cannot declare capabilities or contracts.",
         "Browser verifier reports loops as unsupported.",
-        "Not yet in the formal specification."
+        "Not yet frozen in the formal specification; the draft now documents the experimental boundary."
       ]
     },
     {
