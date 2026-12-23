@@ -274,3 +274,9 @@ The code and test are committed. Full CI on Python 3.10, 3.12, and 3.13 is pendi
 `validate_module` previously constructed the loop-body graph lookup before validating graph names. A graph whose `name` was a list or dictionary caused Python to raise `TypeError` while hashing the key, bypassing the normal `NovaError` validation path.
 
 The lookup now includes only graphs whose names are strings. A regression test verifies that a list-valued name is rejected with the ordinary graph-name validation error. Full CI is pending.
+
+## 19. Repeat regression fixture newline escaping — corrected, CI pending
+
+A source-level review found that three newly added NOVA Text repeat-budget regression tests used double-escaped newline sequences (`\\n`) in their Python string literals. Those fixtures therefore did not construct the intended multiline source programs. The literals were corrected to ordinary newline escapes (`\n`) so the tests exercise nested empty repeats, repeated zero-range blocks, and repeated boundary scanning as designed.
+
+The corrected test source was fetched again and inspected to confirm the fixtures contain normal Python `\n` escapes. The CI run for the resulting commit is queued; the tests are not considered verified until all supported Python jobs pass.
