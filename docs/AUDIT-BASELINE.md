@@ -147,32 +147,31 @@ Stage 0 is complete only when the repository has:
 No compiler rewrite or broad language expansion should begin before these criteria are met.
 
 
-## 9. Complete Git tree inventory
+## 9. Git tree inventory — refreshed 2026-12-23
 
-A recursive Git tree read of `main` returned 269 tracked paths (not truncated). Top-level counts:
+The initial Stage 0 inventory recorded 269 tracked files. A fresh recursive Git tree read of current `main` at `b40d63a` returned **342 entries: 321 blobs (files) and 21 tree entries (directories)**; GitHub reported `truncated: false`.
 
-| Area | Paths |
+Current file counts by top-level area:
+
+| Area | Files |
 |---|---:|
-| Root files | 16 |
-| GitHub configuration/workflows | 2 |
-| Benchmarks | 3 |
-| Conformance corpus | 161 |
-| Documentation | 11 |
-| Examples | 25 |
+| Root files | 5 |
+| GitHub configuration (`.github`) | 8 |
+| Benchmarks | 8 |
+| Conformance corpus | 175 |
+| Documentation | 15 |
+| Examples | 29 |
 | Sketches | 1 |
 | Specification | 1 |
-| Python source package | 10 |
-| Tests (including JS test folder/files) | 30 |
-| Tools | 4 |
+| Python source package | 14 |
+| Tests (including JavaScript tests) | 53 |
+| Tools | 7 |
 | Web verifier/demo | 5 |
+| **Total files** | **321** |
 
-Python package modules:
-`__init__.py`, `cli.py`, `conformance.py`, `core.py`, `errors.py`, `numeric.py`, `pybackend.py`, `receipt.py`, and `text.py`.
+The Python source package contains 14 modules. The `tests/` directory contains 46 top-level `test_*.py` modules (plus JavaScript tests and support files). The conformance corpus contains 92 valid and 83 invalid fixture files. The repository has seven workflows under `.github/workflows/`.
 
-The Python test inventory contains 27 `test_*.py` modules. The conformance tree contains 82 valid and 77 invalid fixture paths. The repository has one workflow, `.github/workflows/tests.yml`.
-
-This inventory closes the *tree enumeration* task, not the full source review, semantic freeze, or security audit.
-
+This refresh closes current tree enumeration only. It does not mean all 321 files have been read line by line, nor does it complete semantic review, security audit, or the v0.1 compatibility freeze.
 
 ## 10. Follow-up verification — 2026-12-22
 
@@ -221,22 +220,13 @@ The regression test `test_load_module_accepts_long_single_line_json` now seriali
 
 The test workflow for the latest README commit `5bd9adb` was queued/in progress when this note was written. The fix is not marked CI-verified until all Python 3.10, 3.12, and 3.13 jobs complete successfully.
 
-## 13. Numeric portability review — oracle added; cross-architecture evidence pending
+## 13. Numeric portability review — independent oracles and finite multi-architecture evidence
 
-A focused review compared the v0.1 numeric reproducibility claim with the implementation and current tests.
+The initial review found a verification gap: the original tests did not establish that scalar `f64.sqrt` and arithmetic results matched bit-for-bit across independent runtimes or architectures. That initial finding has since been addressed for the finite input corpus described below. The remaining limitation is not an absence of an oracle; it is that finite test vectors cannot prove correct rounding for every possible binary64 input or every platform.
 
-- The specification states that `+`, `-`, `*`, `/`, and `sqrt` are correctly rounded and therefore bit-identical across conforming platforms.
-- The Python numeric path uses Python binary64 arithmetic and delegates square root to `math.sqrt`.
-- The browser verifier registers scalar `core.f64.sqrt`. The receipt differential suite now covers seeded random and curated edge-value square-root inputs in addition to `add`, `sub`, `mul`, and `div`.
-- The new `sqrt` test compares Python-produced receipts with the independent JavaScript browser verifier for signed zero, subnormal/normal boundaries, values adjacent to selected perfect squares, large finite inputs, and 600 seeded random positive finite binary64 values. This is cross-runtime evidence on the CI host, not a high-precision oracle or multi-architecture test.
-- The scalar test in `tests/test_numeric.py` still compares the NOVA result to `math.sqrt` on the same Python runtime. No independent correctly-rounded oracle or cross-architecture square-root vector suite exists yet.
+The Python reference interpreter and generated Python backend share the same scalar `numeric.evaluate` implementation, so agreement between those two entry paths is not independent algorithmic evidence. The JavaScript verifier is compared against independent high-precision/rational oracle vectors. Composite `f64[]` and statistical operations are not yet covered by equivalent independent oracles.
 
-**Finding classification: verification gap, not a demonstrated numerical defect.** The use of `math.sqrt` / JavaScript `Math.sqrt` does not by itself prove that the full portability claim is false; the repository simply lacks evidence sufficient to substantiate the universal claim.
-
-**Recommended before freezing numeric semantics:** publish exact input/output bit-pattern vectors (including subnormals, signed zero, perfect squares, values adjacent to rounding boundaries, and largest finite inputs); test both Python and browser implementations against an independent high-precision correctly-rounded oracle; and run the same vectors across supported runtime/architecture combinations. If that evidence is not practical, narrow the normative portability claim to the guarantees actually established and explicitly identify implementation/runtime assumptions.
-
-No runtime code or numeric semantics were changed for this finding. The cross-runtime regression test passed on Python 3.10, 3.12, and 3.13 in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358); it does not by itself prove the universal correctly-rounded portability claim.
-
+The normative portability claim should remain scoped to the tested evidence and documented runtime assumptions. Finite differential coverage must not be described as a universal proof.
 
 ### Evidence update — 2026-12-23
 
@@ -248,7 +238,7 @@ The independent oracle gap has been addressed in code and exercised across archi
 - `tests/test_f64_oracle.py` adds an exact-rational oracle for scalar `add`, `sub`, `mul`, `div`, all six comparisons, `neg`, and `abs` over 41 curated pairs (signed zero, subnormals, normal/min/max boundaries, `2**53`, cancellation, overflow boundaries, zero divisors) plus 128 seeded pairs: 169 unique input pairs and 244 unique unary inputs. Both the interpreter and generated Python backend entry paths are checked; error-required cases must raise `NovaError`. The Python paths share scalar evaluation code, so this is entry-path coverage rather than two independent Python implementations.
 - `tests/generate_f64_oracle_vectors.py` emits those 169 pairs as a fixture; `tests/js/test_f64_oracle.mjs` performs 2,028 JavaScript checks (four arithmetic operations, six comparisons, `neg`, and `abs` per pair), requiring bit-identical results or a non-finite JavaScript result where NOVA requires an overflow/zero-divisor error.
 - `tests.yml` targets Ubuntu x64 and Ubuntu ARM64, verifies each runner's actual `platform.machine()`, and makes Pages deployment depend on both the ordinary test matrix and the f64 portability matrix (both the Decimal `sqrt` oracle and exact-rational scalar oracle). The macOS ARM64 oracle runs the same checks in a separate scheduled/manual workflow (`.github/workflows/sqrt-macos.yml`) because hosted macOS jobs can be cancelled while queued for about 15 minutes with zero steps (job `158817003979` in run [51400073001](https://github.com/md1god/NOVA/actions/runs/51400073001)).
-- Runs [51392086375](https://github.com/md1god/NOVA/actions/runs/51392086375) (commit `a69cfc8`) and [51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252) (merged commit `872aa8a`) passed the Python test matrix, all three oracle jobs including macOS ARM64, and Pages deploy. Run [51388427988](https://github.com/md1god/NOVA/actions/runs/51388427988) was superseded before completion.
+- Runs [51392086375](https://github.com/md1god/NOVA/actions/runs/51392086375) (commit `a69cfc8`) and [51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252) (merged commit `872aa8a`) passed the Python test matrix, all three oracle jobs including macOS ARM64, and Pages deploy. The latest per-commit run [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871) on `99139b9` passed all six jobs: 397 unit tests on each of Python 3.10/3.12/3.13; interpreter and Python conformance 129/129; WASM conformance 93/129 with 36 explicitly unsupported cases skipped and zero failures; both Ubuntu x64/ARM64 oracle jobs; and GitHub Pages deployment. The current `main` commit `b40d63a` after that run contains documentation-only changes and does not alter the tested source or workflow. Run [51388427988](https://github.com/md1god/NOVA/actions/runs/51388427988) was superseded before completion.
 
 The remaining claim is deliberately narrow: these vectors provide strong differential evidence for the tested inputs, not an exhaustive proof of correctly-rounded behavior for every binary64 input or every conforming platform.
 

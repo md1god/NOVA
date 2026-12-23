@@ -240,7 +240,7 @@ python -m unittest discover -s tests -v
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems}`.
 
-It supports i32/i64/bool, the scalar f64 subset, and bounded `core.loop.fold` programs. The i64 verifier uses JavaScript BigInt for checked arithmetic, comparisons, and explicit casts; bounded loops are replayed up to 5,000,000 body-node evaluations, after which the verifier reports `unsupported`. f64 arrays, statistics, capabilities, and effects remain unsupported. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts. CI runs the full suite and both conformance backends on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. The per-commit f64 oracle matrix checks 140 Decimal-derived square-root vectors against `f64.sqrt`/`Math.sqrt` and 169 exact-rational input pairs (2,028 JavaScript checks) covering `add`/`sub`/`mul`/`div`, all six comparisons, `neg`, and `abs`, including signed zero, subnormals, overflow, and division by zero, on Ubuntu x64 and Ubuntu ARM64 with explicit runner-architecture assertions. macOS ARM64 runs the same checks in a separate scheduled/manual workflow (`.github/workflows/sqrt-macos.yml`) because hosted macOS runners can cancel queued jobs before they start. "Verified" means reproducible, not authentic.
+CI runs the full suite and interpreter/Python/WASM conformance on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. The WASM backend currently conforms on 93/129 corpus cases; 36 unsupported cases are explicitly skipped, not counted as passes. The per-commit f64 oracle matrix checks 140 Decimal-derived square-root vectors against `f64.sqrt`/`Math.sqrt` and 169 exact-rational input pairs (2,028 JavaScript checks) on Ubuntu x64 and Ubuntu ARM64; macOS ARM64 runs the same checks in a separate scheduled/manual workflow.
 
 The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset from `f64[]` and statistical operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat work cap, and malformed graph-name correction are covered by regression tests in the full CI suite.
 
@@ -385,7 +385,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 The **canonical strategic roadmap** is [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md), with a [complete Arabic edition](docs/ROADMAP-UNIVERSAL.ar.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
 
-This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence and follow-up verification are tracked in the [baseline audit](docs/AUDIT-BASELINE.md), alongside the [threat model](docs/THREAT_MODEL.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The threat model records interpreter-only execution budgets and the browser verifier's supported scalar-`f64` subset; it does not claim runtime isolation or a universal float proof. The universal roadmap distinguishes the completed 269-path Git inventory from the still-incomplete source-content review and links the latest green CI baseline ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)).
+This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence and follow-up verification are tracked in the [baseline audit](docs/AUDIT-BASELINE.md), alongside the [threat model](docs/THREAT_MODEL.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The threat model records interpreter-only execution budgets and the browser verifier's supported scalar-`f64` subset; it does not claim runtime isolation or a universal float proof. The universal roadmap distinguishes the current 321-file Git inventory from the still-incomplete source-content review and links the latest fully green per-commit `main` CI baseline ([run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871)).
 
 ### Strategic direction
 
@@ -641,19 +641,19 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
-The baseline audit now records the malformed graph-name failure mode and the string-only lookup correction; CI remains pending.
+The baseline audit now records the malformed graph-name failure mode and the string-only lookup correction; CI was pending when this historical note was recorded.
 
 <div dir="rtl" lang="ar">
 
-يسجل تقرير التدقيق الأساسي الآن سبب فشل أسماء الرسوم المعطوبة وتصحيح قصر خريطة البحث على الأسماء النصية؛ وما زال CI معلقاً.
+يسجل تقرير التدقيق الأساسي الآن سبب فشل أسماء الرسوم المعطوبة وتصحيح قصر خريطة البحث على الأسماء النصية؛ وكان CI ما يزال معلقاً وقت تسجيل هذه الملاحظة.
 
 </div>
 
-The malformed graph-name validation issue and its regression test are recorded in [FINDINGS.md](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة); CI is pending.
+The malformed graph-name validation issue and its regression test are recorded in [FINDINGS.md](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة); CI was pending when this historical note was recorded.
 
 <div dir="rtl" lang="ar">
 
-تم تسجيل مشكلة أسماء الرسوم المعطوبة واختبار الانحدار الخاص بها في [سجل النتائج](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة)؛ وما زال CI معلقاً.
+تم تسجيل مشكلة أسماء الرسوم المعطوبة واختبار الانحدار الخاص بها في [سجل النتائج](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة)؛ وكان CI ما يزال معلقاً وقت تسجيل هذه الملاحظة.
 
 </div>
 
@@ -689,11 +689,11 @@ The Stage 0 audit now records the one-million repeat-expansion work-unit limit, 
 
 </div>
 
- for NOVA Text repeat expansion; its CI verification remains pending.
+ for NOVA Text repeat expansion; its CI verification was pending when this historical note was recorded.
 
 <div dir="rtl" lang="ar">
 
-يسجل تقرير تدقيق المرحلة صفر الآن الحد المستقل لإجمالي دورات توسعة `repeat` في NOVA Text؛ وما زال التحقق عبر CI معلقاً.
+يسجل تقرير تدقيق المرحلة صفر الآن الحد المستقل لإجمالي دورات توسعة `repeat` في NOVA Text؛ وكان التحقق عبر CI معلقاً وقت تسجيل هذه الملاحظة.
 
 </div>
 
@@ -785,11 +785,11 @@ A parser regression test now covers deeply repeated empty blocks, where expanded
 
 </div>
 
-The loop-budget undercount and scalar-only validation correction are recorded in the engineering findings ledger; CI is still pending.
+The loop-budget undercount and scalar-only validation correction are recorded in the engineering findings ledger; CI was still pending when this historical note was recorded.
 
 <div dir="rtl" lang="ar">
 
-تم تسجيل نقص حساب ميزانية الحلقات وتصحيح قصر أجسامها على القيم المفردة في سجل النتائج الهندسية؛ وما زال CI معلقاً.
+تم تسجيل نقص حساب ميزانية الحلقات وتصحيح قصر أجسامها على القيم المفردة في سجل النتائج الهندسية؛ وكان CI ما يزال معلقاً وقت تسجيل هذه الملاحظة.
 
 </div>
 
@@ -897,15 +897,15 @@ A loop-budget regression test now verifies that array-valued nodes cannot be hid
 
 </div>
 
-The Arabic roadmap now carries the same evidence: effect-order scalability passed all CI versions; the empty-scan correction remains pending.
+The Arabic roadmap now records the same historical correction evidence; the empty-scan guard and later validator fixes were subsequently CI-verified in run 51290353358.
 
 <div dir="rtl" lang="ar">
 
-تحمل الخارطة العربية الدليل نفسه: اجتاز تصحيح قابلية توسع ترتيب الآثار جميع إصدارات CI، وما زال تصحيح المسح الفارغ معلقاً.
+تحمل الخارطة العربية الدليل نفسه في سجل التغييرات التاريخي؛ وقد اجتاز تصحيح المسح الفارغ وإصلاحات المدقق اللاحقة CI في التشغيل 51290353358.
 
 </div>
 
-The English roadmap now records the effect-order correction as CI-verified on `b5eb99b`, while the empty-scan guard remains pending CI.
+The English roadmap's earlier note that the empty-scan guard was pending CI is historical; the correction subsequently passed the full Python matrix in run 51290353358.
 
 <div dir="rtl" lang="ar">
 
@@ -921,27 +921,27 @@ The English roadmap checklist now accurately distinguishes the existing feature-
 
 </div>
 
-Both universal roadmaps now agree on the latest fully green CI baseline (`1e53dd1`) and identify the two newer runtime corrections as pending CI. The existing feature-status manifest is present; automating its generation remains open.
+Historical synchronization note: the baseline and pending-CI references in this earlier change log have been superseded. The current per-commit baseline is `99139b9` ([run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871)); see the Stage 0 status below. The existing feature-status manifest is present; automating its generation remains open.
 
 <div dir="rtl" lang="ar">
 
-تتفق الخارطتان الشاملة العربية والإنجليزية الآن على آخر خط أساس اجتاز CI بالكامل (`1e53dd1))، وتوضحان أن تصحيحي التنفيذ الأحدث ينتظران CI. بيان حالة الميزات موجود بالفعل، وما زالت أتمتة توليده مهمة مفتوحة.
+ملاحظة تاريخية: أرقام خط الأساس وحالات انتظار CI في هذا السجل الأقدم تم تجاوزها. خط الأساس الحالي لكل التزام هو `99139b9` ([التشغيل 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871))؛ راجع حالة المرحلة صفر أدناه. ملف حالة الميزات موجود بالفعل، وما زالت أتمتة توليده مهمة مفتوحة.
 
 </div>
 
-The machine-readable feature-status snapshot date has been refreshed to 2026-12-23; its feature boundaries remain unchanged until the pending runtime CI completes.
+The machine-readable feature-status snapshot date has been refreshed to 2026-12-23. It remains a checked-in snapshot rather than an automatically generated report; its entries describe the documented feature boundary, not proof that every planned capability is implemented.
 
 <div dir="rtl" lang="ar">
 
-تم تحديث تاريخ لقطة بيان حالة الميزات الآلي إلى 2026-12-23، مع إبقاء حدود الميزات كما هي حتى اكتمال CI الخاص بتعديلات التنفيذ المعلقة.
+تم تحديث تاريخ لقطة بيان حالة الميزات الآلي إلى 2026-12-23. تظل اللقطة ملفًا ثابتًا داخل المستودع وليست تقريرًا يُولَّد تلقائيًا؛ وهي تصف حدود الميزات الموثقة ولا تثبت تنفيذ كل القدرات المخطط لها.
 
 </div>
 
-The English universal roadmap is now synchronized with the Arabic Stage 0 status: repository tree inventory is complete, content review remains partial, and the latest runtime corrections are explicitly marked as awaiting CI. See [the universal roadmap](docs/ROADMAP-UNIVERSAL.md).
+The English universal roadmap is synchronized with the Arabic Stage 0 status: the current Git tree inventory is recorded, content review remains partial, and the latest code/test baseline passed in [run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871). See [the universal roadmap](docs/ROADMAP-UNIVERSAL.md).
 
 <div dir="rtl" lang="ar">
 
-تمت مزامنة الخارطة الشاملة الإنجليزية مع حالة المرحلة صفر العربية: اكتمل حصر شجرة المستودع، وما زالت مراجعة المحتوى جزئية، وتصحيحات التنفيذ الأخيرة موضحة بأنها تنتظر CI. راجع [الخارطة الشاملة](docs/ROADMAP-UNIVERSAL.md).
+تمت مزامنة الخارطة الشاملة الإنجليزية مع حالة المرحلة صفر العربية: سُجل حصر شجرة Git الحالية، وما زالت مراجعة المحتوى جزئية، واجتاز خط أساس الكود والاختبارات الأخير التشغيل [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871). راجع [الخارطة الشاملة](docs/ROADMAP-UNIVERSAL.md).
 
 </div>
 
@@ -953,11 +953,11 @@ The repeat-expansion regression fixtures now contain real multiline NOVA Text in
 
 </div>
 
-The Stage 0 audit now records the repeat-test fixture correction and its pending CI status in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#19-repeat-regression-fixture-newline-escaping--corrected-ci-pending).
+The Stage 0 audit now records the repeat-test fixture correction and its pending CI status in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#19-repeat-regression-fixture-newline-escaping--corrected-ci-verified).
 
 <div dir="rtl" lang="ar">
 
-يسجل تقرير تدقيق المرحلة صفر الآن تصحيح أسطر اختبارات `repeat` وحالة CI المعلقة في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#19-repeat-regression-fixture-newline-escaping--corrected-ci-pending).
+يسجل تقرير تدقيق المرحلة صفر الآن تصحيح أسطر اختبارات `repeat` وحالة CI المعلقة في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#19-repeat-regression-fixture-newline-escaping--corrected-ci-verified).
 
 </div>
 
@@ -969,27 +969,27 @@ The browser i64 comparison/cast regression now constructs real multiline NOVA Te
 
 </div>
 
-The browser i64 comparison/cast fixture correction and the cross-suite scan for other double-escaped newline fixtures are recorded in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#20-browser-i64-comparisoncast-fixture-newline-escaping--corrected-ci-pending).
+The browser i64 comparison/cast fixture correction and the cross-suite scan for other double-escaped newline fixtures are recorded in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#20-browser-i64-comparisoncast-fixture-newline-escaping--corrected-ci-verified).
 
 <div dir="rtl" lang="ar">
 
-تم تسجيل تصحيح اختبار مقارنات وتحويلات `i64` وفحص بقية الاختبارات بحثاً عن تهريب مزدوج لمحارف الأسطر في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#20-browser-i64-comparisoncast-fixture-newline-escaping--corrected-ci-pending).
+تم تسجيل تصحيح اختبار مقارنات وتحويلات `i64` وفحص بقية الاختبارات بحثاً عن تهريب مزدوج لمحارف الأسطر في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#20-browser-i64-comparisoncast-fixture-newline-escaping--corrected-ci-verified).
 
 </div>
 
-The Arabic universal roadmap now records the bounded-loop, NOVA Text repeat-work, malformed graph-name, browser i64/loop, and regression-fixture corrections; their full CI verification remains pending. See [the Arabic roadmap](docs/ROADMAP-UNIVERSAL.ar.md).
+The Arabic universal roadmap now records the bounded-loop, NOVA Text repeat-work, malformed graph-name, browser i64/loop, and regression-fixture corrections; their full CI verification was pending when this historical note was recorded. See [the Arabic roadmap](docs/ROADMAP-UNIVERSAL.ar.md).
 
 <div dir="rtl" lang="ar">
 
-تسجل الخارطة العربية الآن تصحيحات ميزانية الحلقات وتوسعة `repeat` وأسماء الرسوم ومتحقق المتصفح واختبارات الأسطر؛ وما زال التحقق الكامل عبر CI معلقاً. راجع [الخارطة العربية](docs/ROADMAP-UNIVERSAL.ar.md).
+تسجل الخارطة العربية الآن تصحيحات ميزانية الحلقات وتوسعة `repeat` وأسماء الرسوم ومتحقق المتصفح واختبارات الأسطر؛ وكان التحقق الكامل عبر CI معلقاً وقت تسجيل هذه الملاحظة. راجع [الخارطة العربية](docs/ROADMAP-UNIVERSAL.ar.md).
 
 </div>
 
-The English universal roadmap now records the bounded-loop, NOVA Text repeat-work, malformed graph-name, browser i64/loop, and regression-fixture corrections; full CI verification remains pending. See [the English roadmap](docs/ROADMAP-UNIVERSAL.md).
+The English universal roadmap now records the bounded-loop, NOVA Text repeat-work, malformed graph-name, browser i64/loop, and regression-fixture corrections; full CI verification was pending when this historical note was recorded. See [the English roadmap](docs/ROADMAP-UNIVERSAL.md).
 
 <div dir="rtl" lang="ar">
 
-تسجل الخارطة الإنجليزية الآن تصحيحات ميزانية الحلقات وتوسعة `repeat` وأسماء الرسوم ومتحقق المتصفح واختبارات الأسطر؛ وما زال التحقق الكامل عبر CI معلقاً. راجع [الخارطة الإنجليزية](docs/ROADMAP-UNIVERSAL.md).
+تسجل الخارطة الإنجليزية الآن تصحيحات ميزانية الحلقات وتوسعة `repeat` وأسماء الرسوم ومتحقق المتصفح واختبارات الأسطر؛ وكان التحقق الكامل عبر CI معلقاً وقت تسجيل هذه الملاحظة. راجع [الخارطة الإنجليزية](docs/ROADMAP-UNIVERSAL.md).
 
 </div>
 
@@ -1017,27 +1017,27 @@ The graph-count preflight finding and regression test are recorded in [FINDINGS.
 
 </div>
 
-The Stage 0 baseline audit now records the `max_graphs` preflight correction and its regression evidence in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#21-graph-count-limit-preflight--corrected-ci-pending).
+The Stage 0 baseline audit now records the `max_graphs` preflight correction and its regression evidence in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#21-graph-count-limit-preflight--corrected-ci-verified).
 
 <div dir="rtl" lang="ar">
 
-يسجل تقرير تدقيق المرحلة صفر الآن تصحيح الفحص المسبق لحد `max_graphs` ودليل اختبار الانحدار في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#21-graph-count-limit-preflight--corrected-ci-pending).
+يسجل تقرير تدقيق المرحلة صفر الآن تصحيح الفحص المسبق لحد `max_graphs` ودليل اختبار الانحدار في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#21-graph-count-limit-preflight--corrected-ci-verified).
 
 </div>
 
-The Arabic roadmap checklist now includes the graph-count preflight fix and its hostile-input regression test; CI remains pending. See [the Arabic roadmap](docs/ROADMAP-UNIVERSAL.ar.md).
+The Arabic roadmap checklist now includes the graph-count preflight fix and its hostile-input regression test; CI was pending when this historical note was recorded. See [the Arabic roadmap](docs/ROADMAP-UNIVERSAL.ar.md).
 
 <div dir="rtl" lang="ar">
 
-أضيف إلى قائمة الخارطة العربية تصحيح الفحص المسبق لعدد الرسوم واختبار المدخلات العدائية؛ وما زال CI معلقاً. راجع [الخارطة العربية](docs/ROADMAP-UNIVERSAL.ar.md).
+أضيف إلى قائمة الخارطة العربية تصحيح الفحص المسبق لعدد الرسوم واختبار المدخلات العدائية؛ وكان CI ما يزال معلقاً وقت تسجيل هذه الملاحظة. راجع [الخارطة العربية](docs/ROADMAP-UNIVERSAL.ar.md).
 
 </div>
 
-The English roadmap checklist now includes the graph-count preflight fix and its hostile-input regression test; CI remains pending. See [the English roadmap](docs/ROADMAP-UNIVERSAL.md).
+The English roadmap checklist now includes the graph-count preflight fix and its hostile-input regression test; CI was pending when this historical note was recorded. See [the English roadmap](docs/ROADMAP-UNIVERSAL.md).
 
 <div dir="rtl" lang="ar">
 
-أضيف إلى قائمة الخارطة الإنجليزية تصحيح الفحص المسبق لعدد الرسوم واختبار المدخلات العدائية؛ وما زال CI معلقاً. راجع [الخارطة الإنجليزية](docs/ROADMAP-UNIVERSAL.md).
+أضيف إلى قائمة الخارطة الإنجليزية تصحيح الفحص المسبق لعدد الرسوم واختبار المدخلات العدائية؛ وكان CI ما يزال معلقاً وقت تسجيل هذه الملاحظة. راجع [الخارطة الإنجليزية](docs/ROADMAP-UNIVERSAL.md).
 
 </div>
 
@@ -1049,7 +1049,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions validation runs automatically on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. A per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. Automatic validation was restored, but the first workflow edit left malformed indentation in the test job; GitHub rejected that workflow before starting any test jobs. The workflow file has now been rewritten with the correct job structure, and the Python 3.10/3.12/3.13 matrix is awaiting a fresh run.
+GitHub Actions validation runs on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. The per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The current workflow runs the Python 3.10/3.12/3.13 test matrix, interpreter/Python/WASM conformance, Ubuntu x64/ARM64 numeric oracle jobs, and deploys Pages only after both required jobs pass. macOS ARM64 is isolated in a scheduled/manual workflow. The latest per-commit run [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871) passed all six jobs.
 
 <div dir="rtl" lang="ar">
 
@@ -1065,23 +1065,23 @@ Merged-branch cleanup no longer runs on every push to `main`. It now runs only w
 
 </div>
 
-The recent GitHub Actions failure burst was traced to tests committed before their matching fixes and to incorrect repeat-test fixtures/diagnostic expectations. The causes, affected run IDs, corrections, and new workflow batching policy are documented in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#22-github-actions-failure-burst-and-trigger-correction--fixes-committed-latest-ci-pending).
+The recent GitHub Actions failure burst was traced to tests committed before their matching fixes and to incorrect repeat-test fixtures/diagnostic expectations. The causes, affected run IDs, corrections, and workflow policy are documented in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#22-github-actions-failure-burst-and-trigger-correction--latest-ci-verified).
 
 <div dir="rtl" lang="ar">
 
-تبيّن أن موجة فشل GitHub Actions الأخيرة نتجت عن اختبارات سُجلت قبل إصلاحاتها، وعن أخطاء في عينات اختبارات `repeat` وتوقع رسائلها. أسباب الفشل وأرقام التشغيلات والإصلاحات وسياسة تجميع CI الجديدة موثقة في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#22-github-actions-failure-burst-and-trigger-correction--fixes-committed-latest-ci-pending).
+تبيّن أن موجة فشل GitHub Actions الأخيرة نتجت عن اختبارات سُجلت قبل إصلاحاتها، وعن أخطاء في عينات اختبارات `repeat` وتوقع رسائلها. أسباب الفشل وأرقام التشغيلات والإصلاحات وسياسة Workflow موثقة في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#22-github-actions-failure-burst-and-trigger-correction--latest-ci-verified).
 
 </div>
 
 ## Stage 0 verification status
 
-The latest fully green per-commit CI baseline is commit `21b19f0` ([run 51410075140](https://github.com/md1god/NOVA/actions/runs/51410075140)): Python 3.10, 3.12, and 3.13 each passed the full unit suite (380 tests), the interpreter/Python/WASM conformance checks, examples, receipt checks, loop-refutation checks, and the browser verifier; the Ubuntu x64 and Ubuntu ARM64 `f64.sqrt` oracle jobs passed with architecture assertions and Pages deployed. The preceding merge commit `872aa8a` ([run 51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252)) also passed the macOS ARM64 oracle before that job moved to the separate scheduled/manual workflow; per-commit macOS coverage is not claimed when GitHub leaves the macOS job queued without a runner. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
+The latest fully green per-commit `main` CI baseline is commit `99139b9` ([run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871)). Python 3.10, 3.12, and 3.13 each passed all 397 unit tests; interpreter and Python conformance each passed 129/129 cases; the WASM backend passed 93/129 supported cases, with 36 explicitly skipped as unsupported and zero failures. Both independent scalar `f64` oracle jobs passed on Ubuntu x64 and Ubuntu ARM64, including the 140-vector 800-digit Decimal square-root oracle and the 169-pair exact-rational arithmetic oracle (2,028 JavaScript checks). GitHub Pages deployment also succeeded. macOS ARM64 is tested in a separate scheduled/manual workflow because hosted macOS jobs can be cancelled before a runner starts. Stage 0 remains open because repository content review, cross-document reconciliation, and project policies are not complete.
 
 <div dir="rtl" lang="ar">
 
 **حالة التحقق في المرحلة صفر**
 
-أحدث خط أساس اجتاز CI بالكامل لكل التزام هو الالتزام `21b19f0` ([التشغيل 51410075140](https://github.com/md1god/NOVA/actions/runs/51410075140)): اجتازت إصدارات Python 3.10 و3.12 و3.13 مجموعة الاختبارات الكاملة (380 اختبارًا)، وفحوص المطابقة للمفسّر وPython وWASM، والأمثلة والإيصالات واختبار دحض الحلقة ومتحقق المتصفح؛ كما اجتاز مرجع `f64.sqrt` على Ubuntu x64 وUbuntu ARM64 مع فحص معمارية المشغّلات، ونُشرت صفحات GitHub. والتزام الدمج السابق `872aa8a` ([التشغيل 51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252)) كان قد اجتاز أيضًا مرجع macOS ARM64 قبل نقل المهمة إلى Workflow المجدول واليدوي المنفصل؛ ولا يُدّعى وجود تغطية macOS لكل التزام حين يترك GitHub مهمة macOS في الانتظار دون مشغّل. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق وسياسات المشروع لم تكتمل.
+أحدث خط أساس ناجح بالكامل لاختبارات `main` لكل التزام هو `99139b9` ([التشغيل 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871)). اجتازت إصدارات Python 3.10 و3.12 و3.13 الاختبارات الـ397 لكل إصدار؛ واجتاز المفسّر وPython backend المطابقة في 129/129 حالة لكل منهما؛ واجتاز WASM عدد 93 من 129 حالة مدعومة، مع تخطي 36 حالة معلنة صراحةً على أنها غير مدعومة، وصفر إخفاقات. كما اجتاز مرجعا `f64` المستقلان على Ubuntu x64 وUbuntu ARM64: مرجع الجذر التربيعي `Decimal` بدقة 800 رقم و140 متجهًا، والمرجع الكسري الدقيق لـ169 زوج مدخلات مع 2028 فحص JavaScript. واكتمل نشر GitHub Pages بنجاح. تُختبر macOS ARM64 في Workflow منفصل مجدول/يدوي لأن مشغّلات macOS المستضافة قد تلغي المهمة قبل بدء أي خطوة. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى المستودع وتوحيد الوثائق وسياسات المشروع لم تكتمل.
 
 </div>
 
