@@ -499,6 +499,14 @@ The scan implementation now rejects targets shorter than three rows before valid
 
 </div>
 
+The Stage 0 audit records the empty correlation-scan allocation path and the three-row early guard in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#15-empty-correlation-scan-allocation--corrected).
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير تدقيق المرحلة صفر مسار تخصيص الذاكرة في المسح الفارغ والحماية المبكرة بحد الثلاثة صفوف في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#15-empty-correlation-scan-allocation--corrected).
+
+</div>
+
 The empty-scan allocation issue and its early-rejection fix are recorded in [FINDINGS.md](FINDINGS.md#empty-correlation-scan-allocation--تخصيص-ذاكرة-المسح-الفارغ).
 
 <div dir="rtl" lang="ar">
