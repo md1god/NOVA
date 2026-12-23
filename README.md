@@ -240,7 +240,7 @@ python -m unittest discover -s tests -v
 
 It supports i32/i64/bool, the scalar f64 subset, and bounded `core.loop.fold` programs. The i64 verifier uses JavaScript BigInt for checked arithmetic, comparisons, and explicit casts; bounded loops are replayed up to 5,000,000 body-node evaluations, after which the verifier reports `unsupported`. f64 arrays, statistics, capabilities, and effects remain unsupported. The merged i64/loop implementation includes differential tests for arithmetic/overflow, comparisons, casts, and loop receipts; its CI run is still pending. "Verified" means reproducible, not authentic.
 
-The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset from `f64[]` and statistical operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat iteration cap, and malformed graph-name correction are committed with regression tests but are awaiting their CI runs.
+The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset from `f64[]` and statistical operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat work cap, and malformed graph-name correction are committed with regression tests but are awaiting their CI runs.
 
 The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs a local server or token any more.
 
@@ -635,7 +635,15 @@ A second parser test covers zero-range repeat blocks repeatedly encountered insi
 
 </div>
 
-The empty nested-repeat work issue and the new one-million total-iteration guard are recorded in [FINDINGS.md](FINDINGS.md#empty-nested-repeat-expansion-work--كلفة-توسعة-repeat-الفارغة).
+The repeat-expansion finding now clarifies that the one-million-unit cap counts both repeat-block visits and actual iterations, including zero-range blocks revisited by outer loops.
+
+<div dir="rtl" lang="ar">
+
+يوضح سجل مشكلة توسعة `repeat` الآن أن حد المليون وحدة يحتسب زيارات كتل التكرار والدورات الفعلية معاً، بما فيها الكتل ذات المدى الصفري التي يعاد الوصول إليها من حلقة خارجية.
+
+</div>
+
+The empty nested-repeat work issue and the new one-million total-work guard are recorded in [FINDINGS.md](FINDINGS.md#empty-nested-repeat-expansion-work--كلفة-توسعة-repeat-الفارغة).
 
 <div dir="rtl" lang="ar">
 
