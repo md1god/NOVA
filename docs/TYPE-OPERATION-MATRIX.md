@@ -11,7 +11,7 @@
 | `i32` | yes | yes | yes | Supported in the implemented checked/wrapping arithmetic and comparison subset |
 | `f64` | yes | yes | yes | Supported by Python implementations; browser verifier supports the documented scalar arithmetic/comparison subset |
 | `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier does not support it |
-| `i64` | yes | no | no | Constant-only; not a general executable value type |
+| `i64` | yes | yes | yes | Supported by both Python executors (checked arithmetic, comparisons, explicit casts to and from i32; one shared implementation); browser verifier answers `unsupported` |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
 | `u64` | yes | no | no | Constant-only; not a general executable value type |
 | `f32` | yes | no | no | Constant-only; binary32 rounding/serialization semantics are not established |
@@ -49,7 +49,7 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 
 ## Freeze requirements before Core v1
 
-1. Decide whether constant-only `i64`, `u32`, `u64`, and `f32` should be removed from the accepted surface, explicitly retained as constant-only, or promoted to full supported types.
+1. Decide whether constant-only `u32`, `u64`, and `f32` should be removed from the accepted surface, explicitly retained as constant-only, or promoted to full supported types.
 2. If `f32` remains, define exact binary32 conversion, rounding, overflow, serialization, and cross-backend test vectors.
 3. Add explicit type/operator/backend capability declarations generated from one registry.
 4. Require each supported type to have tests for constants, inputs, operation operands/results, serialization, receipts, and every claimed backend.

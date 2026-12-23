@@ -399,6 +399,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-23: `i64` added as a general type (checked arithmetic, comparisons, explicit casts); Python executors only, browser verifier reports it `unsupported`. See docs/TYPE-OPERATION-MATRIX.md.
 - 2026-12-22: Added the comprehensive universal-language roadmap and Stage 0 audit artifacts. The audit is a focused inspection, not a security audit or exhaustive source review. This is documentation and planning work; it does not claim that the planned compiler, standard library, SDK, application targets, agent protocol, proof system, or hardware capabilities have been implemented.
 
 <div dir="rtl" lang="ar">
