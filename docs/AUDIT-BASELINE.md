@@ -286,3 +286,9 @@ The corrected test source was fetched again and inspected to confirm the fixture
 The browser i64 comparison and explicit-cast conformance test also contained double-escaped newline sequences in its NOVA Text source strings. This would prevent those cases from constructing the intended multiline programs. The test literals were corrected to ordinary `\n` escapes. A repository-wide scan of all Python files under `tests/` found no other double-escaped `\\n` source fixtures after correcting the repeat tests and this i64 test.
 
 The correction is committed; the full Python 3.10/3.12/3.13 CI matrix remains pending.
+
+## 21. Graph-count limit preflight — corrected, CI pending
+
+`validate_module` previously constructed the graph-name lookup before enforcing `Limits.max_graphs`. This performed avoidable work on modules that were already over the configured graph-count limit. The limit check now precedes graph-name indexing. A regression test supplies graph dictionaries whose `.get()` method raises, and verifies that an over-limit module is rejected with the configured `NovaError` before any graph-name lookup occurs.
+
+The source and regression test are committed; the full Python 3.10/3.12/3.13 CI matrix is pending.
