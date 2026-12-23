@@ -9,7 +9,7 @@ from .core import Budget, Capability, NovaError, execute_module, load_module
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate and run a NOVA v0.1 JSON graph.")
     parser.add_argument("module", help="Path to a NOVA JSON module")
-    parser.add_argument("--graph", help="Graph name (defaults to the first graph)")
+    parser.add_argument("--graph", help="Graph name (defaults to `main` if the module has one, else the first graph)")
     parser.add_argument("--backend", choices=("interpreter", "python"), default="interpreter",
                         help="Execution backend (default: reference interpreter)")
     parser.add_argument("--emit-python", action="store_true",
