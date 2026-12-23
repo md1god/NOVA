@@ -891,6 +891,14 @@ The English universal roadmap is now synchronized with the Arabic Stage 0 status
 
 </div>
 
+The repeat-expansion regression fixtures now contain real multiline NOVA Text input. A source review caught over-escaped newline sequences that would have tested malformed single-line text instead of the intended nested-repeat work limits.
+
+<div dir="rtl" lang="ar">
+
+تم إصلاح سلاسل اختبارات توسعة repeat لتحتوي على أسطر NOVA Text فعلية. كشف تدقيق الشيفرة أن محارف الأسطر كانت مهروبة مرتين، ما كان سيختبر نصاً أحادي السطر غير صالح بدلاً من حدود عمل الحلقات المتداخلة المقصودة.
+
+</div>
+
 ## Stage 0 verification status
 
 The full CI matrix passed on `07bf9c4` (Python 3.10, 3.12, 3.13). Newer documentation-only commits have triggered fresh CI runs; check the [Actions history](https://github.com/md1god/NOVA/actions) before accepting the latest commit as the final baseline. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
