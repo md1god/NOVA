@@ -1,0 +1,91 @@
+{
+  "environment": {
+    "cpu_count": 4,
+    "implementation": "CPython",
+    "limits": {
+      "max_array_length": 1000000,
+      "max_capabilities_per_graph": 64,
+      "max_graphs": 64,
+      "max_identifier_length": 256,
+      "max_nodes_per_graph": 100000,
+      "max_permutation_work": 20000000,
+      "max_permutations": 100000,
+      "max_total_nodes": 250000
+    },
+    "machine": "AMD64",
+    "memory_method": "tracemalloc peak Python allocation bytes for one call (excludes untracked C memory)",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.13.7",
+    "repeats": 5,
+    "smoke": false,
+    "warmup": 1
+  },
+  "workloads": {
+    "array_sum_limit": {
+      "description": "1000000 elements",
+      "timings": {
+        "max_ms": 947.5192,
+        "median_ms": 936.3502,
+        "min_ms": 933.0493,
+        "samples": 5,
+        "stdev_ms": 5.663275493298889
+      },
+      "tracemalloc_peak_bytes": 8655611
+    },
+    "interpret_limit": {
+      "description": "100000 nodes, Budget(100000)",
+      "timings": {
+        "max_ms": 1345.9801,
+        "median_ms": 1286.222,
+        "min_ms": 1282.8539,
+        "samples": 5,
+        "stdev_ms": 26.90305233336914
+      },
+      "tracemalloc_peak_bytes": 62544140
+    },
+    "parse_text_limit": {
+      "description": "100000 nodes",
+      "timings": {
+        "max_ms": 449.8265,
+        "median_ms": 443.31,
+        "min_ms": 433.614,
+        "samples": 5,
+        "stdev_ms": 7.251480505524383
+      },
+      "tracemalloc_peak_bytes": 95677228
+    },
+    "reject_node_limit": {
+      "description": "100001 nodes",
+      "timings": {
+        "max_ms": 0.1134,
+        "median_ms": 0.0139,
+        "min_ms": 0.012,
+        "samples": 5,
+        "stdev_ms": 0.04427544466179871
+      },
+      "tracemalloc_peak_bytes": 2402
+    },
+    "reject_total_limit": {
+      "description": "250001 nodes",
+      "timings": {
+        "max_ms": 1932.8675,
+        "median_ms": 1925.2399,
+        "min_ms": 1920.1955,
+        "samples": 5,
+        "stdev_ms": 5.271942316831619
+      },
+      "tracemalloc_peak_bytes": 75577353
+    },
+    "validate_total_limit": {
+      "description": "250000 nodes",
+      "timings": {
+        "max_ms": 2401.6886,
+        "median_ms": 2394.8709,
+        "min_ms": 2387.6058,
+        "samples": 5,
+        "stdev_ms": 4.9926117395608145
+      },
+      "tracemalloc_peak_bytes": 75577353
+    }
+  }
+}

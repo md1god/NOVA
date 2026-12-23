@@ -265,18 +265,19 @@ python tests/generate_sqrt_oracle_vectors.py | node tests/js/test_sqrt_oracle.mj
 python tests/generate_f64_oracle_vectors.py | node tests/js/test_f64_oracle.mjs
 ~~~
 
-The deterministic seeded mutation suites and repository-hygiene helper can be run directly:
+The deterministic seeded mutation suites, repository-hygiene helper, and benchmark smoke test can be run directly:
 
 ~~~bash
 python -m unittest discover -s tests -p "test_fuzz_deterministic.py" -v
 python -m unittest discover -s tests -p "test_dependabot_hygiene.py" -v
+python -m unittest discover -s tests -p "test_limits_bench.py" -v
 ~~~
 
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
 
 <div dir="rtl" lang="ar">
 
-تُشغَّل الاختبارات بالأمر `python -m unittest discover -s tests`. وتغطي المدقّق والمفسّر والـbackend والإيصالات والعقود والأعداد العلمية، إضافة إلى مجموعة المطابقة. ويمكن أيضًا فحص مرجعي الجذر التربيعي والحساب الكسري الدقيق مقابل تنفيذ JavaScript بالأمرين أعلاه (يتطلبان Python 3.10+ وNode.js 22). كما يمكن تشغيل مجموعات الطفرات الحتمية ذات البذور الثابتة وأداة نظافة المستودع مباشرة بالأمرين أعلاه.
+تُشغَّل الاختبارات بالأمر `python -m unittest discover -s tests`. وتغطي المدقّق والمفسّر والـbackend والإيصالات والعقود والأعداد العلمية، إضافة إلى مجموعة المطابقة. يمكن أيضًا تشغيل مرجعي الجذر التربيعي والحساب الكسري الدقيق مقابل تنفيذ JavaScript بالأمرين أعلاه (يتطلبان Python 3.10+ وNode.js 22). كما يمكن تشغيل مجموعات الطفرات الحتمية ذات البذور الثابتة وأداة نظافة المستودع واختبار الدخان لقياس الأداء مباشرة بالأوامر أعلاه.
 
 </div>
 
@@ -284,7 +285,11 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 `tests/test_fuzz_deterministic.py` turns the earlier ad-hoc hostile-input checks into fixed-seed, fixed-count mutation suites for NOVA Text parsing (350 mutations), JSON module loading (250), structural validation (220), receipt verification (180), and the observation archive reader (250). `tests/test_browser_verifier.py` adds 250 seeded receipt mutations for the JavaScript verifier. Every mutation must either return a valid value or raise `NovaError`; receipt verification must return a problem list rather than crash. The minimized regression cases from prior audits remain in `tests/test_core.py`, `tests/test_loops.py`, `tests/test_limits.py`, `tests/test_text.py`, `tests/test_obs.py`, `tests/test_receipt.py`, and `tests/test_browser_verifier.py`. These seeded runs are finite evidence, not exhaustive proof; any new host-language exception or acceptance disagreement found later should be minimized into a committed regression case.
 
-`tools/prune_superseded_dependabot.py`, run by `.github/workflows/prune-superseded-dependabot.yml` on a weekly schedule or manual dispatch (never on pushes or pull requests), closes open superseded Dependabot action PRs and deletes their obsolete branches when every action version added by the PR is already matched or exceeded by an action pin on the default branch. It only considers `dependabot[bot]` branches named `dependabot/github_actions/...` whose head belongs to this repository, skips merged PRs owned by the merged-branch pruning workflow, and supports `--dry-run`. A local dry run identified four closed stale action branches (PRs #64–#67, including `dependabot/github_actions/actions/setup-node-7`) as safe to delete; actual cleanup happens only when the workflow runs.
+`tools/prune_superseded_dependabot.py`, run by `.github/workflows/prune-superseded-dependabot.yml` on a weekly schedule or manual dispatch (never on pushes or pull requests), closes open superseded Dependabot action PRs and deletes their obsolete branches when every action version added by the PR is already matched or exceeded by an action pin on the default branch. It only considers `dependabot[bot]` branches named `dependabot/github_actions/...` whose head belongs to this repository, skips merged PRs owned by the merged-branch pruning workflow, and supports `--dry-run`. A local dry run identified four closed stale action branches (PRs #64–#67, including `dependabot/github_actions/actions/setup-node-7`) as safe to delete. A manual dispatch of the workflow ([run 51415038991](https://github.com/md1god/NOVA/actions/runs/51415038991)) completed successfully and removed all four obsolete branches; the repository branch list then contained only `main`.
+
+## Performance and memory at documented limits
+
+`benchmarks/limits_bench.py` measures reproducible wall-clock time and `tracemalloc` peak Python allocation for NOVA Text parsing (100,000 nodes), validation (250,000 nodes total), per-graph and total over-limit rejection (100,001 and 250,001 nodes), reference-interpreter execution of a 100,000-node graph under matching `Budget(100000,100000,100000)`, and `core.f64a.sum` over 1,000,000 `f64` elements. The checked-in run ([`benchmarks/results-limits-2026-12-23.json`](benchmarks/results-limits-2026-12-23.json), documented in [`benchmarks/LIMITS.md`](benchmarks/LIMITS.md)) was recorded on CPython 3.13.7, Windows 10 x64, 4 logical CPUs: parsing about 0.44 s (about 96 MB traced peak), validating 250,000 nodes about 2.39 s (about 76 MB), rejecting a 100,001-node graph about 0.014 ms, rejecting 250,001 total nodes about 1.93 s, interpreting 100,000 nodes about 1.29 s, and summing 1,000,000 `f64` elements about 0.94 s. These are single-machine sampled measurements, not a universal performance claim; `Budget` remains a fail-closed execution guardrail, not a wall-clock limit or sandbox. The harness exposes a future optimization target: the total-node limit is checked incrementally, so an over-total module still validates earlier 100,000-node graphs first.
 
 <div dir="rtl" lang="ar">
 
@@ -292,7 +297,11 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 يحوّل `tests/test_fuzz_deterministic.py` فحوص المدخلات العدائية المؤقتة السابقة إلى مجموعات طفرات حتمية ببذور وعدد تكرارات ثابتين: تحليل NOVA Text (350 طفرة)، وتحميل وحدات JSON (250)، والتحقق البنيوي (220)، والتحقق من الإيصالات (180)، وقارئ أرشيف الملاحظات (250). ويضيف `tests/test_browser_verifier.py` 250 طفرة إيصال مبذورة لمتحقق JavaScript. يجب أن تعيد كل طفرة قيمة صالحة أو ترفع `NovaError`، ويجب أن يعيد التحقق من الإيصال قائمة مشكلات بدل الانهيار. وتبقى حالات الانحدار المصغّرة من التدقيقات السابقة في `tests/test_core.py` و`tests/test_loops.py` و`tests/test_limits.py` و`tests/test_text.py` و`tests/test_obs.py` و`tests/test_receipt.py` و`tests/test_browser_verifier.py`. هذه التشغيلات المبذورة أدلة محدودة وليست برهانًا شاملًا؛ وأي استثناء جديد من لغة المضيف أو اختلاف قبول مستقبلي ينبغي تصغيره إلى حالة انحدار ملتزمة.
 
-يشغّل `.github/workflows/prune-superseded-dependabot.yml` الأداة `tools/prune_superseded_dependabot.py` وفق جدول أسبوعي أو يدويًا فقط (وليس عند الدفع أو طلبات الدمج)؛ فتغلق طلبات Dependabot المفتوحة المتجاوزة لإجراءات GitHub Actions وتحذف فروعها القديمة عندما يكون كل إصدار إجراء أضافه الطلب مساويًا أو أقل من تثبيت موجود على الفرع الافتراضي. لا تعتبر الأداة إلا فروع `dependabot[bot]` الواقعة تحت `dependabot/github_actions/...` والتابعة لمستودع الرأس نفسه، وتتجاوز طلبات الدمج المدمجة التي يعالجها Workflow تقليم الفروع المدمجة، وتدعم `--dry-run`. حدد تشغيل تجريبي محلي أربعة فروع إجراءات قديمة مغلقة (الطلبات #64–#67 ومنها `dependabot/github_actions/actions/setup-node-7`) كآمنة للحذف؛ ولا يتم التنظيف الفعلي إلا عند تشغيل Workflow.
+يشغّل `.github/workflows/prune-superseded-dependabot.yml` الأداة `tools/prune_superseded_dependabot.py` وفق جدول أسبوعي أو يدويًا فقط (وليس عند الدفع أو طلبات الدمج)؛ فتغلق طلبات Dependabot المفتوحة المتجاوزة لإجراءات GitHub Actions وتحذف فروعها القديمة عندما يكون كل إصدار إجراء أضافه الطلب مساويًا أو أقل من تثبيت موجود على الفرع الافتراضي. لا تعتبر الأداة إلا فروع `dependabot[bot]` الواقعة تحت `dependabot/github_actions/...` والتابعة لمستودع الرأس نفسه، وتتجاوز طلبات الدمج المدمجة التي يعالجها Workflow تقليم الفروع المدمجة، وتدعم `--dry-run`. حدد تشغيل تجريبي محلي أربعة فروع إجراءات قديمة مغلقة (الطلبات #64–#67 ومنها `dependabot/github_actions/actions/setup-node-7`) كآمنة للحذف. ثم أكمل التشغيل اليدوي للـWorkflow ([51415038991](https://github.com/md1god/NOVA/actions/runs/51415038991)) بنجاح وحذف الفروع القديمة الأربعة؛ وبعدها لم تكن قائمة فروع المستودع تضم سوى `main`.
+
+**الأداء والذاكرة عند الحدود الموثقة**
+
+يقيس `benchmarks/limits_bench.py` الزمن القابل لإعادة القياس وذروة تخصيص Python عبر `tracemalloc` لتحليل NOVA Text (100,000 عقدة)، والتحقق (250,000 عقدة إجمالًا)، ورفض التجاوز لكل رسم وللمجموع (100,001 و250,001 عقدة)، وتشغيل المفسّر المرجعي لرسم من 100,000 عقدة بميزانية مطابقة `Budget(100000,100000,100000)`، و`core.f64a.sum` على 1,000,000 عنصر `f64`. سُجّل التشغيل المحفوظ ([`benchmarks/results-limits-2026-12-23.json`](benchmarks/results-limits-2026-12-23.json)، الموثق في [`benchmarks/LIMITS.md`](benchmarks/LIMITS.md)) على CPython 3.13.7 وWindows 10 x64 بأربع وحدات معالجة منطقية: التحليل نحو 0.44 ثانية (ذروة متتبعة نحو 96 ميغابايت)، والتحقق من 250,000 عقدة نحو 2.39 ثانية (نحو 76 ميغابايت)، ورفض رسم من 100,001 عقدة نحو 0.014 مللي ثانية، ورفض 250,001 عقدة إجمالًا نحو 1.93 ثانية، وتشغيل 100,000 عقدة نحو 1.29 ثانية، وجمع 1,000,000 عنصر `f64` نحو 0.94 ثانية. هذه قياسات معاينة على جهاز واحد وليست ادعاء أداء شاملًا؛ وتبقى `Budget` حاجزًا فاشل الإغلاق للتنفيذ لا حدًا زمنيًا ولا صندوق رمل. وتكشف الأداة هدف تحسين مستقبليًا: يُفحص حد إجمالي العقد تدريجيًا، لذا يتحقق المدقق أولًا من الرسوم السابقة ذات 100,000 عقدة قبل رفض وحدة تتجاوز الإجمالي.
 
 </div>
 
@@ -326,13 +335,13 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 ## Benchmarks
 
-`python benchmarks/bench.py` compares the interpreter, the Python backend, and hand-written Python on synthetic graphs, with warm-up, repeated samples, and environment disclosure. One sandbox run is recorded in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) with its caveats. These are not native-code measurements and show no advantage over native toolchains.
+`python benchmarks/bench.py` compares the interpreter, the Python backend, and hand-written Python on synthetic graphs, with warm-up, repeated samples, and environment disclosure. One sandbox run is recorded in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) with its caveats. These are not native-code measurements and show no advantage over native toolchains. `benchmarks/limits_bench.py` adds reproducible timing and traced-allocation measurements at the documented validation and execution limits; its recorded run is in [benchmarks/LIMITS.md](benchmarks/LIMITS.md).
 
 <div dir="rtl" lang="ar">
 
 **القياسات**
 
-يقارن `python benchmarks/bench.py` بين المفسّر وbackend الـPython وشيفرة Python مكتوبة يدويًا على رسوم اصطناعية، مع تسخين وعينات متكررة وإفصاح عن البيئة. سُجّل تشغيل واحد في بيئة معزولة (sandbox) في [benchmarks/RESULTS.md](benchmarks/RESULTS.md) مع تحفظاته. هذه ليست قياسات لشيفرة أصلية ولا تُظهر أي أفضلية على سلاسل الأدوات الأصلية.
+يقارن `python benchmarks/bench.py` بين المفسّر وbackend الـPython وشيفرة Python مكتوبة يدويًا على رسوم اصطناعية، مع تسخين وعينات متكررة وإفصاح عن البيئة. سُجّل تشغيل واحد في بيئة معزولة (sandbox) في [benchmarks/RESULTS.md](benchmarks/RESULTS.md) مع تحفظاته. هذه ليست قياسات لشيفرة أصلية ولا تُظهر أي أفضلية على سلاسل الأدوات الأصلية. ويضيف `benchmarks/limits_bench.py` قياسات زمن وذاكرة متتبعة قابلة لإعادة الإنتاج عند حدود التحقق والتنفيذ الموثقة؛ والتشغيل المسجل في [benchmarks/LIMITS.md](benchmarks/LIMITS.md).
 
 </div>
 
@@ -1190,7 +1199,7 @@ These are proposed next steps, not claims about implemented behavior:
 - Generate the support matrices and feature-status manifest from tests or from one checked-in source, so documentation cannot drift behind the implementation and historical "pending CI" notes stay clearly labeled as historical.
 - Expand the browser verifier to `f64[]` and statistical operations only after their exact semantics, limits, and error behavior are specified and covered by differential tests; keep unsupported operations explicit instead of approximating them.
 - Extend the Dependabot action hygiene automation to other ecosystems once lockfile-aware comparisons are available. The GitHub Actions cleaner now closes superseded open PRs and deletes obsolete `dependabot/github_actions/...` branches when every bumped action version is already pinned equal or newer on the default branch; it runs weekly or manually, never on pushes or pull requests.
-- Add reproducible performance and memory benchmarks for validation, parsing, and interpretation at the documented limits, then use them to justify limits and guide future compiler work; the current execution budget is not a sandbox or a timing guarantee.
+- Use the reproducible limits benchmark (`benchmarks/limits_bench.py`; recorded run in `benchmarks/LIMITS.md`) as a baseline for validation and execution cost: run it on more Python versions and runners, measure additional valid and hostile workloads, and use the measurements to justify limits and guide compiler work. Keep comparisons fair and state the environment; the current checked-in run is one machine and `Budget` remains a fail-closed guardrail, not a sandbox or timing guarantee.
 
 <div dir="rtl" lang="ar">
 
@@ -1204,7 +1213,7 @@ These are proposed next steps, not claims about implemented behavior:
 - ولّد مصفوفات الدعم وبيان حالة الميزات من الاختبارات أو من مصدر واحد مُتحقَّق منه، حتى لا تتخلف الوثائق عن التنفيذ وتبقى ملاحظات «CI معلق» التاريخية موسومة بوضوح كتاريخية.
 - وسّع متحقق المتصفح إلى `f64[]` والعمليات الإحصائية فقط بعد تحديد دلالتها الدقيقة وحدودها وسلوك أخطائها وتغطيتها باختبارات تفاضلية؛ وأبقِ العمليات غير المدعومة صريحة بدل تقريبها.
 - وسّع أتمتة نظافة طلبات Dependabot لإجراءات GitHub Actions إلى بقية المنظومات متى توفرت مقارنات تراعي ملفات القفل. المنظّف الحالي يغلق طلبات الدمج المفتوحة المتجاوزة ويحذف فروع `dependabot/github_actions/...` القديمة عندما تكون كل إصدارات الإجراءات المرفوعة مساوية أو أقدم من تثبيت على الفرع الافتراضي؛ ويعمل أسبوعيًا أو يدويًا فقط، لا عند الدفع أو طلبات الدمج.
-- أضف مقاييس أداء وذاكرة قابلة لإعادة الإنتاج للتحقق والتحليل والتفسير عند الحدود الموثقة، ثم استخدمها لتبرير الحدود وتوجيه عمل المترجم لاحقًا؛ فميزانية التنفيذ الحالية ليست صندوق رمل ولا ضمانًا زمنيًا.
+- استخدم قياس الحدود القابل لإعادة الإنتاج (`benchmarks/limits_bench.py`؛ التشغيل المسجل في `benchmarks/LIMITS.md`) خط أساس لكلفة التحقق والتنفيذ: شغّله على مزيد من إصدارات Python والمشغّلات، وقس أحمالًا صالحة وعدائية إضافية، واستخدم القياسات لتبرير الحدود وتوجيه عمل المترجم. أبقِ المقارنات عادلة واذكر البيئة؛ التشغيل المحفوظ الحالي على جهاز واحد و`Budget` تبقى حاجزًا فاشل الإغلاق لا صندوق رمل ولا ضمانًا زمنيًا.
 
 </div>
 

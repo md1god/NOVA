@@ -31,3 +31,7 @@ Workload: `examples/collatz_loop.nova` for every start in 1..N; throughput = loo
 | reference interpreter (validates on every call) | 400 | 20,541 | 1,149.3 | about 17,900 |
 
 Caveats: one run on shared hardware; N differs per executor so each run stays short; the wasm figure excludes process start-up, compilation and instantiation and includes a BigInt call per start at the JavaScript boundary; the interpreter column includes per-call validation, as the public API does. Nothing here compares against native code, and no claim beyond this machine and this workload is made.
+
+## Benchmarks at documented limits
+
+`benchmarks/limits_bench.py` measures NOVA Text parsing, validation, over-limit rejection, interpretation, and `f64a.sum` at the default `nova.Limits` boundaries, including traced Python peak allocations. The recorded run and caveats are in [LIMITS.md](LIMITS.md).
