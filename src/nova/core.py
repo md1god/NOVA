@@ -203,12 +203,12 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
              "Module must contain a non-empty graphs array.")
 
     limits = limits or DEFAULT_LIMITS
+    _require(len(graphs) <= limits.max_graphs,
+             f"Module has {len(graphs)} graphs; the limit is {limits.max_graphs}.")
     graphs_by_name = {
         g["name"]: g for g in graphs
         if isinstance(g, dict) and isinstance(g.get("name"), str)
     }
-    _require(len(graphs) <= limits.max_graphs,
-             f"Module has {len(graphs)} graphs; the limit is {limits.max_graphs}.")
     orders: dict[str, list[str]] = {}
     graph_names: set[str] = set()
     total_nodes = 0
