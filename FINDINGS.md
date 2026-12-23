@@ -80,7 +80,7 @@ Results below are what the pipeline found; most re-derive known facts.
 
 The validator now propagates only the latest ancestor position for each distinct effect kind. Its effect-order analysis is `O(VK + EK)` time and `O(VK)` auxiliary storage, where `E` is the dependency-edge count and `K` is the number of distinct effect kinds. The ordering rule is preserved: every later operation with a conflicting effect must be transitively dependent on the previous operation of that effect.
 
-A 25,000-node ordered effect-chain regression test was added. Existing tests continue to cover rejection of unordered conflicting effects and acceptance of explicitly ordered effects. This is a bounded implementation improvement; it does not imply that the full validator or runtime has linear cost in all dimensions.
+A 25,000-node ordered effect-chain regression test was added. Existing tests continue to cover rejection of unordered conflicting effects and acceptance of explicitly ordered effects. This is a bounded implementation improvement; it does not imply that the full validator or runtime has linear cost in all dimensions. The implementation and regression test passed the complete Python 3.10/3.12/3.13 CI matrix on commit `b5eb99b` ([run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)).
 
 ## Empty correlation scan allocation · تخصيص ذاكرة المسح الفارغ
 
