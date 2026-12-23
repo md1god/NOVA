@@ -627,6 +627,14 @@ The Stage 0 audit now records the independent total-iteration limit for NOVA Tex
 
 </div>
 
+A second parser test covers zero-range repeat blocks repeatedly encountered inside an outer loop; these visits must count toward the expansion-work cap even though they execute zero iterations.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار ثانٍ لكتل `repeat` ذات المدى الصفري التي تتكرر مواجهتها داخل حلقة خارجية؛ ويجب احتساب مرات فحص هذه الكتل ضمن حد عمل التوسيع رغم أنها لا تنفذ دورات داخلية.
+
+</div>
+
 The empty nested-repeat work issue and the new one-million total-iteration guard are recorded in [FINDINGS.md](FINDINGS.md#empty-nested-repeat-expansion-work--كلفة-توسعة-repeat-الفارغة).
 
 <div dir="rtl" lang="ar">
