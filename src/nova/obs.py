@@ -51,6 +51,16 @@ def _number(text: str) -> float:
         raise NovaError(f"Non-finite number {text[:32]!r}.")
     return value
 
+def _integer(text: str) -> int:
+    value = int(text)
+    try:
+        finite = math.isfinite(float(value))
+    except OverflowError:
+        finite = False
+    if not finite:
+        raise NovaError(f"Non-finite integer {text[:32]!r}.")
+    return value
+
 
 def _keys(value: Any, expected: set, where: str) -> None:
     if not isinstance(value, dict):
@@ -98,7 +108,8 @@ def read_archive(data: bytes) -> dict:
         raise NovaError(f"Archive exceeds {MAX_ARCHIVE_BYTES} bytes.")
     try:
         archive = json.loads(data.decode("utf-8"), object_pairs_hook=_pairs,
-                             parse_float=_number, parse_constant=_number)
+                             parse_int=_integer, parse_float=_number,
+                             parse_constant=_number)
     except NovaError:
         raise
     except (ValueError, RecursionError) as exc:
