@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 
 from nova.core import NovaError
@@ -61,3 +62,41 @@ class ReceiptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnknownTopLevelFieldTests(unittest.TestCase):
+    def test_unknown_top_level_field_rejected(self):
+        module = parse_text(SRC)
+        receipt = make_receipt(module, inputs={"x": 40, "y": 2})
+        bad = copy.deepcopy(receipt)
+        bad["future_meta"] = {"note": "hello"}
+        self.assertEqual(verify_receipt(bad), ["Unknown receipt field 'future_meta'."])
+
+    def test_v01_and_v02_receipts_still_verify(self):
+        module = parse_text(SRC)
+        v1 = make_receipt(module, inputs={"x": 40, "y": 2})
+        self.assertEqual(v1["format"], "nova.receipt/0.1")
+        self.assertEqual(verify_receipt(v1), [])
+        v2_src = """module c
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  ok: bool = core.i32.gt(left: n, right: zero)
+  require ok
+  ensure ok
+  out n = n
+}
+"""
+        v2 = make_receipt(parse_text(v2_src), inputs={"n": 1})
+        self.assertEqual(v2["format"], "nova.receipt/0.2")
+        self.assertEqual(verify_receipt(v2), [])
+
+    def test_all_saved_repository_receipts_verify(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        paths = sorted(root.glob("examples/**/**/*.receipt.json"))
+        self.assertGreaterEqual(len(paths), 6)
+        for path in paths:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(verify_receipt(receipt), [], path.as_posix())
+
