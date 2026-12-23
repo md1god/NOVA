@@ -571,6 +571,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+A loop-budget regression test now verifies that array-valued nodes cannot be hidden inside loop bodies, where their variable work would otherwise bypass the outer `max_work` accounting.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار لميزانية الحلقات يتحقق من منع القيم المصفوفية داخل جسم الحلقة، حيث كانت تكلفتها المتغيرة ستتجاوز حساب `max_work` الخارجي.
+
+</div>
+
 The Arabic roadmap now carries the same evidence: effect-order scalability passed all CI versions; the empty-scan correction remains pending.
 
 <div dir="rtl" lang="ar">
