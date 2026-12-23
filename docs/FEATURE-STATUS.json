@@ -134,7 +134,7 @@
         "browser-verifier"
       ],
       "limits": [
-        "The browser verifier implements the scalar f64 operation subset, including sqrt; current seeded randomized and edge-value differential tests cover add/sub/mul/div only. Dedicated cross-runtime vectors for sqrt, negation, absolute value, and comparisons remain a verification gap; arrays and statistics are unsupported."
+        "The browser verifier implements the scalar f64 operation subset, including sqrt; seeded random and curated edge-value receipt differential tests cover add/sub/mul/div and sqrt across Python and JavaScript on the CI host. An independent correctly-rounded oracle and cross-architecture sqrt vectors remain open; dedicated vectors for negation, absolute value, and comparisons also remain open. Arrays and statistics are unsupported."
       ]
     },
     {

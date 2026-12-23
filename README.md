@@ -455,11 +455,11 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 </div>
 
-The machine-readable feature manifest now states the exact browser `f64` differential-test boundary: randomized coverage currently exercises add/sub/mul/div, while dedicated cross-runtime vectors for `sqrt`, negation, absolute value, and comparisons remain open. The verifier's implementation support is not being withdrawn.
+The machine-readable feature manifest records the browser `f64` differential-test boundary: seeded random and curated edge-value receipt tests cover add/sub/mul/div and `sqrt` across Python and JavaScript on the CI host. An independent correctly-rounded oracle and cross-architecture square-root vectors remain open; dedicated vectors for negation, absolute value, and comparisons also remain open. The verifier's implementation support is not being withdrawn.
 
 <div dir="rtl" lang="ar">
 
-يوضح بيان الميزات الآلي الآن حدود اختبارات `f64` التفاضلية في المتصفح بدقة: الاختبارات العشوائية الحالية تغطي الجمع والطرح والضرب والقسمة، بينما تظل المتجهات المخصصة عبر بيئات التشغيل للجذر والنفي والقيمة المطلقة والمقارنات مفتوحة. لم نسحب دعم التنفيذ الموجود.
+يوضح بيان الميزات الآلي حدود اختبارات `f64` التفاضلية في المتصفح: اختبارات الإيصالات ذات البذرة الثابتة والقيم الحدّية تغطي الجمع والطرح والضرب والقسمة و`sqrt` بين Python وJavaScript على بيئة CI الحالية. ما زال المرجع المستقل للتقريب الصحيح واختبارات الجذر عبر معماريات مختلفة مفتوحين، وكذلك المتجهات المخصصة للنفي والقيمة المطلقة والمقارنات. لم نسحب دعم التنفيذ الموجود.
 
 </div>
 

@@ -16,6 +16,9 @@ OPS = ("add", "sub", "mul", "div")
 def program(op):
     return parse_text(f"graph main {{\n input x: f64\n input y: f64\n r: f64 = core.f64.{op}(left: x, right: y)\n out r = r\n}}")
 
+def unary_program(op):
+    return parse_text(f"graph main {{\n input x: f64\n r: f64 = core.f64.{op}(value: x)\n out r = r\n}}")
+
 
 def random_float(rng):
     while True:
@@ -39,6 +42,27 @@ class BrowserF64(unittest.TestCase):
             except NovaError:
                 continue  # overflow or division by zero: no receipt exists
         self.assertGreater(len(receipts), 500)
+        wrong = {k: v for k, v in run_js(receipts).items() if v["status"] != "verified"}
+        self.assertEqual(wrong, {})
+
+    def test_sqrt_random_and_edge_values(self):
+        rng = random.Random(20261223)
+        min_normal = float.fromhex("0x1.0p-1022")
+        max_finite = float.fromhex("0x1.fffffffffffffp+1023")
+        edges = [
+            -0.0, 0.0, math.nextafter(0.0, 1.0),
+            math.nextafter(min_normal, 0.0), min_normal,
+            0.25, math.nextafter(1.0, 0.0), 1.0, math.nextafter(1.0, math.inf),
+            math.nextafter(2.0, 0.0), 2.0, math.nextafter(2.0, math.inf),
+            math.nextafter(4.0, 0.0), 4.0, math.nextafter(4.0, math.inf),
+            math.ldexp(1.0, 1023), max_finite,
+        ]
+        values = edges + [abs(random_float(rng)) for _ in range(600)]
+        module = unary_program("sqrt")
+        receipts = {
+            str(i): make_receipt(module, inputs={"x": value})
+            for i, value in enumerate(values)
+        }
         wrong = {k: v for k, v in run_js(receipts).items() if v["status"] != "verified"}
         self.assertEqual(wrong, {})
 

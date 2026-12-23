@@ -227,15 +227,15 @@ A focused review compared the v0.1 numeric reproducibility claim with the implem
 
 - The specification states that `+`, `-`, `*`, `/`, and `sqrt` are correctly rounded and therefore bit-identical across conforming platforms.
 - The Python numeric path uses Python binary64 arithmetic and delegates square root to `math.sqrt`.
-- The browser verifier registers scalar `core.f64.sqrt`, but `tests/test_browser_f64.py` currently differentially exercises only `add`, `sub`, `mul`, and `div`; its randomized receipt corpus does not cover square root.
-- The scalar test in `tests/test_numeric.py` compares the NOVA result to `math.sqrt` on the same Python runtime. This is a useful regression check, but not an independent correctly-rounded oracle or cross-platform test.
-- No inspected test establishes bit-for-bit square-root agreement across independent runtimes, architectures, or language implementations.
+- The browser verifier registers scalar `core.f64.sqrt`. The receipt differential suite now covers seeded random and curated edge-value square-root inputs in addition to `add`, `sub`, `mul`, and `div`.
+- The new `sqrt` test compares Python-produced receipts with the independent JavaScript browser verifier for signed zero, subnormal/normal boundaries, values adjacent to selected perfect squares, large finite inputs, and 600 seeded random positive finite binary64 values. This is cross-runtime evidence on the CI host, not a high-precision oracle or multi-architecture test.
+- The scalar test in `tests/test_numeric.py` still compares the NOVA result to `math.sqrt` on the same Python runtime. No independent correctly-rounded oracle or cross-architecture square-root vector suite exists yet.
 
 **Finding classification: verification gap, not a demonstrated numerical defect.** The use of `math.sqrt` / JavaScript `Math.sqrt` does not by itself prove that the full portability claim is false; the repository simply lacks evidence sufficient to substantiate the universal claim.
 
 **Recommended before freezing numeric semantics:** publish exact input/output bit-pattern vectors (including subnormals, signed zero, perfect squares, values adjacent to rounding boundaries, and largest finite inputs); test both Python and browser implementations against an independent high-precision correctly-rounded oracle; and run the same vectors across supported runtime/architecture combinations. If that evidence is not practical, narrow the normative portability claim to the guarantees actually established and explicitly identify implementation/runtime assumptions.
 
-No runtime code or numeric semantics were changed for this finding.
+No runtime code or numeric semantics were changed for this finding. The added cross-runtime regression coverage does not by itself prove the universal correctly-rounded portability claim.
 
 ## 14. Validator ancestor-memory complexity — corrected
 
