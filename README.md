@@ -322,7 +322,7 @@ Run it from the command line with `nova-conformance conformance` (or `python -m 
 
 ## Scientific numerics and discovery (Track S)
 
-NOVA has `f64` and `f64[]` (IEEE binary64, finite values only: NaN, infinity, division by zero and negative square roots are errors), and operations for statistics: sums with `math.fsum`, mean, variance, Pearson correlation, Cohen's d, seeded permutation tests, percentile bootstrap intervals, Bonferroni and Benjamini–Hochberg adjustment. Randomness is a fixed SplitMix64 stream, so a seed gives the same answer on every backend.
+NOVA has `f64` and `f64[]` (IEEE binary64, finite values only: NaN, infinity, division by zero and negative square roots are errors), and operations for statistics: sums with `math.fsum`, mean, variance, Pearson and Spearman (rank) correlation, Cohen's d, seeded permutation tests, percentile bootstrap intervals, Bonferroni and Benjamini–Hochberg adjustment. Randomness is a fixed SplitMix64 stream, so a seed gives the same answer on every backend.
 
 For exploratory work the protocol is part of the language rather than an outside script: `core.stats.split.discovery` and `core.stats.split.holdout` partition data by seed (equal-length arrays are split alike), and `core.stats.confirm.bh` selects candidates on the discovery half (Benjamini–Hochberg) and confirms them on the holdout half (Bonferroni over the selection, same effect sign). `core.stats.scan.corr.r` and `core.stats.scan.corr.p` test a whole family of candidate columns against a target in one operation (the column count is an explicit argument, and column `j` uses seed `seed + j`). A graph can declare `adjusted_only`: the validator then rejects any output that depends on an unadjusted p-value (a static check; it does not prove the family was complete or the question sound). One program and one receipt hold the whole search and its confirmation.
 
@@ -332,7 +332,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 **الأعداد العلمية والاكتشاف (المسار S)**
 
-في NOVA نوعان `f64` و`f64[]` (IEEE binary64 بقيم منتهية فقط: NaN واللانهاية والقسمة على صفر والجذر التربيعي لعدد سالب كلها أخطاء)، وعمليات إحصائية: مجاميع بـ`math.fsum`، والمتوسط والتباين وارتباط بيرسون وCohen's d، واختبارات التبديل ذات البذرة، وفترات bootstrap المئوية، وتصحيحا Bonferroni وBenjamini–Hochberg. العشوائية تيار SplitMix64 ثابت، فالبذرة نفسها تعطي النتيجة نفسها في كل backend.
+في NOVA نوعان `f64` و`f64[]` (IEEE binary64 بقيم منتهية فقط: NaN واللانهاية والقسمة على صفر والجذر التربيعي لعدد سالب كلها أخطاء)، وعمليات إحصائية: مجاميع بـ`math.fsum`، والمتوسط والتباين وارتباطا بيرسون وسبيرمان (الرتب) وCohen's d، واختبارات التبديل ذات البذرة، وفترات bootstrap المئوية، وتصحيحا Bonferroni وBenjamini–Hochberg. العشوائية تيار SplitMix64 ثابت، فالبذرة نفسها تعطي النتيجة نفسها في كل backend.
 
 بروتوكول الاستكشاف جزء من اللغة لا سكريبت خارجي: العمليتان `core.stats.split.discovery` و`core.stats.split.holdout` تقسّمان البيانات بالبذرة (المصفوفات المتساوية الطول تُقسَّم بالطريقة نفسها)، والعملية `core.stats.confirm.bh` تختار المرشّحين على نصف الاكتشاف (Benjamini–Hochberg) وتؤكدهم على نصف التحقق (Bonferroni على المختارين مع اتفاق إشارة الأثر). والعمليتان `core.stats.scan.corr.r` و`core.stats.scan.corr.p` تختبران عائلة كاملة من الأعمدة المرشَّحة أمام هدف في عملية واحدة (عدد الأعمدة وسيط صريح، والعمود `j` يستعمل البذرة `seed + j`). ويمكن للرسم أن يعلن `adjusted_only` فيرفض المدقّق أي مخرج يعتمد على قيمة p غير مصحَّحة (فحص ساكن؛ لا يثبت اكتمال العائلة ولا سلامة السؤال)، فيظهر حجم العائلة في الرسم وبصمته وفي طول النتيجة. برنامج واحد وإيصال واحد يضمّان البحث والتأكيد معًا.
 
@@ -399,6 +399,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-23: Track S: `core.f64a.rank`, `core.f64a.corr.spearman`, `core.stats.permutation_test.spearman` (rank correlation, robust to outliers and monotone non-linearity; counted as raw p-values by `adjusted_only`).
 - 2026-12-23: Worked example `examples/experiments/diabetes-scan/`: public diabetes data, split/scan/confirm and `adjusted_only` in one program with a replayable receipt (6 of 10 features confirmed; known associations, not a discovery, so 4g stays open). Explorer's `data.json` holds company configuration, not observations, so it was not analysed.
 - 2026-12-23: Measured loop throughput on one cloud CPU (single run, `examples/collatz_loop.nova`, indicative only): Python backend about 170,000 body iterations per second, reference interpreter about 30,000. A Collatz-style search up to 10^9 starts would need about 10^11 iterations (days). Conclusion: classical number-theory ranges that are still open need native or WASM backends (Stage 8) and are mostly already exhausted by others; near-term discovery effort belongs on data that has not been mined (e.g. the Explorer corpora) with held-out validation, and every claim needs an independent reference check.
 - 2026-12-23: Bounded data-dependent loops (`core.loop.fold`: body graph, state variables, `continue`, `max_iters`; the limit is an error, never a truncation). `examples/collatz_claim.nova` refutes a deliberately false claim with a verifiable receipt (a known fact; it demonstrates loop + i64 + violated `ensure`, not a discovery). Python executors only; browser verifier reports loops `unsupported`.
@@ -420,6 +421,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
 **سجل التغييرات — 2026-12-23:** مثال تطبيقي `examples/experiments/diabetes-scan/`: بيانات سكري عامة مع التقسيم والمسح والتأكيد و`adjusted_only` في برنامج واحد وإيصال قابل للإعادة (تأكدت 6 من 10 خصائص؛ ارتباطات معروفة وليست اكتشافًا، فيبقى بند 4g مفتوحًا). ملف Explorer `data.json` يحوي إعدادات الشركة لا ملاحظات فلم يُحلَّل. وفي نفس اليوم دمجت الجلسة الأخرى نوع `i64` والحلقات المحدودة `core.loop.fold` وقياس إنتاجية الحلقات.
+
+**سجل التغييرات — 2026-12-23 (المسار S):** أُضيفت `core.f64a.rank` و`core.f64a.corr.spearman` و`core.stats.permutation_test.spearman` (ارتباط الرتب: متين أمام القيم الشاذة والعلاقات الرتيبة غير الخطية، ويُعدّ p خامًا في `adjusted_only`).
 
 **سجل التغييرات — 2026-12-22:** أُضيفت خارطة الطريق الشاملة وملفات تدقيق المرحلة صفر وسجل القرارات ومصفوفة مقارنة اللغات. صُحح نموذج التهديد لنطاق `f64` في المتصفح وميزانيات التنفيذ، ووُحّدت حالة المرحلة صفر مع الأدلة الحالية، وأُضيف تحديث تدقيق يوثق ما تم فحصه وما لا يزال مفتوحاً ونتائج CI دون ادعاء اكتمال المرحلة. التدقيق الحالي فحص مركز وليس تدقيقاً أمنياً أو مراجعة شاملة لكل سطر. هذه تحديثات توثيقية وتخطيطية، ولا تعني تنفيذ المترجم أو المكتبات أو بيئة التطوير أو بروتوكول الوكلاء أو نظام الإثبات أو العتاد.
 

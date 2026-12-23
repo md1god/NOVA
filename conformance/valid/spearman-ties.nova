@@ -1,0 +1,13 @@
+module spearman
+graph main {
+  input x: f64[]
+  input y: f64[]
+  b: i32 = const 499
+  seed: i32 = const 9
+  rx: f64[] = core.f64a.rank(array: x)
+  r: f64 = core.f64a.corr.spearman(x: x, y: y)
+  p: f64 = core.stats.permutation_test.spearman(x: x, y: y, permutations: b, seed: seed)
+  out rx = rx
+  out r = r
+  out p = p
+}

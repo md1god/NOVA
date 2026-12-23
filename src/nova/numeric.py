@@ -64,6 +64,10 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.scan.corr.p": (("target", "matrix", "columns", "permutations", "seed"),
                                ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
     "core.stats.scan.corr.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
+    "core.f64a.rank": (("array",), ("f64[]",), "f64[]"),
+    "core.f64a.corr.spearman": (("x", "y"), ("f64[]", "f64[]"), "f64"),
+    "core.stats.permutation_test.spearman": (
+        ("x", "y", "permutations", "seed"), ("f64[]", "f64[]", "i32", "i32"), "f64"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
                               ("f64[]", "f64[]", "f64[]", "f64[]", "f64"), "f64[]"),
     "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
@@ -216,6 +220,36 @@ def split_part(x: Sequence[float], percent: int, seed: int, holdout: bool, where
     SplitMix64(seed).shuffle(order)
     chosen = set(order[:h])
     return tuple(v for i, v in enumerate(x) if (i in chosen) == holdout)
+
+
+def rank_average(x: Sequence[float], where: str) -> tuple[float, ...]:
+    """1-based ranks; tied values share the mean of the ranks they span (exact in binary64)."""
+    _need(x, 1, "rank", where)
+    order = sorted(range(len(x)), key=lambda i: x[i])
+    ranks = [0.0] * len(x)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and x[order[j + 1]] == x[order[i]]:
+            j += 1
+        mean_rank = (i + j) / 2 + 1  # exact: a half-integer
+        for t in range(i, j + 1):
+            ranks[order[t]] = mean_rank
+        i = j + 1
+    return tuple(ranks)
+
+
+def corr_spearman(x: Sequence[float], y: Sequence[float], where: str) -> float:
+    if len(x) != len(y):
+        raise NovaError(f"{where}: arrays must have equal length ({len(x)} vs {len(y)}).")
+    return corr_pearson(rank_average(x, where), rank_average(y, where), where)
+
+
+def permutation_spearman(x, y, b: int, seed: int, where: str, lim: Any) -> float:
+    """Permuting y permutes its ranks, so this is the permutation test on the rank vectors."""
+    if len(x) != len(y):
+        raise NovaError(f"{where}: arrays must have equal length ({len(x)} vs {len(y)}).")
+    return permutation_corr(rank_average(x, where), rank_average(y, where), b, seed, where, lim)
 
 
 def _scan_columns(target: Sequence[float], matrix: Sequence[float], k: int, where: str) -> list[list[float]]:
@@ -434,6 +468,12 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
+    if op == "core.f64a.rank":
+        return rank_average(args[0], where)
+    if op == "core.f64a.corr.spearman":
+        return corr_spearman(args[0], args[1], where)
+    if op == "core.stats.permutation_test.spearman":
+        return permutation_spearman(*args, where, lim)
     if op == "core.stats.scan.corr.r":
         return scan_corr_r(*args, where)
     if op == "core.stats.scan.corr.p":

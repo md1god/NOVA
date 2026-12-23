@@ -43,6 +43,7 @@ GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures",
 
 # Operations whose result is an unadjusted p-value, and operations that turn p-values into adjusted ones.
 RAW_P_OPS = {"core.stats.permutation_test.corr", "core.stats.permutation_test.mean_diff",
+             "core.stats.permutation_test.spearman",
              "core.stats.scan.corr.p"}
 ADJUSTING_OPS = {"core.stats.p_adjust.bonferroni", "core.stats.p_adjust.bh", "core.stats.confirm.bh"}
 NODE_KEYS = {"id", "op", "version", "inputs", "outputs", "attributes", "capability"}
@@ -489,7 +490,7 @@ class Budget:
     max_work: int | None = None
 
 
-_RESAMPLING = {"core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
+_RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
                "core.stats.bootstrap_ci.mean": 1,
                "core.stats.scan.corr.p": 3}
 
