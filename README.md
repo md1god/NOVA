@@ -1047,6 +1047,14 @@ Regression coverage now includes missing loop-body producers, non-string referen
 
 </div>
 
+Loop-body validation now checks the body graph, node list, node objects, output maps, and output map type before inspecting nested structure, ensuring malformed input is rejected through NOVA's validation error path.
+
+<div dir="rtl" lang="ar">
+
+يفحص مدقق الحلقات الآن بنية رسم الجسم وقائمة العقد وكائنات العقد وخرائط المخرجات ونوع خريطة المخرجات قبل فحص التفاصيل الداخلية؛ وبذلك تُرفض المدخلات المشوهة عبر مسار أخطاء التحقق الخاص بـNOVA.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
