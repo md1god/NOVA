@@ -37,7 +37,8 @@ class ArchiveTests(unittest.TestCase):
         for _ in range(25):
             deep = [deep]
         for key, value in (("format", "x"), ("title", ""), ("tags", [1]), ("extra", 1),
-                           ("raw", deep), ("raw", "a" * (1024 * 1024))):
+                           ("raw", deep), ("raw", {"huge_integer": 10 ** 400}),
+                           ("raw", "a" * (1024 * 1024))):
             with self.subTest(key=key):
                 self.setUp()
                 self.archive["observations"][0][key] = value
