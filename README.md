@@ -265,11 +265,34 @@ python tests/generate_sqrt_oracle_vectors.py | node tests/js/test_sqrt_oracle.mj
 python tests/generate_f64_oracle_vectors.py | node tests/js/test_f64_oracle.mjs
 ~~~
 
+The deterministic seeded mutation suites and repository-hygiene helper can be run directly:
+
+~~~bash
+python -m unittest discover -s tests -p "test_fuzz_deterministic.py" -v
+python -m unittest discover -s tests -p "test_dependabot_hygiene.py" -v
+~~~
+
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
 
 <div dir="rtl" lang="ar">
 
-تُشغَّل الاختبارات بالأمر `python -m unittest discover -s tests`. وتغطي المدقّق والمفسّر والـbackend والإيصالات والعقود والأعداد العلمية، إضافة إلى مجموعة المطابقة. ويمكن أيضًا فحص مرجعي الجذر التربيعي والحساب الكسري الدقيق مقابل تنفيذ JavaScript بالأمرين أعلاه (يتطلبان Python 3.10+ وNode.js 22).
+تُشغَّل الاختبارات بالأمر `python -m unittest discover -s tests`. وتغطي المدقّق والمفسّر والـbackend والإيصالات والعقود والأعداد العلمية، إضافة إلى مجموعة المطابقة. ويمكن أيضًا فحص مرجعي الجذر التربيعي والحساب الكسري الدقيق مقابل تنفيذ JavaScript بالأمرين أعلاه (يتطلبان Python 3.10+ وNode.js 22). كما يمكن تشغيل مجموعات الطفرات الحتمية ذات البذور الثابتة وأداة نظافة المستودع مباشرة بالأمرين أعلاه.
+
+</div>
+
+## Untrusted-input fuzzing and repository hygiene
+
+`tests/test_fuzz_deterministic.py` turns the earlier ad-hoc hostile-input checks into fixed-seed, fixed-count mutation suites for NOVA Text parsing (350 mutations), JSON module loading (250), structural validation (220), receipt verification (180), and the observation archive reader (250). `tests/test_browser_verifier.py` adds 250 seeded receipt mutations for the JavaScript verifier. Every mutation must either return a valid value or raise `NovaError`; receipt verification must return a problem list rather than crash. The minimized regression cases from prior audits remain in `tests/test_core.py`, `tests/test_loops.py`, `tests/test_limits.py`, `tests/test_text.py`, `tests/test_obs.py`, `tests/test_receipt.py`, and `tests/test_browser_verifier.py`. These seeded runs are finite evidence, not exhaustive proof; any new host-language exception or acceptance disagreement found later should be minimized into a committed regression case.
+
+`tools/prune_superseded_dependabot.py`, run by `.github/workflows/prune-superseded-dependabot.yml` on a weekly schedule or manual dispatch (never on pushes or pull requests), closes open superseded Dependabot action PRs and deletes their obsolete branches when every action version added by the PR is already matched or exceeded by an action pin on the default branch. It only considers `dependabot[bot]` branches named `dependabot/github_actions/...` whose head belongs to this repository, skips merged PRs owned by the merged-branch pruning workflow, and supports `--dry-run`. A local dry run identified four closed stale action branches (PRs #64–#67, including `dependabot/github_actions/actions/setup-node-7`) as safe to delete; actual cleanup happens only when the workflow runs.
+
+<div dir="rtl" lang="ar">
+
+**تلعيب مدخلات غير موثوقة ونظافة المستودع**
+
+يحوّل `tests/test_fuzz_deterministic.py` فحوص المدخلات العدائية المؤقتة السابقة إلى مجموعات طفرات حتمية ببذور وعدد تكرارات ثابتين: تحليل NOVA Text (350 طفرة)، وتحميل وحدات JSON (250)، والتحقق البنيوي (220)، والتحقق من الإيصالات (180)، وقارئ أرشيف الملاحظات (250). ويضيف `tests/test_browser_verifier.py` 250 طفرة إيصال مبذورة لمتحقق JavaScript. يجب أن تعيد كل طفرة قيمة صالحة أو ترفع `NovaError`، ويجب أن يعيد التحقق من الإيصال قائمة مشكلات بدل الانهيار. وتبقى حالات الانحدار المصغّرة من التدقيقات السابقة في `tests/test_core.py` و`tests/test_loops.py` و`tests/test_limits.py` و`tests/test_text.py` و`tests/test_obs.py` و`tests/test_receipt.py` و`tests/test_browser_verifier.py`. هذه التشغيلات المبذورة أدلة محدودة وليست برهانًا شاملًا؛ وأي استثناء جديد من لغة المضيف أو اختلاف قبول مستقبلي ينبغي تصغيره إلى حالة انحدار ملتزمة.
+
+يشغّل `.github/workflows/prune-superseded-dependabot.yml` الأداة `tools/prune_superseded_dependabot.py` وفق جدول أسبوعي أو يدويًا فقط (وليس عند الدفع أو طلبات الدمج)؛ فتغلق طلبات Dependabot المفتوحة المتجاوزة لإجراءات GitHub Actions وتحذف فروعها القديمة عندما يكون كل إصدار إجراء أضافه الطلب مساويًا أو أقل من تثبيت موجود على الفرع الافتراضي. لا تعتبر الأداة إلا فروع `dependabot[bot]` الواقعة تحت `dependabot/github_actions/...` والتابعة لمستودع الرأس نفسه، وتتجاوز طلبات الدمج المدمجة التي يعالجها Workflow تقليم الفروع المدمجة، وتدعم `--dry-run`. حدد تشغيل تجريبي محلي أربعة فروع إجراءات قديمة مغلقة (الطلبات #64–#67 ومنها `dependabot/github_actions/actions/setup-node-7`) كآمنة للحذف؛ ولا يتم التنظيف الفعلي إلا عند تشغيل Workflow.
 
 </div>
 
@@ -1163,10 +1186,10 @@ These are proposed next steps, not claims about implemented behavior:
 
 - Keep per-commit CI independent of hosted macOS capacity. If per-commit macOS evidence is required, add a self-hosted macOS runner or a bounded automatic re-run for the separate macOS oracle workflow; otherwise treat the scheduled/manual macOS run as best-effort evidence and record its run link in `FINDINGS.md`.
 - Extend the independent numerical oracle beyond the scalar primitives now covered to composite `f64[]` and Track S statistical operations (sums, means, variance, correlations, seeded permutation/bootstrap work, and p-value adjustment), using independent exact/high-precision reference computations and shared checked-in vector fixtures for Python, JavaScript, and future backends. Keep the finite-coverage boundary explicit rather than claiming universal equivalence.
-- Turn the ad-hoc hostile-input checks used for the validator, NOVA Text expander, receipt verifier, and observation archive reader into deterministic seeded property/fuzz suites. Commit minimized regression cases for every unexpected host-language exception or acceptance disagreement.
+- Extend the deterministic seeded mutation suites (NOVA Text parser, JSON module loader, validator, Python receipt verifier, browser verifier, and observation archive reader) whenever a new unexpected host-language exception or acceptance disagreement is found, and commit each minimized regression case; the current fixed-seed suites and prior minimized regressions are documented above.
 - Generate the support matrices and feature-status manifest from tests or from one checked-in source, so documentation cannot drift behind the implementation and historical "pending CI" notes stay clearly labeled as historical.
 - Expand the browser verifier to `f64[]` and statistical operations only after their exact semantics, limits, and error behavior are specified and covered by differential tests; keep unsupported operations explicit instead of approximating them.
-- Add repository hygiene automation that closes superseded Dependabot action PRs and deletes their obsolete branches when pinned SHAs advance (for example the remaining `dependabot/github_actions/actions/setup-node-7` branch).
+- Extend the Dependabot action hygiene automation to other ecosystems once lockfile-aware comparisons are available. The GitHub Actions cleaner now closes superseded open PRs and deletes obsolete `dependabot/github_actions/...` branches when every bumped action version is already pinned equal or newer on the default branch; it runs weekly or manually, never on pushes or pull requests.
 - Add reproducible performance and memory benchmarks for validation, parsing, and interpretation at the documented limits, then use them to justify limits and guide future compiler work; the current execution budget is not a sandbox or a timing guarantee.
 
 <div dir="rtl" lang="ar">
@@ -1177,10 +1200,10 @@ These are proposed next steps, not claims about implemented behavior:
 
 - أبقِ CI لكل التزام مستقلًا عن سعة مشغّلات macOS المستضافة. إذا كان دليل macOS لكل التزام مطلوبًا، فأضف مشغّل macOS خاصًا بالمستودع أو إعادة تشغيل تلقائية محدودة لـWorkflow اختبار الجذر المنفصل؛ وإلا فتعامل مع تشغيل macOS المجدول/اليدوي كدليل أفضل جهد وسجّل رابطه في `FINDINGS.md`.
 - وسّع المرجع العددي المستقل بما يتجاوز العمليات الأولية المغطاة الآن ليشمل عمليات `f64[]` المركّبة وعمليات الإحصاء في المسار S (المجاميع والمتوسطات والتباين والارتباطات وأعمال التبديل/bootstrap ذات البذرة وتصحيح قيم p)، بحسابات مرجعية مستقلة دقيقة/عالية الدقة ومجموعة متجهات مشتركة محفوظة في المستودع بين Python وJavaScript وأي منفّذ مستقبلي. أبقِ حدود التغطية المحدودة صريحة بدل ادعاء التكافؤ الشامل.
-- حوّل فحوص المدخلات العدائية المؤقتة للمدقق وموسّع NOVA Text ومتحقق الإيصالات وقارئ أرشيف الملاحظات إلى اختبارات خصائص/تلعيب (fuzz) حتمية ببذور ثابتة. أضف حالات انحدار مصغّرة لكل استثناء غير متوقع من لغة المضيف أو اختلاف قبول.
+- وسّع مجموعات الطفرات الحتمية ذات البذور (محلّل NOVA Text ومحمّل وحدات JSON والمدقّق ومتحقق الإيصالات في Python ومتحقق المتصفح وقارئ أرشيف الملاحظات) متى ظهر استثناء جديد غير متوقع من لغة المضيف أو اختلاف قبول، والتزم حالة انحدار مصغّرة لكل حالة؛ المجموعات الحالية والحالات المصغّرة السابقة موثقة أعلاه.
 - ولّد مصفوفات الدعم وبيان حالة الميزات من الاختبارات أو من مصدر واحد مُتحقَّق منه، حتى لا تتخلف الوثائق عن التنفيذ وتبقى ملاحظات «CI معلق» التاريخية موسومة بوضوح كتاريخية.
 - وسّع متحقق المتصفح إلى `f64[]` والعمليات الإحصائية فقط بعد تحديد دلالتها الدقيقة وحدودها وسلوك أخطائها وتغطيتها باختبارات تفاضلية؛ وأبقِ العمليات غير المدعومة صريحة بدل تقريبها.
-- أضف أتمتة لنظافة المستودع تغلق طلبات Dependabot المتجاوزة للإجراءات وتحذف فروعها القديمة عند تقدم التثبيتات (مثل الفرع المتبقي `dependabot/github_actions/actions/setup-node-7`).
+- وسّع أتمتة نظافة طلبات Dependabot لإجراءات GitHub Actions إلى بقية المنظومات متى توفرت مقارنات تراعي ملفات القفل. المنظّف الحالي يغلق طلبات الدمج المفتوحة المتجاوزة ويحذف فروع `dependabot/github_actions/...` القديمة عندما تكون كل إصدارات الإجراءات المرفوعة مساوية أو أقدم من تثبيت على الفرع الافتراضي؛ ويعمل أسبوعيًا أو يدويًا فقط، لا عند الدفع أو طلبات الدمج.
 - أضف مقاييس أداء وذاكرة قابلة لإعادة الإنتاج للتحقق والتحليل والتفسير عند الحدود الموثقة، ثم استخدمها لتبرير الحدود وتوجيه عمل المترجم لاحقًا؛ فميزانية التنفيذ الحالية ليست صندوق رمل ولا ضمانًا زمنيًا.
 
 </div>

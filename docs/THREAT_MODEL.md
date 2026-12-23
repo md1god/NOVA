@@ -48,6 +48,8 @@ Agreement of three implementations raises confidence in the semantics; it is not
 
 8. **Python backend precondition parity.** A review found that code generation reused the variable holding `requires` node IDs for the authority of `core.i32.trace`. When a required boolean node depended on a trace result, the generated backend could omit the precondition check while the reference interpreter enforced it. The variables are now separate, and a differential regression test covers effect-dependent preconditions (2026-12-23).
 
+9. **Finite hostile-input fuzzing.** Fixed-seed mutation suites cover NOVA Text parsing, JSON module loading, structural validation, Python receipt verification, observation archive reading, and the browser verifier (1,500 mutations in total as of 2026-12-23). They require valid results or `NovaError`, and minimized regressions from earlier findings remain in focused test modules. Passing them is sampled evidence only; malformed inputs outside the seeds are not guaranteed to be crash-free.
+
 ## Execution-budget scope
 
 | Control | Reference interpreter | Python backend | Browser verifier |
@@ -65,5 +67,6 @@ The work estimator is a guardrail for selected operations, not a universal cost 
 ## Rules for changing the verifier
 
 - Any change to `web/nova-verify.mjs` needs a test that forges a receipt exploiting the old behaviour.
+- Any new host-language exception or acceptance disagreement found by fuzzing needs a minimized regression test.
 - Unknown fields, formats, operations and types answer `unsupported`, never `verified`.
 - After a change, re-copy the file into Explorer in a separate, reviewed PR and bump its version.

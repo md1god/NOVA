@@ -103,6 +103,18 @@ graph g {
             cases[f"c{i}"] = make_receipt(module, inputs={"a": a, "b": b})
         self.assertEqual(set(run_js(cases).values()), {"verified"})
 
+    def test_seeded_receipt_mutations_never_crash_browser_verifier(self):
+        from test_fuzz_deterministic import _mutate_json
+        base = make_receipt(parse_text("module m\ngraph g {\n input x: f64\n"
+                                       " r: f64 = core.f64.sqrt(value: x)\n out r = r\n}\n"),
+                            inputs={"x": 4.0})
+        self.assertEqual(run_js({"base": base}), {"base": "verified"})
+        rng = random.Random(0x42524F57)  # "BROW"
+        cases = {f"m{i}": _mutate_json(rng, base) for i in range(250)}
+        got = run_js(cases)
+        self.assertEqual(set(got), set(cases))
+        self.assertTrue(set(got.values()) <= {"verified", "failed", "unsupported"})
+
 
 if __name__ == "__main__":
     unittest.main()

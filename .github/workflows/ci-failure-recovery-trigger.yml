@@ -6,6 +6,7 @@ on:
     workflows:
       - "Drain stale NOVA test runs"
       - "Prune merged pull-request branches"
+      - "Prune superseded Dependabot action PRs"
       - "Repository maintenance"
       - "NOVA tests and Pages deploy"
     types: [completed]
