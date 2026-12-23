@@ -1,4 +1,5 @@
 name: NOVA tests and Pages deploy
+# Dependabot feature branches are tested by pull_request; Pages deploys only from main.
 
 on:
   push:
