@@ -1031,6 +1031,14 @@ The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later
 
 </div>
 
+Loop-body output references are now checked for type, producer existence, and the required `.value` output shape before dereferencing them, so malformed loop graphs fail with `NovaError` rather than leaking `KeyError` or `AttributeError`.
+
+<div dir="rtl" lang="ar">
+
+تُفحص الآن مراجع مخرجات جسم الحلقة من حيث النوع ووجود العقدة المنتجة وصيغة المخرج الإلزامية `.value` قبل الوصول إليها؛ لذلك تُرفض الرسوم المشوهة بخطأ `NovaError` بدل تسريب `KeyError` أو `AttributeError`.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
