@@ -587,6 +587,14 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
+A malformed graph-name regression test now checks that list/object names are rejected as NOVA validation errors rather than leaking Python `TypeError`.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار لاسم الرسم البياني المعطوب، ليتأكد من رفض أسماء القوائم والكائنات برسالة تحقق من NOVA بدلاً من تسريب `TypeError` من Python.
+
+</div>
+
 The Stage 0 audit now records the independent total-iteration limit for NOVA Text repeat expansion; its CI verification remains pending.
 
 <div dir="rtl" lang="ar">
