@@ -491,6 +491,14 @@ The language-influence notes now distinguish implemented graph-level runtime con
 
 </div>
 
+The Stage 0 audit now records the validator scalability correction and its regression-test evidence in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#14-validator-ancestor-memory-complexity--corrected).
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير تدقيق المرحلة صفر الآن تصحيح قابلية توسع المدقق وأدلة اختبار الانحدار في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#14-validator-ancestor-memory-complexity--corrected).
+
+</div>
+
 The effect-order validator's quadratic ancestor storage was replaced with per-effect latest-ancestor propagation. A 25,000-node ordered-chain regression test covers the path; see [FINDINGS.md](FINDINGS.md#validator-scalability--قابلية-توسع-المدقق).
 
 <div dir="rtl" lang="ar">
