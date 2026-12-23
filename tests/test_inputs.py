@@ -38,7 +38,7 @@ class InputTests(unittest.TestCase):
             execute_module(module, None, None, [1, True])
 
     def test_input_type_must_be_declared_supported(self):
-        module = parse_text("graph g {\n  input x: i64\n  out r = x\n}")
+        module = parse_text("graph g {\n  input x: u32\n  out r = x\n}")
         with self.assertRaises(NovaError):
             execute_module(module, None, None, {"x": 1})
 

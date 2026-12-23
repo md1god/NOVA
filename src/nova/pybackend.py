@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import numeric
+from . import int64, numeric
 from .core import (
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
     i32_div, i32_rem, validate_module, wrap_i32,
@@ -57,7 +57,7 @@ class CompiledGraph:
             "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
             "_bind": self._bind, "_wrap": wrap_i32, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
             "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
-            "_out": numeric.export,
+            "_out": numeric.export, "_i64": int64.evaluate,
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -134,6 +134,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {required!r}, {where!r})")
             lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
             lines.append(f"    {target} = {args[0]}")
+        elif op in int64.I64_OPS:
+            lines.append(f"    {target} = _i64({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in numeric.NUM_OPS:
             lines.append(f"    {target} = _num({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         else:  # unreachable: validate_module rejects unknown operations

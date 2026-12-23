@@ -1,0 +1,8 @@
+# expect-error: does not fit in i32
+# inputs: {"x": 3000000000}
+module i64_narrow
+graph main {
+  input x: i64
+  n: i32 = core.i64.to_i32.checked(value: x)
+  out n = n
+}

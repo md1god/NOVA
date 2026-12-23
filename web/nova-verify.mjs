@@ -167,7 +167,7 @@ function validateGraph(graph) {
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: input outputs value only.`);
       const t = outputs.value;
       if (!SCALAR_TYPES.has(t)) {
-        if (t === "f64[]") unsupported(`input type ${t}`);
+        if (OTHER_TYPES.has(t)) unsupported(`input type ${t}`);
         fail(`Node ${id}: unsupported input type.`);
       }
       types.set(id, t);
@@ -196,7 +196,7 @@ function validateGraph(graph) {
     if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: ${op} must declare one output named value.`);
     if (Object.keys(attrs).length) fail(`Node ${id}: ${op} does not accept attributes.`);
     if (!SCALAR_TYPES.has(outputs.value)) {
-      if (outputs.value === "f64[]") unsupported(`type ${outputs.value}`);
+      if (OTHER_TYPES.has(outputs.value)) unsupported(`type ${outputs.value}`);
       fail(`Node ${id}: unsupported output type.`);
     }
     for (const ref of Object.values(inputs)) {

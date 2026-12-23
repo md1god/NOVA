@@ -15,7 +15,7 @@ What each executor accepts today (checked against the code; update with every ch
 | Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** |
 | Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset |
 
-**Type caveat.** The validator accepts a few additional constant-only types (`i64`, `u32`, `u64`, `f32`) that are not general input or operation types. In particular, the `f32` constant path does not yet establish binary32 rounding semantics. See [TYPE-OPERATION-MATRIX.md](TYPE-OPERATION-MATRIX.md).
+**Type caveat.** The validator accepts a few additional constant-only types (`u32`, `u64`, `f32`; `i64` is now a general type, Python executors only) that are not general input or operation types. In particular, the `f32` constant path does not yet establish binary32 rounding semantics. See [TYPE-OPERATION-MATRIX.md](TYPE-OPERATION-MATRIX.md).
 
 **Limits vs budgets.** `Limits` bound the cost of *validating* hostile input (nodes, identifiers, array length,
 permutations, permutation work). `Budget` (steps, estimated work units) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`); the Python backend and browser verifier do not enforce it, and a memory budget is still planned.

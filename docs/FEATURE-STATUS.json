@@ -42,7 +42,14 @@
       "limits": ["Browser verifier supports scalar f64 only; f64[] remains unsupported."]
     },
     {
-      "id": "types.i64-u32-u64-f32",
+      "id": "types.i64",
+      "status": "partial",
+      "scope": "Checked add/sub/mul/div/rem, comparisons, inputs, constants and explicit casts (core.i32.to_i64, core.i64.to_i32.checked).",
+      "executors": ["validator", "reference-interpreter", "python-backend"],
+      "limits": ["Both Python executors share src/nova/int64.py, so i64 is not independently implemented.", "Browser verifier reports i64 receipts as unsupported."]
+    },
+    {
+      "id": "types.u32-u64-f32",
       "status": "partial",
       "scope": "Accepted in limited constant paths only.",
       "executors": ["validator", "reference-interpreter"],
