@@ -103,3 +103,9 @@ The code and test are committed; the full CI matrix is pending. This does not ma
 The expander now counts every iteration across all repeat blocks and rejects expansion after 1,000,000 total iterations. The existing 250,000 emitted-line limit and depth limit remain separate. A regression test uses two nested 2,000-iteration empty blocks and expects an immediate `NovaError` after the total-iteration cap is crossed.
 
 The code and test are committed; the full CI matrix is pending.
+
+## Unhashable graph names · أسماء رسوم غير قابلة للتجزئة
+
+**Finding and correction:** `validate_module` built its body-graph lookup using every dictionary graph's raw `name` value before validating that the name was a string. A malformed list/dictionary name therefore raised an unhandled Python `TypeError` instead of the expected `NovaError` validation diagnostic.
+
+The lookup now includes only string names, allowing the normal graph-name validation to reject malformed values. A regression test supplies a list-valued graph name and expects the ordinary non-empty-name `NovaError`. CI is pending.
