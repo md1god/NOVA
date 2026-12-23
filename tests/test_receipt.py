@@ -100,3 +100,21 @@ graph main {
             receipt = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(verify_receipt(receipt), [], path.as_posix())
 
+    def test_v01_receipt_with_contracts_rejected(self):
+        module = parse_text(SRC)
+        receipt = make_receipt(module, inputs={"x": 40, "y": 2})
+        bad = copy.deepcopy(receipt)
+        bad["contracts"] = {"outcome": "holds", "ensures": {}}
+        self.assertEqual(verify_receipt(bad), ["A 0.1 receipt cannot carry contract verdicts."])
+
+    def test_two_unknown_fields_rejected_with_sorted_messages(self):
+        module = parse_text(SRC)
+        receipt = make_receipt(module, inputs={"x": 40, "y": 2})
+        bad = copy.deepcopy(receipt)
+        bad["zeta"] = 1
+        bad["alpha"] = 2
+        self.assertEqual(
+            verify_receipt(bad),
+            ["Unknown receipt field 'alpha'.", "Unknown receipt field 'zeta'."],
+        )
+
