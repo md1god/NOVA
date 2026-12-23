@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The detailed operation matrix now records the BigInt browser implementation for `i64` and the bounded browser loop replay ceiling.
+
+<div dir="rtl" lang="ar">
+
+تسجل مصفوفة العمليات التفصيلية الآن تنفيذ `i64` باستخدام BigInt في المتصفح، وحد إعادة تشغيل الحلقات المحدودة فيه.
+
+</div>
+
 The support matrix now lists browser `i64` support and bounded loop replay, including the browser's fixed 5,000,000 body-node evaluation cap.
 
 <div dir="rtl" lang="ar">
