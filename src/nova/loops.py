@@ -59,9 +59,14 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
     _require(set(outs) == {"continue"} | {f"next_{name}" for name in state_types},
              f"{where}: body must output continue and next_<state> for every state variable.")
     for name, ref in outs.items():
-        producer = ref.split(".", 1)[0]
+        _require(isinstance(ref, str) and ref.count(".") == 1,
+                 f"{where}: body output {name} must reference node_id.value.")
+        producer, output_name = ref.split(".", 1)
+        _require(bool(producer) and output_name == "value" and producer in by_id,
+                 f"{where}: body output {name} has invalid reference {ref!r}.")
         want = "bool" if name == "continue" else state_types[name[5:]]
-        _require(by_id[producer]["outputs"]["value"] == want, f"{where}: body output {name} must be {want}.")
+        _require(by_id[producer]["outputs"]["value"] == want,
+                 f"{where}: body output {name} must be {want}.")
     _require(attrs["result"] in state_types, f"{where}: result must name a state variable.")
     _require(node["outputs"]["value"] == state_types[attrs["result"]],
              f"{where}: loop output type must equal the type of state {attrs['result']}.")
