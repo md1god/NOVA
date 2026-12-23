@@ -635,6 +635,14 @@ The Stage 0 audit now records the one-million repeat-expansion work-unit limit, 
 
 </div>
 
+A third parser test covers repeated scanning of a large empty repeat body, ensuring the work cap includes block-boundary scans rather than counting only loop visits.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار ثالث لتكرار فحص جسم كبير وفارغ لكتلة `repeat`، لضمان أن حد العمل يحتسب مسح حدود الكتل أيضاً، لا زيارات الحلقات فقط.
+
+</div>
+
 A second parser test covers zero-range repeat blocks repeatedly encountered inside an outer loop; these visits must count toward the expansion-work cap even though they execute zero iterations.
 
 <div dir="rtl" lang="ar">
