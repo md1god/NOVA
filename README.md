@@ -587,6 +587,14 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
+The baseline audit now records the malformed graph-name failure mode and the string-only lookup correction; CI remains pending.
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير التدقيق الأساسي الآن سبب فشل أسماء الرسوم المعطوبة وتصحيح قصر خريطة البحث على الأسماء النصية؛ وما زال CI معلقاً.
+
+</div>
+
 The malformed graph-name validation issue and its regression test are recorded in [FINDINGS.md](FINDINGS.md#unhashable-graph-names--أسماء-رسوم-غير-قابلة-للتجزئة); CI is pending.
 
 <div dir="rtl" lang="ar">
