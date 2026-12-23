@@ -108,8 +108,12 @@ def _expand(source: str):
     in_graph = False
 
     def block_end(start: int, depth_line: int) -> int:
+        nonlocal work_units
         depth = 0
         for k in range(start, len(lines)):
+            work_units += 1  # Bound rescanning of a large empty block from an outer repeat.
+            if work_units > MAX_REPEAT_WORK_UNITS:
+                raise _error(depth_line, f"repeat expansion exceeds {MAX_REPEAT_WORK_UNITS} work units.")
             text = lines[k][1]
             if _REPEAT.match(text):
                 depth += 1
