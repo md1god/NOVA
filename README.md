@@ -571,6 +571,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+Loop validation now rejects any body node whose result is not scalar `bool`, `i32`, `i64`, or `f64`. This prevents array and resampling operations from bypassing the outer loop's per-node `max_work` estimate.
+
+<div dir="rtl" lang="ar">
+
+يرفض مدقق الحلقات الآن أي عقدة في جسم الحلقة لا تنتج قيمة مفردة من `bool` أو `i32` أو `i64` أو `f64`. يمنع ذلك عمليات المصفوفات وإعادة المعاينة من تجاوز تقدير `max_work` الخارجي للحلقة.
+
+</div>
+
 A loop-budget regression test now verifies that array-valued nodes cannot be hidden inside loop bodies, where their variable work would otherwise bypass the outer `max_work` accounting.
 
 <div dir="rtl" lang="ar">
