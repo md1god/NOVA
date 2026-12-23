@@ -571,6 +571,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+The English roadmap now records the effect-order correction as CI-verified on `b5eb99b`, while the empty-scan guard remains pending CI.
+
+<div dir="rtl" lang="ar">
+
+تسجل الخارطة الإنجليزية الآن اجتياز تصحيح ترتيب الآثار لـCI على `b5eb99b`، بينما ما زالت حماية المسح الفارغ تنتظر CI.
+
+</div>
+
 The English roadmap checklist now accurately distinguishes the existing feature-status JSON snapshot from the still-unimplemented automation that would generate it from code and conformance evidence.
 
 <div dir="rtl" lang="ar">
