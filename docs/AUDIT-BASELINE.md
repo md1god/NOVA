@@ -221,7 +221,7 @@ The regression test `test_load_module_accepts_long_single_line_json` now seriali
 
 The test workflow for the latest README commit `5bd9adb` was queued/in progress when this note was written. The fix is not marked CI-verified until all Python 3.10, 3.12, and 3.13 jobs complete successfully.
 
-## 13. Numeric portability review — square-root evidence gap
+## 13. Numeric portability review — oracle added; cross-architecture evidence pending
 
 A focused review compared the v0.1 numeric reproducibility claim with the implementation and current tests.
 
@@ -236,6 +236,19 @@ A focused review compared the v0.1 numeric reproducibility claim with the implem
 **Recommended before freezing numeric semantics:** publish exact input/output bit-pattern vectors (including subnormals, signed zero, perfect squares, values adjacent to rounding boundaries, and largest finite inputs); test both Python and browser implementations against an independent high-precision correctly-rounded oracle; and run the same vectors across supported runtime/architecture combinations. If that evidence is not practical, narrow the normative portability claim to the guarantees actually established and explicitly identify implementation/runtime assumptions.
 
 No runtime code or numeric semantics were changed for this finding. The cross-runtime regression test passed on Python 3.10, 3.12, and 3.13 in [CI run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358); it does not by itself prove the universal correctly-rounded portability claim.
+
+
+### Evidence update — 2026-12-23
+
+The independent oracle gap has been addressed in code, but the architecture matrix has not completed yet:
+
+- `tests/test_sqrt_oracle.py` now uses an 800-digit `Decimal.sqrt` oracle over 12 distinct curated inputs (including signed zero and subnormal boundaries) plus 128 deterministic positive finite binary64 samples.
+- The interpreter and generated Python backend both route `core.f64.sqrt` through the shared `numeric.evaluate` function. The two entry paths are exercised, but they are not independent Python numerical implementations.
+- `tests/generate_sqrt_oracle_vectors.py` produces 140 exact input/output bit-pattern vectors; `tests/js/test_sqrt_oracle.mjs` checks JavaScript `Math.sqrt` against them.
+- The workflow now targets Ubuntu x64, Ubuntu ARM64, and macOS ARM64, verifies each runner's actual `platform.machine()`, and makes Pages deployment depend on both the ordinary test matrix and the square-root portability matrix.
+- CI run [51387958884](https://github.com/md1god/NOVA/actions/runs/51387958884) is queued for commit `023440f`. Until it completes successfully, cross-architecture validation remains pending.
+
+The remaining claim is deliberately narrow: these vectors provide strong differential evidence for the tested inputs, not an exhaustive proof of correctly-rounded behavior for every binary64 input or every conforming platform.
 
 ## 14. Validator ancestor-memory complexity — corrected
 

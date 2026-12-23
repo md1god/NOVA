@@ -238,7 +238,7 @@ python -m unittest discover -s tests -v
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems}`.
 
-It supports i32/i64/bool, the scalar f64 subset, and bounded `core.loop.fold` programs. The i64 verifier uses JavaScript BigInt for checked arithmetic, comparisons, and explicit casts; bounded loops are replayed up to 5,000,000 body-node evaluations, after which the verifier reports `unsupported`. f64 arrays, statistics, capabilities, and effects remain unsupported. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts. CI runs the full suite and both conformance backends on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. "Verified" means reproducible, not authentic.
+It supports i32/i64/bool, the scalar f64 subset, and bounded `core.loop.fold` programs. The i64 verifier uses JavaScript BigInt for checked arithmetic, comparisons, and explicit casts; bounded loops are replayed up to 5,000,000 body-node evaluations, after which the verifier reports `unsupported`. f64 arrays, statistics, capabilities, and effects remain unsupported. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts. CI runs the full suite and both conformance backends on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. A separate square-root oracle matrix checks 140 Decimal-derived binary64 vectors against JavaScript `Math.sqrt` on Ubuntu x64, Ubuntu ARM64, and macOS ARM64, with explicit runner-architecture assertions. "Verified" means reproducible, not authentic.
 
 The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset from `f64[]` and statistical operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat work cap, and malformed graph-name correction are covered by regression tests in the full CI suite.
 
@@ -248,13 +248,19 @@ The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs 
 
 **متحقق المتصفح (بدون خادم)**
 
-يتحقق `web/index.html` من الإيصالات محلياً داخل المتصفح. يدعم الآن i32 وi64 وbool، ومجموعة f64 المفردة، والحلقات المحدودة `core.loop.fold`. يستخدم BigInt لتنفيذ i64 (الحساب مع فحص التجاوز والمقارنات والتحويلات الصريحة)، ويعيد تشغيل الحلقات حتى 5 ملايين تقييم لعقد جسم الحلقة؛ وما زاد على ذلك يظهر «غير مدعوم». تظل مصفوفات f64 والإحصاء والصلاحيات والآثار غير مدعومة. تتضمن التغييرات اختبارات تفاضلية لـi64 واختبارات لإيصالات الحلقات، وتُفحص عبر CI على إصدارات Python 3.10 و3.12 و3.13 مع متحقق المتصفح على Node.js 22. «متحقَّق» تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. ويسجل [تقرير تدقيق الأساس](docs/AUDIT-BASELINE.md) تصحيح محمّل JSON الطويل، وإصلاح قابلية توسع ترتيب الآثار الذي اجتاز CI على الإصدارات الثلاثة، وحماية مسح الارتباط الفارغ التي اجتازت CI على الإصدارات الثلاثة. أما قيد ميزانية الحلقات وحد التكرارات الفارغة وإصلاح اسم الرسم المعطوب، فتغطيها اختبارات تراجعية ضمن مجموعة CI الكاملة.
+يتحقق `web/index.html` من الإيصالات محلياً داخل المتصفح. يدعم الآن i32 وi64 وbool، ومجموعة f64 المفردة، والحلقات المحدودة `core.loop.fold`. يستخدم BigInt لتنفيذ i64 (الحساب مع فحص التجاوز والمقارنات والتحويلات الصريحة)، ويعيد تشغيل الحلقات حتى 5 ملايين تقييم لعقد جسم الحلقة؛ وما زاد على ذلك يظهر «غير مدعوم». تظل مصفوفات f64 والإحصاء والصلاحيات والآثار غير مدعومة. تتضمن التغييرات اختبارات تفاضلية لـi64 واختبارات لإيصالات الحلقات، وتُفحص عبر CI على إصدارات Python 3.10 و3.12 و3.13 مع متحقق المتصفح على Node.js 22. وتوجد مصفوفة منفصلة لاختبار الجذر التربيعي تقارن 140 متجهًا بتّيًا مشتقًا من مرجع Decimal مع `Math.sqrt` على Ubuntu x64 وUbuntu ARM64 وmacOS ARM64، مع فحص معمارية كل مشغّل. «متحقَّق» تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. ويسجل [تقرير تدقيق الأساس](docs/AUDIT-BASELINE.md) تصحيح محمّل JSON الطويل، وإصلاح قابلية توسع ترتيب الآثار الذي اجتاز CI على الإصدارات الثلاثة، وحماية مسح الارتباط الفارغ التي اجتازت CI على الإصدارات الثلاثة. أما قيد ميزانية الحلقات وحد التكرارات الفارغة وإصلاح اسم الرسم المعطوب، فتغطيها اختبارات تراجعية ضمن مجموعة CI الكاملة.
 
 </div>
 
 ## Validation and tests
 
 The test suite covers arithmetic, dependency ordering, unknown operations, type mismatches, cycles, overflow, exact operation input names, unexpected attributes, integer constant ranges, duplicate graph names, and invalid JSON module roots.
+
+The independent square-root oracle can also be checked against the JavaScript implementation (requires Python 3.10+ and Node.js 22):
+
+~~~bash
+python tests/generate_sqrt_oracle_vectors.py | node tests/js/test_sqrt_oracle.mjs
+~~~
 
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
 

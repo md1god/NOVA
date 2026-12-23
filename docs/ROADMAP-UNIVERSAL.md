@@ -470,7 +470,7 @@ Every adopted idea enters the Decision Register. Rejected ideas remain documente
 The stages below are ordered by dependency. Parallel research is allowed, but a later product track cannot be declared complete before its prerequisites pass.
 
 ### Stage 0 — Baseline audit and project charter
-**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The latest fully green CI baseline is commit `1dcf651` ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)): Python 3.10, 3.12, and 3.13 each passed 351 unit tests and all conformance, example, receipt, loop-refutation, and browser-verifier steps. The run includes the effect-dependent `require`/`trace` regression and cross-runtime `f64.sqrt` receipt vectors. Stage 0 is not frozen: content review remains partial, and independent correctly-rounded square-root oracle / cross-architecture evidence is still open. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
+**Status: IN PROGRESS.** The recursive Git inventory (269 tracked paths) is complete; content-level review remains partial. The latest fully green CI baseline is commit `1dcf651` ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)): Python 3.10, 3.12, and 3.13 each passed 351 unit tests and all conformance, example, receipt, loop-refutation, and browser-verifier steps. The run includes the effect-dependent `require`/`trace` regression and cross-runtime `f64.sqrt` receipt vectors. Stage 0 is not frozen: content review remains partial. The independent high-precision oracle and JavaScript bit-vector check are now implemented; the Ubuntu x64, Ubuntu ARM64, and macOS ARM64 CI matrix is queued in run 51387958884. The focused review and evidence are recorded in [AUDIT-BASELINE.md](AUDIT-BASELINE.md). The [Decision Register](DECISION_REGISTER.md) and [Language/Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md) are in place.
 
 - [x] Enumerate the complete recursive Git tree (269 tracked paths) and record module, test, fixture, documentation, example, and workflow counts in [AUDIT-BASELINE.md](AUDIT-BASELINE.md).
 - [x] Inspect the current overview, Core specification, architecture, support matrix, findings, threat model, key runtime/backend/receipt/verifier modules, selected tests, and CI workflow.
@@ -478,7 +478,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Create the initial [Decision Register](DECISION_REGISTER.md), distinguishing accepted decisions from provisional hypotheses and deferred choices.
 - [x] Create the comparative [Language and Compiler Research Matrix](LANGUAGE-RESEARCH-MATRIX.md).
 - [x] Correct the stale threat-model description of interpreter-only step/work budgets.
-- [x] Add seeded random and curated edge-value browser receipt differential coverage for scalar `f64.sqrt`; retain the independent high-precision oracle and cross-architecture vectors as open verification work.
+- [x] Add seeded random and curated edge-value browser receipt differential coverage for scalar `f64.sqrt`.
 - [x] Align design-influence notes with implemented runtime contracts and the current `trace.write` capability effect.
 - [x] Replace quadratic effect-ancestor storage with latest-ancestor propagation and add a 25,000-node ordered-chain regression test (CI passed on `b5eb99b`).
 - [x] Reject correlation scans with fewer than three rows before allocating column lists; add an empty-input / maximum-column regression test (CI verified in run 51290353358).
@@ -488,7 +488,8 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [x] Check `max_graphs` before constructing the graph-name index, with a hostile-input regression proving over-limit graph names are not inspected (CI verified in run 51290353358).
 - [x] Extend the browser verifier for `i64` and bounded scalar loops with independent conformance tests (CI verified in run 51290353358).
 - [x] Correct double-escaped newline fixtures in repeat and browser i64 tests; scan Python test files for similar cases (CI verified in run 51290353358).
-- [x] Add `tests/test_sqrt_oracle.py`: an independent 200-digit `Decimal` oracle covering 11 curated binary64 boundary values and 128 seeded positive finite samples, with bitwise checks against the reference interpreter and Python backend. CI passed on Python 3.10, 3.12, and 3.13 in run 51384912169.
+- [x] Add `tests/test_sqrt_oracle.py`: an 800-digit `Decimal` oracle covering 12 distinct curated binary64 boundaries (including signed zero and subnormal edges) plus 128 seeded positive finite samples; generate 140 bit-pattern vectors and check JavaScript `Math.sqrt` against the same oracle.
+- [ ] Pass the square-root matrix on Ubuntu x64, Ubuntu ARM64, and macOS ARM64. Run 51387958884 is queued; no architecture pass is claimed until it completes.
 
 - [ ] Complete content-level review of every source module, spec, test, workflow, example, and documented claim (tree enumeration is complete; content review is not).
 - [ ] Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.
