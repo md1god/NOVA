@@ -27,5 +27,9 @@ graph main {
     w{n}: i32 = core.bool.select(condition: a{n}_45, if_true: n{n}, if_false: w{n+1})
   }
   w46: i32 = core.i32.add.checked(left: none, right: zero)
+  # Claim: the first composite value appears at n = 40 (40*40 + 40 + 41 = 41*41).
+  forty: i32 = const 40
+  claim: bool = core.i32.eq(left: w0, right: forty)
+  ensure claim
   out witness = w0
 }
