@@ -1071,6 +1071,14 @@ The browser receipt verifier now rejects malformed loop-body output references (
 
 </div>
 
+A forged-receipt regression test now changes a valid loop body's `continue` reference to a nonexistent output port and requires the browser verifier to return `failed`.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار إيصال مزور يغيّر مرجع `continue` في جسم حلقة صحيح إلى منفذ مخرجات غير موجود، ويشترط أن يعيد مدقق المتصفح الحالة `failed`.
+
+</div>
+
 ## Numeric portability review
 
 The v0.1 draft specifies correctly rounded scalar `f64` primitives, including square root, as a basis for cross-platform reproducibility. A focused review found that current tests do not independently establish bit-identical `sqrt` results across runtimes or platforms. This is a verification gap, not a proven numerical bug; see [the baseline audit](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and the [engineering findings ledger](FINDINGS.md#engineering-verification-gaps--فجوات-التحقق-الهندسي) for the evidence and required conformance work.
