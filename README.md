@@ -691,6 +691,14 @@ The detailed type/operation matrix now separates the implemented bounded scalar 
 
 </div>
 
+The draft Core specification now records the experimental i64 operation set and the browser verifier's bounded-loop replay ceiling, while keeping both extensions explicitly non-frozen.
+
+<div dir="rtl" lang="ar">
+
+تسجل مسودة مواصفة Core الآن مجموعة عمليات i64 التجريبية وسقف إعادة تشغيل الحلقات في متحقق المتصفح، مع إبقاء الامتدادين غير معتمدين نهائياً.
+
+</div>
+
 The `src/nova/int64.py` module header no longer says browser i64 is unsupported; it now describes the independent BigInt verifier and its differential test coverage.
 
 <div dir="rtl" lang="ar">
