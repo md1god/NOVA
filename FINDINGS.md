@@ -88,3 +88,10 @@ A 25,000-node ordered effect-chain regression test was added. Existing tests con
 
 The scan now rejects targets shorter than three rows before shape multiplication and column construction. Three rows is already the minimum required by the correlation implementation. Regression coverage calls both the correlation-value scan and permutation-p scan with empty arrays and `2**31 - 1` columns, and expects an immediate `NovaError`.
 
+## Loop work-budget undercount · نقص حساب ميزانية عمل الحلقات
+
+**Finding and correction:** before the correction, a loop body could contain array-valued constants and statistical operations, but the outer interpreter charged only the body node count per evaluation. The nested body execution did not receive the caller's `Budget`, so array-element and resampling work inside the body could bypass `max_work`.
+
+Loop validation now requires every body node to produce a scalar `bool`, `i32`, `i64`, or `f64` value. This excludes array and statistical operations from loop bodies while preserving the existing scalar loop subset. A regression test injects an array-valued node into a body and requires both Python executors to reject the module. The draft specification, threat model, feature manifest, and support matrices now state this boundary.
+
+The code and test are committed; the full CI matrix is pending. This does not make the interpreter a sandbox or turn its estimated work budget into a wall-clock or memory limit.
