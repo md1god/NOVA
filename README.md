@@ -915,9 +915,17 @@ The browser i64 comparison/cast regression now constructs real multiline NOVA Te
 
 </div>
 
+The browser i64 comparison/cast fixture correction and the cross-suite scan for other double-escaped newline fixtures are recorded in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#20-browser-i64-comparisoncast-fixture-newline-escaping--corrected-ci-pending).
+
+<div dir="rtl" lang="ar">
+
+تم تسجيل تصحيح اختبار مقارنات وتحويلات `i64` وفحص بقية الاختبارات بحثاً عن تهريب مزدوج لمحارف الأسطر في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#20-browser-i64-comparisoncast-fixture-newline-escaping--corrected-ci-pending).
+
+</div>
+
 ## Stage 0 verification status
 
-The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commit `a8f7a77` is queued for CI, so none of those later changes are yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
+The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commits—including the repeat and browser i64 test-fixture corrections—are queued for CI, so those later changes are not yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
 
 <div dir="rtl" lang="ar">
 
