@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The draft Core specification now documents the existing `core.loop.fold` extension and its scalar-only body restriction, including why this is required for meaningful interpreter work-budget accounting. It remains explicitly experimental and not a frozen Core v0.1 guarantee.
+
+<div dir="rtl" lang="ar">
+
+توثق مسودة مواصفة Core الآن امتداد `core.loop.fold` الموجود وحدوده، بما في ذلك قصر جسم الحلقة على القيم المفردة وسبب ذلك في حساب ميزانية العمل. ويظل الامتداد تجريبياً وغير معتمد كضمان نهائي في Core v0.1.
+
+</div>
+
 A loop-budget regression test now verifies that array-valued nodes cannot be hidden inside loop bodies, where their variable work would otherwise bypass the outer `max_work` accounting.
 
 <div dir="rtl" lang="ar">
