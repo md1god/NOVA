@@ -7,7 +7,7 @@
 
 This document defines the first proposed execution representation for NOVA. It does not define a physical processor ISA, a complete programming language, or a production binary format.
 
-The initial model is a typed directed acyclic dataflow graph for straight-line programs. Explicit control-flow regions and loops are reserved for a later revision. This restriction keeps the first implementation small and semantics testable.
+The base Core Graph model is a typed directed acyclic dataflow graph for straight-line programs. General control-flow regions and branches remain future work. The experimental implementation also includes a bounded scalar loop-fold extension (`core.loop.fold`), described in section 19; that extension is partial and is not yet a frozen Core v0.1 guarantee.
 
 ## 2. Program structure
 
@@ -256,3 +256,14 @@ A graph may carry `"adjusted_only": true` (NOVA Text: a line `adjusted_only`). T
 
 What this guarantees: no declared output exposes a value computed from an unadjusted p-value without passing through an adjustment operation. What it does not: that the family was the right one, that all tests actually run were included in it (a program can still run a test and leave it out of the family), that an adjustment operation is applied to a complete family, or that contract (`require`/`ensure`) nodes do not read raw p-values (they are not outputs and receipts record only their verdicts). It is a guard against accidental p-hacking in a declared program, not a proof of sound inference.
 
+## 19. Bounded scalar loop-fold extension (experimental)
+
+The current Python executors implement an experimental operation, `core.loop.fold`. This section records the implemented boundary; it does not freeze the extension as part of the normative Core v0.1 contract.
+
+A loop node names a body graph and declares `max_iters` and a result state name. Its input references initialize the loop state. The body graph's `core.input` node IDs and types MUST match the loop input names and types exactly. The body graph MUST expose exactly `continue: bool` and `next_<state>` for every state variable, with each next-state output matching that variable's type.
+
+All nodes in a loop body MUST produce only scalar `bool`, `i32`, `i64`, or `f64` values. Array values and array/statistical operations are not permitted in a loop body. This restriction keeps each body node's work bounded so the reference interpreter's per-node loop budget does not omit variable-cost array and resampling work. Body graphs MUST NOT declare capabilities, `requires`, or `ensures`, and MUST NOT contain another loop.
+
+Execution starts with the supplied state and evaluates the body. If `continue` is false, the loop returns the current state's named result. If `continue` is true and `max_iters` advances have already occurred, execution fails with an iteration-limit error; otherwise the state is replaced by the `next_<state>` outputs. Thus the loop permits at most `max_iters` state advances and may evaluate the body once more to observe termination. The limit is never a silent truncation.
+
+The reference interpreter charges the body node count on each body evaluation to its optional `max_steps` and `max_work` budgets. Those budgets remain interpreter-only estimates, not wall-clock, CPU, or memory limits. The Python backend does not enforce them. The browser verifier reports this operation as `unsupported`.
