@@ -50,11 +50,6 @@ jobs:
               candidates.set(branch, pr.number);
             }
 
-            // PR #20 was closed without merging after its receipt implementation and design notes
-            // were superseded by the merged receipt and design-influence work (#16 and #21).
-            // This explicit allowlist is intentionally narrow; other unmerged branches are preserved.
-            candidates.set("feat/receipts-and-design-plan", 20);
-
             let deleted = 0;
             let alreadyGone = 0;
             for (const [branch, prNumber] of candidates) {
