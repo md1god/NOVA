@@ -155,6 +155,15 @@ class RepeatTests(unittest.TestCase):
         with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
             parse_text(src)
 
+    def test_repeated_empty_block_scanning_is_bounded(self):
+        hidden_body = "    ignored\\n" * 600
+        src = ("module t\\ngraph main {\\n"
+               " repeat outer in 0..2000 {\\n"
+               "  repeat empty in 0..0 {\\n" + hidden_body +
+               "  }\\n }\\n}\\n")
+        with self.assertRaisesRegex(NovaError, "repeat expansion exceeds"):
+            parse_text(src)
+
     def test_expansion_bomb_is_bounded(self):
         src = ("module t\ngraph main {\n repeat a in 0..600 {\n  repeat b in 0..600 {\n"
                "   x{a}_{b}: i32 = const 1\n  }\n }\n}\n")
