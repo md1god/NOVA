@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The threat model now states the loop-body restriction that prevents array and resampling costs from bypassing the reference interpreter's loop work estimate.
+
+<div dir="rtl" lang="ar">
+
+يوضح نموذج التهديد الآن قيد جسم الحلقة الذي يمنع تكاليف المصفوفات وإعادة المعاينة من تجاوز تقدير ميزانية العمل في المفسر المرجعي.
+
+</div>
+
 The draft Core specification now documents the existing `core.loop.fold` extension and its scalar-only body restriction, including why this is required for meaningful interpreter work-budget accounting. It remains explicitly experimental and not a frozen Core v0.1 guarantee.
 
 <div dir="rtl" lang="ar">
