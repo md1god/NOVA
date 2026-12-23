@@ -399,6 +399,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-23: CLI fixes from the audit: a missing module file or a directory now says so instead of "Invalid NOVA JSON", and a repeated `--input NAME` is an error instead of silently keeping the last value. The audit also mutated about 2,200 receipts (with digests recomputed so only semantic checks can catch them): the browser verifier never accepted one that the Python verifier rejects.
 - 2026-12-23: Bug fix found by an audit: with no `--graph`, the CLI, interpreter, Python backend and receipts ran the module's *first* graph, so `examples/collatz_loop.nova` failed ("unknown input 'start'") because its first graph is the loop body. They now run `main` if present, else the first graph (spec section 10). The audit also fuzzed the parser, validator and both executors (about 22,000 mutations, no crash other than NOVA errors), compared the two backends on 840 random runs (no difference) and checked the statistics against NumPy/SciPy on 800 random cases (no mismatch).
 - 2026-12-23: Stage 7: memory budget `max_cells` (`--max-cells N`) for the interpreter: cells held by node results, fail closed, abstract count not bytes.
 - 2026-12-23: Track S: percentile bootstrap intervals for effect sizes: `core.stats.bootstrap_ci.corr` (resampling pairs) and `core.stats.bootstrap_ci.mean_diff` (resampling each group). They report how large an effect is, not whether it is real; they do not replace holdout confirmation.
@@ -425,6 +426,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
 **سجل التغييرات — 2026-12-23:** مثال تطبيقي `examples/experiments/diabetes-scan/`: بيانات سكري عامة مع التقسيم والمسح والتأكيد و`adjusted_only` في برنامج واحد وإيصال قابل للإعادة (تأكدت 6 من 10 خصائص؛ ارتباطات معروفة وليست اكتشافًا، فيبقى بند 4g مفتوحًا). ملف Explorer `data.json` يحوي إعدادات الشركة لا ملاحظات فلم يُحلَّل. وفي نفس اليوم دمجت الجلسة الأخرى نوع `i64` والحلقات المحدودة `core.loop.fold` وقياس إنتاجية الحلقات.
+
+**سجل التغييرات — 2026-12-23 (إصلاحات واجهة الأوامر):** ملف الوحدة غير الموجود أو المجلد صار يُبلَّغ عنه صراحةً بدل «Invalid NOVA JSON»، وتكرار `--input NAME` صار خطأً بدل الاحتفاظ الصامت بالأخير. وعُدِّل نحو 2200 إيصال عمدًا (مع إعادة حساب البصمات فلا يكشفها إلا الفحص الدلالي): لم يقبل متحقق المتصفح أي إيصال رفضه متحقق Python.
 
 **سجل التغييرات — 2026-12-23 (تدقيق وإصلاح):** وُجد خطأ بالفحص: عند عدم تحديد `--graph` كانت واجهة الأوامر والمفسّر وbackend Python والإيصالات تشغّل **أول رسم** في الوحدة، فيفشل `examples/collatz_loop.nova` لأن أول رسم فيه هو جسم الحلقة. صارت تشغّل `main` إن وُجد وإلا الأول (المواصفة §10). وشمل التدقيق fuzzing للمحلل والمدقّق والمنفّذين (نحو 22 ألف طفرة، بلا انهيار سوى أخطاء NOVA)، ومقارنة الـbackendين على 840 تشغيلًا عشوائيًا (بلا فرق)، ومقارنة الإحصاءات بـNumPy/SciPy على 800 حالة (بلا اختلاف).
 
