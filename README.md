@@ -995,6 +995,14 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
+GitHub Actions now ignores documentation-only Markdown changes and uses a per-branch/PR concurrency group that cancels superseded runs. Code, tests, examples, and workflow changes still trigger the validation matrix; this prevents README/audit updates from generating redundant runs and stops older in-progress runs when a newer code push arrives.
+
+<div dir="rtl" lang="ar">
+
+أصبح GitHub Actions يتجاهل تغييرات Markdown والوثائق وحدها، ويستخدم مجموعة تزامن لكل فرع أو PR لإلغاء التشغيلات التي استُبدلت بتشغيل أحدث. تظل تغييرات الشيفرة والاختبارات والأمثلة وملفات Workflow تشغّل مصفوفة التحقق؛ وهذا يمنع تحديثات README وتقارير التدقيق من إنشاء تشغيلات مكررة.
+
+</div>
+
 ## Stage 0 verification status
 
 The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commits—including the repeat and browser i64 test-fixture corrections—are queued for CI, so those later changes are not yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
