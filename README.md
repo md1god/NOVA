@@ -587,6 +587,14 @@ The baseline audit now records why scalar-only loop bodies are necessary for the
 
 </div>
 
+The Stage 0 audit now records the independent total-iteration limit for NOVA Text repeat expansion; its CI verification remains pending.
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير تدقيق المرحلة صفر الآن الحد المستقل لإجمالي دورات توسعة `repeat` في NOVA Text؛ وما زال التحقق عبر CI معلقاً.
+
+</div>
+
 The empty nested-repeat work issue and the new one-million total-iteration guard are recorded in [FINDINGS.md](FINDINGS.md#empty-nested-repeat-expansion-work--كلفة-توسعة-repeat-الفارغة).
 
 <div dir="rtl" lang="ar">
