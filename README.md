@@ -1003,6 +1003,14 @@ GitHub Actions now ignores documentation-only Markdown changes and uses a per-br
 
 </div>
 
+Merged-branch cleanup no longer runs on every push to `main`. It now runs only when a pull request is closed and merged (or when manually dispatched), so documentation commits and ordinary pushes cannot trigger that maintenance workflow.
+
+<div dir="rtl" lang="ar">
+
+لم يعد تنظيف فروع طلبات الدمج يعمل مع كل تحديث لفرع `main`. أصبح يعمل فقط عند إغلاق طلب دمج بعد دمجه، أو عند تشغيله يدويًا؛ لذلك لا تؤدي تحديثات الوثائق أو التحديثات العادية إلى تشغيل مهمة الصيانة هذه.
+
+</div>
+
 The recent GitHub Actions failure burst was traced to tests committed before their matching fixes and to incorrect repeat-test fixtures/diagnostic expectations. The causes, affected run IDs, corrections, and new workflow batching policy are documented in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#22-github-actions-failure-burst-and-trigger-correction--fixes-committed-latest-ci-pending).
 
 <div dir="rtl" lang="ar">
