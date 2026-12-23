@@ -95,3 +95,11 @@ The scan now rejects targets shorter than three rows before shape multiplication
 Loop validation now requires every body node to produce a scalar `bool`, `i32`, `i64`, or `f64` value. This excludes array and statistical operations from loop bodies while preserving the existing scalar loop subset. A regression test injects an array-valued node into a body and requires both Python executors to reject the module. The draft specification, threat model, feature manifest, and support matrices now state this boundary.
 
 The code and test are committed; the full CI matrix is pending. This does not make the interpreter a sandbox or turn its estimated work budget into a wall-clock or memory limit.
+
+## Empty nested repeat expansion work · كلفة توسعة repeat الفارغة
+
+**Finding and correction:** NOVA Text expansion previously bounded emitted lines, individual range sizes, and nesting depth, but did not bound total loop iterations across nested `repeat` blocks. Empty nested bodies emit no lines, so the expanded-line limit never advances even while the parser performs a combinatorial number of iterations.
+
+The expander now counts every iteration across all repeat blocks and rejects expansion after 1,000,000 total iterations. The existing 250,000 emitted-line limit and depth limit remain separate. A regression test uses two nested 2,000-iteration empty blocks and expects an immediate `NovaError` after the total-iteration cap is crossed.
+
+The code and test are committed; the full CI matrix is pending.
