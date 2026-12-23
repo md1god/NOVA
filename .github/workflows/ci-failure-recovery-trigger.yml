@@ -2,11 +2,12 @@ name: CI failure recovery
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- no PR checkout or code execution; reads workflow-run metadata only and performs bounded infrastructure recovery.
+    # workflow_run.workflows matches workflow display names, not workflow file names.
     workflows:
-      - "drain-stale-tests.yml"
-      - "prune-merged-branches.yml"
-      - "repository-maintenance-trigger.yml"
-      - "tests.yml"
+      - "Drain stale NOVA test runs"
+      - "Prune merged pull-request branches"
+      - "Repository maintenance"
+      - "NOVA tests and Pages deploy"
     types: [completed]
 
 permissions:

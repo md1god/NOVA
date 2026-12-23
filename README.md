@@ -240,7 +240,7 @@ python -m unittest discover -s tests -v
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems}`.
 
-It supports i32/i64/bool, the scalar f64 subset, and bounded `core.loop.fold` programs. The i64 verifier uses JavaScript BigInt for checked arithmetic, comparisons, and explicit casts; bounded loops are replayed up to 5,000,000 body-node evaluations, after which the verifier reports `unsupported`. f64 arrays, statistics, capabilities, and effects remain unsupported. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts. CI runs the full suite and both conformance backends on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. A separate square-root oracle matrix checks 140 Decimal-derived binary64 vectors against JavaScript `Math.sqrt` on Ubuntu x64, Ubuntu ARM64, and macOS ARM64, with explicit runner-architecture assertions. "Verified" means reproducible, not authentic.
+It supports i32/i64/bool, the scalar f64 subset, and bounded `core.loop.fold` programs. The i64 verifier uses JavaScript BigInt for checked arithmetic, comparisons, and explicit casts; bounded loops are replayed up to 5,000,000 body-node evaluations, after which the verifier reports `unsupported`. f64 arrays, statistics, capabilities, and effects remain unsupported. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts. CI runs the full suite and both conformance backends on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. The per-commit square-root oracle matrix checks 140 Decimal-derived binary64 vectors against `f64.sqrt` and JavaScript `Math.sqrt` on Ubuntu x64 and Ubuntu ARM64, with explicit runner-architecture assertions. macOS ARM64 runs the same checks in a separate scheduled/manual workflow (`.github/workflows/sqrt-macos.yml`) because hosted macOS runners can cancel queued jobs before they start. "Verified" means reproducible, not authentic.
 
 The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset from `f64[]` and statistical operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat work cap, and malformed graph-name correction are covered by regression tests in the full CI suite.
 
@@ -250,7 +250,7 @@ The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs 
 
 **متحقق المتصفح (بدون خادم)**
 
-يتحقق `web/index.html` من الإيصالات محلياً داخل المتصفح. يدعم الآن i32 وi64 وbool، ومجموعة f64 المفردة، والحلقات المحدودة `core.loop.fold`. يستخدم BigInt لتنفيذ i64 (الحساب مع فحص التجاوز والمقارنات والتحويلات الصريحة)، ويعيد تشغيل الحلقات حتى 5 ملايين تقييم لعقد جسم الحلقة؛ وما زاد على ذلك يظهر «غير مدعوم». تظل مصفوفات f64 والإحصاء والصلاحيات والآثار غير مدعومة. تتضمن التغييرات اختبارات تفاضلية لـi64 واختبارات لإيصالات الحلقات، وتُفحص عبر CI على إصدارات Python 3.10 و3.12 و3.13 مع متحقق المتصفح على Node.js 22. وتوجد مصفوفة منفصلة لاختبار الجذر التربيعي تقارن 140 متجهًا بتّيًا مشتقًا من مرجع Decimal مع `Math.sqrt` على Ubuntu x64 وUbuntu ARM64 وmacOS ARM64، مع فحص معمارية كل مشغّل. «متحقَّق» تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. ويسجل [تقرير تدقيق الأساس](docs/AUDIT-BASELINE.md) تصحيح محمّل JSON الطويل، وإصلاح قابلية توسع ترتيب الآثار الذي اجتاز CI على الإصدارات الثلاثة، وحماية مسح الارتباط الفارغ التي اجتازت CI على الإصدارات الثلاثة. أما قيد ميزانية الحلقات وحد التكرارات الفارغة وإصلاح اسم الرسم المعطوب، فتغطيها اختبارات تراجعية ضمن مجموعة CI الكاملة.
+يتحقق `web/index.html` من الإيصالات محلياً داخل المتصفح. يدعم الآن i32 وi64 وbool، ومجموعة f64 المفردة، والحلقات المحدودة `core.loop.fold`. يستخدم BigInt لتنفيذ i64 (الحساب مع فحص التجاوز والمقارنات والتحويلات الصريحة)، ويعيد تشغيل الحلقات حتى 5 ملايين تقييم لعقد جسم الحلقة؛ وما زاد على ذلك يظهر «غير مدعوم». تظل مصفوفات f64 والإحصاء والصلاحيات والآثار غير مدعومة. تتضمن التغييرات اختبارات تفاضلية لـi64 واختبارات لإيصالات الحلقات، وتُفحص عبر CI على إصدارات Python 3.10 و3.12 و3.13 مع متحقق المتصفح على Node.js 22. وتوجد مصفوفة لاختبار الجذر التربيعي في كل التزام تقارن 140 متجهًا بتّيًا مشتقًا من مرجع Decimal مع `f64.sqrt` و`Math.sqrt` على Ubuntu x64 وUbuntu ARM64، مع فحص معمارية كل مشغّل. أما macOS ARM64 فيجري الاختبارات نفسها في Workflow منفصل مجدول ويدوي (`.github/workflows/sqrt-macos.yml`) لأن مشغّلات macOS المستضافة قد تلغي المهام المنتظرة قبل بدئها. «متحقَّق» تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. ويسجل [تقرير تدقيق الأساس](docs/AUDIT-BASELINE.md) تصحيح محمّل JSON الطويل، وإصلاح قابلية توسع ترتيب الآثار الذي اجتاز CI على الإصدارات الثلاثة، وحماية مسح الارتباط الفارغ التي اجتازت CI على الإصدارات الثلاثة. أما قيد ميزانية الحلقات وحد التكرارات الفارغة وإصلاح اسم الرسم المعطوب، فتغطيها اختبارات تراجعية ضمن مجموعة CI الكاملة.
 
 </div>
 
@@ -1039,13 +1039,13 @@ The recent GitHub Actions failure burst was traced to tests committed before the
 
 ## Stage 0 verification status
 
-The latest fully green CI baseline is commit `1dcf651` ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)). Python 3.10, 3.12, and 3.13 each passed all 351 unit tests, both conformance backends, examples, receipt checks, loop-refutation checks, and the browser verifier. The run also includes the seeded random and curated edge-value `f64.sqrt` receipt comparison between Python and JavaScript. No queued or in-progress NOVA test run remained at verification time. Stage 0 remains open because source-content review, cross-document consistency, independent high-precision square-root evidence, and project policies are not complete.
+The latest fully green per-commit CI baseline is merged commit `872aa8a` ([run 51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252)). Python 3.10, 3.12, and 3.13 each passed the full unit suite (380 tests), the interpreter/Python/WASM conformance checks, examples, receipt checks, loop-refutation checks, and the browser verifier. The run also passed the `f64.sqrt` oracle on Ubuntu x64 and Ubuntu ARM64 with runner-architecture assertions, passed the then-included macOS ARM64 oracle, and deployed the Pages site. The macOS ARM64 oracle now runs in its own scheduled/manual workflow and is best-effort per commit; when it runs, a pass requires an actual runner and architecture check. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
 
 <div dir="rtl" lang="ar">
 
 **حالة التحقق في المرحلة صفر**
 
-أحدث خط أساس اجتاز مصفوفة CI بالكامل هو الالتزام `1dcf651` ([التشغيل 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)). اجتازت إصدارات Python 3.10 و3.12 و3.13 عدد 351 اختبارًا لكل إصدار، إضافة إلى اختبارات المطابقة للمفسّر وPython backend والأمثلة والإيصالات واختبار دحض الحلقة ومتحقق المتصفح. ويتضمن التشغيل اختبار الإيصالات الجديد الذي يقارن `f64.sqrt` بين Python وJavaScript على قيم عشوائية ثابتة البذرة وقيم حدّية. لم تكن هناك تشغيلات NOVA أخرى في الطابور أو قيد التنفيذ وقت التحقق. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق ودليل الجذر التربيعي عالي الدقة وسياسات المشروع لم تكتمل.
+أحدث خط أساس اجتاز CI بالكامل لكل التزام هو التزام الدمج `872aa8a` ([التشغيل 51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252)). اجتازت إصدارات Python 3.10 و3.12 و3.13 مجموعة الاختبارات الكاملة (380 اختبارًا)، وفحوص المطابقة للمفسّر وPython وWASM، والأمثلة والإيصالات واختبار دحض الحلقة ومتحقق المتصفح. واجتاز التشغيل أيضًا مرجع `f64.sqrt` على Ubuntu x64 وUbuntu ARM64 مع فحص معمارية المشغّلات، واجتاز مرجع macOS ARM64 حين كان ضمن المصفوفة، ونشر صفحات GitHub. أما مرجع macOS ARM64 فيعمل الآن في Workflow منفصل مجدول ويدوي ويُعامل كدليل أفضل جهد لكل التزام؛ وعند تشغيله لا يُحتسب ناجحًا إلا إذا حصل على مشغّل واجتاز فحص المعمارية. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى الشيفرة وتوحيد الوثائق وسياسات المشروع لم تكتمل.
 
 </div>
 
@@ -1150,6 +1150,34 @@ The v0.1 draft specifies correctly rounded scalar `f64` primitives, including sq
 <div dir="rtl" lang="ar">
 
 بنية المستودع موضحة أعلاه بالإنجليزية (الأسماء نفسها).
+
+</div>
+
+## Development suggestions
+
+These are proposed next steps, not claims about implemented behavior:
+
+- Keep per-commit CI independent of hosted macOS capacity. If per-commit macOS evidence is required, add a self-hosted macOS runner or a bounded automatic re-run for the separate macOS oracle workflow; otherwise treat the scheduled/manual macOS run as best-effort evidence and record its run link in `FINDINGS.md`.
+- Extend the independent numerical oracle from `f64.sqrt` to every specified `f64` primitive and composite operation, including signed zero, subnormals, rounding boundaries, overflow, and division by zero. Share one vector set across Python, JavaScript, WASM, and any future backend.
+- Turn the ad-hoc hostile-input checks used for the validator, NOVA Text expander, receipt verifier, and observation archive reader into deterministic seeded property/fuzz suites. Commit minimized regression cases for every unexpected host-language exception or acceptance disagreement.
+- Generate the support matrices and feature-status manifest from tests or from one checked-in source, so documentation cannot drift behind the implementation and historical "pending CI" notes stay clearly labeled as historical.
+- Expand the browser verifier to `f64[]` and statistical operations only after their exact semantics, limits, and error behavior are specified and covered by differential tests; keep unsupported operations explicit instead of approximating them.
+- Add repository hygiene automation that closes superseded Dependabot action PRs and deletes their obsolete branches when pinned SHAs advance (for example the remaining `dependabot/github_actions/actions/setup-node-7` branch).
+- Add reproducible performance and memory benchmarks for validation, parsing, and interpretation at the documented limits, then use them to justify limits and guide future compiler work; the current execution budget is not a sandbox or a timing guarantee.
+
+<div dir="rtl" lang="ar">
+
+**اقتراحات تطوير**
+
+هذه خطوات مقترحة لاحقًا وليست ادعاءً بسلوك منفَّذ:
+
+- أبقِ CI لكل التزام مستقلًا عن سعة مشغّلات macOS المستضافة. إذا كان دليل macOS لكل التزام مطلوبًا، فأضف مشغّل macOS خاصًا بالمستودع أو إعادة تشغيل تلقائية محدودة لـWorkflow اختبار الجذر المنفصل؛ وإلا فتعامل مع تشغيل macOS المجدول/اليدوي كدليل أفضل جهد وسجّل رابطه في `FINDINGS.md`.
+- وسّع المرجع العددي المستقل من `f64.sqrt` ليشمل كل عملية `f64` أولية ومركبة محددة، بما فيها الصفر الموقّع والأعداد تحت العادية وحدود التقريب والتجاوز والقسمة على صفر. شارك مجموعة المتجهات نفسها بين Python وJavaScript وWASM وأي منفّذ مستقبلي.
+- حوّل فحوص المدخلات العدائية المؤقتة للمدقق وموسّع NOVA Text ومتحقق الإيصالات وقارئ أرشيف الملاحظات إلى اختبارات خصائص/تلعيب (fuzz) حتمية ببذور ثابتة. أضف حالات انحدار مصغّرة لكل استثناء غير متوقع من لغة المضيف أو اختلاف قبول.
+- ولّد مصفوفات الدعم وبيان حالة الميزات من الاختبارات أو من مصدر واحد مُتحقَّق منه، حتى لا تتخلف الوثائق عن التنفيذ وتبقى ملاحظات «CI معلق» التاريخية موسومة بوضوح كتاريخية.
+- وسّع متحقق المتصفح إلى `f64[]` والعمليات الإحصائية فقط بعد تحديد دلالتها الدقيقة وحدودها وسلوك أخطائها وتغطيتها باختبارات تفاضلية؛ وأبقِ العمليات غير المدعومة صريحة بدل تقريبها.
+- أضف أتمتة لنظافة المستودع تغلق طلبات Dependabot المتجاوزة للإجراءات وتحذف فروعها القديمة عند تقدم التثبيتات (مثل الفرع المتبقي `dependabot/github_actions/actions/setup-node-7`).
+- أضف مقاييس أداء وذاكرة قابلة لإعادة الإنتاج للتحقق والتحليل والتفسير عند الحدود الموثقة، ثم استخدمها لتبرير الحدود وتوجيه عمل المترجم لاحقًا؛ فميزانية التنفيذ الحالية ليست صندوق رمل ولا ضمانًا زمنيًا.
 
 </div>
 

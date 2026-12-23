@@ -240,13 +240,13 @@ No runtime code or numeric semantics were changed for this finding. The cross-ru
 
 ### Evidence update — 2026-12-23
 
-The independent oracle gap has been addressed in code, but the architecture matrix has not completed yet:
+The independent oracle gap has been addressed in code and exercised across architectures:
 
 - `tests/test_sqrt_oracle.py` now uses an 800-digit `Decimal.sqrt` oracle over 12 distinct curated inputs (including signed zero and subnormal boundaries) plus 128 deterministic positive finite binary64 samples.
 - The interpreter and generated Python backend both route `core.f64.sqrt` through the shared `numeric.evaluate` function. The two entry paths are exercised, but they are not independent Python numerical implementations.
 - `tests/generate_sqrt_oracle_vectors.py` produces 140 exact input/output bit-pattern vectors; `tests/js/test_sqrt_oracle.mjs` checks JavaScript `Math.sqrt` against them.
-- The workflow now targets Ubuntu x64, Ubuntu ARM64, and macOS ARM64, verifies each runner's actual `platform.machine()`, and makes Pages deployment depend on both the ordinary test matrix and the square-root portability matrix.
-- CI run [51388427988](https://github.com/md1god/NOVA/actions/runs/51388427988) is queued for commit `023440f`. Until it completes successfully, cross-architecture validation remains pending.
+- `tests.yml` targets Ubuntu x64 and Ubuntu ARM64, verifies each runner's actual `platform.machine()`, and makes Pages deployment depend on both the ordinary test matrix and the square-root portability matrix. The macOS ARM64 oracle runs the same checks in a separate scheduled/manual workflow (`.github/workflows/sqrt-macos.yml`) because hosted macOS jobs can be cancelled while queued for about 15 minutes with zero steps (job `158817003979` in run [51400073001](https://github.com/md1god/NOVA/actions/runs/51400073001)).
+- Runs [51392086375](https://github.com/md1god/NOVA/actions/runs/51392086375) (commit `a69cfc8`) and [51407945252](https://github.com/md1god/NOVA/actions/runs/51407945252) (merged commit `872aa8a`) passed the Python test matrix, all three oracle jobs including macOS ARM64, and Pages deploy. Run [51388427988](https://github.com/md1god/NOVA/actions/runs/51388427988) was superseded before completion.
 
 The remaining claim is deliberately narrow: these vectors provide strong differential evidence for the tested inputs, not an exhaustive proof of correctly-rounded behavior for every binary64 input or every conforming platform.
 
