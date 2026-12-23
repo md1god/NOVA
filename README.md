@@ -515,6 +515,14 @@ The baseline audit now uses the same explicit code-style complexity notation as 
 
 </div>
 
+The effect-order scalability correction has now passed all three Python CI versions on commit `b5eb99b` ([run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)).
+
+<div dir="rtl" lang="ar">
+
+اجتاز تصحيح قابلية توسع ترتيب الآثار إصدارات Python الثلاثة في CI على الالتزام `b5eb99b` ([التشغيل 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)).
+
+</div>
+
 The complexity notation in the engineering findings is formatted as code identifiers and asymptotic expressions, avoiding ambiguous plain parentheses.
 
 <div dir="rtl" lang="ar">
