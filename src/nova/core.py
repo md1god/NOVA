@@ -492,6 +492,7 @@ class Budget:
 
 _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
                "core.stats.bootstrap_ci.mean": 1,
+               "core.stats.bootstrap_ci.corr": 2, "core.stats.bootstrap_ci.mean_diff": 2,
                "core.stats.scan.corr.p": 3, "core.stats.scan.spearman.p": 3}
 
 

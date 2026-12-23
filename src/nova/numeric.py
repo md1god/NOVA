@@ -59,6 +59,10 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.cohens_d": (("x", "y"), ("f64[]", "f64[]"), "f64"),
     "core.stats.bootstrap_ci.mean": (
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
+    "core.stats.bootstrap_ci.corr": (
+        ("x", "y", "resamples", "seed", "alpha"), ("f64[]", "f64[]", "i32", "i32", "f64"), "f64[]"),
+    "core.stats.bootstrap_ci.mean_diff": (
+        ("x", "y", "resamples", "seed", "alpha"), ("f64[]", "f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.p_adjust.bonferroni": (("p",), ("f64[]",), "f64[]"),
     "core.stats.p_adjust.bh": (("p",), ("f64[]",), "f64[]"),
     "core.stats.scan.corr.p": (("target", "matrix", "columns", "permutations", "seed"),
@@ -382,6 +386,43 @@ def bootstrap_ci_mean(x: Sequence[float], b: int, seed: int, alpha: float, where
     return (means[k], means[b - 1 - k])
 
 
+def _percentile_interval(values: list[float], b: int, alpha: float) -> tuple[float, float]:
+    values.sort()
+    k = int(alpha / 2 * b)
+    return (values[k], values[b - 1 - k])
+
+
+def bootstrap_ci_corr(x, y, b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
+    """Percentile bootstrap interval for Pearson r, resampling (x, y) pairs: each resample draws n pair
+    indices with ``below(n)``. A resample with zero variance in either variable is an error (r undefined)."""
+    _corr_setup(x, y, where)
+    if not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be strictly between 0 and 1, got {alpha}.")
+    _check_resampling(b, len(x), where, lim)
+    rng, n, values = SplitMix64(seed), len(x), []
+    for _ in range(b):
+        idx = [rng.below(n) for _ in range(n)]
+        values.append(corr_pearson([x[i] for i in idx], [y[i] for i in idx],
+                                   f"{where} (a bootstrap resample)"))
+    return _percentile_interval(values, b, alpha)
+
+
+def bootstrap_ci_mean_diff(x, y, b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
+    """Percentile bootstrap interval for mean(x) - mean(y), resampling each group independently:
+    per resample, len(x) indices into x are drawn first, then len(y) indices into y."""
+    _need(x, 2, "bootstrap (first sample)", where)
+    _need(y, 2, "bootstrap (second sample)", where)
+    if not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be strictly between 0 and 1, got {alpha}.")
+    _check_resampling(b, len(x) + len(y), where, lim)
+    rng, nx, ny, values = SplitMix64(seed), len(x), len(y), []
+    for _ in range(b):
+        mx = math.fsum(x[rng.below(nx)] for _ in range(nx)) / nx
+        my = math.fsum(y[rng.below(ny)] for _ in range(ny)) / ny
+        values.append(_finite(mx - my, where))
+    return _percentile_interval(values, b, alpha)
+
+
 def _check_p_values(p: Sequence[float], where: str) -> None:
     _need(p, 1, "p-value adjustment", where)
     for i, value in enumerate(p):
@@ -483,6 +524,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return permutation_mean_diff(*args, where, lim)
     if op == "core.stats.cohens_d":
         return cohens_d(args[0], args[1], where)
+    if op == "core.stats.bootstrap_ci.corr":
+        return bootstrap_ci_corr(*args, where, lim)
+    if op == "core.stats.bootstrap_ci.mean_diff":
+        return bootstrap_ci_mean_diff(*args, where, lim)
     if op == "core.stats.bootstrap_ci.mean":
         return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.p_adjust.bonferroni":
