@@ -1,0 +1,461 @@
+"""Experimental WebAssembly backend (first, deliberately small subset).
+
+Lowers a validated NOVA graph to a ``.wasm`` binary with a hand-written binary encoder (no external
+toolchain) and runs it in Node via the WebAssembly API. Supported subset ONLY: types ``bool``, ``i32``,
+``i64``; ``core.i32.*``, ``core.i64.*``, ``core.bool.*`` (incl. ``select``), the casts, ``core.const``,
+``core.input``, graph outputs, ``requires``/``ensures`` and ``core.loop.fold``. Everything else (f64,
+arrays, capabilities, effects, trace, other types) raises ``WasmUnsupported`` (a ``NovaError`` saying
+"unsupported by the wasm backend") at compile time; it is never run with different semantics.
+
+Errors (overflow, division by zero, failed contract, narrowing, loop limit) are returned by the wasm
+function as a status code naming a *site*; Python maps the site to the same message the reference
+interpreter raises. This module is part of the trusted base and is not a sandbox: Node runs the module
+without any isolation added here.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+
+from . import core, loops, numeric
+from .core import Capability, Limits, NovaError
+
+SUPPORTED_TYPES = {"bool", "i32", "i64"}
+# i32/i64/bool operations only: the numeric (f64, arrays, statistics, assert) ops and trace are excluded.
+SUPPORTED_OPS = (set(core.OPS) - set(numeric.NUM_OPS) - {"core.i32.trace"})
+I64_MIN = -(2**63)
+I32_MIN, I32_MAX = -(2**31), 2**31 - 1
+
+
+class WasmUnsupported(NovaError):
+    """The graph uses a feature outside the wasm backend's subset."""
+    unsupported_by_backend = True  # lets the conformance runner report a skip, never a pass
+
+
+def _unsupported(what: str) -> WasmUnsupported:
+    return WasmUnsupported(f"unsupported by the wasm backend: {what}.")
+
+
+# ------------------------------------------------------------------ binary encoder ---------------
+
+def _uleb(n: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        if n:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def _sleb(n: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        if (n == 0 and not b & 0x40) or (n == -1 and b & 0x40):
+            out.append(b)
+            return bytes(out)
+        out.append(b | 0x80)
+
+
+def _vec(items: list[bytes]) -> bytes:
+    return _uleb(len(items)) + b"".join(items)
+
+
+def _section(section_id: int, payload: bytes) -> bytes:
+    return bytes([section_id]) + _uleb(len(payload)) + payload
+
+
+def _name(text: str) -> bytes:
+    raw = text.encode("utf-8")
+    return _uleb(len(raw)) + raw
+
+
+VT = {"bool": 0x7F, "i32": 0x7F, "i64": 0x7E}
+I32, I64 = 0x7F, 0x7E
+
+# opcodes
+OP = dict(block=0x02, loop=0x03, if_=0x04, else_=0x05, end=0x0B, br=0x0C, ret=0x0F, call=0x10, select=0x1B,
+          lget=0x20, lset=0x21, ltee=0x22, gset=0x24, i32c=0x41, i64c=0x42,
+          i32_eqz=0x45, i32_eq=0x46, i32_ne=0x47, i32_lt=0x48, i32_gt=0x4A, i32_le=0x4C, i32_ge=0x4E,
+          i64_eqz=0x50, i64_eq=0x51, i64_ne=0x52, i64_lt=0x53, i64_gt=0x55, i64_le=0x57, i64_ge=0x59,
+          i32_add=0x6A, i32_sub=0x6B, i32_mul=0x6C, i32_div=0x6D, i32_rem=0x6F, i32_and=0x71, i32_or=0x72,
+          i32_xor=0x73, i32_wrap=0xA7,
+          i64_add=0x7C, i64_sub=0x7D, i64_mul=0x7E, i64_div=0x7F, i64_rem=0x81, i64_xor=0x85, i64_ext=0xAC)
+EMPTY = 0x40
+
+
+class _Code:
+    """Instruction buffer for one function with typed locals."""
+
+    def __init__(self, params: list[int], results: list[int]):
+        self.params, self.results = params, results
+        self.locals: list[int] = []
+        self.b = bytearray()
+
+    def local(self, vt: int) -> int:
+        self.locals.append(vt)
+        return len(self.params) + len(self.locals) - 1
+
+    def op(self, name: str, *imm: bytes) -> None:
+        self.b.append(OP[name])
+        for chunk in imm:
+            self.b += chunk
+
+    def get(self, idx: int) -> None: self.op("lget", _uleb(idx))
+    def set(self, idx: int) -> None: self.op("lset", _uleb(idx))
+    def tee(self, idx: int) -> None: self.op("ltee", _uleb(idx))
+    def c32(self, v: int) -> None: self.op("i32c", _sleb(v))
+    def c64(self, v: int) -> None: self.op("i64c", _sleb(v))
+    def end(self) -> None: self.op("end")
+
+    def if_(self) -> None:
+        self.op("if_", bytes([EMPTY]))
+
+    def fail(self, site: int) -> None:
+        """Return status ``site + 1`` (non-zero) with zero padding for the remaining results."""
+        self.c32(site + 1)
+        for vt in self.results[1:]:
+            self.c32(0) if vt == I32 else self.c64(0)
+        self.op("ret")
+
+    def body(self) -> bytes:
+        groups: list[bytes] = []
+        for vt in self.locals:  # one entry per local keeps the encoder trivial
+            groups.append(_uleb(1) + bytes([vt]))
+        return _vec(groups) + bytes(self.b) + bytes([OP["end"]])
+
+
+# ------------------------------------------------------------------ lowering ---------------------
+
+@dataclass
+class WasmProgram:
+    """A compiled entry graph: the binary plus what is needed to call it and map its results."""
+    wasm: bytes
+    graph: str
+    params: list[tuple[str, str]]           # input name, type (in call order)
+    outputs: list[tuple[str, str]]          # output name, type (exported globals out0, out1, ...)
+    sites: list[str] = field(default_factory=list)  # status code - 1 -> interpreter-identical message
+
+
+class _Lowering:
+    def __init__(self, module: dict[str, Any], orders: dict[str, list[str]], entry: str):
+        self.module, self.orders, self.entry = module, orders, entry
+        self.graphs = {g["name"]: g for g in module["graphs"]}
+        self.sites: list[str] = []
+        self.types: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+        self.funcs: list[tuple[int, _Code]] = []   # (type index, code); index 0 reserved for entry
+        self.body_index: dict[str, int] = {}
+
+    def site(self, message: str) -> int:
+        self.sites.append(message)
+        return len(self.sites) - 1
+
+    def type_index(self, params: list[int], results: list[int]) -> int:
+        sig = (tuple(params), tuple(results))
+        if sig not in self.types:
+            self.types.append(sig)
+        return self.types.index(sig)
+
+    # -- graph checks -------------------------------------------------------------------------
+    def check_graph(self, graph: dict[str, Any], is_entry: bool) -> None:
+        name = graph["name"]
+        if graph.get("capabilities"):
+            raise _unsupported(f"graph {name} declares capabilities")
+        if graph.get("adjusted_only"):
+            raise _unsupported(f"graph {name} uses adjusted_only")
+        for node in graph["nodes"]:
+            op, nid = node["op"], node["id"]
+            if op in ("core.const", "core.input", loops.LOOP_OP):
+                pass
+            elif op not in SUPPORTED_OPS:
+                raise _unsupported(f"operation {op} (node {nid})")
+            if node["outputs"]["value"] not in SUPPORTED_TYPES:
+                raise _unsupported(f"type {node['outputs']['value']} (node {nid})")
+            if op == loops.LOOP_OP:
+                if not is_entry:
+                    raise _unsupported("loops outside the entry graph")
+                self.check_graph(self.graphs[node["attributes"]["body"]], False)
+
+    # -- function emission --------------------------------------------------------------------
+    def emit_nodes(self, graph: dict[str, Any], c: _Code, local_of: dict[str, int],
+                   is_entry: bool) -> None:
+        nodes = {n["id"]: n for n in graph["nodes"]}
+        required = set(graph.get("requires", []))
+        gname = graph["name"]
+        for nid in self.orders[gname]:
+            node = nodes[nid]
+            op, vt = node["op"], node["outputs"]["value"]
+            where = f"Node {nid}"
+            if op == "core.input":
+                dst = local_of[nid]  # already a parameter local
+            else:
+                dst = local_of[nid] = c.local(VT[vt])
+            if op == "core.input":
+                pass
+            elif op == "core.const":
+                v = node["attributes"]["value"]
+                if vt == "bool":
+                    c.c32(1 if v else 0)
+                elif vt == "i32":
+                    c.c32(v)
+                else:
+                    c.c64(v)
+                c.set(dst)
+            elif op == loops.LOOP_OP:
+                self.emit_loop(node, c, local_of, dst, where)
+            else:
+                args = [local_of[core._split_ref(node["inputs"][k], nid)[0]] for k in core.OPS[op][0]]
+                self.emit_op(op, c, args, dst, where)
+            if nid in required:
+                c.get(dst)
+                c.op("i32_eqz")
+                c.if_()
+                c.fail(self.site(f"Graph {gname}: precondition failed: {nid}."))
+                c.end()
+
+    def emit_op(self, op: str, c: _Code, a: list[int], dst: int, where: str) -> None:
+        overflow = lambda: self.site(f"{where}: checked arithmetic overflow.")  # noqa: E731
+        divzero = lambda: self.site(f"{where}: division by zero.")  # noqa: E731
+        parts = op.split(".")
+        if op == "core.bool.select":
+            c.get(a[1]); c.get(a[2]); c.get(a[0]); c.op("select"); c.set(dst)
+        elif op in ("core.bool.and", "core.bool.or"):
+            c.get(a[0]); c.get(a[1]); c.op("i32_and" if op.endswith("and") else "i32_or"); c.set(dst)
+        elif op == "core.bool.not":
+            c.get(a[0]); c.op("i32_eqz"); c.set(dst)
+        elif op == "core.i32.to_i64":
+            c.get(a[0]); c.op("i64_ext"); c.set(dst)
+        elif op == "core.i64.to_i32.checked":
+            # fits iff extend(wrap(v)) == v
+            c.get(a[0]); c.op("i32_wrap"); c.op("i64_ext"); c.get(a[0]); c.op("i64_ne")
+            c.if_(); c.fail(self.site(f"{where}: value does not fit in i32.")); c.end()
+            c.get(a[0]); c.op("i32_wrap"); c.set(dst)
+        elif parts[1] in ("i32", "i64"):
+            ty, kind = parts[1], parts[2]
+            if kind in ("eq", "ne", "lt", "le", "gt", "ge"):
+                c.get(a[0]); c.get(a[1]); c.op(f"{ty}_{kind}"); c.set(dst)
+            elif ty == "i32" and parts[-1] == "wrapping":
+                c.get(a[0]); c.get(a[1]); c.op(f"i32_{kind}"); c.set(dst)
+            elif kind in ("div", "rem"):
+                zero_op = "i32_eqz" if ty == "i32" else "i64_eqz"
+                c.get(a[1]); c.op(zero_op); c.if_(); c.fail(divzero()); c.end()
+                if kind == "div":  # MIN / -1 would trap in wasm and overflow in NOVA
+                    c.get(a[1]); (c.c32 if ty == "i32" else c.c64)(-1); c.op(f"{ty}_eq")
+                    c.get(a[0]); (c.c32 if ty == "i32" else c.c64)(I32_MIN if ty == "i32" else I64_MIN)
+                    c.op(f"{ty}_eq"); c.op("i32_and")
+                    c.if_(); c.fail(overflow()); c.end()
+                c.get(a[0]); c.get(a[1]); c.op(f"{ty}_{kind}"); c.set(dst)
+            elif ty == "i32":  # add/sub/mul checked: compute in i64 and range-check
+                c.get(a[0]); c.op("i64_ext"); c.get(a[1]); c.op("i64_ext"); c.op(f"i64_{kind}")
+                r = c.local(I64)
+                c.tee(r); c.op("i32_wrap"); c.op("i64_ext"); c.get(r); c.op("i64_ne")
+                c.if_(); c.fail(overflow()); c.end()
+                c.get(r); c.op("i32_wrap"); c.set(dst)
+            else:  # i64 add/sub/mul checked
+                c.get(a[0]); c.get(a[1]); c.op(f"i64_{kind}"); c.set(dst)
+                if kind == "add":    # overflow iff sign(a)==sign(b)!=sign(r): (a^r)&(b^r) < 0
+                    c.get(a[0]); c.get(dst); c.op("i64_xor"); c.get(a[1]); c.get(dst); c.op("i64_xor")
+                    self._i64_and(c)
+                elif kind == "sub":  # overflow iff (a^b)&(a^r) < 0
+                    c.get(a[0]); c.get(a[1]); c.op("i64_xor"); c.get(a[0]); c.get(dst); c.op("i64_xor")
+                    self._i64_and(c)
+                if kind in ("add", "sub"):
+                    c.c64(0); c.op("i64_lt"); c.if_(); c.fail(overflow()); c.end()
+                else:  # mul: (a == -1 && b == MIN) || (a != 0 && a != -1 && r / a != b)
+                    c.get(a[0]); c.c64(-1); c.op("i64_eq"); c.get(a[1]); c.c64(I64_MIN); c.op("i64_eq"); c.op("i32_and")
+                    c.if_(); c.fail(overflow()); c.end()
+                    c.get(a[0]); c.c64(-1); c.op("i64_ne"); c.get(a[0]); c.op("i64_eqz"); c.op("i32_eqz"); c.op("i32_and")
+                    c.if_()
+                    c.get(dst); c.get(a[0]); c.op("i64_div"); c.get(a[1]); c.op("i64_ne")
+                    c.if_(); c.fail(overflow()); c.end()
+                    c.end()
+        else:  # pragma: no cover - check_graph rejects everything else
+            raise _unsupported(f"operation {op}")
+
+    @staticmethod
+    def _i64_and(c: _Code) -> None:
+        c.b.append(0x83)  # i64.and
+
+    def emit_loop(self, node: dict[str, Any], c: _Code, local_of: dict[str, int], dst: int, where: str) -> None:
+        attrs = node["attributes"]
+        names = sorted(node["inputs"])
+        body_fn = self.body_function(attrs["body"], names)
+        types = {n["id"]: n["outputs"]["value"] for n in self.graphs[attrs["body"]]["nodes"]}
+        state = {}
+        for key in names:
+            st = c.local(VT[types[key]])
+            c.get(local_of[core._split_ref(node["inputs"][key], node["id"])[0]]); c.set(st)
+            state[key] = st
+        nxt = {key: c.local(VT[types[key]]) for key in names}
+        cont, status, counter = c.local(I32), c.local(I32), c.local(I32)
+        c.c32(0); c.set(counter)
+        limit = self.site(f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.")
+        c.op("block", bytes([EMPTY]))
+        c.op("loop", bytes([EMPTY]))
+        for key in names:
+            c.get(state[key])
+        c.op("call", _uleb(body_fn))
+        for key in reversed(names):
+            c.set(nxt[key])
+        c.set(cont); c.set(status)
+        c.get(status); c.if_(); c.get(status); c.op("ret"); c.end()
+        c.get(cont); c.op("i32_eqz"); c.if_()
+        c.get(state[attrs["result"]]); c.set(dst); c.op("br", _uleb(2))
+        c.end()
+        c.get(counter); c.c32(attrs["max_iters"]); c.op("i32_eq"); c.if_(); c.fail(limit); c.end()
+        c.get(counter); c.c32(1); c.op("i32_add"); c.set(counter)
+        for key in names:
+            c.get(nxt[key]); c.set(state[key])
+        c.op("br", _uleb(0))
+        c.end()  # loop
+        c.end()  # block
+
+    def body_function(self, body_name: str, names: list[str]) -> int:
+        if body_name in self.body_index:
+            return self.body_index[body_name]
+        graph = self.graphs[body_name]
+        types = {n["id"]: n["outputs"]["value"] for n in graph["nodes"]}
+        params = [VT[types[k]] for k in names]
+        results = [I32, I32] + [VT[types[k]] for k in names]
+        c = _Code(params, results)
+        local_of = {k: i for i, k in enumerate(names)}
+        self.emit_nodes(graph, c, local_of, False)
+        c.c32(0)
+        c.get(local_of[core._split_ref(graph["outputs"]["continue"], body_name)[0]])
+        for k in names:
+            c.get(local_of[core._split_ref(graph["outputs"][f"next_{k}"], body_name)[0]])
+        index = len(self.funcs)  # the entry function already occupies index 0
+        self.body_index[body_name] = index
+        self.funcs.append((self.type_index(params, results), c))
+        return index
+
+
+def compile_graph(module: dict[str, Any], graph_name: str | None = None,
+                  limits: Limits | None = None) -> WasmProgram:
+    """Validate ``module`` (same errors as the interpreter) and lower the selected graph to wasm."""
+    orders = core.validate_module(module, limits)
+    graphs = {g["name"]: g for g in module["graphs"]}
+    selected = graph_name or core.default_graph_name(list(graphs))
+    if selected not in graphs:
+        raise NovaError(f"Unknown graph {selected!r}.")
+    graph = graphs[selected]
+    low = _Lowering(module, orders, selected)
+    low.check_graph(graph, True)
+
+    inputs = [(n["id"], n["outputs"]["value"]) for n in graph["nodes"] if n["op"] == "core.input"]
+    outputs = []
+    for name, ref in graph.get("outputs", {}).items():
+        producer = core._split_ref(ref, name)[0]
+        outputs.append((name, next(n["outputs"]["value"] for n in graph["nodes"] if n["id"] == producer)))
+    params = [VT[t] for _, t in inputs]
+    entry = _Code(params, [I32])
+    local_of = {name: i for i, (name, _) in enumerate(inputs)}
+    low.funcs.append((low.type_index(params, [I32]), entry))  # slot 0 = entry, filled below
+    low.emit_nodes(graph, entry, local_of, True)
+    for ensured in graph.get("ensures", []):
+        entry.get(local_of[ensured]); entry.op("i32_eqz"); entry.if_()
+        entry.fail(low.site(f"Graph {selected}: postcondition failed: {ensured}.")); entry.end()
+    for i, (name, _) in enumerate(outputs):
+        ref = graph["outputs"][name]
+        entry.get(local_of[core._split_ref(ref, name)[0]]); entry.op("gset", _uleb(i))
+    entry.c32(0)
+
+    # body functions were appended after the entry placeholder while emitting; keep entry at index 0
+    funcs = low.funcs
+    entry_idx = next(i for i, (_, code) in enumerate(funcs) if code is entry)
+    assert entry_idx == 0
+    type_section = _section(1, _vec([
+        b"\x60" + _vec([bytes([p]) for p in ps]) + _vec([bytes([r]) for r in rs]) for ps, rs in low.types]))
+    func_section = _section(3, _vec([_uleb(t) for t, _ in funcs]))
+    global_section = _section(6, _vec([
+        bytes([VT[t], 1]) + (bytes([OP["i32c"]]) + _sleb(0) if VT[t] == I32 else bytes([OP["i64c"]]) + _sleb(0))
+        + bytes([OP["end"]]) for _, t in outputs]))
+    export_section = _section(7, _vec(
+        [_name("run") + b"\x00" + _uleb(0)] + [_name(f"out{i}") + b"\x03" + _uleb(i) for i in range(len(outputs))]))
+    codes = []
+    for _, code in funcs:
+        body = code.body()
+        codes.append(_uleb(len(body)) + body)
+    code_section = _section(10, _vec(codes))
+    wasm = (b"\x00asm\x01\x00\x00\x00" + type_section + func_section + global_section + export_section + code_section)
+    return WasmProgram(wasm, selected, inputs, outputs, low.sites)
+
+
+# ------------------------------------------------------------------ running in Node --------------
+
+_NODE_RUNNER = r"""
+const jobs = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const out = [];
+for (const job of jobs) {
+  try {
+    const mod = new WebAssembly.Module(Buffer.from(job.wasm, 'base64'));
+    const inst = new WebAssembly.Instance(mod, {});
+    const args = job.args.map((v, i) => job.types[i] === 'i64' ? BigInt(v) : Number(v));
+    const status = inst.exports.run(...args);
+    if (status !== 0) { out.push({status}); continue; }
+    out.push({status, outs: job.outs.map((t, i) => String(inst.exports['out' + i].value))});
+  } catch (e) { out.push({error: String(e)}); }
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def node_path() -> str | None:
+    return shutil.which("node")
+
+
+def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[str, Any] | NovaError]:
+    """Run several (program, inputs) jobs in ONE Node process. Inputs are bound and checked with the
+    interpreter's own rules. Returns, per job, the result dict or the NovaError the interpreter would raise."""
+    node = node_path()
+    if node is None:
+        raise NovaError("The wasm backend needs Node.js (`node`) on PATH to run code.")
+    results: list[Any] = [None] * len(jobs)
+    payload, slots = [], []
+    for i, (prog, provided) in enumerate(jobs):
+        graph_stub = {"name": prog.graph, "nodes": [
+            {"id": n, "op": "core.input", "outputs": {"value": t}} for n, t in prog.params]}
+        try:
+            bound = core.bind_inputs(graph_stub, provided)
+        except NovaError as exc:
+            results[i] = exc
+            continue
+        payload.append({"wasm": base64.b64encode(prog.wasm).decode(), "types": [t for _, t in prog.params],
+                        "args": [int(bound[n]) if t == "bool" else str(bound[n]) for n, t in prog.params],
+                        "outs": [t for _, t in prog.outputs]})
+        slots.append(i)
+    if payload:
+        proc = subprocess.run([node, "-e", _NODE_RUNNER], input=json.dumps(payload), capture_output=True,
+                              text=True, timeout=300)
+        if proc.returncode != 0:
+            raise NovaError(f"Node failed: {proc.stderr.strip()[:300]}")
+        for slot, raw in zip(slots, json.loads(proc.stdout)):
+            prog = jobs[slot][0]
+            if "error" in raw:
+                raise NovaError(f"WebAssembly runtime error: {raw['error'][:200]}")
+            if raw["status"] != 0:
+                results[slot] = NovaError(prog.sites[raw["status"] - 1])
+                continue
+            results[slot] = {name: (raw["outs"][k] == "1" if t == "bool" else int(raw["outs"][k]))
+                             for k, (name, t) in enumerate(prog.outputs)}
+    return results
+
+
+def execute_module_wasm(module: dict[str, Any], graph_name: str | None = None,
+                        capabilities: Mapping[str, Capability] | None = None,
+                        inputs: Mapping[str, Any] | None = None,
+                        limits: Limits | None = None) -> dict[str, Any]:
+    """Drop-in for ``nova.core.execute_module`` over the supported subset."""
+    program = compile_graph(module, graph_name, limits)
+    (result,) = run_batch([(program, {} if inputs is None else inputs)])
+    if isinstance(result, NovaError):
+        raise result
+    return result

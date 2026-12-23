@@ -24,6 +24,10 @@ from typing import Any, Callable
 
 from .core import Capability, NovaError, execute_module, load_module
 
+class Skipped(Exception):
+    """The backend declares the case outside its supported subset (counted separately, never a pass)."""
+
+
 Executor = Callable[..., dict]  # execute(module, graph_name, capabilities, inputs)
 
 
@@ -62,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="Run NOVA conformance fixtures against a backend.")
     parser.add_argument("directory", nargs="?", default="conformance", help="Fixture root (default: ./conformance)")
-    parser.add_argument("--backend", choices=("interpreter", "python"), default="interpreter")
+    parser.add_argument("--backend", choices=("interpreter", "python", "wasm"), default="interpreter")
     parser.add_argument("-v", "--verbose", action="store_true", help="List every case, not only failures")
     args = parser.parse_args(argv)
     if not Path(args.directory).is_dir():
@@ -71,6 +75,12 @@ def main(argv: list[str] | None = None) -> int:
     execute: Executor = execute_module
     if args.backend == "python":
         from .pybackend import execute_module_compiled as execute
+    elif args.backend == "wasm":
+        from . import wasm
+        if wasm.node_path() is None:
+            print("The wasm backend needs Node.js (`node`) on PATH.")
+            return 2
+        execute = wasm.execute_module_wasm
     try:
         cases = load_cases(args.directory)
     except (AssertionError, OSError, ValueError) as exc:
@@ -79,17 +89,26 @@ def main(argv: list[str] | None = None) -> int:
     if not cases:
         print(f"No fixtures found under {args.directory}")
         return 2
-    failures = 0
+    failures = skipped = 0
     for case in cases:
         try:
             run_case(case, execute)
+        except Skipped as exc:
+            skipped += 1
+            if args.verbose:
+                print(f"skip {case.kind}/{case.name}: {exc}")
         except AssertionError as exc:
             failures += 1
             print(f"FAIL {case.kind}/{case.name}: {exc}")
         else:
             if args.verbose:
                 print(f"ok   {case.kind}/{case.name}")
-    print(f"{len(cases) - failures}/{len(cases)} cases conform on backend '{args.backend}'.")
+    passed = len(cases) - failures - skipped
+    if skipped:
+        print(f"{passed}/{len(cases)} cases conform on backend '{args.backend}'; {skipped} skipped as "
+              f"unsupported by this backend (not counted as passes); {failures} failed.")
+    else:
+        print(f"{passed}/{len(cases)} cases conform on backend '{args.backend}'.")
     return 1 if failures else 0
 
 
@@ -103,7 +122,12 @@ def run_case(case: Case, execute: Executor = execute_module) -> None:
     grants = _grants(case.expected.get("grants", {}), trace)
     if case.kind == "valid":
         module = load_module(case.path)
-        result = execute(module, case.expected.get("graph"), grants, case.expected.get("inputs", {}))
+        try:
+            result = execute(module, case.expected.get("graph"), grants, case.expected.get("inputs", {}))
+        except NovaError as exc:
+            if getattr(exc, "unsupported_by_backend", False):
+                raise Skipped(str(exc)) from exc
+            raise
         if result != case.expected["result"]:
             raise AssertionError(f"{case.name}: result {result!r} != expected {case.expected['result']!r}")
         if "trace" in case.expected and trace != case.expected["trace"]:
@@ -113,6 +137,8 @@ def run_case(case: Case, execute: Executor = execute_module) -> None:
         module = load_module(case.path)
         execute(module, None, grants, case.expected.get("inputs", {}))
     except NovaError as exc:
+        if getattr(exc, "unsupported_by_backend", False):
+            raise Skipped(str(exc)) from exc
         if case.expected["error"] not in str(exc):
             raise AssertionError(f"{case.name}: error {str(exc)!r} lacks {case.expected['error']!r}") from exc
         return
