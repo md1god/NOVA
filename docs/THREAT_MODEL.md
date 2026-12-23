@@ -26,7 +26,7 @@ A receipt (`nova.receipt/0.1` or `/0.2`) says: *running the embedded module on t
 |---|---|---|
 | Python interpreter (`core.py`) | Reference semantics | Reference |
 | Python backend (`pybackend.py`) | Second implementation, differentially tested | Shares the validator and the Python runtime with the interpreter |
-| `web/nova-verify.mjs` | Third implementation, written separately (BigInt, Web Crypto) | Own validator and arithmetic; i32/bool plus the supported scalar-f64 subset |
+| `web/nova-verify.mjs` | Third implementation, written separately (BigInt, Web Crypto) | Own validator and arithmetic; i32/i64/bool, scalar-f64 subset, and bounded scalar loops |
 | Python, Node, the browser, Web Crypto | Running all of the above | No |
 | The conformance suite | Defining agreed behaviour | Written by the same authors as the implementations |
 | Explorer's copy of the verifier | Must be byte-identical to NOVA's (header notes the source commit) | Copied manually; no automatic check yet |
@@ -35,11 +35,14 @@ Agreement of three implementations raises confidence in the semantics; it is not
 
 ## Known holes
 
-1. **Not a sandbox.** Validation `Limits` bound selected graph/input dimensions before execution. The reference interpreter additionally supports optional `Budget(max_steps, max_work)`: `max_steps` counts executed nodes; `max_work` estimates work for nodes, array arguments, and selected resampling operations. To keep loop accounting meaningful, `core.loop.fold` body graphs are restricted to scalar `bool`/`i32`/`i64`/`f64` values; arrays and variable-cost statistical operations are rejected in loop bodies, and each body evaluation is charged by its node count. These are interpreter-only controls, not wall-clock, CPU-time, or memory limits. The Python backend and browser verifier do not enforce them. No runtime memory budget or OS-enforced isolation is provided. A hostile program may still consume excessive resources. Do not run untrusted programs in a process or origin you care about.
+1. **Not a sandbox.** Validation `Limits` bound selected graph/input dimensions before execution. The reference interpreter additionally supports optional `Budget(max_steps, max_work)`: `max_steps` counts executed nodes; `max_work` estimates work for nodes, array arguments, and selected resampling operations. To keep loop accounting meaningful, `core.loop.fold` body graphs are restricted to scalar `bool`/`i32`/`i64`/`f64` values; arrays and variable-cost statistical operations are rejected in loop bodies, and each body evaluation is charged by its node count. These are interpreter-only controls, not wall-clock, CPU-time, or memory limits. The Python backend and browser verifier do not enforce the caller's `Budget`; the browser verifier has a separate fixed cap of 5,000,000 loop-body node evaluations. No runtime memory budget or OS-enforced isolation is provided. A hostile program may still consume excessive resources. Do not run untrusted programs in a process or origin you care about.
 2. **Soundness history.** The first browser verifier ignored graph `requires`/`ensures`, so a forged receipt for a failing contract verified (found 2026-12-22, fixed in NOVA #25, mirrored to Explorer). Lesson: every field the verifier does not understand must make it answer `unsupported`, and each fix needs a test that forges the receipt.
 3. **Manual mirroring.** Explorer holds a copy of the verifier. A stale copy fails closed (unknown format or field is `unsupported`), but CI does not yet compare the two files.
 4. **Float semantics.** The browser verifier re-executes the supported scalar-f64 subset (arithmetic, comparisons, negation, absolute value, square root, and i32-to-f64 conversion). It does not support `f64[]` or Track S statistical operations. Cross-implementation scalar-f64 agreement is covered by conformance tests, but this is not a proof of universal IEEE-754 equivalence across every target.
 5. **Canonical JSON.** Digests assume sorted keys, ASCII escapes and integers within +/-2^53 in the browser; the verifier rejects anything else rather than guess.
+
+
+6. **i64 independence.** The browser verifier implements signed i64 with JavaScript `BigInt` and has differential tests for arithmetic/overflow, comparisons, and casts. The Python reference interpreter and Python backend share `src/nova/int64.py`, so agreement between those two Python paths is not independent evidence for i64.
 
 ## Execution-budget scope
 
@@ -48,6 +51,7 @@ Agreement of three implementations raises confidence in the semantics; it is not
 | Validation `Limits` | yes | yes (shared validator) | separate subset-specific limits |
 | Node-step budget | optional `max_steps` | no | no |
 | Estimated work budget | optional `max_work` | no | no |
+| Fixed loop replay cap | n/a | n/a | 5,000,000 body-node evaluations |
 | Wall-clock / CPU-time budget | no | no | no |
 | Runtime memory budget | no | no | no |
 | OS-enforced sandbox | no | no | no; browser origin isolation is supplied by the host, not NOVA |
