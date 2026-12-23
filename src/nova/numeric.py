@@ -264,6 +264,11 @@ def _scan_columns(target: Sequence[float], matrix: Sequence[float], k: int, wher
     n = len(target)
     if k < 1:
         raise NovaError(f"{where}: columns must be at least 1, got {k}.")
+    # Every scan column is a correlation input, which needs at least three rows.
+    # Check this before multiplying by k or constructing the column lists: when n == 0,
+    # an empty matrix otherwise matches n * k for even an enormous positive k.
+    if n < 3:
+        raise NovaError(f"{where}: correlation scan needs at least 3 target rows, got {n}.")
     if len(matrix) != n * k:
         raise NovaError(f"{where}: matrix has {len(matrix)} element(s); expected rows x columns = {n} x {k}.")
     return [list(matrix[j::k]) for j in range(k)]
