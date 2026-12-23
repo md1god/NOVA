@@ -579,6 +579,14 @@ Loop validation now rejects any body node whose result is not scalar `bool`, `i3
 
 </div>
 
+The support matrix now explicitly lists `core.loop.fold` as partial support in the two Python executors and `unsupported` in the browser verifier.
+
+<div dir="rtl" lang="ar">
+
+تسجل مصفوفة الدعم الآن `core.loop.fold` كدعم جزئي في منفذي Python، وغير مدعوم في متحقق المتصفح.
+
+</div>
+
 The threat model now states the loop-body restriction that prevents array and resampling costs from bypassing the reference interpreter's loop work estimate.
 
 <div dir="rtl" lang="ar">
