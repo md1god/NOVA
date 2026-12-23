@@ -11,7 +11,7 @@
 | `i32` | yes | yes | yes | Supported in the implemented checked/wrapping arithmetic and comparison subset |
 | `f64` | yes | yes | yes | Supported by Python implementations; browser verifier supports the documented scalar arithmetic/comparison subset |
 | `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier does not support it |
-| `i64` | yes | yes | yes | Supported by both Python executors (checked arithmetic, comparisons, explicit casts to and from i32; one shared implementation); browser verifier answers `unsupported` |
+| `i64` | yes | yes | yes | Supported by Python executors and the browser verifier (BigInt-based checked arithmetic, comparisons, and explicit casts); browser differential tests cover arithmetic/overflow, all six comparisons, and both casts |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
 | `u64` | yes | no | no | Constant-only; not a general executable value type |
 | `f32` | yes | no | no | Constant-only; binary32 rounding/serialization semantics are not established |
@@ -33,7 +33,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | f64[] array access/aggregation and selected vector operations | Implemented in Python paths |
 | Statistical operations | Implemented in Python paths: seeded permutation tests, bootstrap CI, p-value adjustment, discovery scan/split/confirmation, effect size and correlation |
 | General functions, generics, records, enums, traits/interfaces | Not implemented as a complete language feature set |
-| Bounded scalar `core.loop.fold` | Partial experimental extension: interpreter and Python backend; scalar body values only; no nesting, capabilities, contracts, or arrays; browser unsupported |
+| Bounded scalar `core.loop.fold` | Partial experimental extension: interpreter, Python backend, and browser verifier; scalar body values only; no nesting, capabilities, contracts, or arrays; browser replay capped at 5,000,000 body-node evaluations |
 | General runtime branches, functions, and unbounded loops | Not implemented as a complete language feature set |
 | `repeat` in NOVA Text | Bounded compile-time unrolling only; it does not add runtime control flow |
 | Memory allocation, ownership, borrowing, pointers | Not implemented as a general memory model |
