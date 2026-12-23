@@ -1039,7 +1039,7 @@ Loop-body output references are now checked for type, producer existence, and th
 
 </div>
 
-Regression coverage now includes missing loop-body producers, non-string references, and references to unsupported output ports.
+Regression coverage now includes missing loop-body producers, non-string references, and references to unsupported output ports; the fixture syntax was checked and corrected before the new run.
 
 <div dir="rtl" lang="ar">
 
