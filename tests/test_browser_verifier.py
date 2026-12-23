@@ -65,6 +65,15 @@ class BrowserVerifierTests(unittest.TestCase):
         self.assertEqual(got, {"euler": "verified", "add": "verified", "bad_result": "failed",
                                "bad_input": "failed", "garbage": "failed", "notjson": "failed", "list": "failed"})
 
+    def test_loop_body_invalid_output_ports_are_not_verified(self):
+        source = ROOT / "examples" / "collatz_loop.nova"
+        receipt = make_receipt(str(source), inputs={"start": 27})
+        forged = copy.deepcopy(receipt)
+        body = next(g for g in forged["module"]["graphs"] if g["name"] == "step")
+        body["outputs"]["continue"] = "go.missing"
+        forged["digests"]["module"] = digest(forged["module"])
+        self.assertEqual(run_js({"forged_loop": forged}), {"forged_loop": "failed"})
+
     def test_unsupported_is_never_verified(self):
         array = make_receipt(parse_text("module m\ngraph g {\n a: f64[] = const [1.5]\n out r = a\n}\n"))
         u64 = make_receipt(parse_text("module m\ngraph g {\n a: u64 = const 5\n out r = a\n}\n"))
