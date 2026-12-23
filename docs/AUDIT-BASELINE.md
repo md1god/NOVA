@@ -246,7 +246,7 @@ The independent oracle gap has been addressed in code, but the architecture matr
 - The interpreter and generated Python backend both route `core.f64.sqrt` through the shared `numeric.evaluate` function. The two entry paths are exercised, but they are not independent Python numerical implementations.
 - `tests/generate_sqrt_oracle_vectors.py` produces 140 exact input/output bit-pattern vectors; `tests/js/test_sqrt_oracle.mjs` checks JavaScript `Math.sqrt` against them.
 - The workflow now targets Ubuntu x64, Ubuntu ARM64, and macOS ARM64, verifies each runner's actual `platform.machine()`, and makes Pages deployment depend on both the ordinary test matrix and the square-root portability matrix.
-- CI run [51387958884](https://github.com/md1god/NOVA/actions/runs/51387958884) is queued for commit `023440f`. Until it completes successfully, cross-architecture validation remains pending.
+- CI run [51388427988](https://github.com/md1god/NOVA/actions/runs/51388427988) is queued for commit `023440f`. Until it completes successfully, cross-architecture validation remains pending.
 
 The remaining claim is deliberately narrow: these vectors provide strong differential evidence for the tested inputs, not an exhaustive proof of correctly-rounded behavior for every binary64 input or every conforming platform.
 
