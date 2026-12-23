@@ -17,6 +17,7 @@ from typing import Any, Mapping
 
 from . import int64, loops, numeric
 from .core import (
+    default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
     i32_div, i32_rem, validate_module, wrap_i32,
 )
@@ -83,7 +84,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                   limits: Limits | None = None) -> CompiledGraph:
     orders = validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
-    selected = graph_name or next(iter(graphs))
+    selected = graph_name or default_graph_name(list(graphs))
     if selected not in graphs:
         raise NovaError(f"Unknown graph {selected!r}.")
     graph = graphs[selected]

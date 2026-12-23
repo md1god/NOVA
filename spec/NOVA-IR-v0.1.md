@@ -130,6 +130,8 @@ Validation success means the graph conforms to checks implemented by the validat
 
 Execution begins only after validation succeeds.
 
+When no graph is named, the reference implementations run the graph called `main` if the module has one, otherwise the first graph. (Before this rule they always ran the first graph, which failed on modules whose first graph is a helper such as a loop body.) Receipts always record the graph name they ran.
+
 If a node fails:
 - its outputs are unavailable;
 - dependent nodes MUST NOT execute using missing outputs;

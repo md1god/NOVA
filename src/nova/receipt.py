@@ -16,7 +16,7 @@ import json
 import sys
 from typing import Any
 
-from .core import NovaError, execute_module, load_module
+from .core import NovaError, default_graph_name, execute_module, load_module
 from .pybackend import execute_module_compiled
 
 FORMAT = "nova.receipt/0.1"
@@ -39,7 +39,7 @@ def digest(value: Any) -> str:
 def _resolve_graph(module: dict, graph: str | None) -> str:
     names = [g["name"] for g in module["graphs"]]
     if graph is None:
-        return names[0]
+        return default_graph_name(names)
     if graph not in names:
         raise NovaError(f"Unknown graph {graph!r}.")
     return graph

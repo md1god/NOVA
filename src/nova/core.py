@@ -10,7 +10,7 @@ import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from . import int64, loops, numeric
 from .errors import NovaError
@@ -528,6 +528,11 @@ def _work_units(op: str, args: list[Any]) -> int:
     return work
 
 
+def default_graph_name(names: Sequence[str]) -> str:
+    """Graph run when none is named: ``main`` if the module has one, else the first graph."""
+    return "main" if "main" in names else next(iter(names))
+
+
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    capabilities: Mapping[str, Capability] | None = None,
                    inputs: Mapping[str, Any] | None = None,
@@ -546,7 +551,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     """
     orders = _orders or validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
-    selected = graph_name or next(iter(graphs))
+    selected = graph_name or default_graph_name(list(graphs))
     _require(selected in graphs, f"Unknown graph {selected!r}.")
     graph = graphs[selected]
     nodes = {node["id"]: node for node in graph["nodes"]}
