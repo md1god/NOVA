@@ -463,6 +463,14 @@ The machine-readable feature manifest now states the exact browser `f64` differe
 
 </div>
 
+The validator now has a scale regression test for a 25,000-node ordered effect chain, guarding the effect-order analysis against quadratic ancestor storage.
+
+<div dir="rtl" lang="ar">
+
+أضيف اختبار تحمّل للتحقق من سلسلة مرتبة تضم 25 ألف عقدة ذات أثر جانبي، لحماية تحليل ترتيب الآثار من تخزين الأسلاف بتكلفة تربيعية.
+
+</div>
+
 ## Documentation consistency follow-up
 
 The language-influence notes now distinguish implemented graph-level runtime contracts and the existing narrow `trace.write` capability effect from future function proofs and file/network integrations. See [design influences](docs/design-influences.md).
