@@ -75,6 +75,7 @@ class LoopTests(unittest.TestCase):
             "capability in body": lambda m: body(m).update({"capabilities": {"t": "Trace.Write"}}),
             "contract in body": lambda m: body(m).update({"requires": ["go"]}),
             "wrong output type": lambda m: loop(m)["outputs"].update(value="bool"),
+            "unhashable loop output type": lambda m: loop(m)["outputs"].update(value=[]),
             "unknown body output producer": lambda m: body(m)["outputs"].update({"continue": "missing.value"}),
             "non-string body output reference": lambda m: body(m)["outputs"].update({"continue": 17}),
             "wrong body output port": lambda m: body(m)["outputs"].update({"continue": "go.missing"}),
