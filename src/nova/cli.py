@@ -1,6 +1,7 @@
 """Command-line entry point for the NOVA reference interpreter."""
 import argparse
 import json
+from pathlib import Path
 import sys
 
 from .core import Budget, Capability, NovaError, execute_module, load_module
@@ -29,6 +30,11 @@ def main() -> int:
                              "interpreter backend only)")
     args = parser.parse_args()
     try:
+        module_arg = Path(args.module)
+        if module_arg.is_dir():
+            raise NovaError(f"Module path {args.module!r} is a directory, not a file.")
+        if not module_arg.exists() and not args.module.lstrip().startswith("{"):
+            raise NovaError(f"Module file not found: {args.module}")
         module = load_module(args.module)
         if args.emit_python:
             from .pybackend import compile_graph
@@ -47,6 +53,8 @@ def main() -> int:
             name, sep, raw = item.partition("=")
             if not sep or not name:
                 raise NovaError(f"Invalid --input {item!r}; expected NAME=VALUE.")
+            if name in inputs:
+                raise NovaError(f"Duplicate --input {name!r}.")
             if raw in ("true", "false"):
                 inputs[name] = raw == "true"
             else:
