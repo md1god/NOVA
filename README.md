@@ -515,6 +515,14 @@ The baseline audit now uses the same explicit code-style complexity notation as 
 
 </div>
 
+The baseline audit now records the successful three-version CI run for the effect-order validator correction.
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير التدقيق الأساسي الآن نجاح CI على إصدارات Python الثلاثة لتصحيح مدقق ترتيب الآثار.
+
+</div>
+
 The effect-order scalability correction has now passed all three Python CI versions on commit `b5eb99b` ([run 51277999165](https://github.com/md1god/NOVA/actions/runs/51277999165)).
 
 <div dir="rtl" lang="ar">
