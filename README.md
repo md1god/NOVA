@@ -963,6 +963,14 @@ The graph-count preflight finding and regression test are recorded in [FINDINGS.
 
 </div>
 
+The Stage 0 baseline audit now records the `max_graphs` preflight correction and its regression evidence in [AUDIT-BASELINE.md](docs/AUDIT-BASELINE.md#21-graph-count-limit-preflight--corrected-ci-pending).
+
+<div dir="rtl" lang="ar">
+
+يسجل تقرير تدقيق المرحلة صفر الآن تصحيح الفحص المسبق لحد `max_graphs` ودليل اختبار الانحدار في [تقرير التدقيق الأساسي](docs/AUDIT-BASELINE.md#21-graph-count-limit-preflight--corrected-ci-pending).
+
+</div>
+
 ## Stage 0 verification status
 
 The latest fully green CI baseline is `b5eb99b` (Python 3.10, 3.12, 3.13). Later commits include validator, loop, NOVA Text repeat-expansion, browser-verifier, test, and documentation changes; the latest `main` commits—including the repeat and browser i64 test-fixture corrections—are queued for CI, so those later changes are not yet part of a fully verified baseline. Check the [Actions history](https://github.com/md1god/NOVA/actions) before treating the latest commit as verified. Stage 0 remains open because source-content review, cross-document consistency, and project policies are not complete.
