@@ -109,6 +109,14 @@ class NovaCoreTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_module(module)
 
+    def test_unhashable_graph_name_is_a_nova_validation_error(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{"name": [], "nodes": [], "outputs": {}}],
+        }
+        with self.assertRaisesRegex(NovaError, "non-empty name"):
+            validate_module(module)
+
     def test_load_module_accepts_long_single_line_json(self):
         import json
         raw = json.dumps(sample_module(), separators=(",", ":"))
