@@ -268,3 +268,9 @@ The NOVA Text expander previously limited the number of emitted lines and the si
 The expander now increments a shared counter for every iteration and rejects expansion after 1,000,000 total iterations. The 250,000 emitted-line cap and nesting-depth cap remain independent. A regression test uses nested empty ranges of 2,000 iterations each to exercise the work bound without producing lines.
 
 The code and test are committed. Full CI on Python 3.10, 3.12, and 3.13 is pending.
+
+## 18. Unhashable graph names — corrected, CI pending
+
+`validate_module` previously constructed the loop-body graph lookup before validating graph names. A graph whose `name` was a list or dictionary caused Python to raise `TypeError` while hashing the key, bypassing the normal `NovaError` validation path.
+
+The lookup now includes only graphs whose names are strings. A regression test verifies that a list-valued name is rejected with the ordinary graph-name validation error. Full CI is pending.
