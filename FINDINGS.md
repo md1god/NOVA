@@ -113,3 +113,10 @@ The lookup now includes only string names, allowing the normal graph-name valida
 ## Graph-count limit checked after graph-name indexing · فحص حد الرسوم بعد فهرسة الأسماء
 
 **Finding and correction:** `validate_module` previously built the graph-name lookup before checking `Limits.max_graphs`. An over-limit module therefore incurred avoidable indexing work before the configured graph-count limit rejected it. The count check now runs first. A regression test uses dictionary objects whose `.get()` raises, proving that graph-name inspection does not begin when the module already exceeds the limit. The regression passed in the full Python 3.10/3.12/3.13 workflow ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)).
+
+
+## Independent binary64 square-root oracle · مرجع مستقل للجذر التربيعي binary64
+
+Added `tests/test_sqrt_oracle.py`, which compares the exact binary64 result bits from the reference interpreter and experimental Python backend against a 200-digit `Decimal.sqrt` oracle. The regression set contains 11 curated boundary entries and 128 deterministic positive finite binary64 samples. GitHub Actions run [51384912169](https://github.com/md1god/NOVA/actions/runs/51384912169) passed the test/conformance jobs on Python 3.10, 3.12, and 3.13.
+
+This is high-precision differential evidence for the tested inputs, not a proof over all binary64 values and not cross-architecture validation. The deployment job was skipped in the pull-request run; a separate earlier Pages deployment attempt failed because the Actions integration could not create the Pages site.
