@@ -995,7 +995,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions now ignores documentation-only Markdown changes (including root-level `*.md` files as well as nested `**/*.md` files) and uses a per-branch/PR concurrency group that cancels superseded runs. Code, tests, examples, and workflow changes still trigger the validation matrix; this prevents README/audit updates from generating redundant runs and stops older in-progress runs when a newer code push arrives.
+GitHub Actions now ignores documentation-only Markdown changes (including root-level `*.md` files as well as nested `**/*.md` files), uses a per-branch/PR concurrency group, and starts by cancelling older queued or running test-workflow runs before validating the latest commit. Code, tests, examples, and workflow changes still trigger the validation matrix; this prevents README/audit updates from generating redundant runs and drains stale CI work instead of emailing results from superseded commits.
 
 <div dir="rtl" lang="ar">
 
