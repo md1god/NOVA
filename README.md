@@ -539,6 +539,14 @@ The effect-order validator's quadratic ancestor storage was replaced with per-ef
 
 </div>
 
+The English roadmap checklist now accurately distinguishes the existing feature-status JSON snapshot from the still-unimplemented automation that would generate it from code and conformance evidence.
+
+<div dir="rtl" lang="ar">
+
+توضح قائمة الخارطة الإنجليزية الآن الفرق بين وجود ملف JSON لحالة الميزات بالفعل وبين أتمتة توليده من الشيفرة وأدلة المطابقة، وهي المهمة التي لم تُنفذ بعد.
+
+</div>
+
 Both universal roadmaps now agree on the latest fully green CI baseline (`1e53dd1`) and identify the two newer runtime corrections as pending CI. The existing feature-status manifest is present; automating its generation remains open.
 
 <div dir="rtl" lang="ar">
