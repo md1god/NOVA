@@ -195,6 +195,8 @@ nova examples/inputs.nova --input x=40 --input y=2   # graph inputs
 python -m unittest discover -s tests -v
 ~~~
 
+The receipt CLI rejects duplicate `--input NAME=VALUE` names instead of silently choosing one value. The same rule applies to `nova` and `nova-receipt make`.
+
 The example computes 19 + 23 and returns:
 
 ~~~json
@@ -223,6 +225,8 @@ nova examples/trace.nova --allow-trace   # مثال الآثار والصلاح�
 nova examples/inputs.nova --input x=40 --input y=2   # مدخلات الرسم
 python -m unittest discover -s tests -v
 ~~~
+
+يرفض أمر إنشاء الإيصالات تكرار اسم المدخل في `--input NAME=VALUE` بدل اختيار إحدى القيم بصمت. وتسري القاعدة نفسها على الأمرين `nova` و`nova-receipt make`.
 
 المثال يحسب 19 + 23 ويعيد:
 
