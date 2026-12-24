@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://md1god.github.io/NOVA/schemas/nova-proof-artifact-0.1.schema.json",
+  "title": "NOVA Proof Artifact 0.1 (proposal)",
+  "description": "Design-only envelope. This schema checks data shape only; it does not check propositions, proof validity, digest correspondence, or trusted-base soundness. No NOVA proof checker currently implements it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "claim_kind",
+    "subject",
+    "proposition",
+    "assumptions",
+    "proof",
+    "producer"
+  ],
+  "properties": {
+    "format": {
+      "const": "nova.proof-artifact/0.1"
+    },
+    "claim_kind": {
+      "enum": [
+        "functional-correctness",
+        "memory-resource-safety",
+        "termination",
+        "effect-authority-safety",
+        "compiler-refinement",
+        "target-correspondence"
+      ]
+    },
+    "subject": {
+      "$ref": "#/$defs/subject"
+    },
+    "proposition": {
+      "$ref": "#/$defs/payload"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/assumption"
+      }
+    },
+    "proof": {
+      "$ref": "#/$defs/proof"
+    },
+    "producer": {
+      "$ref": "#/$defs/producer"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language",
+        "version",
+        "encoding",
+        "sha256",
+        "data"
+      ],
+      "properties": {
+        "language": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoding": {
+          "const": "base64"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "semantic_version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "semantic_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_format",
+        "module_sha256",
+        "core_semantic_version",
+        "graph",
+        "operations"
+      ],
+      "properties": {
+        "module_format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "module_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "core_semantic_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "graph": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/operation"
+          },
+          "uniqueItems": true
+        },
+        "target_model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "sha256"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        }
+      }
+    },
+    "assumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "statement",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "axiom",
+            "external-contract",
+            "environment",
+            "target-model",
+            "foreign-function"
+          ]
+        },
+        "statement": {
+          "$ref": "#/$defs/payload"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "encoding",
+        "sha256",
+        "data"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "encoding": {
+          "const": "base64"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        }
+      }
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "version"
+      ],
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agent_assisted": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
