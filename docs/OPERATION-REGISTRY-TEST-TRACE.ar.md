@@ -23,7 +23,7 @@
 | `core.bool.and/or/not` | `RegisteredIntegerAndBooleanOperationTests::test_boolean_and_or_not_truth_tables_as_graph_operations` | اختبارات رسم مباشرة لجداول الحقيقة تغطي كل تركيبات المدخلات عبر منفّذي Python. |
 | `core.bool.select` | `test_numeric.py::Validation::test_select_works_for_floats_and_arrays` و`RegisteredIntegerAndBooleanOperationTests::test_select_takes_each_branch_for_i32_and_bool` | اختبار مباشر لفرع false لمصفوفة، مع حالات رسم true/false لـi32 وbool عبر منفّذي Python. |
 | `core.bool.assert` | `test_numeric.py::Scalars::test_assert` | سلوك النجاح والفشل المباشر مع تكافؤ منفّذي Python. |
-| `core.i32.trace` | `test_effects.py::EffectTests` تنفذ عقد trace مرتبة وتفحص المنح والسلطة الخاطئة والإلغاء وترتيب الآثار؛ و`test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` يغطي منفّذ Python المترجم | توجد اختبارات مباشرة للمفسّر المرجعي واختبار إلغاء للمنفّذ المترجم. تظل دلالات الفشل بعد أثر جزئي وسلوك handler بحاجة إلى مراجعة أعمق. |
+| `core.i32.trace` | `test_effects.py::EffectTests`؛ و`test_effects.py::EffectHandlerFailureTests::test_handler_failure_aborts_without_rolling_back_prior_host_effects`؛ و`test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` | توجد اختبارات مباشرة لترتيب الآثار والمنح في المفسّر، وللإلغاء في المنفّذ المترجم، ودليل عبر المنفّذين على انتقال استثناء متعامل المضيف مع بقاء الآثار السابقة ظاهرة دون تراجع. تظل حالات أخرى لمتعامل المضيف خارج هذا الاختبار. |
 
 ## عمليات i64 والتحويلات
 
