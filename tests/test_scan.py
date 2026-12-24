@@ -42,9 +42,11 @@ class ScanTests(unittest.TestCase):
             scan_corr_p([], [], 2**31 - 1, 1, 0, "empty-scan", DEFAULT_LIMITS)
 
     def test_budget_counts_columns(self):
-        src = open("conformance/valid/scan-corr-family.nova").read()
         import json
-        case = json.load(open("conformance/valid/scan-corr-family.expected.json"))
+        with open("conformance/valid/scan-corr-family.nova", encoding="utf-8") as stream:
+            src = stream.read()
+        with open("conformance/valid/scan-corr-family.expected.json", encoding="utf-8") as stream:
+            case = json.load(stream)
         module = parse_text(src)
         with self.assertRaisesRegex(NovaError, "work budget"):
             execute_module(module, None, None, case["inputs"], budget=Budget(max_work=1000))
