@@ -658,8 +658,11 @@ export async function verifyReceipt(receipt) {
   try {
     const v2 = isObj(receipt) && receipt.format === FORMAT_V2;
     if (!isObj(receipt) || (receipt.format !== FORMAT && !v2)) return { status: "failed", problems: [`Not a ${FORMAT} or ${FORMAT_V2} receipt.`], contracts: "none" };
-    for (const k of ["graph", "module", "inputs", "result", "digests", ...(v2 ? ["contracts"] : [])])
+    for (const k of ["graph", "module", "inputs", "result", "digests", "backends", ...(v2 ? ["contracts"] : [])])
       if (!(k in receipt)) return { status: "failed", problems: [`Missing field ${k}.`], contracts: "none" };
+    if (!Array.isArray(receipt.backends) || receipt.backends.length !== 2 ||
+        receipt.backends[0] !== "interpreter" || receipt.backends[1] !== "python")
+      return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python'] .".replace("] .", "].")], contracts: "none" };
     if (!v2 && "contracts" in receipt) return { status: "failed", problems: ["A 0.1 receipt cannot carry contract verdicts."], contracts: "none" };
     const d = receipt.digests;
     if (!isObj(d)) return { status: "failed", problems: ["'digests' must be an object."], contracts: "none" };
