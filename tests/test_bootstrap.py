@@ -34,6 +34,13 @@ class Effects(unittest.TestCase):
             expected = (statistics.fmean(x) - statistics.fmean(y)) / math.sqrt(pooled)
             self.assertAlmostEqual(run(D, {"x": x, "y": y})["d"], expected, delta=1e-9)
 
+    def test_cohens_d_avoids_weighted_variance_overflow(self):
+        # Each sample variance is finite, but their weighted sum overflows binary64.
+        x = [0.0, 1.4e154]
+        y = [1.0e153, 1.5e154]
+        result = run(D, {"x": x, "y": y})["d"]
+        self.assertAlmostEqual(result, -0.1010152544552211, delta=1e-12)
+
     def test_cohens_d_errors(self):
         for inputs in ({"x": [1], "y": [1, 2]}, {"x": [2, 2], "y": [2, 2]}):
             with self.assertRaises(NovaError):
