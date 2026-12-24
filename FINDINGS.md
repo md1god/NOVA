@@ -240,3 +240,18 @@ Regression coverage: `tests/test_text.py::NovaTextTests.test_oversized_loop_max_
 **الخلل والإصلاح:** لم تكن وظائف `.github/workflows/tests.yml` الأساسية تملك مهلة تنفيذ محددة على مستوى الوظيفة. كما أن Workflow تنظيف التشغيلات القديمة يستهدف فرع `main` فقط، ولا ينظف تشغيلات PR العالقة. لم تكن وظائف الاختبار وoracle والنشر في Workflow الخاص بـPR #97 تملك مهلًا صريحة، كما أن تنظيف التشغيلات القديمة لا يستهدف تشغيلات طلبات السحب. المهل المضافة هنا إجراء وقائي، وليست تشخيصًا لتعليق محدد. أُضيفت الآن مهلة 20 دقيقة لمصفوفة اختبارات ومطابقة Python، و10 دقائق لكل وظيفة oracle لـf64، و15 دقيقة لنشر Pages. هذه الحدود تمنع احتجاز المشغّلات بلا نهاية، لكنها لا تدّعي تشخيص السبب الأصلي لتعليق الوظيفة.
 
 </div>
+
+
+## Browser precondition scheduling parity · تكافؤ جدولة الشروط المسبقة في المتصفح
+
+**Finding and correction:** The browser verifier previously evaluated a graph's nodes in a valid topological order but checked all `requires` contracts only after the entire graph had run. The Python reference validator instead prioritizes each required node and its dependency closure, and the interpreter fails immediately when that boolean evaluates to false. As a result, an unrelated node could fail first in the browser (or consume loop-replay work) even though the reference interpreter would stop at the failed precondition. This did not make a false receipt verify, but it changed failure precedence and did not preserve execution semantics.
+
+The browser validator now uses the same urgent-first, code-point node-id priority for Kahn scheduling. The browser executor checks each required node immediately after evaluating it, including required input nodes, and retains end-of-graph evaluation for `ensures`. A regression receipt contains a false required boolean and an independent checked-overflow node; the browser must report the precondition failure first. Coverage: `tests/test_browser_verifier.py::BrowserVerifierContractTests.test_failed_precondition_preempts_unrelated_overflow`.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح:** كان متحقق المتصفح ينفّذ عقد الرسم بترتيب صحيح طوبولوجيًا، لكنه يؤجل فحص جميع شروط `requires` إلى ما بعد تنفيذ الرسم كاملًا. أما مدقّق Python المرجعي فيقدّم كل عقدة مطلوبة وتبعياتها، ويتوقف المفسّر فور تقييم الشرط المنطقي المطلوب إلى `false`. لذلك كان من الممكن أن يفشل المتصفح في عقدة مستقلة قبل إظهار فشل الشرط، أو يستهلك عملًا إضافيًا في إعادة تشغيل الحلقة، رغم أن المفسّر المرجعي كان سيتوقف عند الشرط الفاشل. لم يكن ذلك يجعل إيصالًا خاطئًا متحققًا، لكنه غيّر أسبقية الأخطاء ولم يحافظ على دلالات التنفيذ.
+
+أصبح متحقق المتصفح يستخدم أولوية Kahn نفسها: العقد المطلوبة وتبعياتها أولًا، ثم ترتيب معرّفات العقد بنقاط Unicode. ويفحص المنفّذ كل عقدة `requires` فور تقييمها، بما في ذلك عقد الإدخال، مع إبقاء فحص `ensures` في نهاية الرسم. يحتوي إيصال الانحدار على شرط منطقي مطلوب قيمته false وعقدة مستقلة يحدث فيها فيض حسابي؛ ويجب أن يعرض المتصفح فشل الشرط أولًا. التغطية: `tests/test_browser_verifier.py::BrowserVerifierContractTests.test_failed_precondition_preempts_unrelated_overflow`.
+
+</div>
