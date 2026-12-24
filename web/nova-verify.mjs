@@ -500,8 +500,9 @@ function checkLoops([, info], infos) {
     const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([k]) => k);
     if (declared.length !== state.size || declared.some((k) => state.get(k) !== inner.types.get(k)))
       fail(`Node ${id}: body inputs must match the loop's inputs by name and type.`);
-    if (!sameKeys(inner.outs, ["continue", ...[...state.keys()].map((k) => `next_${k}`)]))
-      fail(`Node ${id}: body must output continue and next_<state> for every state variable.`);
+    const allowed = new Set(["continue", ...[...state.keys()].map((k) => `next_${k}`)]);
+    if (!Object.hasOwn(inner.outs, "continue") || Object.keys(inner.outs).some((k) => !allowed.has(k)))
+      fail(`Node ${id}: body must output continue and may output next_<state> only for declared state variables.`);
     for (const [name, ref] of Object.entries(inner.outs)) {
       const [producer, output] = splitRef(ref, id);
       if (output !== "value" || !inner.byId.has(producer))
@@ -564,7 +565,9 @@ function loop(node, state, infos, meter) {
     const out = (name) => val.get(splitRef(inner.outs[name], node.id)[0]);
     if (out("continue") !== true) return state.get(result);
     if (advance === max) fail(`Node ${node.id}: iteration limit reached while the loop still continues.`);
-    state = new Map([...state.keys()].map((k) => [k, out(`next_${k}`)]));
+    state = new Map([...state.keys()].map((k) => [
+      k, Object.hasOwn(inner.outs, `next_${k}`) ? out(`next_${k}`) : state.get(k)
+    ]));
   }
 }
 
