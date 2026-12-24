@@ -1301,3 +1301,15 @@ NOVA's roadmap is executed through parallel workstreams rather than a strictly s
 - [قائمة القرارات الدلالية لـ Core v1](docs/CORE-V1-DECISION-QUEUE.md) — القرارات المفتوحة وبوابات الأدلة، وليست مواصفة نهائية مجمدة.
 
 </div>
+
+
+## W0/W1 artifacts / مخرجات المسارين W0 وW1
+
+- [Stage 0 audit ledger — English](docs/STAGE-0-CONTENT-AUDIT.md) · [العربية](docs/STAGE-0-CONTENT-AUDIT.ar.md)
+- [Core v1 decision queue — English](docs/CORE-V1-DECISION-QUEUE.md) · [العربية](docs/CORE-V1-DECISION-QUEUE.ar.md)
+
+<div dir="rtl" lang="ar">
+
+بدأ تنفيذ مخرجات المسارين W0 وW1: سجل جرد وتدقيق المرحلة 0، وقائمة قرارات Core v1 المفتوحة، ولكل منهما نسخة عربية وإنجليزية. هذه مخرجات جزئية قيد المراجعة وليست إعلانًا عن اكتمال المرحلة 0 أو تجميد Core v1.
+
+</div>
