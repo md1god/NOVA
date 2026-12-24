@@ -9,7 +9,7 @@ What each executor accepts today (checked against the code; update with every ch
 | Runtime inputs (`i32`, `i64`, `bool`, `f64`, `f64[]`) | yes | yes | yes | yes (basic `f64[]` subset; max 1,000,000 elements) | yes (bool/i32/i64 only) |
 | `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes |
 | Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** |
-| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `sum`, `mean`, `min`, `max` only; wide integers in f64 positions are unsupported) | **unsupported** |
+| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `sum`, `mean`, `min`, `max` only; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported) | **unsupported** |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** | **unsupported** |
 | `require` / `ensure` contracts | yes | yes | yes | yes | yes |
 | Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | yes (5,000,000 body-node replay cap) | yes (`max_iters` exceeded is an error) |
@@ -36,6 +36,6 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 
 **حدود الحلقات:** يدعم المدقق والمفسر المرجعي وPython backend الامتداد التجريبي الجزئي `core.loop.fold`، ويدعمه متحقق المتصفح حتى 5 ملايين تقييم لعقد جسم الحلقة، ثم يرفض الحلقات الأطول بوصفها غير مدعومة. يقتصر جسم الحلقة على نتائج مفردة من `bool` و`i32` و`i64` و`f64`، ولا يسمح بالمصفوفات أو الصلاحيات أو العقود أو الحلقات المتداخلة، حتى يظل تقدير العمل لكل عقدة ذا معنى. وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات.
 
-**تغطية الأعداد العائمة والمصفوفات في المتصفح:** يدعم المتحقق العمليات العددية على `f64` المفردة، والعمليات الأساسية على `f64[]`: `len` و`get` و`sum` و`mean` و`min` و`max`، بحد أقصى مليون عنصر. تظل بقية عمليات المصفوفات والعمليات الإحصائية غير مدعومة؛ كما يعرض عددًا صحيحًا أكبر من 2^53 في موضع `f64` بوصفه «غير مدعوم» بدل إصدار حكم خاطئ.
+**تغطية الأعداد العائمة والمصفوفات في المتصفح:** يدعم المتحقق العمليات العددية على `f64` المفردة، والعمليات الأساسية على `f64[]`: `len` و`get` و`sum` و`mean` و`min` و`max`، بحد أقصى مليون عنصر. تظل بقية عمليات المصفوفات والعمليات الإحصائية غير مدعومة؛ ويقبل ±2^53 بدقة في مواضع `f64`، لكنه يعرض الأعداد الصحيحة خارج هذا النطاق بوصفها «غير مدعومة» بدل تقريبها.
 
 </div>
