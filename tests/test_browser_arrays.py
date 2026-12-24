@@ -42,7 +42,8 @@ class BrowserArrays(unittest.TestCase):
         arrays = {
             "same_sign": [1e308, 1e308],
             "cancellation_after_overflow": [1e308, 1e308, -1e308, -1e308],
-            "large_but_fsum_safe": [-9e307, 5e307],
+            "large_magnitudes_fsum_safe": [1e308, -1e308, 1e308, -1e308],
+            "large_magnitudes_fsum_safe_nonzero": [1e308, -1e308, 1e308, -1e308, 1.0],
         }
         receipts = {
             name: make_receipt(program("mean"), inputs={"x": values})
