@@ -90,4 +90,4 @@ These results validate the tested code snapshot; subsequent changes in this PR a
 
 6. Run the focused tests and complete CI matrix for this test-only expansion; record actual results before closing W0.
 
-**W0 remains open.** This map intentionally records unestablished cases as gaps to verify, not as proven defects. No runtime behavior was changed by this audit.
+**W0 remains open.** This map intentionally records unestablished cases as gaps to verify, not as proven defects. The separate mean-difference work-budget accounting defect found during follow-up review is fixed and tracked in `FINDINGS.md`; its regression tests are pending CI on this branch.
