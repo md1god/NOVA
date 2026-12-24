@@ -213,7 +213,7 @@
     {
       "id": "runtime.control-flow",
       "status": "proposed",
-      "scope": "General branches, function calls, and region semantics beyond the bounded scalar core.loop.fold extension."
+      "scope": "General control flow, function calls, and region semantics beyond the narrow experimental pure-scalar core.region.if and bounded scalar core.loop.fold subsets."
     },
     {
       "id": "compiler.native-backends",
