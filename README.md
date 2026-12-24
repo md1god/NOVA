@@ -1357,9 +1357,10 @@ Arabic companion links / روابط النسخ العربية:
 ## Stage 0 test coverage map / خريطة تغطية اختبارات المرحلة 0
 
 - [Source-to-test inventory — English](docs/STAGE-0-TEST-COVERAGE-MAP.md) · [العربية](docs/STAGE-0-TEST-COVERAGE-MAP.ar.md)
+- [Operation registry to reviewed tests — English](docs/OPERATION-REGISTRY-TEST-TRACE.md) · [العربية](docs/OPERATION-REGISTRY-TEST-TRACE.ar.md)
 
 <div dir="rtl" lang="ar">
 
-أُضيفت خريطة أولية تربط مناطق المصدر بمجموعات الاختبار المعروفة وتوضح ما لم يُراجع بعد. وهي جرد استاتيكي وليست ادعاءً باكتمال تغطية الاختبارات أو قبول المرحلة 0.
+أُضيفت خريطة أولية تربط مناطق المصدر بمجموعات الاختبار المعروفة، ثم تتبعًا مباشرًا لعائلات العمليات المسجلة إلى أجسام الاختبارات التي تمت مراجعتها، مع تسجيل الحالات غير المثبتة كفجوات تحقق. هذه وثائق تدقيق استاتيكي وليست نسبة تغطية أو ادعاءً باكتمال المرحلة 0.
 
 </div>
