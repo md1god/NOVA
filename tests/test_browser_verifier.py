@@ -153,7 +153,7 @@ class BrowserVerifierContractTests(unittest.TestCase):
 @unittest.skipUnless(NODE, "node is not installed")
 class BrowserVerifierUnknownFieldTests(unittest.TestCase):
     def test_backend_declaration_is_required_and_exact_for_both_formats(self):
-        v1 = make_receipt(parse_text("module m\\ngraph g {\\n a: i32 = const 5\\n out r = a\\n}\\n"))
+        v1 = make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n"))
         v2_source = """module c
 graph main {
   input n: i32
@@ -182,7 +182,9 @@ graph main {
                 bad["backends"] = invalid
                 cases[f"{version}_{label}"] = bad
         got = run_js({**cases, "valid_v1": v1, "valid_v2": v2})
-        self.assertEqual(got, {**{key: "failed" for key in cases}, "valid_v1": "verified", "valid_v2": "verified"})
+        expected = {key: "failed" for key in cases}
+        expected.update({"valid_v1": "verified", "valid_v2": "verified"})
+        self.assertEqual(got, expected)
 
     def test_unknown_fields_are_unsupported_not_verified(self):
         base = make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n"))
