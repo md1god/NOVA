@@ -1313,3 +1313,14 @@ NOVA's roadmap is executed through parallel workstreams rather than a strictly s
 بدأ تنفيذ مخرجات المسارين W0 وW1: سجل جرد وتدقيق المرحلة 0، وقائمة قرارات Core v1 المفتوحة، ولكل منهما نسخة عربية وإنجليزية. هذه مخرجات جزئية قيد المراجعة وليست إعلانًا عن اكتمال المرحلة 0 أو تجميد Core v1.
 
 </div>
+
+
+## W2–W4 research briefs / موجزات البحث للمسارات W2–W4
+
+- [English research briefs](docs/PARALLEL-RESEARCH-W2-W4.md) · [الموجزات بالعربية](docs/PARALLEL-RESEARCH-W2-W4.ar.md)
+
+<div dir="rtl" lang="ar">
+
+أُضيفت موجزات بحث موثقة للغة وواجهات التأليف، وتكافؤ المترجمات والمنفّذات، وبيئة التشغيل والذاكرة والأمان. هذه أعمال بحث وتصميم وليست ادعاءً بتنفيذ ميزات جديدة.
+
+</div>
