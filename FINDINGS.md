@@ -28,7 +28,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Seeded permutation tests, BH/Bonferroni, Cohen's d, bootstrap CI · اختبارات التبديل وتصحيح p وحجم الأثر وbootstrap | spec §14, §17, `tests/test_numeric.py`, `tests/test_bootstrap.py` |
 | Receipts (SHA-256) replayed on two backends; closed top-level receipt schema · إيصالات قابلة لإعادة التشغيل على تنفيذين؛ schema الإيصال العلوي المغلق | `src/nova/receipt.py`, `tests/` |
 | Run-time contracts `require`/`ensure` · العقود أثناء التشغيل | spec §16, `tests/test_contracts.py` |
-| Browser verifier (no server) · متحقق المتصفح | `web/` |
+| Browser verifier (no server), including basic `f64[]` `len`/`get`/`sum`/`mean`/`min`/`max` · متحقق المتصفح بلا خادم، ويدعم عمليات المصفوفات الأساسية | `web/nova-verify.mjs`, `tests/test_browser_arrays.py` |
 
 ## Verified · متحقَّق
 
