@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from nova.errors import NovaError
-from nova.obs import main, read_archive
+from nova.obs import MAX_DEPTH, main, read_archive
 
 FIXTURE = Path(__file__).parent / "fixtures" / "explorer-archive.json"
 
@@ -34,7 +34,7 @@ class ArchiveTests(unittest.TestCase):
 
     def test_record_violations(self):
         deep: object = 0
-        for _ in range(25):
+        for _ in range(MAX_DEPTH + 1):
             deep = [deep]
         for key, value in (("format", "x"), ("title", ""), ("tags", [1]), ("extra", 1),
                            ("raw", deep), ("raw", {"huge_integer": 10 ** 400}),
@@ -43,6 +43,13 @@ class ArchiveTests(unittest.TestCase):
                 self.setUp()
                 self.archive["observations"][0][key] = value
                 self.rejects()
+
+    def test_record_depth_limit_is_inclusive(self):
+        deep: object = 0
+        for _ in range(MAX_DEPTH):
+            deep = [deep]
+        self.archive["observations"][0]["raw"] = deep
+        self.assertEqual(read_archive(json.dumps(self.archive).encode()), self.archive)
 
     def test_missing_provenance_and_duplicate_id(self):
         del self.archive["observations"][0]["provenance"]

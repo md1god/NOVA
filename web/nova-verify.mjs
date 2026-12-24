@@ -174,7 +174,7 @@ function asArray(v) {
   return out.every(Number.isFinite) ? out : null;
 }
 // The exactly rounded sum (Python's math.fsum): add as integers in units of 2^-1074, round once.
-function exactSum(values) {
+function exactUnits(values) {
   const view = new DataView(new ArrayBuffer(8));
   let total = 0n, magnitude = 0n;
   for (const x of values) {
@@ -186,9 +186,86 @@ function exactSum(values) {
     total += bits >> 63n ? -units : units;
     magnitude += units;
   }
-  // Near overflow, fsum may raise where the exact sum is finite, so do not guess.
-  if (!Number.isFinite(fromUnits(magnitude))) unsupported("array magnitudes too large to replay");
+  return {total, magnitude};
+}
+function exactSum(values, checkMagnitude = true) {
+  const {total, magnitude} = exactUnits(values);
+  // For sum, retain the conservative magnitude guard.
+  if (checkMagnitude && !Number.isFinite(fromUnits(magnitude)))
+    unsupported("array magnitudes too large to replay");
   return total < 0n ? -fromUnits(-total) : fromUnits(total);
+}
+function roundRatioToEven(numerator, denominator) {
+  let quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  const twiceRemainder = remainder * 2n;
+  if (twiceRemainder > denominator ||
+      (twiceRemainder === denominator && (quotient & 1n) === 1n)) quotient++;
+  return quotient;
+}
+// Convert numerator / denominator * 2**-1074 directly to binary64 with one rounding.
+function fromRatioUnits(numerator, denominator) {
+  if (numerator === 0n) return 0;
+  const negative = numerator < 0n;
+  const n = negative ? -numerator : numerator;
+  let exponent = n.toString(2).length - denominator.toString(2).length;
+  if (exponent >= 0) {
+    if (n < (denominator << BigInt(exponent))) exponent--;
+  } else if ((n << BigInt(-exponent)) < denominator) {
+    exponent--;
+  }
+  let result;
+  if (exponent < 52) {
+    // Subnormal results are integer multiples of 2**-1074.
+    result = Number(roundRatioToEven(n, denominator)) * Number.MIN_VALUE;
+  } else {
+    const shift = exponent - 52;
+    const significand = roundRatioToEven(n, denominator << BigInt(shift));
+    result = Number(significand) * (2 ** (shift - 1074));
+  }
+  return negative ? -result : result;
+}
+// Match Python's math.fsum partials algorithm when deciding whether the ordinary sum overflows.
+function fsumWouldOverflow(values) {
+  const partials = [];
+  for (const input of values) {
+    let x = input, j = 0;
+    for (let i = 0; i < partials.length; i++) {
+      let y = partials[i];
+      if (Math.abs(x) < Math.abs(y)) [x, y] = [y, x];
+      const hi = x + y;
+      if (!Number.isFinite(hi)) return true;
+      const yr = hi - x;
+      const lo = y - yr;
+      if (lo !== 0) partials[j++] = lo;
+      x = hi;
+    }
+    partials.length = j + 1;
+    partials[j] = x;
+  }
+  let hi = 0;
+  for (let i = partials.length - 1; i >= 0; i--) {
+    const x = partials[i], y = hi + x;
+    if (!Number.isFinite(y)) return true;
+    const yr = y - hi, lo = x - yr;
+    hi = y;
+    if (lo !== 0) {
+      if (i > 0 && ((lo < 0 && partials[i - 1] < 0) || (lo > 0 && partials[i - 1] > 0))) {
+        const correction = lo * 2, corrected = hi + correction;
+        if (correction === corrected - hi) hi = corrected;
+      }
+      break;
+    }
+  }
+  return !Number.isFinite(hi);
+}
+function stableMean(values) {
+  const {total} = exactUnits(values);
+  if (!fsumWouldOverflow(values)) {
+    const roundedSum = total < 0n ? -fromUnits(-total) : fromUnits(total);
+    if (Number.isFinite(roundedSum)) return roundedSum / values.length;
+  }
+  return fromRatioUnits(total, BigInt(values.length));
 }
 function fromUnits(a) {
   const length = a.toString(2).length;
@@ -508,7 +585,7 @@ function run(info, val, infos, meter) {
       case "core.f64a.sum": case "core.f64a.mean": case "core.f64a.min": case "core.f64a.max":
         if (op !== "core.f64a.sum" && !a[0].length) fail(`Node ${id}: needs at least 1 element.`);
         if (op === "core.f64a.sum") r = finite(exactSum(a[0]), id);
-        else if (op === "core.f64a.mean") r = finite(exactSum(a[0]) / a[0].length, id);
+        else if (op === "core.f64a.mean") r = finite(stableMean(a[0]), id);
         else if (op === "core.f64a.min") r = a[0].reduce((m, x) => (x < m ? x : m));
         else r = a[0].reduce((m, x) => (x > m ? x : m));
         break;

@@ -163,7 +163,7 @@ A bridge in [Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) ar
 - The archive formats `NOVA-OBS/0.1` and `NOVA-OBS-ARCHIVE/0.1` are separate from the executable NOVA Core Graph.
 - The bridge preserves raw observations, measurements, hypotheses, provenance, and limitations; it does not assign universal meanings to numbers or signals.
 - This does not mean the current NOVA interpreter can execute or understand sensor streams, nor that Explorer translates bird, plant, or inanimate communication.
-- A NOVA-side archive reader is not implemented yet. See the [integration contract](docs/explorer-integration.md).
+- NOVA includes an experimental read-only archive validator (`nova-obs ARCHIVE.json`, implemented in `src/nova/obs.py`). It checks the archive schema, record count and unique IDs, duplicate/forbidden JSON keys, finite numbers, and size/depth limits. It does not execute observations or establish that they are true or authentic; see the [integration contract](docs/explorer-integration.md).
 
 This creates a reproducible data-gathering path for future experiments. It does not claim to abolish mathematics, physical data encoding, or to prove a new communication language.
 
@@ -176,7 +176,7 @@ This creates a reproducible data-gathering path for future experiments. It does 
 - صيغة الأرشيف منفصلة عن رسم التنفيذ: `NOVA-OBS/0.1` و`NOVA-OBS-ARCHIVE/0.1`.
 - الجسر يحفظ البيانات الخام والقياسات والفرضيات ومصدرها وحدودها؛ ولا يضع معنى عالمياً للأرقام أو الإشارات.
 - هذا التكامل لا يعني أن مفسّر NOVA الحالي ينفّذ الإشارات أو يفهمها، ولا أن مستكشف يترجم لغة الطيور أو النبات أو الجماد.
-- قارئ الأرشيف داخل NOVA لم يُنفذ بعد؛ التفاصيل والقيود في [وثيقة التكامل](docs/explorer-integration.md).
+- تتضمن NOVA قارئًا تجريبيًا للتحقق من الأرشيف دون تنفيذ بياناته (`nova-obs ARCHIVE.json` في `src/nova/obs.py`). يفحص مخطط الأرشيف وعدد السجلات وتفرّد المعرّفات ومفاتيح JSON المكررة أو المحظورة والأعداد المحدودة وحدود الحجم والتداخل. لا ينفّذ الملاحظات ولا يثبت صحتها أو أصالتها؛ راجع [وثيقة التكامل](docs/explorer-integration.md).
 
 هذا مسار لجمع بيانات قابلة لإعادة الفحص وبناء تجارب لاحقة، وليس ادعاءً بإلغاء الرياضيات أو الترميز الفيزيائي أو إثبات لغة تواصل جديدة.
 
@@ -205,6 +205,8 @@ The example computes 19 + 23 and returns:
 
 The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.add/sub/mul.wrapping (two's-complement wrap, never fail), core.i32.div.checked, core.i32.rem.checked (truncating; a zero divisor is an error, and INT_MIN rem -1 is 0), core.i32.eq/ne/lt/le/gt/ge, core.i32.to_i64, core.i64.to_i32.checked, core.bool.and/or/not, core.bool.select, core.input (i32/i64/bool/f64/f64[] inputs), the effectful core.i32.trace (requires a granted Trace.Write capability), and the Track S numeric operations on f64/f64[] (arithmetic, array statistics, Pearson correlation, seeded permutation tests, bootstrap, Cohen's d, p-value adjustment, core.bool.assert; see spec sections 14 and 17). See the [support matrix](docs/support-matrix.md) for what each runtime accepts.
 
+**Extreme-scale statistics.** Mean retains its ordinary `math.fsum` path when safe and uses an exact rational fallback (integer multiples of `2^-1074`) if an intermediate sum overflows. Sample variance and standard deviation use scaled fallbacks when finite inputs would overflow or underflow squared deviations or the variance representation. Standard deviation is computed from scaled variance components when the variance itself is outside the representable range. Cohen's d and mean-based bootstrap/permutation statistics also use overflow-resistant means. The browser verifier mirrors Python's exact-ratio fallback for `f64[] mean`; `f64[] sum` stays fail-closed near magnitude overflow. These paths cover tested finite boundary cases, not a universal numerical proof.
+
 The file [sketches/racing.nova](sketches/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
 <div dir="rtl" lang="ar">
@@ -231,6 +233,8 @@ python -m unittest discover -s tests -v
 ~~~
 
 العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر خطأ، و`INT_MIN / -1` خطأ في القسمة، أما `INT_MIN rem -1` فنتيجته 0) وcore.i32.to_i64 وcore.i64.to_i32.checked وcore.i32.add/sub/mul.wrapping (التفاف المتمم الثنائي، لا تفشل أبدًا) وcore.i32.eq/ne/lt/le/gt/ge وcore.bool.and/or/not وcore.bool.select وcore.input (مدخل i32 أو i64 أو bool أو f64 أو f64[] يقدّمه المستدعي) وcore.i32.trace ذات الأثر (تتطلب صلاحية Trace.Write ممنوحة)، وعمليات المسار S العددية على `f64`/`f64[]` (حساب وإحصاء المصفوفات وارتباط بيرسون واختبارات التبديل بالبذرة وbootstrap وCohen's d وتصحيح p وcore.bool.assert؛ انظر قسمي المواصفة 14 و17). وانظر [مصفوفة الدعم](docs/support-matrix.md) لمعرفة ما يقبله كل منفّذ.
+
+**الإحصاء عند المقاييس العددية القصوى.** يحتفظ المتوسط بمسار `math.fsum` المعتاد عندما يكون آمنًا، ويستخدم عند فيض الجمع الوسيط حسابًا كسريًا دقيقًا لقيم binary64 بوحدات صحيحة من `2^-1074` مع تقريب واحد للنتيجة. ويستخدم التباين العيني والانحراف المعياري حسابات مطبّعة عندما تفيض مربعات الانحراف أو يتجاوز التباين نفسه نطاق التمثيل أو ينكمش إلى الصفر. كما تستخدم Cohen's d وعمليات bootstrap واختبارات التبديل المعتمدة على المتوسط حسابات مقاومة للفيض. ويطبق متحقق المتصفح الحساب النسبي الدقيق الاحتياطي نفسه لعملية `f64[] mean`؛ أما `f64[] sum` فيظل مغلقًا بأمان قرب فيض مجموع المقادير. تغطي هذه المعالجة حالات حدية مختبرة، ولا تمثل برهانًا عدديًا شاملًا.
 
 الملف [sketches/racing.nova](sketches/racing.nova) **رسم توضيحي للتصميم وليس كود NOVA Text قابلًا للتنفيذ**. المحلّل يرفضه لأنه يستخدم `capability` وعمليات غير موجودة في v0.1.
 

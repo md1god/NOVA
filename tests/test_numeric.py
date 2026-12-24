@@ -134,6 +134,57 @@ class Statistics(unittest.TestCase):
             self.assertAlmostEqual(stat1("core.f64a.var.sample", data), statistics.variance(data), delta=1e-6)
             self.assertAlmostEqual(stat1("core.f64a.std.sample", data), statistics.stdev(data), delta=1e-8)
 
+    def test_extreme_scale_mean_and_variance_preserve_finite_results(self):
+        self.assertEqual(stat1("core.f64a.mean", [1e308, 1e308]), 1e308)
+        values = [-1e154, 1e154, -1e154, 1e154]
+        exact = list(map(Fraction, values))
+        exact_mean = sum(exact, Fraction()) / len(exact)
+        exact_variance = sum(((value - exact_mean) ** 2 for value in exact), Fraction()) / (len(exact) - 1)
+        actual = stat1("core.f64a.var.sample", values)
+        self.assertAlmostEqual(actual, float(exact_variance), delta=float(exact_variance) * 1e-15)
+
+    def test_mean_preserves_tiny_residual_after_intermediate_overflow(self):
+        values = [1e308, 1e308, -1e308, -1e308, 1e-16]
+        exact = sum((Fraction(value) for value in values), Fraction()) / len(values)
+        self.assertEqual(stat1("core.f64a.mean", values), float(exact))
+
+    def test_std_sample_remains_finite_when_variance_overflows_or_underflows(self):
+        large = [-1e200, 1e200, -1e200, 1e200]
+        expected_large = math.sqrt(4.0 / 3.0) * 1e200
+        self.assertAlmostEqual(stat1("core.f64a.std.sample", large), expected_large, delta=expected_large * 1e-15)
+        subnormal_variance = [0.0, 1e-160]
+        expected_subnormal = 1e-160 / math.sqrt(2.0)
+        self.assertAlmostEqual(stat1("core.f64a.std.sample", subnormal_variance), expected_subnormal,
+                               delta=expected_subnormal * 1e-15)
+        tiny = [0.0, 1e-200]
+        expected_tiny = 1e-200 / math.sqrt(2.0)
+        self.assertAlmostEqual(stat1("core.f64a.std.sample", tiny), expected_tiny, delta=expected_tiny * 1e-15)
+
+    def test_cohens_d_remains_finite_outside_raw_variance_range(self):
+        src = ("  input x: f64[]\n  input y: f64[]\n"
+               "  d: f64 = core.stats.cohens_d(x: x, y: y)\n  out d = d")
+        for scale in (1e200, 1e-200):
+            x = [scale, 1.1 * scale, 0.9 * scale]
+            y = [-scale, -1.1 * scale, -0.9 * scale]
+            self.assertAlmostEqual(both(src, {"x": x, "y": y})["d"], 20.0, delta=1e-12)
+
+    def test_mean_based_resampling_uses_overflow_resistant_means(self):
+        src = """
+  input x: f64[]
+  input y: f64[]
+  b: i32 = const 8
+  seed: i32 = const 5
+  alpha: f64 = const 0.05
+  mean_ci: f64[] = core.stats.bootstrap_ci.mean(x: x, resamples: b, seed: seed, alpha: alpha)
+  diff_ci: f64[] = core.stats.bootstrap_ci.mean_diff(x: x, y: y, resamples: b, seed: seed, alpha: alpha)
+  p: f64 = core.stats.permutation_test.mean_diff(x: x, y: y, permutations: b, seed: seed)
+  out mean_ci = mean_ci
+  out diff_ci = diff_ci
+  out p = p
+"""
+        result = both(src, {"x": [1e308, 1e308], "y": [1e308, 1e308]})
+        self.assertEqual(result, {"mean_ci": [1e308, 1e308], "diff_ci": [0.0, 0.0], "p": 1.0})
+
     def test_min_max_len_get_append_dot(self):
         out = both("""
   input x: f64[]
