@@ -41,7 +41,7 @@ class BrowserVerifierTests(unittest.TestCase):
                 # Python refuses to run it, so any claimed result is false; JS must not accept it.
                 bad = {"format": "nova.receipt/0.1", "graph": "g", "module": module, "inputs": provided,
                        "result": {}, "digests": {"module": digest(module), "inputs": digest(provided),
-                                                 "result": digest({})}}
+                                                 "result": digest({})}, "backends": ["interpreter", "python"]}
                 forged[f"forged{i}"] = bad
                 continue
             receipts[f"ok{i}"] = make_receipt(module, inputs=provided)
@@ -135,7 +135,8 @@ class BrowserVerifierContractTests(unittest.TestCase):
         result = execute_module(stripped, None, {}, inputs)  # what an implementation that ignores contracts computes
         return {"format": "nova.receipt/0.1", "graph": module["graphs"][0]["name"], "module": module,
                 "inputs": inputs, "result": result,
-                "digests": {"module": digest(module), "inputs": digest(inputs), "result": digest(result)}}
+                "digests": {"module": digest(module), "inputs": digest(inputs), "result": digest(result)},
+                "backends": ["interpreter", "python"]}
 
     def test_failed_contracts_are_not_verified(self):
         got = run_js({
@@ -151,6 +152,26 @@ class BrowserVerifierContractTests(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is not installed")
 class BrowserVerifierUnknownFieldTests(unittest.TestCase):
+    def test_backend_declaration_is_required_and_exact(self):
+        base = make_receipt(parse_text("module m\\ngraph g {\\n a: i32 = const 5\\n out r = a\\n}\\n"))
+        cases = {}
+        missing = copy.deepcopy(base)
+        del missing["backends"]
+        cases["missing"] = missing
+        for label, invalid in {
+            "empty": [],
+            "partial": ["interpreter"],
+            "reversed": ["python", "interpreter"],
+            "extra": ["interpreter", "python", "wasm"],
+            "string": "interpreter,python",
+            "null": None,
+        }.items():
+            bad = copy.deepcopy(base)
+            bad["backends"] = invalid
+            cases[label] = bad
+        got = run_js({**cases, "valid": base})
+        self.assertEqual(got, {**{key: "failed" for key in cases}, "valid": "verified"})
+
     def test_unknown_fields_are_unsupported_not_verified(self):
         base = make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n"))
         cases = {}
