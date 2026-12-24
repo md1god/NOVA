@@ -360,3 +360,20 @@ A test-only expansion now adds direct graph-operation cases for checked i32 subt
 **نجحت مراجعة CI** على workflow run `51681072647` لنسخة الكود المختبرة: اجتاز Python 3.10 و3.12 و3.13 كل منها 469 اختبارًا وحدويًا؛ واجتاز المفسّر ومنفّذ Python المترجم المطابقة 129/129 لكل منهما؛ واجتاز WASM عدد 93/129 من الحالات المدعومة، مع تخطي 36 حالة غير مدعومة وصفر إخفاقات. نجحت مراجع f64 المستقلة على Ubuntu x64 وARM64. وفي تجربة قابلية إعادة الإنتاج ذات الحالات العشرين، طابقت كل المسارات، وأُعيد إنتاج الإيصالات العشرين، ورُفضت النتائج العشرين التي تم العبث بها. كما نجح فحص الأمن والجودة للمستودع في التشغيل `51681073048`. تفحص حالات bootstrap الحتمية التكرارية وقيم المجالات المحدودة وترتيب حدود المجال، لكنها لا تدعي وجود مرجع إحصائي مستقل لهاتين العمليتين. لم يتغير تنفيذ اللغة أو دلالات NOVA. يظل W0 مفتوحًا لبنود المراجعة الإضافية المذكورة في خريطة العمليات؛ نجاح CI ليس قبولًا كاملًا للمرحلة 0.
 
 </div>
+
+
+## Unequal-sample mean-difference work-budget undercount · نقص حساب ميزانية عمل فرق المتوسط للعينات غير المتساوية
+
+**Finding:** `_work_units` used `len(args[0])` as the sample size for every resampling operation. However, `core.stats.permutation_test.mean_diff` shuffles the pooled samples, and `core.stats.bootstrap_ci.mean_diff` resamples each sample independently. Their work is proportional to `B * (len(x) + len(y))`, not `B * len(x)`. With unequal sample sizes, the interpreter therefore undercharged the optional `Budget.max_work` estimate and could accept work above the caller's stated budget.
+
+**Correction:** `_work_units` now sums both sample lengths for these two registered operations while preserving the existing sample-size calculation for correlation, one-sample bootstrap, and scan operations. The numerical algorithms and returned values are unchanged; only budget enforcement for unequal-size mean-difference samples is stricter.
+
+**Regression evidence added:** `tests/test_budget.py::MeanDifferenceWorkBudgetTests` checks exact pass/fail boundaries for both permutation and bootstrap mean-difference operations using samples of lengths 2 and 5. The tests account for node units, array elements, and `3 * (2 + 5)` resampling work units. CI is pending for this branch.
+
+## Trace handler exceptions and partial host effects · استثناءات متعامل trace والآثار المضيفة الجزئية
+
+`tests/test_effects.py::EffectHandlerFailureTests` now checks both Python executors: when the second host trace callback raises, execution aborts and the original exception propagates, while the first callback's already-performed host effect remains observable. This makes explicit that trace handlers are not transactional and that NOVA does not roll back external side effects. No new effect kind or runtime dispatch path was introduced.
+
+## Bootstrap oracle evidence clarification · توضيح دليل مرجع Bootstrap
+
+The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_corr` and `bootstrap_ci_mean_diff` against an independent SplitMix64/statistics implementation at 300 resamples. These are helper-level numerical oracle tests. The recently added `tests/test_numeric.py` graph cases separately establish operation dispatch, deterministic results, interval shape, and parity between the reference and compiled Python executors; they do not themselves call the independent oracle through a graph node. The operation trace and README now state this distinction accurately.
