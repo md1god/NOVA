@@ -1,0 +1,39 @@
+{
+  "schema": "nova-parallel-execution-status/1",
+  "as_of": "2026-12-25",
+  "baseline": {
+    "branch": "main",
+    "commit": "1fa90aa8e71fdf53b7c040dbacc77eda7909c87f",
+    "project_status": "experimental-v0.1",
+    "stage_0_complete": false,
+    "core_v1_frozen": false
+  },
+  "status_definitions": {
+    "queued": "Scope recorded; no workstream artifact yet.",
+    "researching": "Baseline evidence, sources, alternatives, or requirements are actively being examined.",
+    "prototyping": "An isolated experiment exists; it is not canonical or production-ready.",
+    "implementing": "A focused implementation or documentation change is in progress.",
+    "blocked": "A named dependency or evidence gap prevents progress.",
+    "in_review": "A reviewable artifact and its tests/evidence are available.",
+    "accepted": "Acceptance criteria and required checks passed; work is integrated into main.",
+    "complete": "All exit criteria, evidence, documentation, and maintenance ownership are satisfied."
+  },
+  "workstreams": [
+    {"id":"W0","name":"Baseline, inventory, and evidence","status":"researching","stage_coverage":[0],"first_deliverable":"Complete repository content inventory and audit-coverage ledger; identify stale claims and uninspected areas.","evidence":[],"blockers":[]},
+    {"id":"W1","name":"Core semantics and specification","status":"researching","stage_coverage":[1],"first_deliverable":"Decision queue for unresolved Core v1 semantics with alternatives, risks, and acceptance tests.","evidence":["docs/CORE-V1-SEMANTIC-DESIGN.md"],"blockers":["Core v1 is a draft and is not frozen."]},
+    {"id":"W2","name":"Language and front ends","status":"queued","stage_coverage":[2],"first_deliverable":"Grammar/diagnostic requirements and parser prototype comparison.","evidence":[],"blockers":[]},
+    {"id":"W3","name":"Compiler and execution backends","status":"queued","stage_coverage":[4,7,13],"first_deliverable":"Backend capability and conformance parity matrix.","evidence":["docs/support-matrix.md"],"blockers":[]},
+    {"id":"W4","name":"Runtime, memory, and security","status":"queued","stage_coverage":[3,12],"first_deliverable":"Threat model and memory/resource architecture decision brief.","evidence":["docs/THREAT_MODEL.md"],"blockers":["No production isolation or complete memory model is implemented."]},
+    {"id":"W5","name":"Standard library, packages, and interoperability","status":"queued","stage_coverage":[5,6],"first_deliverable":"Standard-library domain inventory and package/ABI trust requirements.","evidence":[],"blockers":[]},
+    {"id":"W6","name":"SDK, tooling, and developer experience","status":"queued","stage_coverage":[8],"first_deliverable":"Toolchain capability inventory and prioritized CLI/LSP/editor requirements.","evidence":[],"blockers":[]},
+    {"id":"W7","name":"Discovery, reproducibility, and proof","status":"queued","stage_coverage":[11,12],"first_deliverable":"Evidence/provenance model and explicit receipt-versus-proof boundary.","evidence":["docs/PROOF-ARTIFACTS-001.md","docs/explorer-integration.md"],"blockers":["No proof checker is implemented."]},
+    {"id":"W8","name":"Agent interoperability","status":"queued","stage_coverage":[14],"first_deliverable":"Provider-neutral protocol draft with versioned artifacts and permission model.","evidence":[],"blockers":[]},
+    {"id":"W9","name":"Application and hardware destination tracks","status":"queued","stage_coverage":[9,10,15,16,17],"first_deliverable":"Prerequisite and vertical-slice feasibility matrix for each destination.","evidence":[],"blockers":["Destination tracks are not production implementations."]},
+    {"id":"W10","name":"Governance, compatibility, and ecosystem","status":"queued","stage_coverage":[18],"first_deliverable":"RFC/ADR, release, compatibility, deprecation, and contribution policy package.","evidence":[],"blockers":[]}
+  ],
+  "policy": [
+    "Statuses describe evidence-backed work, not intent or percentage complete.",
+    "Do not mark a workstream accepted or complete until its deliverable, acceptance criteria, tests where applicable, documentation, and review evidence are linked.",
+    "Keep this tracker synchronized when workstream state changes; update English and Arabic program documents if the operating policy changes."
+  ]
+}

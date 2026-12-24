@@ -824,3 +824,10 @@ This stage defines the shared semantic contract before selecting a compiler fram
 **Current state:** initial blueprint committed. This is not a frozen specification and does not mean these features are implemented.
 
 **Acceptance gates:** reviewed normative definitions or explicit deferrals for every semantic domain; v0.1 migration rules; numeric/data, stateful-resource, and control-flow workloads; agreement between two independent implementations; machine-readable backend support; and security review of authority and resource isolation.
+
+
+## 26. Parallel execution operating model
+
+Stages 0–18 describe maturity and dependency gates; they are not a mandatory serial queue. NOVA now uses parallel workstreams W0–W10 for baseline audit, Core semantics, language/front ends, compilers/backends, runtime/security, libraries/packages/interop, SDK/tooling, discovery/proof, agent interoperability, application/hardware destinations, and governance. Research and isolated prototypes can proceed concurrently; integration and production claims remain gated by semantic, conformance, security, and release evidence. The detailed workstream deliverables, status vocabulary, and merge rules are maintained in the [Parallel Execution Program](PARALLEL-EXECUTION-PLAN.md) and its [Arabic version](PARALLEL-EXECUTION-PLAN.ar.md).
+
+**Status honesty:** opening these workstreams does not mean their technical deliverables are complete. Stage 0 remains incomplete, Core v1 remains unfrozen, and the existing v0.1 CI evidence remains the baseline until new work is independently verified.
