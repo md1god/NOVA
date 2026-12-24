@@ -166,7 +166,7 @@ class _Lowering:
         self.body_index: dict[str, int] = {}
         self.region_index: dict[str, int] = {}
         self.checked_graphs: set[tuple[str, bool]] = set()
-        self.checking_graphs: set[tuple[str, bool]] = {}
+        self.checking_graphs: set[tuple[str, bool]] = set()
 
     def site(self, message: str) -> int:
         self.sites.append(message)
