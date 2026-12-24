@@ -175,3 +175,14 @@ Recorded local run (`--repeats 5 --warmup 1`) on CPython 3.13.7, Windows 10 x64 
 ## GitHub Actions checkout credential persistence · منع حفظ بيانات اعتماد checkout
 
 The repository security/quality audit [run 51430490940](https://github.com/md1god/NOVA/actions/runs/51430490940) reported five medium-severity `artipacked` warnings: three checkout steps in `tests.yml`, one in `sqrt-macos.yml`, and one in `prune-superseded-dependabot.yml` used the default credential-persistence behavior. This was a configuration warning, not evidence of a confirmed credential leak. All five checkout steps now set `persist-credentials: false`; the Dependabot cleaner continues to receive `GITHUB_TOKEN` explicitly for API calls only. The security/quality audit [51431264924](https://github.com/md1god/NOVA/actions/runs/51431264924) and full test/Pages run [51431264169](https://github.com/md1god/NOVA/actions/runs/51431264169) both passed. The five prior `artipacked` warnings no longer appear in the updated `zizmor` log.
+
+
+## Extreme-scale statistics · الإحصاء عند المقاييس العددية القصوى
+
+**Implemented · منفَّذ.** The ordinary `math.fsum` path is retained for normal inputs. Scaled fallbacks now preserve finite means and sample variances when intermediate sums/squared deviations overflow; sample standard deviation is computed from scaled variance components when the variance underflows to zero or exceeds binary64; Cohen's d and mean-based bootstrap/permutation operations use overflow-resistant means and a scale-invariant fallback for the standardized effect. Regression coverage lives in `tests/test_numeric.py` and runs through both the reference interpreter and compiled Python backend. The variance boundary test compares against an independent exact-`Fraction` calculation; the finite-coverage result is not a universal IEEE-754 proof.
+
+<div dir="rtl" lang="ar">
+
+**منفَّذ.** حُفظ مسار `math.fsum` المعتاد للمدخلات الطبيعية. وتضيف المعالجة المطبّعة مسارًا احتياطيًا للمتوسط والتباين العيني عندما تفيض المجاميع أو مربعات الانحرافات الوسيطة. ويُحسب الانحراف المعياري من مكونات التباين المطبّعة عندما ينكمش التباين إلى الصفر أو يتجاوز نطاق binary64. كما تستخدم Cohen's d وعمليات bootstrap واختبارات التبديل المعتمدة على المتوسط حسابات مقاومة للفيض، مع مسار ثابت القياس لحجم الأثر. توجد اختبارات الانحدار في `tests/test_numeric.py` وتُشغّل على المفسّر المرجعي ومنفّذ Python المترجم. وتقارن حالة حدّ التباين بحساب مستقل باستخدام `Fraction` الدقيق؛ هذه تغطية لحالات محددة وليست برهانًا شاملًا على IEEE-754.
+
+</div>

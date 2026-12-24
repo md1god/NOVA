@@ -5,8 +5,9 @@ Everything here is *specified*, not incidental, so that two independent implemen
 * ``f64`` is IEEE-754 binary64. Only correctly rounded primitives are used (+ - * / sqrt) and no
   transcendental functions, so results are bit-identical on every conforming platform.
 * Any non-finite result (overflow, 0/0, x/0, sqrt of a negative) is an error, never NaN/Inf.
-* Sums use ``math.fsum`` (exactly rounded, independent of order). Variance is two-pass:
-  mean = fsum(x)/n, then fsum((x-mean)^2)/(n-1).
+* Sums use ``math.fsum`` (exactly rounded, independent of order). Means and sample statistics keep
+  their ordinary arithmetic path when safe, with scaled fallbacks for extreme finite inputs whose
+  intermediate sums, squared deviations, or variance representation overflow or underflow.
 * Randomness is SplitMix64 seeded by an i32 (reduced mod 2^64), with unbiased rejection sampling
   and Fisher-Yates shuffling; the stream is part of the language contract.
 * Resampling tests return the add-one p-value (1 + count) / (B + 1), two-sided, with a fixed
@@ -171,13 +172,82 @@ def _need(array: Sequence[float], minimum: int, what: str, where: str) -> None:
 
 def mean(array: Sequence[float], where: str) -> float:
     _need(array, 1, "mean", where)
-    return _finite(math.fsum(array) / len(array), where)
+    try:
+        result = math.fsum(array) / len(array)
+        if math.isfinite(result):
+            return result
+    except (OverflowError, ValueError):
+        # A finite mean can exist even when the unscaled sum is outside binary64.
+        pass
+    scale = max(abs(value) for value in array)
+    if scale == 0.0:
+        return 0.0
+    scaled_mean = math.fsum(value / scale for value in array) / len(array)
+    return _finite(scale * scaled_mean, where)
+
+
+def _scaled_variance_parts(array: Sequence[float], where: str) -> tuple[float, float]:
+    """Return (positive scale, sample variance of values divided by that scale)."""
+    scale = max(abs(value) for value in array)
+    if scale == 0.0:
+        return 0.0, 0.0
+    scaled = [value / scale for value in array]
+    center = math.fsum(scaled) / len(scaled)
+    variance = math.fsum((value - center) * (value - center) for value in scaled) / (len(scaled) - 1)
+    return scale, _finite(variance, where)
+
+
+def _scale_square(scale: float, factor: float, where: str) -> float:
+    """Compute scale**2 * factor without overflowing an intermediate product."""
+    if scale == 0.0 or factor == 0.0:
+        return 0.0
+    scale_mantissa, scale_exponent = math.frexp(scale)
+    factor_mantissa, factor_exponent = math.frexp(factor)
+    try:
+        result = math.ldexp(scale_mantissa * scale_mantissa * factor_mantissa,
+                            2 * scale_exponent + factor_exponent)
+    except OverflowError:
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+    return _finite(result, where)
+
+
+def _scale_sqrt(scale: float, factor: float, where: str) -> float:
+    """Compute scale * sqrt(factor) without forming an overflowing/underflowing variance."""
+    if scale == 0.0 or factor == 0.0:
+        return 0.0
+    mantissa, exponent = math.frexp(scale)
+    try:
+        result = math.ldexp(mantissa * math.sqrt(factor), exponent)
+    except OverflowError:
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+    return _finite(result, where)
 
 
 def var_sample(array: Sequence[float], where: str) -> float:
     _need(array, 2, "sample variance", where)
-    m = math.fsum(array) / len(array)
-    return _finite(math.fsum((x - m) * (x - m) for x in array) / (len(array) - 1), where)
+    try:
+        center = mean(array, where)
+        result = math.fsum((value - center) * (value - center) for value in array) / (len(array) - 1)
+        if math.isfinite(result):
+            return result
+    except (OverflowError, ValueError):
+        # Rescale below when centering or squaring exceeds binary64.
+        pass
+    scale, scaled_variance = _scaled_variance_parts(array, where)
+    return _scale_square(scale, scaled_variance, where)
+
+
+def std_sample(array: Sequence[float], where: str) -> float:
+    _need(array, 2, "sample standard deviation", where)
+    try:
+        variance = var_sample(array, where)
+        if variance > 0.0:
+            return math.sqrt(variance)
+    except NovaError:
+        # The variance itself may exceed f64 even though its square root is finite.
+        pass
+    scale, scaled_variance = _scaled_variance_parts(array, where)
+    return _scale_sqrt(scale, scaled_variance, where)
 
 
 def _corr_setup(x: Sequence[float], y: Sequence[float], where: str):
@@ -380,8 +450,8 @@ def permutation_corr(x, y, b: int, seed: int, where: str, lim: Any) -> float:
     return (1 + count) / (b + 1)
 
 
-def _mean_diff(values: Sequence[float], nx: int) -> float:
-    return math.fsum(values[:nx]) / nx - math.fsum(values[nx:]) / (len(values) - nx)
+def _mean_diff(values: Sequence[float], nx: int, where: str) -> float:
+    return _finite(mean(values[:nx], where) - mean(values[nx:], where), where)
 
 
 def permutation_mean_diff(x, y, b: int, seed: int, where: str, lim: Any) -> float:
@@ -389,13 +459,30 @@ def permutation_mean_diff(x, y, b: int, seed: int, where: str, lim: Any) -> floa
     _need(y, 2, "mean-difference test (second sample)", where)
     pooled = list(x) + list(y)
     _check_resampling(b, len(pooled), where, lim)
-    observed = _finite(_mean_diff(pooled, len(x)), where)
+    observed = _mean_diff(pooled, len(x), where)
     rng, count = SplitMix64(seed), 0
     for _ in range(b):
         rng.shuffle(pooled)
-        if _at_least_as_extreme(_mean_diff(pooled, len(x)), observed):
+        if _at_least_as_extreme(_mean_diff(pooled, len(x), where), observed):
             count += 1
     return (1 + count) / (b + 1)
+
+
+def _cohens_d_scaled(x: Sequence[float], y: Sequence[float], where: str) -> float:
+    """Compute Cohen's d in common scaled units when raw variances are not representable."""
+    nx, ny = len(x), len(y)
+    scale = max(max(abs(value) for value in x), max(abs(value) for value in y))
+    if scale == 0.0:
+        raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+    sx = [value / scale for value in x]
+    sy = [value / scale for value in y]
+    mean_x, mean_y = math.fsum(sx) / nx, math.fsum(sy) / ny
+    variance_x = math.fsum((value - mean_x) * (value - mean_x) for value in sx) / (nx - 1)
+    variance_y = math.fsum((value - mean_y) * (value - mean_y) for value in sy) / (ny - 1)
+    pooled = ((nx - 1) * variance_x + (ny - 1) * variance_y) / (nx + ny - 2)
+    if pooled == 0.0:
+        raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+    return _finite((mean_x - mean_y) / math.sqrt(pooled), where)
 
 
 def cohens_d(x: Sequence[float], y: Sequence[float], where: str) -> float:
@@ -404,7 +491,11 @@ def cohens_d(x: Sequence[float], y: Sequence[float], where: str) -> float:
     _need(y, 2, "Cohen's d (second sample)", where)
     nx, ny = len(x), len(y)
     degrees = nx + ny - 2
-    variance_x, variance_y = var_sample(x, where), var_sample(y, where)
+    try:
+        variance_x, variance_y = var_sample(x, where), var_sample(y, where)
+    except NovaError:
+        # Standardized effect size can remain finite even when raw variances exceed f64.
+        return _cohens_d_scaled(x, y, where)
     weighted_total = (nx - 1) * variance_x + (ny - 1) * variance_y
     if math.isfinite(weighted_total):
         # Keep the ordinary pooled-variance expression (and its rounding) for normal inputs.
@@ -413,19 +504,19 @@ def cohens_d(x: Sequence[float], y: Sequence[float], where: str) -> float:
         # The weighted terms or their sum can overflow even when the pooled variance is finite.
         # Normalize first so the weighted average stays within the finite variance range.
         scale = max(variance_x, variance_y)
-        if not math.isfinite(scale):
-            raise NovaError(f"{where}: pooled sample variance is not finite.")
-        if scale == 0.0:
-            raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+        if not math.isfinite(scale) or scale == 0.0:
+            return _cohens_d_scaled(x, y, where)
         pooled = _finite(scale * math.fsum((
             ((nx - 1) / degrees) * (variance_x / scale),
             ((ny - 1) / degrees) * (variance_y / scale),
         )), where)
-    if pooled == 0.0:
-        if variance_x == 0.0 and variance_y == 0.0:
-            raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
-        raise NovaError(f"{where}: pooled sample variance underflowed to zero.")
-    return _finite((math.fsum(x) / nx - math.fsum(y) / ny) / math.sqrt(pooled), where)
+    if pooled < sys.float_info.min:
+        # This also handles a positive variance that rounded down to zero.
+        return _cohens_d_scaled(x, y, where)
+    try:
+        return _finite((mean(x, where) - mean(y, where)) / math.sqrt(pooled), where)
+    except NovaError:
+        return _cohens_d_scaled(x, y, where)
 
 
 def bootstrap_ci_mean(x: Sequence[float], b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
@@ -436,7 +527,7 @@ def bootstrap_ci_mean(x: Sequence[float], b: int, seed: int, alpha: float, where
         raise NovaError(f"{where}: alpha must be strictly between 0 and 1, got {alpha}.")
     _check_resampling(b, len(x), where, lim)
     rng, n = SplitMix64(seed), len(x)
-    means = sorted(math.fsum(x[rng.below(n)] for _ in range(n)) / n for _ in range(b))
+    means = sorted(mean([x[rng.below(n)] for _ in range(n)], where) for _ in range(b))
     k = int(alpha / 2 * b)
     return (means[k], means[b - 1 - k])
 
@@ -472,8 +563,8 @@ def bootstrap_ci_mean_diff(x, y, b: int, seed: int, alpha: float, where: str, li
     _check_resampling(b, len(x) + len(y), where, lim)
     rng, nx, ny, values = SplitMix64(seed), len(x), len(y), []
     for _ in range(b):
-        mx = math.fsum(x[rng.below(nx)] for _ in range(nx)) / nx
-        my = math.fsum(y[rng.below(ny)] for _ in range(ny)) / ny
+        mx = mean([x[rng.below(nx)] for _ in range(nx)], where)
+        my = mean([y[rng.below(ny)] for _ in range(ny)], where)
         values.append(_finite(mx - my, where))
     return _percentile_interval(values, b, alpha)
 
@@ -563,7 +654,7 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
     if op == "core.f64a.var.sample":
         return var_sample(args[0], where)
     if op == "core.f64a.std.sample":
-        return math.sqrt(var_sample(args[0], where))
+        return std_sample(args[0], where)
     if op in ("core.f64a.min", "core.f64a.max"):
         _need(args[0], 1, op.rsplit(".", 1)[1], where)
         return min(args[0]) if op.endswith("min") else max(args[0])
