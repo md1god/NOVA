@@ -345,3 +345,18 @@ A targeted source-to-test pass read the registered operation signatures in `src/
 أجرت هذه الجولة تتبعًا محددًا لسجلات العمليات في `src/nova/core.py` و`src/nova/numeric.py` و`src/nova/int64.py`، وراجعت أجسام الاختبارات المرتبطة بها. تميز الخريطة الثنائية اللغة بين اختبار عقدة العملية مباشرة واختبار دالة مساعدة فقط، وتسجل الحالات التي لم تثبتها الاختبارات التي تمت مراجعتها. لم يتغير كود التشغيل ولم تُشغّل اختبارات في هذه الجولة التوثيقية. يظل W0 مفتوحًا. راجع `docs/OPERATION-REGISTRY-TEST-TRACE.ar.md` والنسخة الإنجليزية.
 
 </div>
+
+
+## Operation-level graph tests added · إضافة اختبارات رسم على مستوى العمليات
+
+A test-only expansion now adds direct graph-operation cases for checked i32 subtraction/multiplication/division/remainder, all three wrapping operations, all six i32 comparisons, boolean and/or/not truth tables, and true/false i32/bool selection. The cases compare the reference interpreter with the compiled Python backend. i64 comparisons and widening/narrowing casts now have direct boundary cases across both Python executors; browser receipt coverage for i64 comparisons/casts already exists in `test_browser_i64.py`. f64 subtraction and all six comparisons, f64 array ranking, Spearman correlation and standalone Spearman permutation tests, plus bootstrap correlation and mean-difference intervals now have graph-level coverage through both Python executors.
+
+This change has **not** yet been validated by a CI run. The deterministic bootstrap cases check repeatability, finite interval values, and ordered two-element results; they do not claim an independent statistical oracle for those two interval operations. No runtime implementation or NOVA semantics changed. The updated operation trace lists remaining work and keeps W0 open pending CI and broader source/test review.
+
+<div dir="rtl" lang="ar">
+
+أُضيفت اختبارات مباشرة لعقد الرسم لعمليات i32 checked للطرح والضرب والقسمة والباقي، وعمليات wrapping الثلاث، ومقارنات i32 الست، وجداول حقيقة and/or/not، واختيار فرعي true/false لقيم i32 وbool. تقارن الحالات المفسّر المرجعي بمنفّذ Python المترجم. كما أضيفت حالات حدية مباشرة لمقارنات i64 وتحويلات التوسيع والتضييق عبر منفّذي Python؛ وكانت تغطية إيصالات المتصفح للمقارنات والتحويلات موجودة مسبقًا في `test_browser_i64.py`. وأصبحت عمليات طرح f64 ومقارناته الست، وترتيب مصفوفات f64 وارتباط Spearman واختبار تبديل Spearman المنفرد، وفواصل bootstrap للارتباط وفرق المتوسط، مختبرة على مستوى الرسم عبر منفّذي Python.
+
+لم تُعتمد هذه الإضافات بعد بنتيجة CI. تفحص حالات bootstrap الحتمية التكرارية وقيم المجالات المحدودة وترتيب حدود المجال، لكنها لا تدعي وجود مرجع إحصائي مستقل لهاتين العمليتين. لم يتغير تنفيذ اللغة أو دلالات NOVA. تسجل خريطة العمليات الأعمال المتبقية وتُبقي W0 مفتوحًا إلى حين نجاح CI واستكمال مراجعة المصدر والاختبارات.
+
+</div>
