@@ -123,3 +123,30 @@ graph g {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EffectHandlerFailureTests(unittest.TestCase):
+    def test_handler_failure_aborts_without_rolling_back_prior_host_effects(self):
+        module = parse_text("""
+graph g {
+  capability log: Trace.Write
+  value: i32 = const 1
+  first: i32 = core.i32.trace(value: value) using log
+  second: i32 = core.i32.trace(value: first) using log
+  out result = second
+}
+""")
+        for executor in (execute_module, execute_module_compiled):
+            with self.subTest(executor=executor.__name__):
+                seen = []
+
+                def handler(value):
+                    seen.append(value)
+                    if len(seen) == 2:
+                        raise RuntimeError("host trace handler failed")
+
+                grant = Capability("Trace.Write", handler)
+                with self.assertRaisesRegex(RuntimeError, "host trace handler failed"):
+                    executor(module, None, {"log": grant})
+                # Effects already performed by the host are observable and are not transactional.
+                self.assertEqual(seen, [1, 1])
