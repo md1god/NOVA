@@ -658,17 +658,16 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                     work += branch_nodes
                     _require(work <= budget.max_work,
                              f"Node {node_id}: work budget of {budget.max_work} exceeded.")
-                if budget.max_cells is not None:
-                    # Region-local values are temporary; count their peak alongside live parent values,
-                    # but do not retain their cells after the selected region returns.
-                    _require(cells + branch_nodes <= budget.max_cells,
-                             f"Node {node_id}: memory budget of {budget.max_cells} cells exceeded.")
+                branch_budget = (
+                    None if budget.max_cells is None
+                    else Budget(max_cells=budget.max_cells - cells)
+                )
             branch_inputs = {
                 key: values[_split_ref(ref, node_id)]
                 for key, ref in node["inputs"].items() if key != "condition"
             }
             branch_result = execute_module(
-                module, branch_name, None, branch_inputs, limits, node_trace, None, orders
+                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders
             )
             result = branch_result["value"]
         else:
