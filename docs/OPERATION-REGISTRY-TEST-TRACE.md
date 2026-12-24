@@ -62,6 +62,24 @@
 | `core.stats.confirm.bh` | `test_confirm.py` | Selected/not-selected, multiplicity threshold, sign agreement, zero effect, invalid inputs. |
 | `core.stats.split.discovery/holdout` | `test_split.py` | Partition completeness/disjointness, determinism, equal-length alignment, invalid arguments. |
 
+
+
+## CI verification — tested code snapshot
+
+GitHub Actions test workflow **51681072647** completed successfully for the test/code snapshot at commit `64ae25c39936dff849c5619df4d9a61fe204a237a`:
+
+- Python 3.10, 3.12, and 3.13: **469/469 unit tests passed on each version**.
+- Interpreter conformance: **129/129**.
+- Compiled Python backend conformance: **129/129**.
+- WASM conformance: **93/129 supported cases**, **36 skipped as unsupported**, **0 failed**. Skipped cases are not counted as passes.
+- Independent f64 oracle jobs: Ubuntu x64 and ARM64 both succeeded.
+- Reproducibility experiment: 20/20 cases matched, 20/20 receipts reproduced, and 20/20 tampered results rejected.
+- Browser receipt verification and the workflow examples/receipt checks succeeded.
+
+Repository maintenance/security-quality audit **51681073048** also completed successfully, including workflow validation, Actions security checks, dependency/configuration scanning, and detected quality checks.
+
+These results validate the tested code snapshot; subsequent changes in this PR are documentation-only. They do not establish unimplemented WASM support, full operation coverage, an independent bootstrap interval oracle, or full Stage 0 acceptance. W0 remains open.
+
 ## Remaining verification after these additions
 
 1. Add deterministic hit counters or broader operation-specific generated-case assertions to establish systematic distribution across every operation in the randomized i32 differential graph corpus.
