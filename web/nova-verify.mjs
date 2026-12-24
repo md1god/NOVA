@@ -1,6 +1,6 @@
 // NOVA receipt verifier for browsers and Node (no dependencies, no network, no server).
 //
-// It re-executes a `nova.receipt/0.1` receipt locally and checks every SHA-256 digest.
+// It re-executes `nova.receipt/0.1` and `nova.receipt/0.2` receipts locally and checks every applicable SHA-256 digest.
 // Scope: i32, i64, bool and scalar f64 programs, including bounded loops. f64[] arrays support len, get, sum, mean, min and max. Anything else (statistics, capabilities,
 // effects) is reported as "unsupported", never as "verified".
 //
