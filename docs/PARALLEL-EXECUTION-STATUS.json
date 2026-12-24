@@ -155,18 +155,23 @@
     {
       "id": "W8",
       "name": "Agent interoperability",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         14
       ],
       "first_deliverable": "Provider-neutral protocol draft with versioned artifacts and permission model.",
-      "evidence": [],
-      "blockers": []
+      "evidence": [
+        "docs/PARALLEL-RESEARCH-W8-W10.md",
+        "docs/PARALLEL-RESEARCH-W8-W10.ar.md"
+      ],
+      "blockers": [
+        "No versioned provider-neutral artifact protocol, adapter conformance suite, or enforcement model is implemented."
+      ]
     },
     {
       "id": "W9",
       "name": "Application and hardware destination tracks",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         9,
         10,
@@ -175,21 +180,29 @@
         17
       ],
       "first_deliverable": "Prerequisite and vertical-slice feasibility matrix for each destination.",
-      "evidence": [],
+      "evidence": [
+        "docs/PARALLEL-RESEARCH-W8-W10.md",
+        "docs/PARALLEL-RESEARCH-W8-W10.ar.md"
+      ],
       "blockers": [
-        "Destination tracks are not production implementations."
+        "Production destination tracks depend on incomplete Core, runtime, memory, package/FFI, backend, and security contracts."
       ]
     },
     {
       "id": "W10",
       "name": "Governance, compatibility, and ecosystem",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         18
       ],
       "first_deliverable": "RFC/ADR, release, compatibility, deprecation, and contribution policy package.",
-      "evidence": [],
-      "blockers": []
+      "evidence": [
+        "docs/PARALLEL-RESEARCH-W8-W10.md",
+        "docs/PARALLEL-RESEARCH-W8-W10.ar.md"
+      ],
+      "blockers": [
+        "Governance policy is not yet demonstrated as enforced by branch protection, release automation, and audit logs."
+      ]
     }
   ],
   "policy": [
