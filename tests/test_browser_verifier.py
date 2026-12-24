@@ -152,26 +152,37 @@ class BrowserVerifierContractTests(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is not installed")
 class BrowserVerifierUnknownFieldTests(unittest.TestCase):
-    def test_backend_declaration_is_required_and_exact(self):
-        base = make_receipt(parse_text("module m\\ngraph g {\\n a: i32 = const 5\\n out r = a\\n}\\n"))
+    def test_backend_declaration_is_required_and_exact_for_both_formats(self):
+        v1 = make_receipt(parse_text("module m\\ngraph g {\\n a: i32 = const 5\\n out r = a\\n}\\n"))
+        v2_source = """module c
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  ok: bool = core.i32.gt(left: n, right: zero)
+  ensure ok
+  out n = n
+}
+"""
+        v2 = make_receipt(parse_text(v2_source), inputs={"n": 1})
         cases = {}
-        missing = copy.deepcopy(base)
-        del missing["backends"]
-        cases["missing"] = missing
-        invalid_declarations = {
-            "empty": [],
-            "partial": ["interpreter"],
-            "reversed": ["python", "interpreter"],
-            "extra": ["interpreter", "python", "wasm"],
-            "string": "interpreter,python",
-            "null": None,
-        }
-        for label, invalid in invalid_declarations.items():
-            bad = copy.deepcopy(base)
-            bad["backends"] = invalid
-            cases[label] = bad
-        got = run_js({**cases, "valid": base})
-        self.assertEqual(got, {**{key: "failed" for key in cases}, "valid": "verified"})
+        for version, base in (("v1", v1), ("v2", v2)):
+            missing = copy.deepcopy(base)
+            del missing["backends"]
+            cases[f"{version}_missing"] = missing
+            invalid_declarations = {
+                "empty": [],
+                "partial": ["interpreter"],
+                "reversed": ["python", "interpreter"],
+                "extra": ["interpreter", "python", "wasm"],
+                "string": "interpreter,python",
+                "null": None,
+            }
+            for label, invalid in invalid_declarations.items():
+                bad = copy.deepcopy(base)
+                bad["backends"] = invalid
+                cases[f"{version}_{label}"] = bad
+        got = run_js({**cases, "valid_v1": v1, "valid_v2": v2})
+        self.assertEqual(got, {**{key: "failed" for key in cases}, "valid_v1": "verified", "valid_v2": "verified"})
 
     def test_unknown_fields_are_unsupported_not_verified(self):
         base = make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n"))
