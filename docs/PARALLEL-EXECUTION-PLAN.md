@@ -107,3 +107,8 @@ See [Universal roadmap](ROADMAP-UNIVERSAL.md), [Core v1 design](CORE-V1-SEMANTIC
 ## W5–W7 research artifacts
 
 - [Parallel research briefs](PARALLEL-RESEARCH-W5-W7.md) ([Arabic](PARALLEL-RESEARCH-W5-W7.ar.md)) — standard library/packages/FFI, developer tooling/SDK, and provenance/reproducibility/proof boundaries.
+
+
+## W8–W10 research artifacts
+
+- [Parallel research briefs](PARALLEL-RESEARCH-W8-W10.md) ([Arabic](PARALLEL-RESEARCH-W8-W10.ar.md)) — agent protocol, application/hardware vertical slices, and enforceable governance/compatibility policy.
