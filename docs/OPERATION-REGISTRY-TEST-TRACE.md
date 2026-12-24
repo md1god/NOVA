@@ -23,7 +23,7 @@
 | `core.bool.and/or/not` | `RegisteredIntegerAndBooleanOperationTests::test_boolean_and_or_not_truth_tables_as_graph_operations` | Direct truth-table graph tests cover all input combinations through both Python executors. |
 | `core.bool.select` | `test_numeric.py::Validation::test_select_works_for_floats_and_arrays`; `RegisteredIntegerAndBooleanOperationTests::test_select_takes_each_branch_for_i32_and_bool` | Direct false-branch array test plus true/false i32 and bool graph cases through both Python executors. |
 | `core.bool.assert` | `test_numeric.py::Scalars::test_assert` | Direct pass/fail behavior and Python reference/compiled parity. |
-| `core.i32.trace` | `test_effects.py::EffectTests` directly runs ordered trace nodes and checks grants, wrong authority, revocation, and effect ordering; `test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` covers compiled execution | Direct reference-interpreter effect tests and compiled revocation test are present. Partial-effect failure semantics and handler behavior remain for deeper review. |
+| `core.i32.trace` | `test_effects.py::EffectTests`; `test_effects.py::EffectHandlerFailureTests::test_handler_failure_aborts_without_rolling_back_prior_host_effects`; `test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` | Direct reference-interpreter ordered-effect/grant tests, compiled per-effect revocation, and both-executor evidence that host-handler exceptions propagate while earlier host effects remain observable (no rollback). Other host-handler edge cases remain outside this test. |
 
 ## i64 operations and casts
 
