@@ -10,10 +10,10 @@
 <body>
 <main>
   <h1>NOVA receipt verifier</h1>
-  <p>Paste a <code>nova.receipt/0.1</code> receipt or choose a file. It is re-executed <strong>in this page</strong>;
+  <p>Paste a <code>nova.receipt/0.1</code> or <code>nova.receipt/0.2</code> receipt, or choose a file. It is re-executed <strong>in this page</strong>;
   nothing is uploaded and no server is involved.</p>
   <input type="file" id="file" accept="application/json,.json">
-  <textarea id="text" rows="12" spellcheck="false" placeholder="{ &quot;format&quot;: &quot;nova.receipt/0.1&quot;, ... }"></textarea>
+  <textarea id="text" rows="12" spellcheck="false" placeholder="Paste a NOVA receipt (format 0.1 or 0.2) here"></textarea>
   <div class="row">
     <button id="verify">Verify</button>
     <button id="sample" type="button">Load sample</button>
