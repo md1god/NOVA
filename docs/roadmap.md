@@ -159,7 +159,7 @@ independent oracles (exact rational arithmetic, a separately written reference),
 - [x] Multiple-comparison correction (Bonferroni, Benjamini-Hochberg).
 - [x] Percentile bootstrap CI for the mean and Cohen's d (spec section 17), checked against `statistics` and a coverage simulation.
 - [ ] Rank correlation, Fisher/chi-square tests, bootstrap for other statistics.
-- [x] Browser verifier (`web/`) independently verifies the supported i32/bool receipt subset and contracts; numeric arrays/statistics and capability/effect graphs remain unsupported and must fail closed.
+- [x] Browser verifier (`web/`) independently verifies the supported i32/i64/bool and scalar-f64 receipt subset, basic `f64[]` operations (`len`, `get`, `sum`, `mean`, `min`, `max`), and bounded scalar `core.loop.fold`; remaining array/statistical operations and capability/effect graphs remain unsupported and must fail closed.
 - [x] Worked experiment on real data: `examples/experiments/iris.nova` (pre-registered family of 4 tests, seeded permutation p-values, BH/Bonferroni, Cohen's d, bootstrap CIs) with a committed receipt that verifies on both backends; effect sizes and correlation match SciPy to ~1e-15 (`tests/test_iris_experiment.py`). It re-derives well-known facts about Iris; it is **not** a new scientific discovery.
 - [x] Exploratory discovery run with discovery/holdout split, FDR control and replayable receipts on the 114 suras (`examples/experiments/quran-explore/`): 130 tests, 16 candidates, 4 confirmed on the holdout (3 known structural facts, 1 marginal lead). Honest reading in its README.
 - [ ] Explorer's structural permutation test expressed as a NOVA graph and run as a conformance target:
@@ -219,8 +219,8 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 
 - [x] Receipt format `nova.receipt/0.1` and verifier; tamper and garbage-input tests.
 - [ ] Explorer integration: submit a receipt, re-execute, show verified/failed (MDM1.org change; separate reviewed PR).
-- [x] Explicit casts and i64 arithmetic (2026-12-23; Python executors share one implementation, browser unsupported).
-- [x] Compile-time `repeat i in A..B { ... }` unrolling in NOVA Text (literal bounds, depth <= 4, <= 250,000 expanded lines). It is a macro, not a runtime loop: the IR and both backends are unchanged. Bounded data-dependent loops (`core.loop.fold`, 2026-12-23) and `i64` are now implemented in the Python executors; see examples/collatz_loop.nova and examples/collatz_claim.nova.
+- [x] Explicit casts and i64 arithmetic (2026-12-23; Python executors share one implementation, browser has an independent BigInt implementation with differential tests).
+- [x] Compile-time `repeat i in A..B { ... }` unrolling in NOVA Text (literal bounds, depth <= 4, <= 250,000 expanded lines). It is a macro, not a runtime loop: the IR and backends are unchanged. Bounded data-dependent loops (`core.loop.fold`) and `i64` are implemented in the Python executors; the browser independently verifies `i64` and bounded scalar loops up to 5,000,000 body-node evaluations. See examples/collatz_loop.nova and examples/collatz_claim.nova.
 - [x] Worked example: `examples/euler_primes.nova` (a 30-line source using `repeat`) finds the known counterexample n=40 to Euler's `n*n+n+41` primality claim; its receipt verifies on both backends. This re-derives a known fact; it demonstrates the pipeline, not a new discovery.
 - [ ] More worked examples (identity checks over a finite range) once loops exist; unrolled graphs grow quickly.
 - [ ] Optional signatures for authorship (receipts alone do not prove who made them).
