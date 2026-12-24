@@ -201,3 +201,13 @@ Post-merge verification on `main` commit `ff92ac8` ([run 51604581069](https://gi
 التحقق بعد الدمج على `main` في الالتزام `ff92ac8` ([التشغيل 51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069)): اجتاز كل إصدار من Python 3.10 و3.12 و3.13 عدد 427 اختبارًا؛ واجتاز المفسّر وPython المطابقة في 129/129؛ واجتاز WASM عدد 93/129 من الحالات المدعومة مع تخطي 36 حالة غير مدعومة وصفر إخفاقات؛ ونجح مرجعا Ubuntu x64 وARM64 للأعداد العائمة؛ واكتمل نشر GitHub Pages. كما اكتمل فحص الأمن والجودة المنفصل [51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) بنجاح. سجّل Trivy عدم اكتشاف ملفات حزم خاصة بلغة برمجة أو ملفات إعداد في لقطة المستودع هذه؛ لذلك لا نصف هذا الفحص الناجح بأنه حصر كامل للاعتماديات.
 
 </div>
+
+## Receipt backend declaration integrity · سلامة إعلان منفّذات الإيصال
+
+**Finding and correction:** `verify_receipt` previously replayed every receipt on the interpreter and Python backend but did not require or validate the receipt's `backends` metadata. A receipt could therefore omit the declaration or claim an unrelated backend list while still being reported as verified. Both Python and browser verification now require the field and accept only the exact ordered list `["interpreter", "python"]`; Python replays both declared implementations, while the browser verifier checks the declaration without claiming to execute Python. Regression tests cover a missing field, empty/partial/reversed/extra lists, a string, and null in both verifiers. This checks truthful metadata; it does not make receipts authentic or signed.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح:** كان `verify_receipt` يعيد تشغيل كل إيصال على المفسّر ومنفّذ Python، لكنه لم يكن يشترط وجود بيانات `backends` الوصفية أو يتحقق منها. لذلك كان يمكن حذف الإعلان أو الادعاء بقائمة منفّذات مختلفة، مع استمرار ظهور الإيصال على أنه متحقق. أصبح متحققا Python والمتصفح يشترطان الحقل ويقبلان القائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`؛ يعيد متحقق Python تشغيل المنفّذين، بينما يتحقق متصفح الويب من الإعلان دون الادعاء بأنه يشغّل Python. تغطي اختبارات الانحدار الحقل المفقود والقوائم الفارغة والجزئية والمعكوسة والزائدة، وكذلك القيمة النصية و`null` في المتحققين. هذا يضمن صدق البيانات الوصفية فقط؛ ولا يجعل الإيصالات موثّقة المصدر أو موقّعة.
+
+</div>

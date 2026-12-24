@@ -51,6 +51,38 @@ class ReceiptTests(unittest.TestCase):
                      {**self.receipt, "digests": 3}, {**self.receipt, "module": 7}):
             self.assertTrue(verify_receipt(junk))
 
+    def test_backends_declaration_is_required_and_exact_for_both_formats(self):
+        v2_source = """module c
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  ok: bool = core.i32.gt(left: n, right: zero)
+  ensure ok
+  out n = n
+}
+"""
+        receipts = (
+            self.receipt,
+            make_receipt(parse_text(v2_source), inputs={"n": 1}),
+        )
+        invalid_declarations = (
+            [], ["interpreter"], ["python", "interpreter"],
+            ["interpreter", "python", "wasm"], "interpreter,python", None,
+        )
+        for receipt in receipts:
+            with self.subTest(format=receipt["format"]):
+                missing = copy.deepcopy(receipt)
+                del missing["backends"]
+                self.assertEqual(verify_receipt(missing), ["Missing field 'backends'."])
+                for invalid in invalid_declarations:
+                    with self.subTest(backends=invalid):
+                        bad = copy.deepcopy(receipt)
+                        bad["backends"] = invalid
+                        self.assertEqual(
+                            verify_receipt(bad),
+                            ["'backends' must be exactly ['interpreter', 'python']."],
+                        )
+
     def test_make_receipt_rejects_malformed_graph_containers_with_nova_error(self):
         malformed = (
             {},

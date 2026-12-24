@@ -133,9 +133,11 @@ def verify_receipt(receipt: Any) -> list[str]:
         unknown = sorted(k for k in receipt if k not in allowed)
         if unknown:
             return [f"Unknown receipt field {k!r}." for k in unknown]
-        for key in ("graph", "module", "inputs", "result", "digests") + (("contracts",) if v2 else ()):
+        for key in ("graph", "module", "inputs", "result", "digests", "backends") + (("contracts",) if v2 else ()):
             if key not in receipt:
                 return [f"Missing field {key!r}."]
+        if receipt["backends"] != ["interpreter", "python"]:
+            return ["'backends' must be exactly ['interpreter', 'python']."]
         if not v2 and "contracts" in receipt:
             return ["A 0.1 receipt cannot carry contract verdicts."]
         d = receipt["digests"]
