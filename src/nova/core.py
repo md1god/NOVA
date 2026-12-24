@@ -219,7 +219,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
         g["name"]: g for g in graphs
         if isinstance(g, dict) and isinstance(g.get("name"), str)
     }
-    orders: dict[str, list[str]] = {
+    orders: dict[str, list[str]] = {}
     graph_names: set[str] = set()
     total_nodes = 0
 
