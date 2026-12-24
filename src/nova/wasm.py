@@ -331,7 +331,10 @@ class _Lowering:
         c.c32(0)
         c.get(local_of[core._split_ref(graph["outputs"]["continue"], body_name)[0]])
         for k in names:
-            c.get(local_of[core._split_ref(graph["outputs"][f"next_{k}"], body_name)[0]])
+            if f"next_{k}" in graph["outputs"]:
+                c.get(local_of[core._split_ref(graph["outputs"][f"next_{k}"], body_name)[0]])
+            else:
+                c.get(local_of[k])  # omitted next-state output carries the input forward
         index = len(self.funcs)  # the entry function already occupies index 0
         self.body_index[body_name] = index
         self.funcs.append((self.type_index(params, results), c))

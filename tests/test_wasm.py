@@ -177,6 +177,31 @@ class LoopTests(unittest.TestCase):
                              execute_module(module, None, None, {"start": start}))
         self.assertEqual(wasm.execute_module_wasm(module, "main", None, {"start": 27}), {"steps": 111})
 
+    def test_omitted_next_state_is_carried_forward(self):
+        source = """module carry
+graph body {
+  input x: i64
+  input limit: i64
+  one: i64 = const 1
+  next_x: i64 = core.i64.add.checked(left: x, right: one)
+  go: bool = core.i64.lt(left: next_x, right: limit)
+  out continue = go
+  out next_x = next_x
+}
+graph main {
+  input start: i64
+  input limit: i64
+  result: i64 = core.loop.fold(x: start, limit: limit, @body: body, @max_iters: 10, @result: x)
+  out result = result
+}
+"""
+        module = parse_text(source)
+        for given, expected in [({"start": 1, "limit": 4}, {"result": 3}),
+                                ({"start": 5, "limit": 4}, {"result": 5})]:
+            self.assertEqual(wasm.execute_module_wasm(module, "main", None, given), expected)
+            self.assertEqual(wasm.execute_module_wasm(module, "main", None, given),
+                             execute_module(module, "main", None, given))
+
     def test_collatz_claim_holds_then_is_refuted(self):
         module = load_module(ROOT / "examples" / "collatz_claim.nova")
         self.assertEqual(wasm.execute_module_wasm(module, "main", None, {"start": 27}), {"steps": 111})

@@ -42,6 +42,34 @@ class LoopTests(unittest.TestCase):
             with self.assertRaisesRegex(NovaError, "iteration limit"):
                 run(module, "main", {}, {"start": 27})
 
+    def test_omitted_next_state_is_carried_forward(self):
+        source = """module carry
+graph body {
+  input x: i64
+  input limit: i64
+  one: i64 = const 1
+  next_x: i64 = core.i64.add.checked(left: x, right: one)
+  go: bool = core.i64.lt(left: next_x, right: limit)
+  out continue = go
+  out next_x = next_x
+}
+graph main {
+  input start: i64
+  input limit: i64
+  result: i64 = core.loop.fold(x: start, limit: limit, @body: body, @max_iters: 10, @result: x)
+  out result = result
+}
+"""
+        module = parse_text(source)
+        for run in (execute_module, execute_module_compiled):
+            self.assertEqual(run(module, "main", {}, {"start": 1, "limit": 4}), {"result": 3})
+            self.assertEqual(run(module, "main", {}, {"start": 5, "limit": 4}), {"result": 5})
+        receipt = make_receipt(module, "main", {"start": 1, "limit": 4})
+        self.assertEqual(receipt["result"], {"result": 3})
+        self.assertEqual(verify_receipt(receipt), [])
+        if NODE:
+            self.assertEqual(run_js({"carry": receipt}), {"carry": "verified"})
+
     def test_budget_counts_loop_work(self):
         module = parse_text(SRC)
         with self.assertRaisesRegex(NovaError, "budget"):
@@ -70,7 +98,7 @@ class LoopTests(unittest.TestCase):
             "unknown result": lambda m: loop(m)["attributes"].update(result="zzz"),
             "extra attribute": lambda m: loop(m)["attributes"].update(extra=1),
             "input mismatch": lambda m: loop(m)["inputs"].pop("steps"),
-            "missing next": lambda m: body(m)["outputs"].pop("next_steps"),
+            "unknown next state": lambda m: body(m)["outputs"].update({"next_missing": "go.value"}),
             "continue not bool": lambda m: body(m)["outputs"].update({"continue": "next.value"}),
             "capability in body": lambda m: body(m).update({"capabilities": {"t": "Trace.Write"}}),
             "contract in body": lambda m: body(m).update({"requires": ["go"]}),

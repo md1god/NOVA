@@ -69,6 +69,20 @@ NOVA should investigate:
 
 NOVA should not claim machine-code proof, verified compiler correctness, or a custom proof assistant unless those components are implemented and independently checked.
 
+### Rattle: proof-oriented systems programming (Anthropic, December 2026)
+
+Primary source: [anthropics/rattle](https://github.com/anthropics/rattle). Rattle is a Rust-like, dependently typed research preview paired with AnTT. Its notable design contributions for NOVA to study are:
+
+- Function contracts expressed as `requires` / `ensures` and translated into proof obligations over a defined MIR.
+- A small, explicit proof-checking base and a documented trusted-base / threat-model inventory.
+- Verified lowering stages whose backends must preserve the semantics of the intermediate representation.
+- Proof artifacts and agent skills intended to help AI systems construct and discharge verification obligations.
+- Explicit acknowledgement of assumptions at FFI, OS, processor-model, build-cache, and runtime boundaries.
+
+Limits that NOVA must not inherit or conceal: Rattle's public README labels it a research preview that is not maintained and is not accepting contributions; it is not security audited; its surface-language frontend is trusted because source-to-MIR semantics are not yet fully defined; its machine-level claims terminate at a model of x86/Linux whose correspondence to real systems is tested rather than proved; and the project documents known holes. Its current target scope is also narrower than a universal portable runtime.
+
+**NOVA decision:** study the contract/proof pipeline, trusted-base accounting, proof-carrying build artifacts, and verified lowering. Do not copy Rattle's dependent type theory or Rust-like surface syntax wholesale, do not make AnTT a runtime dependency, and do not claim end-to-end machine-code verification. NOVA's first step is to make Core semantics normative and independently checkable; any later proof system must identify exactly which claims it proves and which assumptions remain trusted.
+
 ## 5. Proposed NOVA design hypotheses to test
 
 | Hypothesis | Prototype | Acceptance evidence |

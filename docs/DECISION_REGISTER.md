@@ -110,6 +110,18 @@ Statuses:
 
 **Rationale:** A new processor adds fabrication/toolchain/verification complexity and is not required to establish a portable language or semantic architecture.
 
+## NOVA-ADR-0011 — Preserve explicit loop state while allowing unchanged-state carry-forward
+
+**Status:** ACCEPTED for the experimental v0.1 `core.loop.fold` extension.
+
+**Decision:** A loop body must always expose `continue: bool`. It may expose `next_<state>` for any subset of the declared loop-state variables. A state variable without a corresponding next-state output retains its current value. Unknown next-state names, missing `continue`, and wrong output types remain validation errors.
+
+**Rationale:** Requiring a redundant identity output for every state variable makes loops unnecessarily verbose and caused avoidable authoring failures. Carry-forward is deterministic, preserves the explicit loop-state signature, and does not introduce implicit variables or implicit type conversions.
+
+**Compatibility:** Existing programs that output every `next_<state>` remain valid and retain their behavior. The change is additive. The reference interpreter, Python backend, browser verifier, and WASM backend must implement the same rule before it is described as supported.
+
+**Evidence required:** Regression coverage for changed and unchanged state, invalid state names, and cross-executor agreement. This decision does not alter the body-first `core.loop.fold` evaluation order or the separate Core v1 pre-test-loop proposal.
+
 ## Open decisions
 
 - Core v1 control-flow representation and region semantics.
