@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from nova.core import Budget, NovaError, execute_module
+from nova.core import Budget, Limits, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
 from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
@@ -270,6 +270,17 @@ class ConditionalRegionTests(unittest.TestCase):
         for execute in (execute_module, execute_module_compiled):
             with self.assertRaisesRegex(NovaError, "recursive conditional-region graph reference cycle"):
                 execute(module, "main", {}, {"condition": True, "x": 7})
+
+    def test_graph_size_limits_precede_region_reference_analysis(self):
+        module = _nested_depth_module(1)
+        region = next(g for g in module["graphs"] if g["name"] == "region_0")
+        conditional = next(n for n in region["nodes"] if n["op"] == "core.region.if")
+        conditional["attributes"]["else"] = "region_0"  # a valid-signature cycle
+        with self.assertRaisesRegex(NovaError, "nodes exceed the limit of 1"):
+            execute_module(
+                module, "main", {}, {"condition": True, "x": 7},
+                limits=Limits(max_nodes_per_graph=1),
+            )
 
     def test_conditional_region_depth_limit_is_enforced(self):
         allowed = _nested_depth_module(15)  # main plus 15 nested region edges = 16 levels
