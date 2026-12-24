@@ -136,6 +136,20 @@ Statuses:
 
 **Acceptance evidence:** A small independent checker, closed proposition/envelope schemas, positive and negative proof fixtures, stale-artifact rejection, explicit assumption reporting, and independent review.
 
+## NOVA-ADR-0013 — Prototype lazy pure conditional regions as a separate v0.1 extension
+
+**Status:** PROVISIONAL; implementation and cross-executor review pending.
+
+**Decision direction:** Add `core.region.if` as a narrow, additive experiment. A conditional node names `then` and `else` graphs, passes an explicit scalar input signature, and returns one scalar `value`. Both regions are validated before execution, but only the selected region is evaluated.
+
+**Purity and scope:** Region graphs may not declare capabilities, runtime contracts, or effects; may not contain arrays, nested loops, or nested conditionals; may not capture parent values implicitly; and must have exactly matching input names/types and one same-typed result. This is not the general Core v1 region model.
+
+**Compatibility:** Existing `core.bool.select` remains eager and unchanged. Existing `core.loop.fold` remains body-first and unchanged. WASM must report `core.region.if` unsupported until it has an implementation that preserves lazy branch semantics.
+
+**Rationale:** An eager value select is not a substitute for control flow: both input values are already computed in the DAG and an unchosen computation can fail. Explicit regions permit static checking of both branches while evaluating only the chosen branch.
+
+**Evidence required:** Interpreter, Python backend, and browser receipt verifier must agree on both branch choices, an error confined to the unselected branch, selected-branch error propagation, malformed unselected-branch rejection, result-type mismatches, and resource accounting. A failed or unsupported backend must never claim reproduction.
+
 ## Open decisions
 
 - Core v1 control-flow representation and region semantics.
