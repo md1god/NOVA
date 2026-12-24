@@ -3,7 +3,7 @@ import json
 import unittest
 
 from nova.core import NovaError
-from nova.receipt import canonical, make_receipt, verify_receipt
+from nova.receipt import canonical, digest, make_receipt, verify_receipt
 from nova.text import parse_text
 
 SRC = """module m
@@ -64,6 +64,23 @@ class ReceiptTests(unittest.TestCase):
             with self.subTest(module=module):
                 with self.assertRaises(NovaError):
                     make_receipt(module)
+
+    def test_verify_receipt_reports_malformed_graph_collections_without_crashing(self):
+        malformed = (
+            {"format": "nova.graph/0.1"},
+            {"format": "nova.graph/0.1", "graphs": []},
+            {"format": "nova.graph/0.1", "graphs": {}},
+            {"format": "nova.graph/0.1", "graphs": [None]},
+            {"format": "nova.graph/0.1", "graphs": [{}]},
+        )
+        for module in malformed:
+            with self.subTest(module=module):
+                bad = copy.deepcopy(self.receipt)
+                bad["module"] = module
+                bad["digests"]["module"] = digest(module)
+                problems = verify_receipt(bad)
+                self.assertTrue(problems)
+                self.assertTrue(all(isinstance(problem, str) for problem in problems))
 
     def test_overflow_input_fails_closed(self):
         with self.assertRaises(NovaError):
