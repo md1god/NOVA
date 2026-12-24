@@ -290,3 +290,30 @@ The Python executors and browser verifier implement signed 64-bit integer values
 - `core.i64.eq`, `ne`, `lt`, `le`, `gt`, and `ge` return `bool`.
 - `core.i32.to_i64` widens exactly; `core.i64.to_i32.checked` fails if the value does not fit signed i32. There are no implicit conversions.
 - The Python reference interpreter and Python backend share `src/nova/int64.py`; they are not independent implementations of i64. The browser verifier uses JavaScript `BigInt` as a separate implementation. Differential browser tests cover arithmetic/overflow, all six comparisons, and both explicit casts.
+
+## 21. Pure conditional-region extension (experimental)
+
+The reference interpreter, experimental Python backend, NOVA Text parser, and browser receipt verifier implement the deliberately narrow operation `core.region.if`. This is an experimental v0.1 extension, not the general Core v1 region/control-flow model, and not a promise that every backend supports conditional regions.
+
+A NOVA Text node uses this form (all on one source line in the current parser):
+
+```nova
+answer: i64 = core.region.if(condition: choose, amount: amount, @then: positive, @else: negative)
+```
+
+The node inputs consist of a required `condition: bool` reference and zero or more named scalar argument references. The only accepted attributes are `then` and `else`, each naming a graph in the same module. The node exposes exactly one scalar `value` output.
+
+Both named graphs are statically validated before any execution. Each region MUST:
+- declare exactly the same named `core.input` signature as the conditional's non-condition arguments, with exactly matching scalar types;
+- expose exactly one graph output named `value`;
+- return the same scalar type as the other region and the conditional node;
+- contain only scalar `bool`, `i32`, `i64`, and `f64` values;
+- be pure: no declared capabilities, `requires`, `ensures`, effects, nested loops, or nested `core.region.if`.
+
+The condition is evaluated once. If it is true, only the `then` region executes; otherwise only the `else` region executes. The unselected region is still statically validated, but its operations are not evaluated. Therefore a run-time failure in an unselected region does not fail the execution; a failure in the selected region propagates and no conditional result is returned.
+
+Region values are lexically isolated: a region can read only its declared inputs and values it defines itself. It cannot implicitly capture values from the parent graph. Every value crossing the boundary is passed as a named input or returned through `value`.
+
+The reference interpreter charges the selected region's node visits to its optional step/work budgets and accounts for region-local cells as a temporary peak alongside live parent values. Its `Budget` is still interpreter-only and is not wall-clock or OS isolation. The browser verifier has an independent cumulative 5,000,000 selected-region-node replay cap and reports a larger replay as `unsupported`. The experimental Python backend executes only the selected compiled region and does not enforce the interpreter's optional `Budget`. The WASM backend does not support `core.region.if` and MUST report it as unsupported at compile time; it must never evaluate both regions or approximate the operation.
+
+This extension does not change the eager semantics of `core.bool.select`, does not change `core.loop.fold`, and does not implement the separate Core v1 control-flow RFC. General region parameters/yields, multiple results, effects within branches, nested regions, branch-local control flow, and a portable cross-backend resource policy remain deferred.
