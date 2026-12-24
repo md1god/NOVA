@@ -138,13 +138,13 @@ Statuses:
 
 ## NOVA-ADR-0013 — Prototype lazy pure conditional regions as a separate v0.1 extension
 
-**Status:** PROVISIONAL; the original v0.1 conditional is implemented, while the bounded nested-region extension is undergoing full CI validation. This does not accept the separate Core v1 control-flow model.
+**Status:** PROVISIONAL; the bounded v0.1 conditional prototype is implemented across the interpreter, Python backend, browser verifier, and a partial WASM subset. The separate general Core v1 control-flow model remains unaccepted.
 
 **Decision direction:** Add `core.region.if` as a narrow, additive experiment. A conditional node names `then` and `else` graphs, passes an explicit scalar input signature, and returns one scalar `value`. Both regions are validated before execution, but only the selected region is evaluated.
 
 **Purity and scope:** Region graphs may not declare capabilities, runtime contracts, or effects; may not contain arrays or nested loops; may not capture parent values implicitly; and must have exactly matching input names/types and one same-typed result. Pure nested `core.region.if` is permitted to a maximum depth of 16; recursive region-graph references are rejected. This is not the general Core v1 region model.
 
-**Compatibility:** Existing `core.bool.select` remains eager and unchanged. Existing `core.loop.fold` remains body-first and unchanged. WASM must report `core.region.if` unsupported until it has an implementation that preserves lazy branch semantics.
+**Compatibility:** Existing `core.bool.select` remains eager and unchanged. Existing `core.loop.fold` remains body-first and unchanged. WASM lowers only pure `bool`/`i32`/`i64` branches lazily, including nested branches and branches inside bounded loop bodies; unsupported branch types and effects remain fail-closed.
 
 **Rationale:** An eager value select is not a substitute for control flow: both input values are already computed in the DAG and an unchosen computation can fail. Explicit regions permit static checking of both branches while evaluating only the chosen branch.
 
