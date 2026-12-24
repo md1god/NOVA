@@ -372,9 +372,28 @@ def cohens_d(x: Sequence[float], y: Sequence[float], where: str) -> float:
     _need(x, 2, "Cohen's d (first sample)", where)
     _need(y, 2, "Cohen's d (second sample)", where)
     nx, ny = len(x), len(y)
-    pooled = ((nx - 1) * var_sample(x, where) + (ny - 1) * var_sample(y, where)) / (nx + ny - 2)
+    degrees = nx + ny - 2
+    variance_x, variance_y = var_sample(x, where), var_sample(y, where)
+    weighted_total = (nx - 1) * variance_x + (ny - 1) * variance_y
+    if math.isfinite(weighted_total):
+        # Keep the ordinary pooled-variance expression (and its rounding) for normal inputs.
+        pooled = weighted_total / degrees
+    else:
+        # The weighted terms or their sum can overflow even when the pooled variance is finite.
+        # Normalize first so the weighted average stays within the finite variance range.
+        scale = max(variance_x, variance_y)
+        if not math.isfinite(scale):
+            raise NovaError(f"{where}: pooled sample variance is not finite.")
+        if scale == 0.0:
+            raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+        pooled = _finite(scale * math.fsum((
+            ((nx - 1) / degrees) * (variance_x / scale),
+            ((ny - 1) / degrees) * (variance_y / scale),
+        )), where)
     if pooled == 0.0:
-        raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+        if variance_x == 0.0 and variance_y == 0.0:
+            raise NovaError(f"{where}: Cohen's d is undefined when both samples have zero variance.")
+        raise NovaError(f"{where}: pooled sample variance underflowed to zero.")
     return _finite((math.fsum(x) / nx - math.fsum(y) / ny) / math.sqrt(pooled), where)
 
 
