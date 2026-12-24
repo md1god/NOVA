@@ -129,6 +129,24 @@ class NovaCoreTests(unittest.TestCase):
         self.assertGreater(len(raw), 255)
         self.assertEqual(load_module(raw), sample_module())
 
+    def test_load_module_rejects_duplicate_json_keys_at_any_depth(self):
+        import json
+        raw = json.dumps(sample_module(), separators=(",", ":"))
+        duplicate_root = raw.replace(
+            '"format":"nova.graph/0.1"',
+            '"format":"nova.graph/0.1","format":"nova.graph/0.1"',
+            1,
+        )
+        duplicate_nested = raw.replace(
+            '"outputs":{"value":"i32"}',
+            '"outputs":{"value":"i32","value":"i32"}',
+            1,
+        )
+        for source in (duplicate_root, duplicate_nested):
+            with self.subTest(source=source[:100]):
+                with self.assertRaisesRegex(NovaError, "Duplicate JSON object key"):
+                    load_module(source)
+
     def test_load_module_rejects_non_object_json(self):
         with self.assertRaises(NovaError):
             load_module("[]")
