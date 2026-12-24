@@ -165,6 +165,8 @@ graph main {
             "digests": {"module": digest(module), "inputs": digest({}), "result": digest(result)},
             "backends": ["interpreter", "python"],
         }
+        with self.assertRaisesRegex(NovaError, "precondition failed: nope"):
+            execute_module(module, None, {}, {})
         detail = run_js({"precondition": receipt}, details=True)["precondition"]
         self.assertEqual(detail["status"], "failed")
         self.assertEqual(detail["problems"], ["Graph main: precondition failed: nope."])
