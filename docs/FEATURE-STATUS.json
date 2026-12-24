@@ -104,15 +104,16 @@
         "validator",
         "reference-interpreter",
         "python-backend",
-        "browser-verifier"
+        "browser-verifier",
+        "wasm-backend"
       ],
       "limits": [
         "Both regions are validated before execution; only the selected region is evaluated.",
         "Recursive conditional-region graph references are rejected before execution or compilation.",
         "Regions cannot use implicit captures, arrays, capabilities, contracts, effects, or nested loops; pure nested conditionals are allowed up to 16 levels.",
-        "Reference interpreter accounts selected-region node visits in its optional Budget; Python backend does not enforce Budget.",
+        "Reference interpreter accounts selected-region node visits in its optional Budget; Python backend and WASM backend do not enforce that Budget.",
         "Browser verifier caps cumulative selected-region replay at 5,000,000 region-node evaluations and reports larger replays as unsupported.",
-        "WASM backend reports core.region.if unsupported; this is not the general Core v1 control-flow model."
+        "WASM lazily lowers only pure bool/i32/i64 branches, including branches inside bounded loop bodies; other branch types remain unsupported. This is not the general Core v1 control-flow model."
       ]
     },
     {
