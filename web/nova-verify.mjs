@@ -144,10 +144,26 @@ function asInt(v, type) {
   const [low, high] = type === "i32" ? [I32_MIN, I32_MAX] : [I64_MIN, I64_MAX];
   return n < low || n > high ? null : n;
 }
+// Python accepts wide integer inputs for f64 after converting them to binary64. The browser
+// deliberately reports these receipts as unsupported rather than misclassifying them as invalid.
+function rejectWideF64(value) {
+  const values = Array.isArray(value) ? value : [value];
+  if (values.some((x) => typeof x === "bigint"))
+    unsupported("integer beyond 2^53 in an f64 position");
+}
+function asF64(value) {
+  rejectWideF64(value);
+  // JSON integer -0 is parsed as an int 0 by Python; normalize it to +0.0.
+  // Explicit floating-point -0.0 is wrapped in F64 and keeps its sign.
+  const n = value instanceof F64 ? value.v :
+    (typeof value === "number" && Number.isSafeInteger(value) ? value + 0 : value);
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
 // A finite f64 array as plain numbers, or null. Integers count only when exact.
 function asArray(v) {
   if (!Array.isArray(v) || v.length > MAX_ARRAY) return null;
-  const out = v.map((x) => (x instanceof F64 ? x.v : Number.isSafeInteger(x) ? x : NaN));
+  rejectWideF64(v);
+  const out = v.map((x) => (x instanceof F64 ? x.v : Number.isSafeInteger(x) ? x + 0 : NaN));
   return out.every(Number.isFinite) ? out : null;
 }
 // The exactly rounded sum (Python's math.fsum): add as integers in units of 2^-1074, round once.
@@ -235,7 +251,7 @@ function validateGraph(graph) {
       if (t === "i32" || t === "i64") {
         if (asInt(v, t) === null) fail(`Node ${id}: expected an ${t} constant.`);
       } else if (t === "f64") {
-        if (!(v instanceof F64 ? Number.isFinite(v.v) : Number.isSafeInteger(v))) fail(`Node ${id}: expected a finite numeric constant.`);
+        if (asF64(v) === null) fail(`Node ${id}: expected a finite numeric constant.`);
       } else if (t === "f64[]") {
         if (asArray(v) === null) fail(`Node ${id}: expected an array of finite numbers.`);
       } else if (t === "bool") {
@@ -345,7 +361,12 @@ function checkLoops([, info], infos) {
     if (Object.keys(graph.capabilities ?? {}).length || inner.contracts.requires.length || inner.contracts.ensures.length)
       fail(`Node ${id}: a loop body may not declare capabilities or contracts.`);
     if ([...inner.byId.values()].some((n) => n.op === LOOP_OP)) fail(`Node ${id}: loops cannot be nested.`);
+    // Match Python loops.validate: every body node and every loop state value must be scalar.
+    if ([...inner.types.values()].some((t) => !SCALAR_TYPES.has(t)))
+      fail(`Node ${id}: loop bodies may only use scalar values (bool, i32, i64 or f64).`);
     const state = new Map(Object.entries(node.inputs).map(([k, ref]) => [k, info.types.get(splitRef(ref, id)[0])]));
+    if ([...state.values()].some((t) => !SCALAR_TYPES.has(t)))
+      fail(`Node ${id}: loop state must be bool, i32, i64 or f64 values.`);
     const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([k]) => k);
     if (declared.length !== state.size || declared.some((k) => state.get(k) !== inner.types.get(k)))
       fail(`Node ${id}: body inputs must match the loop's inputs by name and type.`);
@@ -381,8 +402,8 @@ function execute(info, provided, infos) {
       if (a === null) fail(`Node ${id}: input must be an array of finite numbers.`);
       val.set(id, a);
     } else if (t === "f64") {
-      const n = v instanceof F64 ? v.v : v;
-      if (typeof n !== "number" || !Number.isFinite(n)) fail(`Node ${id}: input must be f64.`);
+      const n = asF64(v);
+      if (n === null) fail(`Node ${id}: input must be f64.`);
       val.set(id, n);
     } else {
       const n = asInt(v, t);
@@ -438,7 +459,7 @@ function run(info, val, infos, meter) {
     if (op === "core.input") continue;
     if (op === "core.const") {
       const t = types.get(id), c = node.attributes.value;
-      val.set(id, t === "bool" ? c : t === "f64[]" ? asArray(c) : t === "f64" ? (c instanceof F64 ? c.v : c) : BigInt(c));
+      val.set(id, t === "bool" ? c : t === "f64[]" ? asArray(c) : t === "f64" ? asF64(c) : BigInt(c));
       continue;
     }
     if (op === LOOP_OP) {
