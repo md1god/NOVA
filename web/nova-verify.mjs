@@ -597,11 +597,13 @@ function run(info, val, infos, meter) {
     if (op === "core.const") {
       const t = types.get(id), c = node.attributes.value;
       val.set(id, t === "bool" ? c : t === "f64[]" ? asArray(c) : t === "f64" ? asF64(c) : BigInt(c));
+      checkRequired(id);
       continue;
     }
     if (op === LOOP_OP) {
       const state = new Map(Object.entries(node.inputs).map(([k, ref]) => [k, val.get(splitRef(ref, id)[0])]));
       val.set(id, loop(node, state, infos, meter));
+      checkRequired(id);
       continue;
     }
     const [names] = OPS[op];
