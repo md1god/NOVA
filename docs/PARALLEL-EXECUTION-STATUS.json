@@ -54,18 +54,23 @@
     {
       "id": "W2",
       "name": "Language and front ends",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         2
       ],
       "first_deliverable": "Grammar/diagnostic requirements and parser prototype comparison.",
-      "evidence": [],
-      "blockers": []
+      "evidence": [
+        "docs/PARALLEL-RESEARCH-W2-W4.md",
+        "docs/PARALLEL-RESEARCH-W2-W4.ar.md"
+      ],
+      "blockers": [
+        "A stable Core source-location/diagnostic contract is not yet defined."
+      ]
     },
     {
       "id": "W3",
       "name": "Compiler and execution backends",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         4,
         7,
@@ -73,24 +78,28 @@
       ],
       "first_deliverable": "Backend capability and conformance parity matrix.",
       "evidence": [
-        "docs/support-matrix.md"
+        "docs/PARALLEL-RESEARCH-W2-W4.md",
+        "docs/PARALLEL-RESEARCH-W2-W4.ar.md"
       ],
-      "blockers": []
+      "blockers": [
+        "Current backends have different feature subsets; independent implementation is incomplete."
+      ]
     },
     {
       "id": "W4",
       "name": "Runtime, memory, and security",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         3,
         12
       ],
       "first_deliverable": "Threat model and memory/resource architecture decision brief.",
       "evidence": [
-        "docs/THREAT_MODEL.md"
+        "docs/PARALLEL-RESEARCH-W2-W4.md",
+        "docs/PARALLEL-RESEARCH-W2-W4.ar.md"
       ],
       "blockers": [
-        "No production isolation or complete memory model is implemented."
+        "No production sandbox, common runtime resource policy, or general memory model exists."
       ]
     },
     {
