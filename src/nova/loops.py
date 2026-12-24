@@ -1,13 +1,14 @@
 """Bounded data-dependent loops: ``core.loop.fold``.
 
 A loop node names a *body graph* of the same module. The body's ``core.input`` nodes are the loop's state
-variables and must match the loop node's inputs by name and type. The body outputs ``next_<state>`` for every
-state variable and a bool ``continue``. Semantics (identical in every executor):
+variables and must match the loop node's inputs by name and type. The body outputs a bool ``continue`` and may
+output ``next_<state>`` for any state variable it changes. An omitted next-state output carries that variable
+forward unchanged. Semantics (identical in every executor):
 
     state = initial values
     repeat: evaluate body on state; if continue is false, the loop's value is state[result];
             otherwise, if max_iters advances have already happened, that is an error
-            (the iteration limit is never a silent truncation); else state = next values.
+            (the iteration limit is never a silent truncation); else update only supplied next values.
 
 So a loop performs at most ``max_iters`` advances, always terminates, and fails closed. Body graphs may not
 declare capabilities or contracts, contain loops, or produce array values. Only scalar bool/i32/i64/f64 values
@@ -68,8 +69,9 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
     by_id = {n["id"]: n for n in body["nodes"]}
     outs = body.get("outputs", {})
     _require(isinstance(outs, dict), f"{where}: loop body outputs must be an object.")
-    _require(set(outs) == {"continue"} | {f"next_{name}" for name in state_types},
-             f"{where}: body must output continue and next_<state> for every state variable.")
+    allowed = {"continue"} | {f"next_{name}" for name in state_types}
+    _require("continue" in outs and set(outs) <= allowed,
+             f"{where}: body must output continue and may output next_<state> only for declared state variables.")
     for name, ref in outs.items():
         _require(isinstance(ref, str) and ref.count(".") == 1,
                  f"{where}: body output {name} must reference node_id.value.")
@@ -93,5 +95,5 @@ def run(attrs: Mapping[str, Any], state: dict, body_run: Callable[[dict], Mappin
             return state[attrs["result"]]
         if advance == attrs["max_iters"]:
             raise NovaError(f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.")
-        state = {name: out[f"next_{name}"] for name in state}
+        state = {name: out.get(f"next_{name}", state[name]) for name in state}
     raise AssertionError("unreachable")
