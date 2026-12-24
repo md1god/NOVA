@@ -91,3 +91,9 @@
 لوحة الحالة الحية هي [PARALLEL-EXECUTION-STATUS.json](PARALLEL-EXECUTION-STATUS.json)، ويجب تحديثها عند تغير حالة أي مسار بناءً على دليل.
 
 انظر [خارطة الطريق الشاملة](ROADMAP-UNIVERSAL.ar.md)، و[التصميم الدلالي لـ Core v1](CORE-V1-SEMANTIC-DESIGN.md)، و[سجل حالة الميزات](FEATURE-STATUS.json)، و[مصفوفة الدعم](support-matrix.md)، و[النتائج](../FINDINGS.md).
+
+
+## مخرجات W0 وW1 الحالية
+
+- [سجل تدقيق المرحلة 0](STAGE-0-CONTENT-AUDIT.ar.md) ([English](STAGE-0-CONTENT-AUDIT.md)) — جرد ومراجعة مستهدفة فقط؛ التدقيق الكامل ما زال مفتوحًا.
+- [قائمة القرارات الدلالية لـ Core v1](CORE-V1-DECISION-QUEUE.ar.md) ([English](CORE-V1-DECISION-QUEUE.md)) — القرارات C1–C14 ما زالت مفتوحة، ولا يعني ذلك تثبيت v1.
