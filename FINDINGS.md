@@ -215,3 +215,17 @@ Post-merge verification on `main` commit `ff92ac8` ([run 51604581069](https://gi
 **التحقق بعد الدمج:** على main في الالتزام ffbdabb904b286cd21fd255821361127ea88157b، نجح تشغيل [51608458287](https://github.com/md1god/NOVA/actions/runs/51608458287). اجتاز كل إصدار من Python 3.10 و3.12 و3.13 عدد 429 اختبارًا؛ واجتاز كل من المفسّر وPython المطابقة في 129/129 حالة؛ واجتاز WASM الحالات المدعومة (93/129)، مع تخطي 36 حالة غير مدعومة وصفر إخفاقات. ونجح مرجعا f64 المستقلان على Ubuntu x64 وARM64. كما اكتمل نشر GitHub Pages بنجاح على https://md1god.github.io/NOVA/.
 
 </div>
+
+
+## NOVA Text oversized loop limit token · منع تسريب استثناء تحويل عدد الحلقات
+**Finding and correction:** \`core.loop.fold\` parses its \`@max_iters\` decimal token before semantic validation. The parser previously called \`int(raw)\` for any digit sequence accepted by its integer regex. A token longer than Python's configured decimal conversion limit could leak a host \`ValueError\` instead of a line-scoped \`NovaError\`. The parser now rejects tokens with more digits than the supported \`MAX_ITERS_LIMIT\` requires before conversion. Semantic range validation remains in \`loops.check_attributes\` (1–1,000,000,000).
+
+Regression coverage: \`tests/test_text.py::RepeatTests.test_oversized_loop_max_iters_literal_is_a_nova_error\` uses a 5,000-digit token and requires a line-numbered \`NovaError\`.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح:** يحوّل محلّل \`core.loop.fold\` قيمة \`@max_iters\` العشرية قبل التحقق الدلالي. كان يستدعي \`int(raw)\` لأي سلسلة أرقام تطابق النمط، وقد يؤدي الرمز الأطول من حد التحويل العددي في Python إلى تسريب \`ValueError\` بدل \`NovaError\` مرتبط برقم السطر. أصبح المحلّل يرفض الرموز التي تتجاوز عدد أرقام الحد المدعوم قبل التحويل. ويظل التحقق من المجال الدلالي في \`loops.check_attributes\` (من 1 إلى 1,000,000,000).
+
+اختبار الانحدار: \`tests/test_text.py::RepeatTests.test_oversized_loop_max_iters_literal_is_a_nova_error\` يستخدم رمزًا من 5,000 رقم ويتطلب \`NovaError\` مع رقم السطر.
+
+</div>
