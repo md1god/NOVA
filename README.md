@@ -127,7 +127,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 ## Architecture layers
 
-- **NOVA Text:** readable authoring and review syntax. A small line-oriented v0.1 subset is implemented in `src/nova/text.py` and lowers to Core Graph JSON; see [examples/add.nova](examples/add.nova). It supports `capability NAME: Domain.Access` declarations and `name: type = op(...) using NAME` bindings for effectful nodes; the validator checks authority match and ordering.
+- **NOVA Text:** readable authoring and review syntax. A small line-oriented v0.1 subset is implemented in `src/nova/text.py` and lowers to Core Graph JSON; see [examples/add.nova](examples/add.nova). It supports `capability NAME: Domain.Access` declarations and `name: type = op(...) using NAME` bindings for effectful nodes; the validator checks authority match and ordering. The parser rejects repeated `core.loop.fold` attributes, and the JSON module/receipt loaders reject duplicate object keys at every nesting level.
 - **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
 - **Reference interpreter:** executes `i32`/`i64`/`f64` and boolean operations, `f64[]` statistics, and the bounded `core.loop.fold` (see the [support matrix](docs/support-matrix.md)).
@@ -143,7 +143,7 @@ The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprin
 
 **طبقات المعمارية**
 
-- **NOVA Text:** صيغة مقروءة للتأليف والمراجعة. يوجد محلّل لمجموعة فرعية صغيرة في `src/nova/text.py` يحوّلها إلى Core Graph JSON؛ انظر [examples/add.nova](examples/add.nova). يدعم إعلان الصلاحيات `capability NAME: Domain.Access` وربط العقد ذات الأثر بها عبر `using NAME`، ويتحقق المدقق من تطابق السلطة وترتيب الآثار.
+- **NOVA Text:** صيغة مقروءة للتأليف والمراجعة. يوجد محلّل لمجموعة فرعية صغيرة في `src/nova/text.py` يحوّلها إلى Core Graph JSON؛ انظر [examples/add.nova](examples/add.nova). يدعم إعلان الصلاحيات `capability NAME: Domain.Access` وربط العقد ذات الأثر بها عبر `using NAME`، ويتحقق المدقق من تطابق السلطة وترتيب الآثار. ويرفض المحلّل تكرار خصائص `core.loop.fold`، كما يرفض محمّلا وحدات JSON والإيصالات مفاتيح الكائن المكررة في أي مستوى بدل اعتماد آخر قيمة بصمت.
 - **NOVA Core Graph:** رسم بياني وسيط بصيغة JSON، ذي إصدار، يصف العمليات والقيم ذات الأنواع والاعتماديات.
 - **المدقّق:** يتحقق النموذج الأولي من بنية الرسم، وهوية العملية وإصدارها، وأسماء المدخلات الدقيقة، والأنواع، ومراجع القيم، والثوابت، ودورات الاعتماديات.
 - **المفسّر المرجعي:** ينفّذ عمليات `i32` و`i64` و`f64` والعمليات المنطقية، وإحصاء `f64[]`، والحلقة المحدودة `core.loop.fold` (انظر [مصفوفة الدعم](docs/support-matrix.md)).
