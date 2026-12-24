@@ -52,7 +52,7 @@ class CompiledGraph:
     declared_inputs: Mapping[str, str] = field(default_factory=dict)
     folds: Mapping[str, Any] = field(default_factory=dict)
     limits: Any = field(default=None, compare=False)
-    conditionals: Mapping[str, tuple["CompiledGraph", "CompiledGraph"]] = field(default_factory=dict)
+    conditionals: Mapping[str, tuple["CompiledGraph", "CompiledGraph"]] = field(default_factory=dict, kw_only=True)
     _run: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -183,7 +183,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
-    return CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits, conditionals)
+    return CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits,
+                          conditionals=conditionals)
 
 
 def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,
