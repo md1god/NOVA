@@ -136,7 +136,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
-The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). The new [proof-artifact RFC](docs/PROOF-ARTIFACTS-001.md) separates reproducible receipts and runtime contracts from future machine-checked proofs; it is design-only and no proof checker is implemented. Comparative research, including Anthropic's Rattle, is recorded in the [language research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The current [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) is a draft that defines candidate branch and bounded-loop semantics; it is not implemented or accepted.
+The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). The new [proof-artifact RFC](docs/PROOF-ARTIFACTS-001.md), with a proposed [JSON envelope schema](docs/schemas/nova-proof-artifact-0.1.schema.json), separates reproducible receipts and runtime contracts from future machine-checked proofs; both are design-only and no proof checker is implemented. Comparative research, including Anthropic's Rattle, is recorded in the [language research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The current [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) is a draft that defines candidate branch and bounded-loop semantics; it is not implemented or accepted.
 
 
 <div dir="rtl" lang="ar">
@@ -152,7 +152,7 @@ The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprin
 
 اقرأ [وثيقة المعمارية](docs/architecture.md) و[مسودة مواصفات v0.1](spec/NOVA-IR-v0.1.md).
 
-وتابع [مخطط Core v1](docs/CORE-V1-SEMANTIC-DESIGN.md)، و[مسودة تدفق التحكم](docs/RFC-CONTROL-FLOW-001.md)، و[مسودة شهادات الإثبات](docs/PROOF-ARTIFACTS-001.md). مسودة الإثبات تفصل بين إعادة تنفيذ الإيصالات والعقود وقت التشغيل وبين البراهين الآلية المستقبلية؛ وهي تصميم فقط ولم يُنفَّذ مدقق براهين بعد. كما يدرس [جدول أبحاث اللغات](docs/LANGUAGE-RESEARCH-MATRIX.md) لغة Rattle من Anthropic، خصوصًا العقود وإثباتات الترجمة وحدود قاعدة الثقة.
+وتابع [مخطط Core v1](docs/CORE-V1-SEMANTIC-DESIGN.md)، و[مسودة تدفق التحكم](docs/RFC-CONTROL-FLOW-001.md)، و[مسودة شهادات الإثبات](docs/PROOF-ARTIFACTS-001.md) و[مخطط JSON المقترح](docs/schemas/nova-proof-artifact-0.1.schema.json). مسودة الإثبات تفصل بين إعادة تنفيذ الإيصالات والعقود وقت التشغيل وبين البراهين الآلية المستقبلية؛ وهي تصميم فقط ولم يُنفَّذ مدقق براهين بعد. كما يدرس [جدول أبحاث اللغات](docs/LANGUAGE-RESEARCH-MATRIX.md) لغة Rattle من Anthropic، خصوصًا العقود وإثباتات الترجمة وحدود قاعدة الثقة.
 
 </div>
 
