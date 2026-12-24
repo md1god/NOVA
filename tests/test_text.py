@@ -90,6 +90,17 @@ graph g {
                 with self.assertRaisesRegex(NovaError, "duplicate loop attribute"):
                     parse_text(source)
 
+    def test_oversized_loop_max_iters_literal_is_a_nova_error(self):
+        too_many_digits = "9" * 5000
+        source = (
+            "graph main {\n"
+            f"  loop: i32 = core.loop.fold(@body: body, @max_iters: {too_many_digits}, "
+            "@result: n, n: seed)\n"
+            "}\n"
+        )
+        with self.assertRaisesRegex(NovaError, r"line 2:.*max_iters"):
+            parse_text(source)
+
     def test_semantic_checks_still_run_on_parsed_text(self):
         module = parse_text("graph g {\n  a: bool = const 1\n  out r = a\n}")
         with self.assertRaises(NovaError):
