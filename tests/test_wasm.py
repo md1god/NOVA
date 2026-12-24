@@ -262,6 +262,39 @@ graph main {
                              outcome(lambda: execute_module(module, None, None, {"start": start})), start)
 
 
+def conditional_depth_module(region_count: int) -> dict:
+    graphs = [{
+        "name": "leaf",
+        "nodes": [node("x", "core.input", "i64")],
+        "outputs": {"value": "x.value"},
+    }]
+    for index in reversed(range(region_count)):
+        child = f"region_{index + 1}" if index + 1 < region_count else "leaf"
+        graphs.append({
+            "name": f"region_{index}",
+            "nodes": [
+                node("x", "core.input", "i64"),
+                node("choose", "core.const", "bool", attrs={"value": True}),
+                node("nested", "core.region.if", "i64",
+                     {"condition": "choose", "x": "x"},
+                     {"then": child, "else": "leaf"}),
+            ],
+            "outputs": {"value": "nested.value"},
+        })
+    graphs.append({
+        "name": "main",
+        "nodes": [
+            node("condition", "core.input", "bool"),
+            node("x", "core.input", "i64"),
+            node("nested", "core.region.if", "i64",
+                 {"condition": "condition", "x": "x"},
+                 {"then": "region_0" if region_count else "leaf", "else": "leaf"}),
+        ],
+        "outputs": {"answer": "nested.value"},
+    })
+    return {"format": "nova.graph/0.1", "module": "conditional-depth", "graphs": graphs}
+
+
 @unittest.skipUnless(NODE, "node is not installed")
 class ConditionalRegionTests(unittest.TestCase):
     def test_nested_conditional_example_matches_reference(self):
@@ -301,6 +334,16 @@ class ConditionalRegionTests(unittest.TestCase):
         self.assertEqual(actual, expected)
         self.assertEqual(actual[0], "err")
         self.assertIn("division by zero", actual[1])
+
+    def test_depth_limit_accepts_16_and_rejects_17_levels(self):
+        allowed = conditional_depth_module(15)
+        self.assertEqual(
+            wasm.execute_module_wasm(allowed, "main", None, {"condition": True, "x": 7}),
+            {"answer": 7},
+        )
+        too_deep = conditional_depth_module(16)
+        with self.assertRaisesRegex(NovaError, "nesting exceeds 16 levels"):
+            wasm.compile_graph(too_deep, "main")
 
     def test_conditional_inside_loop_body_matches_reference(self):
         source = """module conditional_loop
