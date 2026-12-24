@@ -97,3 +97,8 @@ See [Universal roadmap](ROADMAP-UNIVERSAL.md), [Core v1 design](CORE-V1-SEMANTIC
 
 - [Stage 0 content audit and coverage ledger](STAGE-0-CONTENT-AUDIT.md) ([Arabic](STAGE-0-CONTENT-AUDIT.ar.md)) — inventory plus targeted review only; the full audit remains open.
 - [Core v1 semantic decision queue](CORE-V1-DECISION-QUEUE.md) ([Arabic](CORE-V1-DECISION-QUEUE.ar.md)) — C1–C14 decisions remain open; no v1 freeze is implied.
+
+
+## W2–W4 research artifacts
+
+- [Parallel research briefs](PARALLEL-RESEARCH-W2-W4.md) ([Arabic](PARALLEL-RESEARCH-W2-W4.ar.md)) — current frontend, backend-parity, runtime, memory, and security evidence plus next experiments. Research only; no new runtime feature is claimed.
