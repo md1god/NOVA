@@ -60,7 +60,7 @@
         "browser-verifier"
       ],
       "limits": [
-        "Browser verifier supports f64[] len, get, sum, mean, min and max only (maximum 1,000,000 elements); remaining array operations and statistical extensions are unsupported. Integers beyond 2^53 in an f64/f64[] position are unsupported rather than misclassified as invalid."
+        "Browser verifier supports f64[] len, get, sum, mean, min and max only (maximum 1,000,000 elements); remaining array operations and statistical extensions are unsupported. Integers exactly at ±2^53 are accepted in f64/f64[] positions; integers outside that range are unsupported rather than rounded or misclassified as invalid."
       ]
     },
     {
