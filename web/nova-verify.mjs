@@ -662,7 +662,7 @@ export async function verifyReceipt(receipt) {
       if (!(k in receipt)) return { status: "failed", problems: [`Missing field ${k}.`], contracts: "none" };
     if (!Array.isArray(receipt.backends) || receipt.backends.length !== 2 ||
         receipt.backends[0] !== "interpreter" || receipt.backends[1] !== "python")
-      return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python'] .".replace("] .", "].")], contracts: "none" };
+      return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python']."], contracts: "none" };
     if (!v2 && "contracts" in receipt) return { status: "failed", problems: ["A 0.1 receipt cannot carry contract verdicts."], contracts: "none" };
     const d = receipt.digests;
     if (!isObj(d)) return { status: "failed", problems: ["'digests' must be an object."], contracts: "none" };
