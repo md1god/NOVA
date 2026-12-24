@@ -8,6 +8,14 @@ A receipt (`nova.receipt/0.1` or `/0.2`) says: *running the embedded module on t
 
 "Verified" therefore means **reproducible**. The verifier result also says whether contracts were `holds`, `violated` or `none` (unchecked).
 
+## Formal proof status and future boundary
+
+NOVA currently has **no formal proof kernel, no proof-carrying compilation pipeline, and no machine-checked theorem artifacts**. The existing `require`/`ensure` contracts are runtime checks; a receipt records their verdict for one execution. Passing tests, cross-backend agreement, and independent numeric oracle vectors provide finite evidence, not formal proof.
+
+The proposal in [Proof artifacts and verification claims](PROOF-ARTIFACTS-001.md) is design-only. Until an independently executable checker and a versioned proof-artifact format exist, NOVA MUST NOT label a source program, backend, or generated binary `formally_proved` or `verified compiler`.
+
+Any future proof claim must disclose its exact proposition, assumptions/axioms, trusted checker and toolchain, target model, and every unproved boundary. A proof about a model does not prove the model's correspondence to physical hardware or an operating system unless that correspondence is separately established.
+
 ## What a receipt does not prove
 
 | Not proved | Why it matters |
