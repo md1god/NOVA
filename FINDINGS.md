@@ -312,3 +312,14 @@ W0–W4 have reviewable research artifacts: Stage 0 inventory, Core v1 decisions
 أصبحت لدى W0–W4 مخرجات بحث قابلة للمراجعة: جرد المرحلة 0، وقرارات Core v1 من C1 إلى C14، وموجزات اللغة والمنفّذات والأمان. هذه مخرجات توثيق وبحث فقط؛ لا تضيف ميزات تشغيلية ولا تجمد Core v1. راجع `docs/PARALLEL-EXECUTION-STATUS.json` للحالة المبنية على الأدلة.
 
 </div>
+
+
+## W5–W7 research snapshot · لقطة بحث W5–W7
+
+W5–W7 now have English/Arabic research briefs covering package/FFI trust boundaries, the incomplete developer toolchain, and the distinction between observation archives, replayable receipts, and formal proof. These are research artifacts only: NOVA has no general package registry, complete SDK/LSP, or proof checker at this snapshot. See `docs/PARALLEL-RESEARCH-W5-W7.md` and the live tracker.
+
+<div dir="rtl" lang="ar">
+
+أصبحت لدى W5–W7 موجزات بحث باللغتين حول حدود الثقة للحزم وFFI، وعدم اكتمال أدوات التطوير، والفصل بين أرشيف الملاحظات والإيصالات القابلة لإعادة التشغيل والبراهين الرسمية. هذه مخرجات بحث فقط؛ لا يوجد في هذه اللقطة سجل حزم عام أو SDK/LSP مكتمل أو مدقق براهين. راجع `docs/PARALLEL-RESEARCH-W5-W7.ar.md` ولوحة الحالة.
+
+</div>
