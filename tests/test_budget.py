@@ -113,3 +113,55 @@ graph main {
                 self.assertEqual(
                     execute_module(module, "main", None, {"limit": limit}, budget=Budget(max_cells=7)),
                     {"r": limit})
+
+
+def _mean_difference_module(bootstrap: bool):
+    if bootstrap:
+        operation = ("ci: f64[] = core.stats.bootstrap_ci.mean_diff("
+                     "x: x, y: y, resamples: b, seed: seed, alpha: alpha)")
+        constants = "  alpha: f64 = const 0.1\\n"
+        result_name = "ci"
+    else:
+        operation = ("p: f64 = core.stats.permutation_test.mean_diff("
+                     "x: x, y: y, permutations: b, seed: seed)")
+        constants = ""
+        result_name = "p"
+    return parse_text(
+        "module unequal_samples\\ngraph main {\\n"
+        "  input x: f64[]\\n"
+        "  input y: f64[]\\n"
+        "  b: i32 = const 3\\n"
+        "  seed: i32 = const 11\\n"
+        + constants
+        + "  " + operation + "\\n"
+        + f"  out result = {result_name}\\n"
+        + "}\\n"
+    )
+
+
+UNEQUAL_SAMPLE_INPUTS = {
+    "x": [1.0, 2.0],
+    "y": [1.0, 2.0, 3.0, 4.0, 5.0],
+}
+
+
+class MeanDifferenceWorkBudgetTests(unittest.TestCase):
+    def test_permutation_mean_diff_budget_uses_both_sample_lengths(self):
+        module = _mean_difference_module(bootstrap=False)
+        # 5 node units + 7 array elements + 3 * (2 + 5) resampling units.
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, None, None, UNEQUAL_SAMPLE_INPUTS, budget=Budget(max_work=32))
+        self.assertIn(
+            "result",
+            execute_module(module, None, None, UNEQUAL_SAMPLE_INPUTS, budget=Budget(max_work=33)),
+        )
+
+    def test_bootstrap_mean_diff_budget_uses_both_sample_lengths(self):
+        module = _mean_difference_module(bootstrap=True)
+        # 6 node units + 7 array elements + 3 * (2 + 5) resampling units.
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, None, None, UNEQUAL_SAMPLE_INPUTS, budget=Budget(max_work=33))
+        self.assertIn(
+            "result",
+            execute_module(module, None, None, UNEQUAL_SAMPLE_INPUTS, budget=Budget(max_work=34)),
+        )
