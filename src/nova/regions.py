@@ -52,7 +52,7 @@ def validate_graph_nesting(graphs: Mapping[str, dict[str, Any]]) -> None:
             return depth_cache[name]
         state[name] = 1
         depth = 0
-        for child in edges[name]:
+        for child in sorted(edges[name]):
             depth = max(depth, 1 + visit(child))
         _require(depth <= MAX_NESTED_REGION_DEPTH,
                  f"Graph {name}: conditional-region nesting exceeds "
