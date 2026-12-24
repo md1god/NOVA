@@ -183,15 +183,44 @@ def _corr_setup(x: Sequence[float], y: Sequence[float], where: str):
     if len(x) != len(y):
         raise NovaError(f"{where}: arrays must have equal length ({len(x)} vs {len(y)}).")
     _need(x, 3, "correlation", where)
-    mx, my = math.fsum(x) / len(x), math.fsum(y) / len(y)
-    xc, yc = [a - mx for a in x], [b - my for b in y]
-    ssx = math.fsum(a * a for a in xc)
-    ssy = math.fsum(b * b for b in yc)
+
+    # Preserve the original arithmetic and rounding whenever every centered intermediate is safe.
+    try:
+        mx, my = math.fsum(x) / len(x), math.fsum(y) / len(y)
+        xc, yc = [a - mx for a in x], [b - my for b in y]
+        ssx = math.fsum(a * a for a in xc)
+        ssy = math.fsum(b * b for b in yc)
+        product = ssx * ssy
+        if (ssx > 0.0 and ssy > 0.0 and math.isfinite(ssx) and math.isfinite(ssy)
+                and product > 0.0 and math.isfinite(product)):
+            den = math.sqrt(product)
+            cross = math.fsum(a * b for a, b in zip(xc, yc))
+            if den > 0.0 and math.isfinite(den) and math.isfinite(cross):
+                return xc, yc, den
+    except (OverflowError, ValueError):
+        # Finite inputs can still overflow while summing or centering; retry after scaling.
+        pass
+
+    # Correlation is invariant under positive scaling of either input. Normalize first so
+    # square sums, their product, and cross-products stay in a safe binary64 range.
+    if not all(math.isfinite(value) for value in x) or not all(math.isfinite(value) for value in y):
+        raise NovaError(f"{where}: correlation requires finite input values.")
+    scale_x, scale_y = max(abs(value) for value in x), max(abs(value) for value in y)
+    if scale_x == 0.0 or scale_y == 0.0:
+        raise NovaError(f"{where}: correlation is undefined for a constant array (zero variance).")
+    scaled_x = [value / scale_x for value in x]
+    scaled_y = [value / scale_y for value in y]
+    mean_x = math.fsum(scaled_x) / len(scaled_x)
+    mean_y = math.fsum(scaled_y) / len(scaled_y)
+    xc = [value - mean_x for value in scaled_x]
+    yc = [value - mean_y for value in scaled_y]
+    ssx = math.fsum(value * value for value in xc)
+    ssy = math.fsum(value * value for value in yc)
     if ssx == 0.0 or ssy == 0.0:
         raise NovaError(f"{where}: correlation is undefined for a constant array (zero variance).")
-    den = _finite(math.sqrt(_finite(ssx * ssy, where)), where)
-    if den == 0.0:
-        raise NovaError(f"{where}: correlation denominator underflowed to zero.")
+    den = math.sqrt(ssx * ssy)
+    if den == 0.0 or not math.isfinite(den):
+        raise NovaError(f"{where}: scaled correlation denominator is not finite and positive.")
     return xc, yc, den
 
 
