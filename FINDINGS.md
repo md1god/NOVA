@@ -386,3 +386,22 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **Correction:** a private run-scoped `_ExecutionBudgetState` now carries shared step/work counters through recursive region and loop-body execution. Each graph node charges those counters exactly when executed. Loop iteration pre-checks remain, and per-iteration `max_cells` behavior remains scoped to the existing body peak rather than accumulating results between iterations.
 
 **Regression evidence added:** `tests/test_regions.py` verifies a nested conditional chain with 7 executed nodes (6 fails, 7 passes) and a loop body containing a selected conditional region with 19 executed nodes (18 fails, 19 passes), for both `max_steps` and `max_work`. CI is pending for this branch.
+
+
+## Receipt envelope accepted non-object forms · قبول أشكال غير كائنية داخل غلاف الإيصال
+
+**Finding:** `verify_receipt` previously delegated the embedded `module` value to `load_module`, which intentionally accepts either a dict or JSON text. It also passed `inputs` through `dict(...)`, so a JSON array of key/value pairs could be coerced into an input mapping. A null `graph` selected the default graph, although receipts produced by `make_receipt` always store the resolved graph name. Finally, the verifier checked required digest values but ignored unknown digest keys. These paths allowed non-canonical receipt shapes to be reported as valid after their supplied digests were recomputed.
+
+**Correction:** receipt verification now requires a non-empty string graph name; object values for `module`, `inputs`, `result`, and V0.2 `contracts`; and an exact digest-key set (`module/inputs/result` for V0.1, plus `contracts` for V0.2). The replay logic is otherwise unchanged.
+
+**Regression evidence added:** `StrictNestedReceiptSchemaTests` covers V0.1 and V0.2 module-as-JSON-text, inputs-as-pair-array, null graph, unknown digest keys, and missing digest keys. The malformed values are resealed when needed, so the tests exercise schema enforcement independently of checksum mismatch. CI is pending for this branch.
+
+<div dir="rtl" lang="ar">
+
+**الخلل:** كان `verify_receipt` يمرر حقل `module` إلى `load_module`، وهذه الدالة تقبل عمدًا قاموسًا أو نص JSON. كما كان يحول `inputs` عبر `dict(...)`، فيقبل قائمة JSON من أزواج المفتاح والقيمة بعد تحويلها ضمنيًا إلى قاموس. وكان `graph=null` يختار الرسم الافتراضي رغم أن `make_receipt` يخزن اسم الرسم الذي حُسم بالفعل. وأخيرًا كان المتحقق يفحص قيم البصمات المطلوبة لكنه يتجاهل المفاتيح الزائدة. سمحت هذه المسارات بقبول أغلفة إيصالات لا تطابق الشكل المعلن بعد إعادة حساب بصماتها.
+
+**الإصلاح:** يشترط التحقق الآن اسم رسم نصيًا غير فارغ، وقيمًا كائنية لكل من `module` و`inputs` و`result` و`contracts` في V0.2، ومجموعة مفاتيح بصمات مطابقة تمامًا (`module/inputs/result` في V0.1، مع `contracts` في V0.2). لم يتغير منطق إعادة التنفيذ.
+
+**أدلة الانحدار:** تغطي `StrictNestedReceiptSchemaTests` الإصدارين V0.1 وV0.2 في حالات الوحدة كنص JSON، والمدخلات كقائمة أزواج، واسم الرسم null، ومفاتيح البصمة الزائدة والمفقودة. تُعاد حساب البصمات عند الحاجة لكي تختبر الحالات فرض المخطط بصورة مستقلة عن اكتشاف بصمة قديمة غير متطابقة. CI لم يكتمل لهذا الفرع بعد.
+
+</div>
