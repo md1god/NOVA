@@ -143,6 +143,11 @@ class Statistics(unittest.TestCase):
         actual = stat1("core.f64a.var.sample", values)
         self.assertAlmostEqual(actual, float(exact_variance), delta=float(exact_variance) * 1e-15)
 
+    def test_mean_preserves_tiny_residual_after_intermediate_overflow(self):
+        values = [1e308, 1e308, -1e308, -1e308, 1e-16]
+        exact = sum((Fraction(value) for value in values), Fraction()) / len(values)
+        self.assertEqual(stat1("core.f64a.mean", values), float(exact))
+
     def test_std_sample_remains_finite_when_variance_overflows_or_underflows(self):
         large = [-1e200, 1e200, -1e200, 1e200]
         expected_large = math.sqrt(4.0 / 3.0) * 1e200

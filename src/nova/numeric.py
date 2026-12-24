@@ -5,9 +5,10 @@ Everything here is *specified*, not incidental, so that two independent implemen
 * ``f64`` is IEEE-754 binary64. Only correctly rounded primitives are used (+ - * / sqrt) and no
   transcendental functions, so results are bit-identical on every conforming platform.
 * Any non-finite result (overflow, 0/0, x/0, sqrt of a negative) is an error, never NaN/Inf.
-* Sums use ``math.fsum`` (exactly rounded, independent of order). Means and sample statistics keep
-  their ordinary arithmetic path when safe, with scaled fallbacks for extreme finite inputs whose
-  intermediate sums, squared deviations, or variance representation overflow or underflow.
+* Sums use ``math.fsum`` (exactly rounded, independent of order). Means keep their ordinary path
+  when safe, then use an exact rational fallback if an intermediate sum overflows. Variance and
+  standard deviation use scaled fallbacks when squared deviations or variance representation overflow
+  or underflow.
 * Randomness is SplitMix64 seeded by an i32 (reduced mod 2^64), with unbiased rejection sampling
   and Fisher-Yates shuffling; the stream is part of the language contract.
 * Resampling tests return the add-one p-value (1 + count) / (B + 1), two-sided, with a fixed
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import math
 import sys
+from fractions import Fraction
 from typing import Any, Sequence
 
 from .errors import NovaError
@@ -170,6 +172,21 @@ def _need(array: Sequence[float], minimum: int, what: str, where: str) -> None:
         raise NovaError(f"{where}: {what} needs at least {minimum} element(s), got {len(array)}.")
 
 
+def _exact_mean(array: Sequence[float], where: str) -> float:
+    """Round the exact arithmetic mean of binary64 inputs once, without an overflowing sum."""
+    total_units = 0
+    for value in array:
+        numerator, denominator = value.as_integer_ratio()
+        denominator_exponent = denominator.bit_length() - 1
+        # Every finite binary64 value is an integer multiple of 2**-1074.
+        total_units += numerator << (1074 - denominator_exponent)
+    try:
+        result = float(Fraction(total_units, len(array) << 1074))
+    except OverflowError:
+        raise NovaError(f"{where}: mean is not finite.") from None
+    return _finite(result, where)
+
+
 def mean(array: Sequence[float], where: str) -> float:
     _need(array, 1, "mean", where)
     try:
@@ -177,13 +194,9 @@ def mean(array: Sequence[float], where: str) -> float:
         if math.isfinite(result):
             return result
     except (OverflowError, ValueError):
-        # A finite mean can exist even when the unscaled sum is outside binary64.
+        # Preserve small residuals that scale-normalization could round to zero.
         pass
-    scale = max(abs(value) for value in array)
-    if scale == 0.0:
-        return 0.0
-    scaled_mean = math.fsum(value / scale for value in array) / len(array)
-    return _finite(scale * scaled_mean, where)
+    return _exact_mean(array, where)
 
 
 def _scaled_variance_parts(array: Sequence[float], where: str) -> tuple[float, float]:

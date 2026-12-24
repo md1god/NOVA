@@ -44,6 +44,7 @@ class BrowserArrays(unittest.TestCase):
             "cancellation_after_overflow": [1e308, 1e308, -1e308, -1e308],
             "large_magnitudes_fsum_safe": [1e308, -1e308, 1e308, -1e308],
             "large_magnitudes_fsum_safe_nonzero": [1e308, -1e308, 1e308, -1e308, 1.0],
+            "tiny_residual_after_overflow": [1e308, 1e308, -1e308, -1e308, 1e-16],
         }
         receipts = {
             name: make_receipt(program("mean"), inputs={"x": values})
