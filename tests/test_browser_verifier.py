@@ -18,13 +18,15 @@ ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
 
 
-def run_js(receipts: dict) -> dict:
+def run_js(receipts: dict, details: bool = False) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         for name, receipt in receipts.items():
             text = receipt if isinstance(receipt, str) else json.dumps(receipt)
             (Path(tmp) / f"{name}.json").write_text(text, encoding="utf-8")
-        out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "verify_many.mjs"), tmp],
-                             capture_output=True, text=True, check=True)
+        command = [NODE, str(ROOT / "tests" / "js" / "verify_many.mjs"), tmp]
+        if details:
+            command.append("--details")
+        out = subprocess.run(command, capture_output=True, text=True, check=True)
     return {k[:-5]: v for k, v in json.loads(out.stdout).items()}
 
 
@@ -144,6 +146,30 @@ class BrowserVerifierContractTests(unittest.TestCase):
             "pre": self.forged("contract-precondition-fails", {"n": -5}),
         })
         self.assertEqual(got, {"post": "failed", "pre": "failed"})
+
+    def test_failed_precondition_preempts_unrelated_overflow(self):
+        module = parse_text("""module m
+graph main {
+  high: i32 = const 2147483647
+  one: i32 = const 1
+  overflow: i32 = core.i32.add.checked(left: high, right: one)
+  nope: bool = const false
+  require nope
+  out value = high
+}
+""")
+        result = {"value": 2147483647}
+        receipt = {
+            "format": "nova.receipt/0.1", "graph": "main", "module": module, "inputs": {},
+            "result": result,
+            "digests": {"module": digest(module), "inputs": digest({}), "result": digest(result)},
+            "backends": ["interpreter", "python"],
+        }
+        with self.assertRaisesRegex(NovaError, "precondition failed: nope"):
+            execute_module(module, None, {}, {})
+        detail = run_js({"precondition": receipt}, details=True)["precondition"]
+        self.assertEqual(detail["status"], "failed")
+        self.assertEqual(detail["problems"], ["Graph main: precondition failed: nope."])
 
     def test_holding_contracts_verify(self):
         receipt = make_receipt(str(ROOT / "conformance" / "valid" / "contracts-hold.nova"), inputs={"n": 7})
