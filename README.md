@@ -130,7 +130,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 - **NOVA Text:** readable authoring and review syntax. A small line-oriented v0.1 subset is implemented in `src/nova/text.py` and lowers to Core Graph JSON; see [examples/add.nova](examples/add.nova). It supports `capability NAME: Domain.Access` declarations and `name: type = op(...) using NAME` bindings for effectful nodes; the validator checks authority match and ordering.
 - **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
-- **Reference interpreter:** executes constants, checked i32 arithmetic (including truncating division and remainder), i32 comparisons, and boolean selection.
+- **Reference interpreter:** executes `i32`/`i64`/`f64` and boolean operations, `f64[]` statistics, and the bounded `core.loop.fold` (see the [support matrix](docs/support-matrix.md)).
 - **Effects and capabilities (first slice):** graphs declare capabilities (`capability log: Trace.Write`) and bind effectful nodes with `using log`. The validator checks declarations, authority match, and that conflicting effects are ordered by a dependency chain; the interpreter fails closed unless the environment grants a matching, unrevoked `Capability`, re-checked at each effect. Only one effect (`trace.write`) exists.
 - **Backends:** an experimental Python-source backend (`src/nova/pybackend.py`) lowers validated graphs to straight-line Python for differential testing; an experimental WebAssembly backend (`src/nova/wasm.py`, `nova-conformance conformance --backend wasm`) covers only the `bool`/`i32`/`i64` subset with contracts and `core.loop.fold` and runs it in Node (see [docs/support-matrix.md](docs/support-matrix.md)); lowering to native CPU/GPU toolchains is future work.
 
@@ -143,10 +143,10 @@ The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprin
 
 **طبقات المعمارية**
 
-- **NOVA Text:** صيغة مقروءة للتأليف والمراجعة. يوجد محلّل لمجموعة فرعية صغيرة في `src/nova/text.py` يحوّلها إلى Core Graph JSON؛ انظر [examples/add.nova](examples/add.nova). لا توجد بعد صيغة للصلاحيات أو الآثار.
+- **NOVA Text:** صيغة مقروءة للتأليف والمراجعة. يوجد محلّل لمجموعة فرعية صغيرة في `src/nova/text.py` يحوّلها إلى Core Graph JSON؛ انظر [examples/add.nova](examples/add.nova). يدعم إعلان الصلاحيات `capability NAME: Domain.Access` وربط العقد ذات الأثر بها عبر `using NAME`، ويتحقق المدقق من تطابق السلطة وترتيب الآثار.
 - **NOVA Core Graph:** رسم بياني وسيط بصيغة JSON، ذي إصدار، يصف العمليات والقيم ذات الأنواع والاعتماديات.
 - **المدقّق:** يتحقق النموذج الأولي من بنية الرسم، وهوية العملية وإصدارها، وأسماء المدخلات الدقيقة، والأنواع، ومراجع القيم، والثوابت، ودورات الاعتماديات.
-- **المفسّر المرجعي:** ينفّذ الثوابت والحسابات الصحيحة checked i32 والمقارنات i32 والاختيار المنطقي المدعوم حاليًا.
+- **المفسّر المرجعي:** ينفّذ عمليات `i32` و`i64` و`f64` والعمليات المنطقية، وإحصاء `f64[]`، والحلقة المحدودة `core.loop.fold` (انظر [مصفوفة الدعم](docs/support-matrix.md)).
 - **الآثار والصلاحيات (شريحة أولى):** يعلن الرسم صلاحيات (`capability log: Trace.Write`) ويربط العقد ذات الأثر بها عبر `using log`. يتحقق المدقّق من الإعلانات وتطابق السلطة وترتيب الآثار المتعارضة بسلسلة اعتماد، ويفشل المفسّر مغلقًا ما لم تمنح البيئة صلاحية مطابقة وغير ملغاة، ويعيد فحصها عند كل أثر. يوجد أثر واحد فقط (`trace.write`).
 - **واجهات الترجمة:** تحويل مستقبلي إلى أدوات بناء CPU وGPU الموجودة.
 
@@ -230,7 +230,7 @@ python -m unittest discover -s tests -v
 }
 ~~~
 
-العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر وINT_MIN / -1 خطآن) وcore.i32.add/sub/mul.wrapping (التفاف المتمم الثنائي، لا تفشل أبدًا) وcore.i32.eq/ne/lt/le/gt/ge وcore.bool.and/or/not وcore.bool.select وcore.input (مدخل i32 أو bool أو f64 أو f64[] يقدّمه المستدعي) وcore.i32.trace ذات الأثر (تتطلب صلاحية Trace.Write ممنوحة)، وعمليات المسار S العددية على `f64`/`f64[]` (حساب وإحصاء المصفوفات وارتباط بيرسون واختبارات التبديل بالبذرة وbootstrap وCohen's d وتصحيح p وcore.bool.assert؛ انظر قسمي المواصفة 14 و17). وانظر [مصفوفة الدعم](docs/support-matrix.md) لمعرفة ما يقبله كل منفّذ.
+العمليات المدعومة حاليًا هي: core.const وcore.i32.add.checked وcore.i32.sub.checked وcore.i32.mul.checked وcore.i32.div.checked وcore.i32.rem.checked (قسمة وباقٍ بالتقريب نحو الصفر؛ المقسوم عليه صفر خطأ، و`INT_MIN / -1` خطأ في القسمة، أما `INT_MIN rem -1` فنتيجته 0) وcore.i32.to_i64 وcore.i64.to_i32.checked وcore.i32.add/sub/mul.wrapping (التفاف المتمم الثنائي، لا تفشل أبدًا) وcore.i32.eq/ne/lt/le/gt/ge وcore.bool.and/or/not وcore.bool.select وcore.input (مدخل i32 أو i64 أو bool أو f64 أو f64[] يقدّمه المستدعي) وcore.i32.trace ذات الأثر (تتطلب صلاحية Trace.Write ممنوحة)، وعمليات المسار S العددية على `f64`/`f64[]` (حساب وإحصاء المصفوفات وارتباط بيرسون واختبارات التبديل بالبذرة وbootstrap وCohen's d وتصحيح p وcore.bool.assert؛ انظر قسمي المواصفة 14 و17). وانظر [مصفوفة الدعم](docs/support-matrix.md) لمعرفة ما يقبله كل منفّذ.
 
 الملف [sketches/racing.nova](sketches/racing.nova) **رسم توضيحي للتصميم وليس كود NOVA Text قابلًا للتنفيذ**. المحلّل يرفضه لأنه يستخدم `capability` وعمليات غير موجودة في v0.1.
 
@@ -309,7 +309,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 `validate_module`, `execute_module`, and `compile_graph` enforce `nova.Limits` before any expensive work: at most 64 graphs, 100,000 nodes per graph, 250,000 nodes in total, 256-character identifiers, and 64 capabilities per graph (override by passing your own `Limits`). The CLI and parser report an oversized integer literal as a normal error. These limits bound validation cost for hostile input; they are not a CPU-time or memory sandbox for execution.
 
-**Execution budget.** Separately from validation `Limits`, the reference interpreter accepts a `Budget` (`max_steps` for executed nodes, `max_work` for estimated work units: one per node, plus array elements, plus permutations × sample size). Exceeding it aborts the run with an error; no partial result is reported. CLI: `--max-steps N`, `--max-work N` (interpreter only; the Python backend and browser verifier do not enforce it; the browser separately caps loop replay at 5,000,000 body-node evaluations; `max_cells` bounds the memory held by node results, counted as one cell per scalar and per array element; CLI `--max-cells N`).
+**Execution budget.** Separately from validation `Limits`, the reference interpreter accepts a `Budget` (`max_steps` for executed nodes, `max_work` for estimated work units: one per node, plus array elements, plus permutations × sample size). Exceeding it aborts the run with an error; no partial result is reported. CLI: `--max-steps N`, `--max-work N` (interpreter only; the Python backend and browser verifier do not enforce it; the browser separately caps loop replay at 5,000,000 body-node evaluations; `max_cells` bounds the memory held by node results, counted as one cell per scalar and per array element; CLI `--max-cells N`). Inside `core.loop.fold`, each body iteration is limited by the remaining cells, and body results do not accumulate across iterations.
 
 <div dir="rtl" lang="ar">
 
@@ -317,7 +317,7 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 تفرض `validate_module` و`execute_module` و`compile_graph` الكائن `nova.Limits` قبل أي عمل مكلف: 64 رسمًا كحد أقصى، و100,000 عقدة لكل رسم، و250,000 عقدة إجمالًا، ومعرّفات بطول 256 حرفًا، و64 صلاحية لكل رسم (يمكن تمرير `Limits` خاص). ويُبلغ الـCLI والمحلّل عن العدد الصحيح الضخم كخطأ عادي. هذه الحدود تقيّد كلفة التحقق من مدخلات عدائية، وليست sandbox لوقت المعالج أو الذاكرة أثناء التنفيذ.
 
-وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها)، . وتوجد أيضًا ميزانية للذاكرة `max_cells` (`--max-cells N`): خلية لكل عدد مفرد ولكل عنصر مصفوفة، مجموعها على مدى التشغيل (المفسّر يحتفظ بكل النتائج حتى النهاية فالمجموع هو الذروة). عدد مجرّد لا بايتات.
+وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها)، . وتوجد أيضًا ميزانية للذاكرة `max_cells` (`--max-cells N`): خلية لكل عدد مفرد ولكل عنصر مصفوفة، مجموعها على مدى التشغيل (المفسّر يحتفظ بكل النتائج حتى النهاية فالمجموع هو الذروة). وداخل `core.loop.fold` يتقيد كل دوران بالخلايا المتبقية، ولا تتراكم نتائج جسم الحلقة بين الدورات. عدد مجرّد لا بايتات.
 
 </div>
 
