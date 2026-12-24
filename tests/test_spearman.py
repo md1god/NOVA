@@ -65,12 +65,14 @@ class ScanSpearmanTests(unittest.TestCase):
 
     def test_scan_p_is_raw_and_budgeted(self):
         from nova.core import Budget, execute_module
-        src = open("conformance/valid/scan-spearman-family.nova").read().replace(
-            "module scansp\ngraph main {", "module scansp\ngraph main {\n  adjusted_only")
+        with open("conformance/valid/scan-spearman-family.nova", encoding="utf-8") as stream:
+            src = stream.read().replace(
+                "module scansp\ngraph main {", "module scansp\ngraph main {\n  adjusted_only")
         src = src.replace("  out p = p\n", "")  # p stays internal; q is adjusted
         module = parse_text(src)
         import json
-        inputs = json.load(open("conformance/valid/scan-spearman-family.expected.json"))["inputs"]
+        with open("conformance/valid/scan-spearman-family.expected.json", encoding="utf-8") as stream:
+            inputs = json.load(stream)["inputs"]
         execute_module(module, None, None, inputs)
         with self.assertRaisesRegex(NovaError, "work budget"):
             execute_module(module, None, None, inputs, budget=__import__("nova.core").core.Budget(max_work=500))
