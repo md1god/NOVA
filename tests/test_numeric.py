@@ -416,3 +416,90 @@ class CliAndExample(unittest.TestCase):
         bad = subprocess.run(base + ["--input", "z=nan"], capture_output=True, text=True,
                              env={"PYTHONPATH": str(root / "src"), "PATH": ""})
         self.assertEqual(bad.returncode, 2)
+
+
+class RegisteredNumericOperationCoverageTests(unittest.TestCase):
+    def test_f64_subtraction_and_all_comparisons(self):
+        body = """
+  input x: f64
+  input y: f64
+  difference: f64 = core.f64.sub(left: x, right: y)
+  equal: bool = core.f64.eq(left: x, right: y)
+  unequal: bool = core.f64.ne(left: x, right: y)
+  less: bool = core.f64.lt(left: x, right: y)
+  less_equal: bool = core.f64.le(left: x, right: y)
+  greater: bool = core.f64.gt(left: x, right: y)
+  greater_equal: bool = core.f64.ge(left: x, right: y)
+  out difference = difference
+  out equal = equal
+  out unequal = unequal
+  out less = less
+  out less_equal = less_equal
+  out greater = greater
+  out greater_equal = greater_equal
+"""
+        cases = (
+            ({"x": -1.5, "y": 2.25},
+             {"difference": -3.75, "equal": False, "unequal": True,
+              "less": True, "less_equal": True, "greater": False, "greater_equal": False}),
+            ({"x": 0.5, "y": 0.5},
+             {"difference": 0.0, "equal": True, "unequal": False,
+              "less": False, "less_equal": True, "greater": False, "greater_equal": True}),
+        )
+        for inputs, expected in cases:
+            with self.subTest(inputs=inputs):
+                self.assertEqual(both(body, inputs), expected)
+
+    def test_rank_spearman_and_standalone_spearman_permutation_graph_operations(self):
+        body = """
+  input x: f64[]
+  input y: f64[]
+  permutations: i32 = const 99
+  seed: i32 = const 13
+  rank_x: f64[] = core.f64a.rank(array: x)
+  rank_y: f64[] = core.f64a.rank(array: y)
+  rho: f64 = core.f64a.corr.spearman(x: x, y: y)
+  p_spearman: f64 = core.stats.permutation_test.spearman(
+    x: x, y: y, permutations: permutations, seed: seed)
+  p_ranked: f64 = core.stats.permutation_test.corr(
+    x: rank_x, y: rank_y, permutations: permutations, seed: seed)
+  out rank_x = rank_x
+  out rho = rho
+  out p_spearman = p_spearman
+  out p_ranked = p_ranked
+"""
+        inputs = {
+            "x": [1, 2, 2, 4, 5, 6],
+            "y": [1, 1, 3, 4, 4, 6],
+        }
+        result = both(body, inputs)
+        self.assertEqual(result["p_spearman"], result["p_ranked"])
+        self.assertEqual(result["rank_x"], [1.0, 2.5, 2.5, 4.0, 5.0, 6.0])
+        self.assertTrue(-1.0 <= result["rho"] <= 1.0)
+
+    def test_bootstrap_correlation_and_mean_difference_graph_operations(self):
+        body = """
+  input x: f64[]
+  input y: f64[]
+  resamples: i32 = const 60
+  seed: i32 = const 0
+  alpha: f64 = const 0.1
+  corr_ci: f64[] = core.stats.bootstrap_ci.corr(
+    x: x, y: y, resamples: resamples, seed: seed, alpha: alpha)
+  diff_ci: f64[] = core.stats.bootstrap_ci.mean_diff(
+    x: x, y: y, resamples: resamples, seed: seed, alpha: alpha)
+  out corr_ci = corr_ci
+  out diff_ci = diff_ci
+"""
+        inputs = {
+            "x": [1, 2, 3, 4, 5, 6],
+            "y": [2, 1, 4, 3, 6, 5],
+        }
+        result = both(body, inputs)
+        self.assertEqual(result, both(body, inputs))
+        for name in ("corr_ci", "diff_ci"):
+            with self.subTest(interval=name):
+                self.assertEqual(len(result[name]), 2)
+                self.assertTrue(math.isfinite(result[name][0]))
+                self.assertTrue(math.isfinite(result[name][1]))
+                self.assertLessEqual(result[name][0], result[name][1])
