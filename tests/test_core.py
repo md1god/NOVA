@@ -1,6 +1,7 @@
 import unittest
 
 from nova.core import NovaError, execute_module, load_module, validate_module
+from nova.pybackend import execute_module_compiled
 
 
 def sample_module():
@@ -223,3 +224,132 @@ class WrappingSemanticsTests(unittest.TestCase):
             s * 2**31 + d for s in (-3, -2, -1, 0, 1, 2, 3) for d in (-2, -1, 0, 1, 2)] + [2**62, -2**62, 2**64 - 1]
         for value in samples:
             self.assertEqual(wrap_i32(value), ctypes.c_int32(value).value, value)
+
+
+class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
+    @staticmethod
+    def execute_both(module):
+        reference = execute_module(module)
+        compiled = execute_module_compiled(module)
+        if reference != compiled:
+            raise AssertionError((reference, compiled))
+        return reference
+
+    @staticmethod
+    def binary_graph(op, left, right, value_type="i32", output_type="i32"):
+        return {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    const("left", left, value_type),
+                    const("right", right, value_type),
+                    {"id": "result", "op": op, "version": 1,
+                     "inputs": {"left": "left.value", "right": "right.value"},
+                     "outputs": {"value": output_type}, "attributes": {}},
+                ],
+                "outputs": {"result": "result.value"},
+            }],
+        }
+
+    def test_checked_sub_mul_div_and_remainder_as_graph_operations(self):
+        cases = (
+            ("core.i32.sub.checked", 19, 23, -4),
+            ("core.i32.mul.checked", 6, 7, 42),
+            ("core.i32.div.checked", -7, 2, -3),
+            ("core.i32.div.checked", 7, -2, -3),
+            ("core.i32.rem.checked", -7, 2, -1),
+            ("core.i32.rem.checked", 7, -2, 1),
+            ("core.i32.rem.checked", -(2**31), -1, 0),
+        )
+        for op, left, right, expected in cases:
+            with self.subTest(op=op, left=left, right=right):
+                self.assertEqual(self.execute_both(self.binary_graph(op, left, right)), {"result": expected})
+
+        failing = (
+            ("core.i32.sub.checked", 2**31 - 1, -1),
+            ("core.i32.mul.checked", 2**30, 4),
+            ("core.i32.div.checked", -(2**31), -1),
+            ("core.i32.div.checked", 7, 0),
+            ("core.i32.rem.checked", 7, 0),
+        )
+        for op, left, right in failing:
+            with self.subTest(op=op, left=left, right=right):
+                for executor in (execute_module, execute_module_compiled):
+                    with self.assertRaises(NovaError):
+                        executor(self.binary_graph(op, left, right))
+
+    def test_each_wrapping_graph_operation_at_signed_boundary(self):
+        cases = (
+            ("core.i32.add.wrapping", 2**31 - 1, 1, -(2**31)),
+            ("core.i32.sub.wrapping", -(2**31), 1, 2**31 - 1),
+            ("core.i32.mul.wrapping", 2**30, 4, 0),
+        )
+        for op, left, right, expected in cases:
+            with self.subTest(op=op):
+                self.assertEqual(self.execute_both(self.binary_graph(op, left, right)), {"result": expected})
+
+    def test_all_i32_comparisons_on_equal_and_signed_extremes(self):
+        operations = {
+            "core.i32.eq": lambda a, b: a == b,
+            "core.i32.ne": lambda a, b: a != b,
+            "core.i32.lt": lambda a, b: a < b,
+            "core.i32.le": lambda a, b: a <= b,
+            "core.i32.gt": lambda a, b: a > b,
+            "core.i32.ge": lambda a, b: a >= b,
+        }
+        pairs = ((-(2**31), 2**31 - 1), (2**31 - 1, -(2**31)), (7, 7), (-1, 0))
+        for op, expected_fn in operations.items():
+            for left, right in pairs:
+                with self.subTest(op=op, left=left, right=right):
+                    expected = expected_fn(left, right)
+                    graph = self.binary_graph(op, left, right, output_type="bool")
+                    self.assertEqual(self.execute_both(graph), {"result": expected})
+
+    def test_boolean_and_or_not_truth_tables_as_graph_operations(self):
+        for left in (False, True):
+            for right in (False, True):
+                and_graph = self.binary_graph("core.bool.and", left, right, "bool", "bool")
+                or_graph = self.binary_graph("core.bool.or", left, right, "bool", "bool")
+                self.assertEqual(self.execute_both(and_graph), {"result": left and right})
+                self.assertEqual(self.execute_both(or_graph), {"result": left or right})
+
+            not_graph = {
+                "format": "nova.graph/0.1",
+                "graphs": [{
+                    "name": "main",
+                    "nodes": [
+                        const("value", left, "bool"),
+                        {"id": "result", "op": "core.bool.not", "version": 1,
+                         "inputs": {"value": "value.value"},
+                         "outputs": {"value": "bool"}, "attributes": {}},
+                    ],
+                    "outputs": {"result": "result.value"},
+                }],
+            }
+            self.assertEqual(self.execute_both(not_graph), {"result": not left})
+
+    def test_select_takes_each_branch_for_i32_and_bool(self):
+        for value_type, true_value, false_value in (
+            ("i32", 17, -9),
+            ("bool", True, False),
+        ):
+            for condition, expected in ((True, true_value), (False, false_value)):
+                graph = {
+                    "format": "nova.graph/0.1",
+                    "graphs": [{
+                        "name": "main",
+                        "nodes": [
+                            const("condition", condition, "bool"),
+                            const("if_true", true_value, value_type),
+                            const("if_false", false_value, value_type),
+                            {"id": "result", "op": "core.bool.select", "version": 1,
+                             "inputs": {"condition": "condition.value",
+                                        "if_true": "if_true.value", "if_false": "if_false.value"},
+                             "outputs": {"value": value_type}, "attributes": {}},
+                        ],
+                        "outputs": {"result": "result.value"},
+                    }],
+                }
+                with self.subTest(value_type=value_type, condition=condition):
+                    self.assertEqual(self.execute_both(graph), {"result": expected})

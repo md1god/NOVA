@@ -334,3 +334,29 @@ W8–W10 now have English/Arabic research briefs for provider-neutral agent exch
 أصبحت لدى W8–W10 موجزات بحث باللغتين لتبادل الملفات بين الوكلاء، والنماذج المتكاملة للتطبيقات والعتاد، والحوكمة القابلة للفرض. هذه مخرجات بحث وليست تنفيذات: لا ندعي وجود بروتوكول وكلاء متوافق أو وجهة تطبيق إنتاجية أو منفّذ عتاد مخصص أو سير حوكمة مفروض بالكامل. راجع `docs/PARALLEL-RESEARCH-W8-W10.ar.md` ولوحة الحالة.
 
 </div>
+
+
+## Operation registry to test trace · ربط سجل العمليات بالاختبارات
+
+A targeted source-to-test pass read the registered operation signatures in `src/nova/core.py`, `src/nova/numeric.py`, and `src/nova/int64.py`, then inspected the relevant bodies in `test_core.py`, `test_numeric.py`, `test_numeric_properties.py`, `test_i64.py`, `test_scan.py`, `test_spearman.py`, `test_adjusted.py`, `test_bootstrap.py`, `test_confirm.py`, and `test_split.py`. The bilingual trace distinguishes direct graph-operation evidence from helper-only coverage and explicitly lists cases not established by the reviewed tests. No runtime code changed and no tests were run in this documentation pass. W0 remains open. See `docs/OPERATION-REGISTRY-TEST-TRACE.md` and `docs/OPERATION-REGISTRY-TEST-TRACE.ar.md`.
+
+<div dir="rtl" lang="ar">
+
+أجرت هذه الجولة تتبعًا محددًا لسجلات العمليات في `src/nova/core.py` و`src/nova/numeric.py` و`src/nova/int64.py`، وراجعت أجسام الاختبارات المرتبطة بها. تميز الخريطة الثنائية اللغة بين اختبار عقدة العملية مباشرة واختبار دالة مساعدة فقط، وتسجل الحالات التي لم تثبتها الاختبارات التي تمت مراجعتها. لم يتغير كود التشغيل ولم تُشغّل اختبارات في هذه الجولة التوثيقية. يظل W0 مفتوحًا. راجع `docs/OPERATION-REGISTRY-TEST-TRACE.ar.md` والنسخة الإنجليزية.
+
+</div>
+
+
+## Operation-level graph tests added · إضافة اختبارات رسم على مستوى العمليات
+
+A test-only expansion now adds direct graph-operation cases for checked i32 subtraction/multiplication/division/remainder, all three wrapping operations, all six i32 comparisons, boolean and/or/not truth tables, and true/false i32/bool selection. The cases compare the reference interpreter with the compiled Python backend. i64 comparisons and widening/narrowing casts now have direct boundary cases across both Python executors; browser receipt coverage for i64 comparisons/casts already exists in `test_browser_i64.py`. f64 subtraction and all six comparisons, f64 array ranking, Spearman correlation and standalone Spearman permutation tests, plus bootstrap correlation and mean-difference intervals now have graph-level coverage through both Python executors.
+
+**CI verification succeeded** on workflow run `51681072647` for the tested code snapshot: Python 3.10, 3.12, and 3.13 each passed all 469 unit tests; interpreter and compiled Python conformance each passed 129/129; WASM passed 93/129 supported cases, with 36 unsupported cases skipped and 0 failures. The independent f64 oracle jobs passed on Ubuntu x64 and ARM64. The 20-case reproducibility experiment matched all paths, reproduced all 20 receipts, and rejected all 20 tampered results. Repository security/quality audit run `51681073048` also succeeded. The deterministic bootstrap cases check repeatability, finite interval values, and ordered two-element results; they do not claim an independent statistical oracle for those two interval operations. No runtime implementation or NOVA semantics changed. W0 remains open for the additional review items listed in the operation trace; CI success is not full Stage 0 acceptance.
+
+<div dir="rtl" lang="ar">
+
+أُضيفت اختبارات مباشرة لعقد الرسم لعمليات i32 checked للطرح والضرب والقسمة والباقي، وعمليات wrapping الثلاث، ومقارنات i32 الست، وجداول حقيقة and/or/not، واختيار فرعي true/false لقيم i32 وbool. تقارن الحالات المفسّر المرجعي بمنفّذ Python المترجم. كما أضيفت حالات حدية مباشرة لمقارنات i64 وتحويلات التوسيع والتضييق عبر منفّذي Python؛ وكانت تغطية إيصالات المتصفح للمقارنات والتحويلات موجودة مسبقًا في `test_browser_i64.py`. وأصبحت عمليات طرح f64 ومقارناته الست، وترتيب مصفوفات f64 وارتباط Spearman واختبار تبديل Spearman المنفرد، وفواصل bootstrap للارتباط وفرق المتوسط، مختبرة على مستوى الرسم عبر منفّذي Python.
+
+**نجحت مراجعة CI** على workflow run `51681072647` لنسخة الكود المختبرة: اجتاز Python 3.10 و3.12 و3.13 كل منها 469 اختبارًا وحدويًا؛ واجتاز المفسّر ومنفّذ Python المترجم المطابقة 129/129 لكل منهما؛ واجتاز WASM عدد 93/129 من الحالات المدعومة، مع تخطي 36 حالة غير مدعومة وصفر إخفاقات. نجحت مراجع f64 المستقلة على Ubuntu x64 وARM64. وفي تجربة قابلية إعادة الإنتاج ذات الحالات العشرين، طابقت كل المسارات، وأُعيد إنتاج الإيصالات العشرين، ورُفضت النتائج العشرين التي تم العبث بها. كما نجح فحص الأمن والجودة للمستودع في التشغيل `51681073048`. تفحص حالات bootstrap الحتمية التكرارية وقيم المجالات المحدودة وترتيب حدود المجال، لكنها لا تدعي وجود مرجع إحصائي مستقل لهاتين العمليتين. لم يتغير تنفيذ اللغة أو دلالات NOVA. يظل W0 مفتوحًا لبنود المراجعة الإضافية المذكورة في خريطة العمليات؛ نجاح CI ليس قبولًا كاملًا للمرحلة 0.
+
+</div>

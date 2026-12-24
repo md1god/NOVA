@@ -64,3 +64,45 @@ class I64Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class I64ComparisonAndCastTests(unittest.TestCase):
+    def test_all_comparisons_at_equal_and_extreme_values(self):
+        operations = {
+            "eq": lambda a, b: a == b,
+            "ne": lambda a, b: a != b,
+            "lt": lambda a, b: a < b,
+            "le": lambda a, b: a <= b,
+            "gt": lambda a, b: a > b,
+            "ge": lambda a, b: a >= b,
+        }
+        pairs = ((MIN, MIN), (MIN, MAX), (MAX, MIN), (-1, 0), (0, 0))
+        for op, expected_fn in operations.items():
+            src = (f"module t\ngraph main {{\n input a: i64\n input b: i64\n"
+                   f" r: bool = core.i64.{op}(left: a, right: b)\n out r = r\n}}\n")
+            for a, b in pairs:
+                with self.subTest(op=op, a=a, b=b):
+                    expected = {"r": expected_fn(a, b)}
+                    self.assertEqual(both(src, {"a": a, "b": b}), (expected, expected))
+
+    def test_i32_to_i64_widening_is_exact_at_boundaries(self):
+        src = ("module t\ngraph main {\n input value: i32\n"
+               " widened: i64 = core.i32.to_i64(value: value)\n out result = widened\n}\n")
+        for value in (-(2**31), -1, 0, 1, 2**31 - 1):
+            with self.subTest(value=value):
+                expected = {"result": value}
+                self.assertEqual(both(src, {"value": value}), (expected, expected))
+
+    def test_i64_to_i32_checked_narrowing_accepts_edges_and_rejects_outside(self):
+        src = ("module t\ngraph main {\n input value: i64\n"
+               " narrowed: i32 = core.i64.to_i32.checked(value: value)\n out result = narrowed\n}\n")
+        for value in (-(2**31), 0, 2**31 - 1):
+            with self.subTest(value=value):
+                expected = {"result": value}
+                self.assertEqual(both(src, {"value": value}), (expected, expected))
+        for value in (-(2**31) - 1, 2**31):
+            with self.subTest(value=value):
+                module = parse_text(src)
+                for executor in (execute_module, execute_module_compiled):
+                    with self.assertRaisesRegex(NovaError, "does not fit in i32"):
+                        executor(module, None, {}, {"value": value})
