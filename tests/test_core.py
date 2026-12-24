@@ -1,6 +1,7 @@
 import unittest
 
 from nova.core import NovaError, execute_module, load_module, validate_module
+from nova.pybackend import execute_module_compiled
 
 
 def sample_module():
@@ -227,6 +228,14 @@ class WrappingSemanticsTests(unittest.TestCase):
 
 class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
     @staticmethod
+    def execute_both(module):
+        reference = execute_module(module)
+        compiled = execute_module_compiled(module)
+        if reference != compiled:
+            raise AssertionError((reference, compiled))
+        return reference
+
+    @staticmethod
     def binary_graph(op, left, right, value_type="i32", output_type="i32"):
         return {
             "format": "nova.graph/0.1",
@@ -255,7 +264,7 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
         )
         for op, left, right, expected in cases:
             with self.subTest(op=op, left=left, right=right):
-                self.assertEqual(execute_module(self.binary_graph(op, left, right)), {"result": expected})
+                self.assertEqual(self.execute_both(self.binary_graph(op, left, right)), {"result": expected})
 
         failing = (
             ("core.i32.sub.checked", 2**31 - 1, -1),
@@ -266,8 +275,9 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
         )
         for op, left, right in failing:
             with self.subTest(op=op, left=left, right=right):
-                with self.assertRaises(NovaError):
-                    execute_module(self.binary_graph(op, left, right))
+                for executor in (execute_module, execute_module_compiled):
+                    with self.assertRaises(NovaError):
+                        executor(self.binary_graph(op, left, right))
 
     def test_each_wrapping_graph_operation_at_signed_boundary(self):
         cases = (
@@ -277,7 +287,7 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
         )
         for op, left, right, expected in cases:
             with self.subTest(op=op):
-                self.assertEqual(execute_module(self.binary_graph(op, left, right)), {"result": expected})
+                self.assertEqual(self.execute_both(self.binary_graph(op, left, right)), {"result": expected})
 
     def test_all_i32_comparisons_on_equal_and_signed_extremes(self):
         operations = {
@@ -294,15 +304,15 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
                 with self.subTest(op=op, left=left, right=right):
                     expected = expected_fn(left, right)
                     graph = self.binary_graph(op, left, right, output_type="bool")
-                    self.assertEqual(execute_module(graph), {"result": expected})
+                    self.assertEqual(self.execute_both(graph), {"result": expected})
 
     def test_boolean_and_or_not_truth_tables_as_graph_operations(self):
         for left in (False, True):
             for right in (False, True):
                 and_graph = self.binary_graph("core.bool.and", left, right, "bool", "bool")
                 or_graph = self.binary_graph("core.bool.or", left, right, "bool", "bool")
-                self.assertEqual(execute_module(and_graph), {"result": left and right})
-                self.assertEqual(execute_module(or_graph), {"result": left or right})
+                self.assertEqual(self.execute_both(and_graph), {"result": left and right})
+                self.assertEqual(self.execute_both(or_graph), {"result": left or right})
 
             not_graph = {
                 "format": "nova.graph/0.1",
@@ -317,7 +327,7 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
                     "outputs": {"result": "result.value"},
                 }],
             }
-            self.assertEqual(execute_module(not_graph), {"result": not left})
+            self.assertEqual(self.execute_both(not_graph), {"result": not left})
 
     def test_select_takes_each_branch_for_i32_and_bool(self):
         for value_type, true_value, false_value in (
@@ -342,4 +352,4 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
                     }],
                 }
                 with self.subTest(value_type=value_type, condition=condition):
-                    self.assertEqual(execute_module(graph), {"result": expected})
+                    self.assertEqual(self.execute_both(graph), {"result": expected})
