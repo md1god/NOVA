@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from nova.core import Budget, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
@@ -59,6 +60,16 @@ graph main {
 
 
 class ConditionalRegionTests(unittest.TestCase):
+    def test_checked_in_example_parses_and_runs_on_both_python_executors(self):
+        source = Path(__file__).resolve().parents[1] / "examples" / "conditional_region.nova"
+        module = parse_text(source.read_text(encoding="utf-8"))
+        for given, expected in (
+            ({"is_positive": True, "amount": 41}, {"result": 42}),
+            ({"is_positive": False, "amount": 41}, {"result": 40}),
+        ):
+            self.assertEqual(execute_module(module, "main", {}, given), expected)
+            self.assertEqual(execute_module_compiled(module, "main", {}, given), expected)
+
     def test_only_selected_region_executes_on_both_python_executors(self):
         module = parse_text(DANGEROUS_SOURCE)
         for execute in (execute_module, execute_module_compiled):
