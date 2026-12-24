@@ -1265,3 +1265,12 @@ The experimental CI pilot at `tools/reproducibility_experiment.py` runs 20 fixed
 **حدود النطاق:** هذه تجربة تنفيذ وقابلية إعادة إنتاج، وليست اختبارًا لنموذج ذكاء اصطناعي. لا يُستخدم أي نموذج لغوي لتوليد الإجابات؛ لذلك لا نقيس دقة النموذج أو حساسيته لصياغة الطلب أو استهلاك الرموز أو التكلفة الكلية. مجموعة العمليات صغيرة وقياسات CI لا تثبت تفوق NOVA كلغة عامة أو تفوقها في الأداء. تثبت الإيصالات قابلية إعادة الإنتاج وفق المنفّذات المعلنة، لا هوية المنشئ ولا صحة ادعاء عن العالم الحقيقي.
 
 </div>
+
+
+The pilot also includes a deliberate wrong-algorithm negative control: the task is to multiply 6 by 7, but the valid graph performs addition. NOVA successfully reproduces the graph's result (13), while the independent task oracle identifies that it is not the requested answer (42). This is intentional: a receipt proves what the declared graph computed, not that the graph correctly represents the user's task or that its specification is true.
+
+<div dir="rtl" lang="ar">
+
+تتضمن التجربة أيضًا حالة ضبط سلبية بخوارزمية خاطئة عمدًا: المطلوب ضرب 6 في 7، لكن الرسم الصحيح بنيويًا ينفّذ عملية الجمع. تنجح NOVA في إعادة إنتاج نتيجة الرسم (13)، بينما يكتشف مرجع المهمة المستقل أنها ليست الإجابة المطلوبة (42). هذا مقصود: الإيصال يثبت ما حسبه الرسم المعلن، ولا يثبت أن الرسم يمثّل طلب المستخدم بشكل صحيح أو أن مواصفاته صحيحة.
+
+</div>
