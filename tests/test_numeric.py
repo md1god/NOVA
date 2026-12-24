@@ -182,6 +182,8 @@ class Statistics(unittest.TestCase):
             ([0.0, 9e153, -9e153], [0.0, -9e153, 9e153], -1.0),
             # Squared terms underflow to zero before the scaling fallback.
             ([0.0, 1e-200, -1e-200], [0.0, 1e-200, -1e-200], 1.0),
+            # A positive subnormal product is inaccurate too; it must also use scaling.
+            ([0.0, 1e-109, -1e-109], [0.0, 1e-53, -1e-53], 1.0),
             ([0.0, 1e-200, -1e-200], [0.0, -1e-250, 1e-250], -1.0),
             # Individual squares overflow, with a non-trivial exact correlation.
             ([-1e154, 0.0, 1e154], [-1e154, 1e154, 0.0], 0.5),
