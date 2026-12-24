@@ -1,6 +1,7 @@
 import unittest
 
 from nova.core import Capability, NovaError, execute_module, validate_module
+from nova.pybackend import execute_module_compiled
 from nova.text import parse_text
 
 TRACED = """
