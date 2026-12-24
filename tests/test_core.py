@@ -134,6 +134,31 @@ class NovaCoreTests(unittest.TestCase):
             load_module("[]")
 
 
+class LoadModuleSourceTests(unittest.TestCase):
+    def test_short_text_matching_existing_file_loads_file(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "sample.json"
+            data = {"format": "nova.graph/0.1", "graphs": []}
+            p.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(load_module(str(p)), data)
+
+    def test_json_object_text_is_parsed_as_json_even_if_file_with_that_name_exists(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            old = os.getcwd()
+            os.chdir(d)
+            try:
+                Path("{}").write_text("not json", encoding="utf-8")
+                self.assertEqual(load_module("{}"), {})
+            finally:
+                os.chdir(old)
+
+
 if __name__ == "__main__":
     unittest.main()
 

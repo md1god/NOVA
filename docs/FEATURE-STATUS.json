@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-23",
+  "as_of": "2026-12-24",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -92,7 +92,8 @@
         "Loop body nodes may produce only scalar bool/i32/i64/f64 values; arrays and variable-cost statistical operations are rejected.",
         "No nesting; body graphs cannot declare capabilities or contracts.",
         "Browser verifier replays up to 5,000,000 body-node evaluations; longer loops report unsupported.",
-        "Not yet frozen in the formal specification; the draft documents the experimental boundary."
+        "Not yet frozen in the formal specification; the draft documents the experimental boundary.",
+        "Each loop body iteration is limited by the remaining max_cells budget (body budget = max_cells - cells so far); body results do not accumulate across iterations."
       ]
     },
     {
@@ -177,12 +178,13 @@
     {
       "id": "runtime.execution-budgets",
       "status": "partial",
-      "scope": "max_steps and estimated max_work in the reference interpreter.",
+      "scope": "max_steps, estimated max_work, and result cells (max_cells) in the reference interpreter.",
       "executors": [
         "reference-interpreter"
       ],
       "limits": [
-        "Not enforced by Python backend or browser verifier; not wall-clock, CPU, memory, or OS isolation."
+        "Not enforced by Python backend or browser verifier; not wall-clock, CPU, memory, or OS isolation.",
+        "Loop body iterations are limited by the remaining cells; body results do not accumulate across iterations."
       ]
     },
     {
@@ -222,9 +224,10 @@
     {
       "id": "receipts",
       "status": "partial",
-      "scope": "Execution receipts with content hashes and supported-subset verification.",
+      "scope": "Execution receipts with content hashes and supported-subset verification; closed top-level schema.",
       "limits": [
-        "A hash/receipt is not proof of authorship, host honesty, scientific truth, or formal correctness."
+        "A hash/receipt is not proof of authorship, host honesty, scientific truth, or formal correctness.",
+        "Only format, graph, module, inputs, result, digests, backends, and (for nova.receipt/0.2) contracts are allowed; unknown top-level fields are rejected with one Unknown receipt field 'x'. message per unknown field, sorted; a 0.1 receipt cannot carry contracts."
       ]
     },
     {

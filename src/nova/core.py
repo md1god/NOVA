@@ -136,7 +136,7 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
     else:
         candidate = Path(source)
         try:
-            if "\n" not in source and candidate.exists():
+            if "\n" not in source and not source.startswith("{") and candidate.exists():
                 return load_module(candidate)
         except OSError:
             # A valid one-line JSON module can be longer than the platform's

@@ -22,11 +22,11 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Candidate-family scan `core.stats.scan.corr.r|p` (family size explicit, work bounded, column results identical to single tests) · مسح عائلة مرشّحين | `tests/test_scan.py`, conformance `scan-corr-family`, `scan-matrix-shape` |
 | Discovery confirmation operation `core.stats.confirm.bh` (BH on discovery, Bonferroni plus same-sign on holdout) · عملية التأكيد | `tests/test_confirm.py`, conformance `confirm-bh-family`, `confirm-bh-length-mismatch` |
 | Discovery/holdout split as a language operation (`core.stats.split.*`), so search and confirmation live in one replayable receipt · التقسيم اكتشاف/تحقق كعملية في اللغة | `tests/test_split.py`, conformance `split-discovery-holdout`, `split-too-small` |
-| Interpreter execution budget (steps, work units), fails closed · ميزانية تنفيذ للمفسّر | `tests/test_budget.py`; interpreter only |
+| Interpreter execution budget (steps, work units, result cells), fails closed; loop body iterations are limited by the remaining cells and body results do not accumulate across iterations · ميزانية تنفيذ للمفسّر (الخطوات ووحدات العمل وخلايا النتائج)، تفشّل دائمًا؛ وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات | `tests/test_budget.py`; interpreter only |
 | Typed graph IR, validator, interpreter, NOVA Text, capabilities, limits · التمثيل والمدقّق والمفسّر والصياغة النصية | `src/nova/`, `tests/`, `conformance/` |
 | `f64`, `f64[]`, exact sums, SplitMix64 RNG with reference vectors · الأعداد العلمية والمولّد العشوائي المحدد | spec §14, `tests/test_numeric.py` |
 | Seeded permutation tests, BH/Bonferroni, Cohen's d, bootstrap CI · اختبارات التبديل وتصحيح p وحجم الأثر وbootstrap | spec §14, §17, `tests/test_numeric.py`, `tests/test_bootstrap.py` |
-| Receipts (SHA-256) replayed on two backends · إيصالات قابلة لإعادة التشغيل على تنفيذين | `src/nova/receipt.py`, `tests/` |
+| Receipts (SHA-256) replayed on two backends; closed top-level receipt schema · إيصالات قابلة لإعادة التشغيل على تنفيذين؛ schema الإيصال العلوي المغلق | `src/nova/receipt.py`, `tests/` |
 | Run-time contracts `require`/`ensure` · العقود أثناء التشغيل | spec §16, `tests/test_contracts.py` |
 | Browser verifier (no server) · متحقق المتصفح | `web/` |
 
@@ -95,6 +95,16 @@ The scan now rejects targets shorter than three rows before shape multiplication
 Loop validation now requires every body node to produce a scalar `bool`, `i32`, `i64`, or `f64` value. This excludes array and statistical operations from loop bodies while preserving the existing scalar loop subset. A regression test injects an array-valued node into a body and requires both Python executors to reject the module. The draft specification, threat model, feature manifest, and support matrices now state this boundary.
 
 The code and regression test passed the complete Python 3.10/3.12/3.13 workflow ([run 51290353358](https://github.com/md1god/NOVA/actions/runs/51290353358)). This does not make the interpreter a sandbox or turn its estimated work budget into a wall-clock or memory limit.
+
+## Loop body cell budget · ميزانية خلايا لجسم الحلقة
+
+**Finding and correction:** before the correction, a loop body executed without the caller's `Budget`, so `max_cells` did not constrain loop body iterations; body results could be counted repeatedly across iterations.
+
+Loop body execution now receives a body budget of the remaining cells (`Budget(max_cells=budget.max_cells - cells)`), and body results do not accumulate across iterations. Evidence: `tests/test_budget.py` (`LoopCellBudgetTests`): with `Budget(max_cells=6)` and a loop body whose results exceed the remaining budget the run fails with a memory-budget `NovaError`; with `Budget(max_cells=7)` the same loop returns the same result for `limit` in (0, 1, 99).
+
+## Receipt top-level field strictness · صرامة حقول الإيصال العلوية
+
+**Finding and correction:** `verify_receipt` now rejects any top-level field outside `{format, graph, module, inputs, result, digests, backends, contracts}`, returning one `Unknown receipt field 'x'.` message per unknown field, sorted. The 0.1 rule (no `contracts`) is unchanged. Evidence: `tests/test_receipt.py` (`UnknownTopLevelFieldTests`): unknown field `future_meta` → `["Unknown receipt field 'future_meta'."]`; two unknowns (`zeta`, `alpha`) → sorted `["Unknown receipt field 'alpha'.", "Unknown receipt field 'zeta'."]`; a 0.1 receipt with `contracts` → `["A 0.1 receipt cannot carry contract verdicts."]`.
 
 ## Empty nested repeat expansion work · كلفة توسعة repeat الفارغة
 

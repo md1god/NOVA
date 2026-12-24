@@ -6,31 +6,35 @@ What each executor accepts today (checked against the code; update with every ch
 | Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) | WASM backend (Node, subset) |
 |---|---|---|---|---|---|
 | `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes |
-| `input` of `i32` / `bool` | yes | yes | yes | yes | yes |
+| Runtime inputs (`i32`, `i64`, `bool`, `f64`, `f64[]`) | yes | yes | yes | yes (scalar types only; `f64[]` unsupported) | yes (bool/i32/i64 only) |
 | `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes |
 | Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** |
 | `f64[]` types, inputs, and array operations | yes | yes | yes | **unsupported** | **unsupported** |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** | **unsupported** |
 | `require` / `ensure` contracts | yes | yes | yes | yes | yes |
 | Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | yes (5,000,000 body-node replay cap) | yes (`max_iters` exceeded is an error) |
-| `core.bool.assert` | yes | yes | yes | n/a (numeric track) | **unsupported** |
+| `core.bool.assert` | yes | yes | yes | **unsupported** | **unsupported** |
 | Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** | **unsupported** |
 | Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset | no |
 
+**Receipt schema.** `verify_receipt` (Python) accepts only the top-level fields `format`, `graph`, `module`, `inputs`, `result`, `digests`, `backends`, and (for format `nova.receipt/0.2`) `contracts`. Any other top-level field is rejected with one `Unknown receipt field 'x'.` message per unknown field, sorted. A 0.1 receipt cannot carry `contracts`.
+
+**Receipt verification differs.** The Python `verify_receipt` returns a `list[str]` of problems (an empty list means the receipt reproduces) and re-executes the receipt on the interpreter and Python backend. The browser verifier returns `{status, problems, contracts}` and re-executes only with its own JavaScript interpreter; unknown top-level fields are reported as `Unknown receipt field 'x'.` problems by Python and as `unsupported` by the browser, and unknown module/graph/node fields surface as `NovaError` problems in Python and as `unsupported` in the browser.
+
 **WASM backend.** `src/nova/wasm.py` (experimental, `partial`) supports only `bool`, `i32` and `i64` graphs, contracts and `core.loop.fold`; anything else raises "unsupported by the wasm backend" at compile time, and the conformance runner reports such cases as skipped, not passed. It needs `node` to run code, is not a sandbox, and its hand-written encoder is part of the trusted base.
 
-**Loop boundary.** `core.loop.fold` is a partial experimental extension supported by the validator, reference interpreter, and Python backend; the browser verifier supports it up to 5,000,000 body-node evaluations, after which it reports `unsupported`. Loop bodies may contain only scalar `bool`, `i32`, `i64`, and `f64` results, with no arrays, capabilities, contracts, or nested loops. This keeps the reference interpreter's per-body-node work estimate meaningful.
+**Loop boundary.** `core.loop.fold` is a partial experimental extension supported by the validator, reference interpreter, and Python backend; the browser verifier supports it up to 5,000,000 body-node evaluations, after which it reports `unsupported`. Loop bodies may contain only scalar `bool`, `i32`, `i64`, and `f64` results, with no arrays, capabilities, contracts, or nested loops. This keeps the reference interpreter's per-body-node work estimate meaningful. Each loop body iteration is limited by the remaining cell budget: the body execution receives `Budget(max_cells=budget.max_cells - cells)`, and body results do not accumulate across iterations.
 
 **Type caveat.** The validator accepts a few additional constant-only types (`u32`, `u64`, `f32`; `i64` is a general type in the Python executors and browser verifier) that are not general input or operation types. In particular, the `f32` constant path does not yet establish binary32 rounding semantics. See [TYPE-OPERATION-MATRIX.md](TYPE-OPERATION-MATRIX.md).
 
 **Limits vs budgets.** `Limits` bound the cost of *validating* hostile input (nodes, identifiers, array length,
-permutations, permutation work). `Budget` (steps, estimated work units, result cells) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`, `--max-cells`); the Python backend and browser verifier do not enforce it, with memory counted abstractly in cells, not bytes.
+permutations, permutation work). `Budget` (steps, estimated work units, result cells) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`, `--max-cells`); the Python backend and browser verifier do not enforce it, with memory counted abstractly in cells, not bytes. Loop body iterations are limited by the remaining cells and body results do not accumulate across iterations.
 
 <div dir="rtl" lang="ar">
 
-يبيّن الجدول ما يقبله كل منفّذ اليوم. راجع [مصفوفة الأنواع والعمليات التفصيلية](TYPE-OPERATION-MATRIX.md). **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية التنفيذ الاختيارية (عدد الخطوات وتقدير وحدات العمل) فموجودة للمفسّر المرجعي فقط (`--max-steps` و`--max-work`)؛ ويفرض متحقق المتصفح سقفاً مستقلاً لإعادة تشغيل الحلقات قدره 5 ملايين تقييم لعقد جسم الحلقة. ليست هذه حدوداً للوقت الفعلي أو استهلاك المعالج أو الذاكرة؛ وميزانية الذاكرة والعزل المفروض من نظام التشغيل ما زالا غير متاحين.
+يبيّن الجدول ما يقبله كل منفّذ اليوم. راجع [مصفوفة الأنواع والعمليات التفصيلية](TYPE-OPERATION-MATRIX.md). **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية التنفيذ الاختيارية (عدد الخطوات وتقدير وحدات العمل وخلايا النتائج) فموجودة للمفسّر المرجعي فقط (`--max-steps` و`--max-work` و`--max-cells`؛ وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات)؛ ويفرض متحقق المتصفح سقفاً مستقلاً لإعادة تشغيل الحلقات قدره 5 ملايين تقييم لعقد جسم الحلقة. ليست هذه حدوداً للوقت الفعلي أو استهلاك المعالج أو الذاكرة؛ وميزانية الذاكرة والعزل المفروض من نظام التشغيل ما زالا غير متاحين.
 
-**حدود الحلقات:** يدعم المدقق والمفسر المرجعي وPython backend الامتداد التجريبي الجزئي `core.loop.fold`، ويدعمه متحقق المتصفح حتى 5 ملايين تقييم لعقد جسم الحلقة، ثم يرفض الحلقات الأطول بوصفها غير مدعومة. يقتصر جسم الحلقة على نتائج مفردة من `bool` و`i32` و`i64` و`f64`، ولا يسمح بالمصفوفات أو الصلاحيات أو العقود أو الحلقات المتداخلة، حتى يظل تقدير العمل لكل عقدة ذا معنى.
+**حدود الحلقات:** يدعم المدقق والمفسر المرجعي وPython backend الامتداد التجريبي الجزئي `core.loop.fold`، ويدعمه متحقق المتصفح حتى 5 ملايين تقييم لعقد جسم الحلقة، ثم يرفض الحلقات الأطول بوصفها غير مدعومة. يقتصر جسم الحلقة على نتائج مفردة من `bool` و`i32` و`i64` و`f64`، ولا يسمح بالمصفوفات أو الصلاحيات أو العقود أو الحلقات المتداخلة، حتى يظل تقدير العمل لكل عقدة ذا معنى. وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات.
 
 **تغطية الأعداد العائمة في المتصفح:** يدعم المتحقق العمليات العددية على قيمة `f64` المفردة فقط. لا يدعم `f64[]` أو العمليات الإحصائية حتى الآن.
 
