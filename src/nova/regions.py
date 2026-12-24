@@ -38,7 +38,7 @@ def validate(node: dict[str, Any], input_types: Mapping[str, str],
     _require("condition" in input_types and input_types["condition"] == "bool",
              f"{where}: {IF_OP} requires a bool input named condition.")
     argument_types = {key: value for key, value in input_types.items() if key != "condition"}
-    _require(set(argument_types) <= STATE_TYPES,
+    _require(set(argument_types.values()) <= STATE_TYPES,
              f"{where}: conditional arguments must be scalar bool, i32, i64 or f64 values.")
 
     result_types: list[str] = []
