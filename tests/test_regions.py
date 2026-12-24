@@ -5,7 +5,7 @@ from nova.core import Budget, Limits, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
 from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
-from nova.wasm import execute_module_wasm, WasmUnsupported, node_path
+from nova.wasm import execute_module_wasm, node_path
 
 from test_browser_verifier import NODE, run_js
 
@@ -364,10 +364,18 @@ class ConditionalRegionTests(unittest.TestCase):
         self.assertEqual(run_js({"malformed": receipt}), {"malformed": "failed"})
 
     @unittest.skipUnless(node_path(), "node is not installed")
-    def test_wasm_reports_conditional_region_as_unsupported(self):
-        module = parse_text(SOURCE)
-        with self.assertRaises(WasmUnsupported):
-            execute_module_wasm(module, "main", {}, {"condition": True, "x": 40})
+    def test_wasm_executes_conditional_region_lazily(self):
+        module = parse_text(DANGEROUS_SOURCE)
+        selected = {"condition": True, "x": 40}
+        self.assertEqual(execute_module_wasm(module, "main", {}, selected),
+                         execute_module(module, "main", {}, selected))
+        self.assertEqual(execute_module_wasm(module, "main", {}, selected), {"answer": 41})
+
+        unselected = {"condition": False, "x": 40}
+        with self.assertRaisesRegex(NovaError, "division by zero"):
+            execute_module(module, "main", {}, unselected)
+        with self.assertRaisesRegex(NovaError, "division by zero"):
+            execute_module_wasm(module, "main", {}, unselected)
 
 
 if __name__ == "__main__":
