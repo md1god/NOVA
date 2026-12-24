@@ -1288,3 +1288,16 @@ NOVA's roadmap is executed through parallel workstreams rather than a strictly s
 تُنفذ خارطة NOVA عبر مسارات عمل متوازية بدل انتظار اكتمال كل مرحلة قبل بدء التالية. يمكن أن يتقدم البحث والنماذج المعزولة معًا، بينما يظل الدمج خاضعًا لبوابات الدلالات والمطابقة والأمان والإصدار. راجع [برنامج التنفيذ بالعربية](docs/PARALLEL-EXECUTION-PLAN.ar.md) و[النسخة الإنجليزية](docs/PARALLEL-EXECUTION-PLAN.md). فتح المسارات لا يعني اكتمال تنفيذها.
 
 </div>
+
+
+## Active workstream artifacts / مخرجات المسارات الجارية
+
+- [Stage 0 inventory and audit coverage](docs/STAGE-0-CONTENT-AUDIT.md) — partial inventory and targeted review; not a completed full audit.
+- [Core v1 semantic decision queue](docs/CORE-V1-DECISION-QUEUE.md) — open decisions and evidence gates; not a frozen specification.
+
+<div dir="rtl" lang="ar">
+
+- [جرد المرحلة 0 ونطاق التدقيق](docs/STAGE-0-CONTENT-AUDIT.md) — جرد ومراجعة مستهدفة جزئية، وليس تدقيقًا شاملًا مكتملًا.
+- [قائمة القرارات الدلالية لـ Core v1](docs/CORE-V1-DECISION-QUEUE.md) — القرارات المفتوحة وبوابات الأدلة، وليست مواصفة نهائية مجمدة.
+
+</div>
