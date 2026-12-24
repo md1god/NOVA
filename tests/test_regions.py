@@ -209,6 +209,19 @@ class ConditionalRegionTests(unittest.TestCase):
         self.assertEqual(run_js({"then": then_receipt, "else": else_receipt}),
                          {"then": "verified", "else": "verified"})
 
+    def test_nested_conditional_example_runs_on_both_python_executors(self):
+        source = Path(__file__).resolve().parents[1] / "examples" / "nested_conditional_region.nova"
+        module = parse_text(source.read_text(encoding="utf-8"))
+        cases = (
+            ({"outer": True, "inner": True, "x": 40}, {"answer": 42}),
+            ({"outer": True, "inner": False, "x": 40}, {"answer": 41}),
+            ({"outer": False, "inner": True, "x": 40}, {"answer": 39}),
+            ({"outer": False, "inner": False, "x": 40}, {"answer": 38}),
+        )
+        for given, expected in cases:
+            self.assertEqual(execute_module(module, "main", {}, given), expected)
+            self.assertEqual(execute_module_compiled(module, "main", {}, given), expected)
+
     def test_nested_conditional_regions_execute_on_both_python_executors(self):
         module = parse_text(NESTED_SOURCE)
         cases = (
