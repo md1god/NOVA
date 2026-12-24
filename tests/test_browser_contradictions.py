@@ -7,7 +7,8 @@ from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
 from test_conformance_agreement import NODE, ROOT, run_js
 
-WIDE = 2**53 + 1
+EXACT_BOUNDARY = 2**53
+WIDE = EXACT_BOUNDARY + 1
 RAW_JS = """import {verifyReceiptText} from %s;
 let s = ""; for await (const c of process.stdin) s += c;
 const out = {};
@@ -107,6 +108,43 @@ class BrowserContradictions(unittest.TestCase):
         self.assertEqual(
             {name: result["status"] for name, result in got.items()},
             {name: "unsupported" for name in receipts},
+        )
+
+    def test_exact_f64_integer_boundary_is_supported(self):
+        scalar_input = parse_text(
+            "module m\ngraph g {\n input x: f64\n out x = x\n}\n"
+        )
+        scalar_constant_pos = parse_text(
+            "module m\ngraph g {\n x: f64 = const 0\n out x = x\n}\n"
+        )
+        scalar_constant_neg = parse_text(
+            "module m\ngraph g {\n x: f64 = const 0\n out x = x\n}\n"
+        )
+        array_input = parse_text(
+            "module m\ngraph g {\n input x: f64[]\n out x = x\n}\n"
+        )
+        array_constant = parse_text(
+            "module m\ngraph g {\n x: f64[] = const [0]\n out x = x\n}\n"
+        )
+        scalar_constant_pos["graphs"][0]["nodes"][0]["attributes"]["value"] = EXACT_BOUNDARY
+        scalar_constant_neg["graphs"][0]["nodes"][0]["attributes"]["value"] = -EXACT_BOUNDARY
+        array_constant["graphs"][0]["nodes"][0]["attributes"]["value"] = [
+            EXACT_BOUNDARY, -EXACT_BOUNDARY
+        ]
+        receipts = {
+            "scalar_input_pos": make_receipt(scalar_input, inputs={"x": EXACT_BOUNDARY}),
+            "scalar_input_neg": make_receipt(scalar_input, inputs={"x": -EXACT_BOUNDARY}),
+            "scalar_constant_pos": make_receipt(scalar_constant_pos),
+            "scalar_constant_neg": make_receipt(scalar_constant_neg),
+            "array_input": make_receipt(array_input, inputs={"x": [EXACT_BOUNDARY, -EXACT_BOUNDARY]}),
+            "array_constant": make_receipt(array_constant),
+        }
+        for receipt in receipts.values():
+            self.assertEqual(verify_receipt(receipt), [])
+        got = run_js({name: receipt for name, receipt in receipts.items()})
+        self.assertEqual(
+            {name: result["status"] for name, result in got.items()},
+            {name: "verified" for name in receipts},
         )
 
     def test_integer_negative_zero_matches_python_but_float_negative_zero_is_preserved(self):

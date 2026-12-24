@@ -59,6 +59,7 @@ const OTHER_TYPES = new Set(["u32", "u64", "f32"]);
 const SCALAR_TYPES = new Set(["i32", "i64", "bool", "f64"]); // loop state stays scalar
 const VALUE_TYPES = new Set([...SCALAR_TYPES, "f64[]"]);
 const MAX_ARRAY = 1000000;
+const MAX_EXACT_F64_INTEGER = 2n ** 53n;
 OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
 OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
 for (const n of ["sum", "mean", "min", "max"]) OPS[`core.f64a.${n}`] = [["array"], ["f64[]"], "f64"];
@@ -148,22 +149,28 @@ function asInt(v, type) {
 // deliberately reports these receipts as unsupported rather than misclassifying them as invalid.
 function rejectWideF64(value) {
   const values = Array.isArray(value) ? value : [value];
-  if (values.some((x) => typeof x === "bigint"))
-    unsupported("integer beyond 2^53 in an f64 position");
+  if (values.some((x) => typeof x === "bigint" &&
+    (x > MAX_EXACT_F64_INTEGER || x < -MAX_EXACT_F64_INTEGER)))
+    unsupported("integer outside the exactly representable f64 boundary in an f64 position");
 }
 function asF64(value) {
   rejectWideF64(value);
   // JSON integer -0 is parsed as an int 0 by Python; normalize it to +0.0.
   // Explicit floating-point -0.0 is wrapped in F64 and keeps its sign.
   const n = value instanceof F64 ? value.v :
-    (typeof value === "number" && Number.isSafeInteger(value) ? value + 0 : value);
+    (typeof value === "bigint" ? Number(value) :
+      (typeof value === "number" && Number.isSafeInteger(value) ? value + 0 : value));
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 // A finite f64 array as plain numbers, or null. Integers count only when exact.
 function asArray(v) {
   if (!Array.isArray(v) || v.length > MAX_ARRAY) return null;
   rejectWideF64(v);
-  const out = v.map((x) => (x instanceof F64 ? x.v : Number.isSafeInteger(x) ? x + 0 : NaN));
+  const out = v.map((x) => (
+    x instanceof F64 ? x.v :
+      typeof x === "bigint" ? Number(x) :
+        Number.isSafeInteger(x) ? x + 0 : NaN
+  ));
   return out.every(Number.isFinite) ? out : null;
 }
 // The exactly rounded sum (Python's math.fsum): add as integers in units of 2^-1074, round once.
