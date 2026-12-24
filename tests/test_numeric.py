@@ -41,7 +41,9 @@ def exact_pearson(x, y):
     sxy = sum((a - mx) * (b - my) for a, b in zip(fx, fy))
     sxx = sum((a - mx) ** 2 for a in fx)
     syy = sum((b - my) ** 2 for b in fy)
-    return float(sxy) / math.sqrt(float(sxx * syy))
+    # Square the ratio while it is still an exact Fraction; this avoids overflow in sxx * syy.
+    squared = (sxy * sxy) / (sxx * syy)
+    return math.copysign(math.sqrt(float(squared)), 1.0 if sxy >= 0 else -1.0)
 
 
 class SplitMixVectors(unittest.TestCase):
@@ -174,6 +176,20 @@ class Statistics(unittest.TestCase):
             self.assertAlmostEqual(both(src, {"x": x, "y": y})["r"], exact_pearson(x, y), delta=1e-12)
         self.assertEqual(both(src, {"x": [1, 2, 3, 4], "y": [2, 4, 6, 8]})["r"], 1.0)
         self.assertEqual(both(src, {"x": [1, 2, 3, 4], "y": [8, 6, 4, 2]})["r"], -1.0)
+        boundary_cases = (
+            # Finite centered sums whose product overflows.
+            ([0.0, 9e153, -9e153], [0.0, 9e153, -9e153], 1.0),
+            ([0.0, 9e153, -9e153], [0.0, -9e153, 9e153], -1.0),
+            # Squared terms underflow to zero before the scaling fallback.
+            ([0.0, 1e-200, -1e-200], [0.0, 1e-200, -1e-200], 1.0),
+            ([0.0, 1e-200, -1e-200], [0.0, -1e-250, 1e-250], -1.0),
+            # Individual squares overflow, with a non-trivial exact correlation.
+            ([-1e154, 0.0, 1e154], [-1e154, 1e154, 0.0], 0.5),
+        )
+        for x, y, expected in boundary_cases:
+            with self.subTest(x=x, y=y):
+                self.assertAlmostEqual(both(src, {"x": x, "y": y})["r"], expected, places=14)
+                self.assertAlmostEqual(expected, exact_pearson(x, y), places=14)
         fails(self, src, {"x": [1, 1, 1], "y": [1, 2, 3]}, "zero variance")
         fails(self, src, {"x": [1, 2], "y": [1, 2]}, "at least 3")
         fails(self, src, {"x": [1, 2, 3], "y": [1, 2]}, "equal length")
