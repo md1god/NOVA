@@ -85,7 +85,7 @@ These results validate the tested code snapshot; subsequent changes in this PR a
 1. Add deterministic hit counters or broader operation-specific generated-case assertions to establish systematic distribution across every operation in the randomized i32 differential graph corpus.
 2. Add targeted parity cases for other implementations only where those backends claim support; do not infer WASM support from Python parity.
 3. Strengthen bootstrap interval validation with independent deterministic reference calculations and explicit degenerate-resample behavior.
-4. Complete the deeper review of `core.i32.trace` handler failure/partial effects and all numeric limit/accounting paths.
+4. Review any remaining `core.i32.trace` host-handler edge cases beyond the newly tested exception propagation and non-rollback behavior; continue checking numeric limit/accounting paths.
 5. Continue line-by-line source review and test/fixture inventory; this operation trace is not full Stage 0 acceptance.
 
 6. Run the focused tests and complete CI matrix for this test-only expansion; record actual results before closing W0.
