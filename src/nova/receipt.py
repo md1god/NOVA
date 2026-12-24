@@ -16,7 +16,7 @@ import json
 import sys
 from typing import Any
 
-from .core import NovaError, _unique_json_object, default_graph_name, execute_module, load_module
+from .core import NovaError, _unique_json_object, default_graph_name, execute_module, load_module, validate_module
 from .pybackend import execute_module_compiled
 
 FORMAT = "nova.receipt/0.1"
@@ -37,7 +37,19 @@ def digest(value: Any) -> str:
 
 
 def _resolve_graph(module: dict, graph: str | None) -> str:
-    names = [g["name"] for g in module["graphs"]]
+    if not isinstance(module, dict):
+        raise NovaError("A NOVA module must be an object.")
+    graphs = module.get("graphs")
+    if not isinstance(graphs, list) or not graphs:
+        raise NovaError("Module must contain a non-empty graphs array.")
+    names = []
+    for item in graphs:
+        if not isinstance(item, dict):
+            raise NovaError("Each graph must be an object.")
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise NovaError("Each graph needs a non-empty name.")
+        names.append(name)
     if graph is None:
         return default_graph_name(names)
     if graph not in names:
@@ -81,11 +93,15 @@ def contract_outcome(receipt: dict) -> str:
 
 def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -> dict:
     module = load_module(source)
+    orders = validate_module(module)
     graph = _resolve_graph(module, graph)
     inputs = dict(inputs or {})
     ensures = next(g for g in module["graphs"] if g["name"] == graph).get("ensures", [])
     if ensures:
-        result, verdicts = _verdict_run(module, graph, inputs, execute_module)
+        def run_validated(view, selected, grants, supplied):
+            return execute_module(view, selected, grants, supplied, _orders=orders)
+
+        result, verdicts = _verdict_run(module, graph, inputs, run_validated)
         block = _contracts_block(list(ensures), verdicts)
         return {
             "format": FORMAT_V2, "graph": graph, "module": module, "inputs": inputs,
@@ -94,7 +110,7 @@ def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -
                         "contracts": digest(block)},
             "backends": ["interpreter", "python"],
         }
-    result = execute_module(copy.deepcopy(module), graph, {}, inputs)
+    result = execute_module(copy.deepcopy(module), graph, {}, inputs, _orders=orders)
     return {
         "format": FORMAT,
         "graph": graph,
