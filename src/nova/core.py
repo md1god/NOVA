@@ -561,7 +561,11 @@ def _work_units(op: str, args: list[Any]) -> int:
     index = _RESAMPLING.get(op)
     if index is not None and isinstance(args[index], int) and not isinstance(args[index], bool):
         columns = args[2] if op.startswith("core.stats.scan.") else 1
-        work += max(args[index], 0) * max(len(args[0]), 1) * max(columns, 1)
+        if op in {"core.stats.permutation_test.mean_diff", "core.stats.bootstrap_ci.mean_diff"}:
+            sample_size = len(args[0]) + len(args[1])
+        else:
+            sample_size = len(args[0])
+        work += max(args[index], 0) * max(sample_size, 1) * max(columns, 1)
     return work
 
 

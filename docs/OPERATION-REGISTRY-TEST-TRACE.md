@@ -23,7 +23,7 @@
 | `core.bool.and/or/not` | `RegisteredIntegerAndBooleanOperationTests::test_boolean_and_or_not_truth_tables_as_graph_operations` | Direct truth-table graph tests cover all input combinations through both Python executors. |
 | `core.bool.select` | `test_numeric.py::Validation::test_select_works_for_floats_and_arrays`; `RegisteredIntegerAndBooleanOperationTests::test_select_takes_each_branch_for_i32_and_bool` | Direct false-branch array test plus true/false i32 and bool graph cases through both Python executors. |
 | `core.bool.assert` | `test_numeric.py::Scalars::test_assert` | Direct pass/fail behavior and Python reference/compiled parity. |
-| `core.i32.trace` | `test_effects.py::EffectTests` directly runs ordered trace nodes and checks grants, wrong authority, revocation, and effect ordering; `test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` covers compiled execution | Direct reference-interpreter effect tests and compiled revocation test are present. Partial-effect failure semantics and handler behavior remain for deeper review. |
+| `core.i32.trace` | `test_effects.py::EffectTests`; `test_effects.py::EffectHandlerFailureTests::test_handler_failure_aborts_without_rolling_back_prior_host_effects`; `test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` | Direct reference-interpreter ordered-effect/grant tests, compiled per-effect revocation, and both-executor evidence that host-handler exceptions propagate while earlier host effects remain observable (no rollback). Other host-handler edge cases remain outside this test. |
 
 ## i64 operations and casts
 
@@ -55,7 +55,7 @@
 | `core.stats.permutation_test.spearman` | `test_numeric.py::RegisteredNumericOperationCoverageTests::test_rank_spearman_and_standalone_spearman_permutation_graph_operations` | Direct graph test compares standalone Spearman permutation p-value with the permutation test on explicitly ranked inputs; both Python executors are checked. |
 | `core.stats.cohens_d` | `test_bootstrap.py::Effects`, `test_numeric.py` extreme-scale case | Independent statistics oracle, error cases, and overflow-resistant paths. |
 | `core.stats.bootstrap_ci.mean` | `test_bootstrap.py`, `test_numeric.py` | Determinism, ordered interval, rough coverage, argument validation, overflow-resistant means. |
-| `core.stats.bootstrap_ci.corr`, `mean_diff` | `test_numeric.py::RegisteredNumericOperationCoverageTests::test_bootstrap_correlation_and_mean_difference_graph_operations` | Both operations now have direct graph invocation, deterministic repeatability checks, finite ordered interval shape, and reference/compiled Python parity. Independent statistical interval oracle coverage remains a separate future enhancement. |
+| `core.stats.bootstrap_ci.corr`, `mean_diff` | `test_bootstrap_effects.py::BootstrapEffects::test_corr_matches_independent_implementation` and `test_mean_diff_matches_independent_implementation`; `test_numeric.py::RegisteredNumericOperationCoverageTests::test_bootstrap_correlation_and_mean_difference_graph_operations` | Independent helper-level SplitMix64/statistics oracles cover both calculations at 300 resamples. The added graph tests separately cover registered-operation dispatch, determinism, finite ordered interval shape, and reference/compiled Python parity. The independent oracle is not yet invoked through the graph node itself. |
 | `core.stats.p_adjust.bonferroni/bh` | `test_numeric.py::PValues`, `test_adjusted.py` | Known examples, BH properties, invalid p-values, adjusted-only taint acceptance/rejection. |
 | `core.stats.scan.corr.r/p` | `test_scan.py` | Column equivalence, malformed shapes, work budget, large-column empty-target guard. |
 | `core.stats.scan.spearman.r/p` | `test_spearman.py::ScanSpearmanTests` | Column equivalence and adjusted-only/budget behavior. |
@@ -85,9 +85,9 @@ These results validate the tested code snapshot; subsequent changes in this PR a
 1. Add deterministic hit counters or broader operation-specific generated-case assertions to establish systematic distribution across every operation in the randomized i32 differential graph corpus.
 2. Add targeted parity cases for other implementations only where those backends claim support; do not infer WASM support from Python parity.
 3. Strengthen bootstrap interval validation with independent deterministic reference calculations and explicit degenerate-resample behavior.
-4. Complete the deeper review of `core.i32.trace` handler failure/partial effects and all numeric limit/accounting paths.
+4. Review any remaining `core.i32.trace` host-handler edge cases beyond the newly tested exception propagation and non-rollback behavior; continue checking numeric limit/accounting paths.
 5. Continue line-by-line source review and test/fixture inventory; this operation trace is not full Stage 0 acceptance.
 
 6. Run the focused tests and complete CI matrix for this test-only expansion; record actual results before closing W0.
 
-**W0 remains open.** This map intentionally records unestablished cases as gaps to verify, not as proven defects. No runtime behavior was changed by this audit.
+**W0 remains open.** This map intentionally records unestablished cases as gaps to verify, not as proven defects. The separate mean-difference work-budget accounting defect found during follow-up review is fixed and tracked in `FINDINGS.md`; its regression tests are pending CI on this branch.

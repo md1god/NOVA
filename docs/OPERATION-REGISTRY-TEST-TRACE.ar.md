@@ -23,7 +23,7 @@
 | `core.bool.and/or/not` | `RegisteredIntegerAndBooleanOperationTests::test_boolean_and_or_not_truth_tables_as_graph_operations` | اختبارات رسم مباشرة لجداول الحقيقة تغطي كل تركيبات المدخلات عبر منفّذي Python. |
 | `core.bool.select` | `test_numeric.py::Validation::test_select_works_for_floats_and_arrays` و`RegisteredIntegerAndBooleanOperationTests::test_select_takes_each_branch_for_i32_and_bool` | اختبار مباشر لفرع false لمصفوفة، مع حالات رسم true/false لـi32 وbool عبر منفّذي Python. |
 | `core.bool.assert` | `test_numeric.py::Scalars::test_assert` | سلوك النجاح والفشل المباشر مع تكافؤ منفّذي Python. |
-| `core.i32.trace` | `test_effects.py::EffectTests` تنفذ عقد trace مرتبة وتفحص المنح والسلطة الخاطئة والإلغاء وترتيب الآثار؛ و`test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` يغطي منفّذ Python المترجم | توجد اختبارات مباشرة للمفسّر المرجعي واختبار إلغاء للمنفّذ المترجم. تظل دلالات الفشل بعد أثر جزئي وسلوك handler بحاجة إلى مراجعة أعمق. |
+| `core.i32.trace` | `test_effects.py::EffectTests`؛ و`test_effects.py::EffectHandlerFailureTests::test_handler_failure_aborts_without_rolling_back_prior_host_effects`؛ و`test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` | توجد اختبارات مباشرة لترتيب الآثار والمنح في المفسّر، وللإلغاء في المنفّذ المترجم، ودليل عبر المنفّذين على انتقال استثناء متعامل المضيف مع بقاء الآثار السابقة ظاهرة دون تراجع. تظل حالات أخرى لمتعامل المضيف خارج هذا الاختبار. |
 
 ## عمليات i64 والتحويلات
 
@@ -55,7 +55,7 @@
 | `core.stats.permutation_test.spearman` | `test_numeric.py::RegisteredNumericOperationCoverageTests::test_rank_spearman_and_standalone_spearman_permutation_graph_operations` | اختبار رسم مباشر يقارن قيمة p لعملية Spearman المنفردة باختبار التبديل على الرتب المحسوبة صراحةً؛ ويُفحص منفّذا Python. |
 | `core.stats.cohens_d` | `test_bootstrap.py::Effects` وحالة المقياس المتطرف في `test_numeric.py` | مرجع إحصائي مستقل، وحالات أخطاء، ومسارات مقاومة لتجاوز النطاق. |
 | `core.stats.bootstrap_ci.mean` | `test_bootstrap.py` و`test_numeric.py` | الحتمية وترتيب المجال والتغطية التقريبية والتحقق من الوسائط ومتوسطات مقاومة للتجاوز. |
-| `core.stats.bootstrap_ci.corr` و`mean_diff` | `test_numeric.py::RegisteredNumericOperationCoverageTests::test_bootstrap_correlation_and_mean_difference_graph_operations` | يوجد الآن استدعاء مباشر للعملتين من الرسم، وفحص التكرارية الحتمية وشكل المجال المرتب وقيمه المحدودة وتكافؤ منفّذي Python. تظل مقارنة فواصل الثقة بمرجع إحصائي مستقل تحسينًا مستقبليًا منفصلًا. |
+| `core.stats.bootstrap_ci.corr` و`mean_diff` | `test_bootstrap_effects.py::BootstrapEffects::test_corr_matches_independent_implementation` و`test_mean_diff_matches_independent_implementation`؛ و`test_numeric.py::RegisteredNumericOperationCoverageTests::test_bootstrap_correlation_and_mean_difference_graph_operations` | توجد مراجع مستقلة على مستوى الدوال المساعدة تستخدم SplitMix64 وإحصاءات مستقلة عند 300 إعادة سحب لكل عملية. وتغطي اختبارات الرسم المضافة بشكل منفصل توجيه العملية المسجلة والحتمية وشكل المجال المرتب وقيمه المحدودة وتكافؤ منفّذي Python. لم يُستدعَ المرجع المستقل من خلال عقدة الرسم نفسها بعد. |
 | `core.stats.p_adjust.bonferroni/bh` | `test_numeric.py::PValues` و`test_adjusted.py` | أمثلة معروفة وخواص BH وقيم p غير الصحيحة وقبول/رفض انتقال adjusted-only. |
 | `core.stats.scan.corr.r/p` | `test_scan.py` | تكافؤ الأعمدة، والأشكال غير الصحيحة، وميزانية العمل، وحماية هدف فارغ مع عدد أعمدة كبير. |
 | `core.stats.scan.spearman.r/p` | `test_spearman.py::ScanSpearmanTests` | تكافؤ الأعمدة وسلوك adjusted-only والميزانية. |
@@ -85,9 +85,9 @@
 1. إضافة عدادات ظهور حتمية أو تأكيدات على توزيع العمليات المولدة لضمان التمرين المنهجي لكل عملية في مجموعة الرسوم العشوائية التفاضلية.
 2. إضافة حالات تكافؤ مستهدفة للتنفيذات الأخرى فقط عندما تعلن تلك المنفّذات دعمها؛ لا تستنتج دعم WASM من تكافؤ Python.
 3. تقوية التحقق من فواصل bootstrap بمراجع حساب مستقلة وحتمية، وبحالات صريحة لإعادة السحب المنحلة.
-4. استكمال المراجعة الأعمق لفشل handler والآثار الجزئية في `core.i32.trace`، ولكل مسارات حدود ومحاسبة العمليات العددية.
+4. مراجعة الحالات المتبقية لمتعامل `core.i32.trace` بخلاف اختبار انتشار الاستثناء وعدم التراجع عن الآثار المنفذة؛ ومواصلة فحص حدود ومحاسبة العمليات العددية.
 5. مواصلة مراجعة المصدر سطرًا بسطر وجرد كل الاختبارات والـfixtures؛ هذا التتبع لا يعني قبول المرحلة 0 بالكامل.
 
 6. تشغيل الاختبارات المركزة ومصفوفة CI الكاملة لهذه الإضافات الاختبارية، وتسجيل النتائج الفعلية قبل إغلاق W0.
 
-**يظل W0 مفتوحًا.** تسجل الخريطة الحالات غير المثبتة كفجوات للتحقق، لا كعيوب مؤكدة. لم يتغير أي سلوك تشغيلي في هذا التدقيق.
+**يظل W0 مفتوحًا.** تسجل الخريطة الحالات غير المثبتة كفجوات للتحقق، لا كعيوب مؤكدة. وقد أُصلح في مراجعة المتابعة خلل مستقل في حساب ميزانية عمل فرق المتوسط عند اختلاف حجمي العينتين؛ ويُسجل في `FINDINGS.md`، وما زالت اختبارات الانحدار الخاصة به تنتظر CI على هذا الفرع.
