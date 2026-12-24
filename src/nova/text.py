@@ -36,6 +36,7 @@ import re
 from typing import Any
 
 from .errors import NovaError
+from . import regions
 from .loops import MAX_ITERS_LIMIT
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -267,6 +268,18 @@ def parse_text(source: str) -> dict[str, Any]:
                             attributes[key] = int(raw)
                         else:
                             attributes[key] = raw
+                    else:
+                        kept.append(part)
+                args = ",".join(kept)
+            elif op == regions.IF_OP:  # attributes are written @then: graph, @else: graph
+                kept = []
+                for part in args.split(","):
+                    attr = re.match(r"^\s*@(then|else)\s*:\s*(\S+)\s*$", part)
+                    if attr:
+                        key, raw = attr.groups()
+                        if key in attributes:
+                            raise _error(line_no, f"duplicate conditional attribute '@{key}'.")
+                        attributes[key] = raw
                     else:
                         kept.append(part)
                 args = ",".join(kept)
