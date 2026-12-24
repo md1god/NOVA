@@ -136,7 +136,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
-The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). It is a proposal, not an implemented feature set. The current [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) is a draft that defines candidate branch and bounded-loop semantics; it is not implemented or accepted.
+The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). Comparative research, including Anthropic's Rattle and its proof-oriented compiler design, is recorded in the [language research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). It is a proposal, not an implemented feature set. The current [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) is a draft that defines candidate branch and bounded-loop semantics; it is not implemented or accepted.
 
 
 <div dir="rtl" lang="ar">
