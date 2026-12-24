@@ -23,7 +23,7 @@
 | `core.bool.and/or/not` | `test_pybackend.py::DifferentialTests::test_random_graphs_match_reference_interpreter` يضم and/or/not في مجموعة العمليات العشوائية | يوجد تمرين تفاضلي عشوائي؛ لكن جداول الحقيقة الحتمية وضمان ظهور كل عملية على حدة لم يثبتا بعد. |
 | `core.bool.select` | `test_numeric.py::Validation::test_select_works_for_floats_and_arrays` | اختيار الفرع false لمصفوفة مع تكافؤ منفّذي Python؛ لم يثبت هذا الاختبار فرع true أو الأنواع العددية الأخرى. |
 | `core.bool.assert` | `test_numeric.py::Scalars::test_assert` | سلوك النجاح والفشل المباشر مع تكافؤ منفّذي Python. |
-| `core.i32.trace` | توجد مجموعات اختبارات للآثار في الجرد، لكن لم أقرأ في هذه الجولة حالة الرسم الدقيقة لهذه العملية | لا تستنتج تغطية trace من اختبارات الآثار العامة؛ الخطوة التالية قراءة `test_effects.py` و`test_pybackend.py`. |
+| `core.i32.trace` | `test_effects.py::EffectTests` تنفذ عقد trace مرتبة وتفحص المنح والسلطة الخاطئة والإلغاء وترتيب الآثار؛ و`test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` يغطي منفّذ Python المترجم | توجد اختبارات مباشرة للمفسّر المرجعي واختبار إلغاء للمنفّذ المترجم. يلزم استكمال فحص دلالات الفشل بعد تنفيذ أثر جزئي وسلوك handler. |
 
 ## عمليات i64 والتحويلات
 
