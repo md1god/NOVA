@@ -1,16 +1,16 @@
-"""Experimental WebAssembly backend (first, deliberately small subset).
+"""Experimental WebAssembly backend with an explicitly bounded Core Graph subset.
 
-Lowers a validated NOVA graph to a ``.wasm`` binary with a hand-written binary encoder (no external
-toolchain) and runs it in Node via the WebAssembly API. Supported subset ONLY: types ``bool``, ``i32``,
-``i64``; ``core.i32.*``, ``core.i64.*``, ``core.bool.*`` (incl. ``select``), the casts, ``core.const``,
-``core.input``, graph outputs, ``requires``/``ensures`` and ``core.loop.fold``. Everything else (f64,
-arrays, capabilities, effects, trace, other types) raises ``WasmUnsupported`` (a ``NovaError`` saying
-"unsupported by the wasm backend") at compile time; it is never run with different semantics.
+Lowers validated NOVA graphs to a ``.wasm`` binary using a hand-written encoder and runs them in Node.
+Supported values are ``bool``, ``i32``, and ``i64``; supported operations include the matching integer
+and boolean operations, casts, constants, inputs, graph outputs, contracts, and bounded
+``core.loop.fold``. Pure ``core.region.if`` branches are also lowered lazily when both branches use
+only the supported scalar types, have the validated explicit signature, and obey the 16-level nesting
+and acyclic-reference limits. Only the selected branch executes.
 
-Errors (overflow, division by zero, failed contract, narrowing, loop limit) are returned by the wasm
-function as a status code naming a *site*; Python maps the site to the same message the reference
-interpreter raises. This module is part of the trusted base and is not a sandbox: Node runs the module
-without any isolation added here.
+Floating point, arrays, capabilities, effects, tracing, loops inside conditional regions, and other
+unsupported features fail closed with ``WasmUnsupported`` at compile time. Runtime errors are returned
+as status codes tied to source sites so Python can report the reference interpreter's error message.
+This backend is not a sandbox: Node runs the module without isolation added here.
 """
 from __future__ import annotations
 
