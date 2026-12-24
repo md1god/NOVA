@@ -400,21 +400,67 @@ function validateGraph(graph) {
       if (node.outputs.value !== outType) fail(`Node ${id}: incorrect output type for ${op}.`);
     }
   }
-  // Kahn's algorithm
+  // Match the reference validator: schedule each requires node and its dependencies first.
+  // A precondition failure must stop execution before unrelated nodes can fail.
+  const requiredRoots = Array.isArray(graph.requires)
+    ? graph.requires.filter((id) => typeof id === "string" && byId.has(id)) : [];
+  const urgent = new Set();
+  const pending = [...requiredRoots];
+  while (pending.length) {
+    const current = pending.pop();
+    if (urgent.has(current)) continue;
+    urgent.add(current);
+    for (const dep of deps.get(current)) pending.push(dep);
+  }
+
+  // Kahn's algorithm with a min-heap matching Python's (urgent-first, code-point id) priority.
   const remaining = new Map([...deps].map(([k, v]) => [k, v.size]));
   const dependents = new Map([...deps.keys()].map((k) => [k, []]));
   for (const [c, ps] of deps) for (const p of ps) dependents.get(p).push(c);
+  const lessReady = (a, b) => {
+    const priority = (urgent.has(a) ? 0 : 1) - (urgent.has(b) ? 0 : 1);
+    return priority !== 0 ? priority < 0 : cmpCodePoints(a, b) < 0;
+  };
+  const ready = [];
+  const pushReady = (value) => {
+    let i = ready.length;
+    ready.push(value);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (!lessReady(value, ready[parent])) break;
+      ready[i] = ready[parent];
+      i = parent;
+    }
+    ready[i] = value;
+  };
+  const popReady = () => {
+    const first = ready[0];
+    const last = ready.pop();
+    if (ready.length) {
+      let i = 0;
+      while (true) {
+        const left = 2 * i + 1, right = left + 1;
+        if (left >= ready.length) break;
+        const child = right < ready.length && lessReady(ready[right], ready[left]) ? right : left;
+        if (!lessReady(ready[child], last)) break;
+        ready[i] = ready[child];
+        i = child;
+      }
+      ready[i] = last;
+    }
+    return first;
+  };
   const order = [];
-  const ready = [...remaining].filter(([, n]) => n === 0).map(([k]) => k);
+  for (const [id, count] of remaining) if (count === 0) pushReady(id);
   while (ready.length) {
-    const cur = ready.pop();
+    const cur = popReady();
     order.push(cur);
     for (const c of dependents.get(cur)) {
       remaining.set(c, remaining.get(c) - 1);
-      if (remaining.get(c) === 0) ready.push(c);
+      if (remaining.get(c) === 0) pushReady(c);
     }
   }
-  if (order.length !== byId.size) fail(`Graph ${name}: dependency cycle detected.`);
+  if (order.length !== byId.size) fail("Graph " + name + ": dependency cycle detected.");
   const outs = graph.outputs ?? {};
   if (!isObj(outs)) fail(`Graph ${name}: outputs must be an object.`);
   for (const [oname, ref] of Object.entries(outs)) {
@@ -433,7 +479,7 @@ function validateGraph(graph) {
     }
     contracts[kind] = declared;
   }
-  return { byId, order, types, outs, contracts };
+  return { name, byId, order, types, outs, contracts };
 }
 
 function checkLoops([, info], infos) {
@@ -496,8 +542,7 @@ function execute(info, provided, infos) {
     }
   }
   run(info, val, infos, { work: 0 });
-  // Contracts are run-time checks: a failed one stops the run, so no valid receipt can exist for it.
-  for (const id of contracts.requires) if (val.get(id) !== true) fail(`precondition failed: ${id}.`);
+  // Ensures are checked after the graph; requires are checked immediately in priority order by run().
   for (const id of contracts.ensures) if (val.get(id) !== true) fail(`postcondition failed: ${id}.`);
   const result = {};
   for (const [oname, ref] of Object.entries(outs)) {
@@ -526,6 +571,11 @@ function loop(node, state, infos, meter) {
 // Evaluates every non-input node into `val`, which already holds the inputs.
 function run(info, val, infos, meter) {
   const { byId, order, types } = info;
+  const required = new Set(info.contracts.requires);
+  const checkRequired = (id) => {
+    if (required.has(id) && val.get(id) !== true)
+      fail("Graph " + info.name + ": precondition failed: " + id + ".");
+  };
   const checked = (r, id) => {
     if (r < I32_MIN || r > I32_MAX) fail(`Node ${id}: i32 overflow.`);
     return r;
@@ -540,7 +590,10 @@ function run(info, val, infos, meter) {
   };
   for (const id of order) {
     const node = byId.get(id), op = node.op;
-    if (op === "core.input") continue;
+    if (op === "core.input") {
+      checkRequired(id);
+      continue;
+    }
     if (op === "core.const") {
       const t = types.get(id), c = node.attributes.value;
       val.set(id, t === "bool" ? c : t === "f64[]" ? asArray(c) : t === "f64" ? asF64(c) : BigInt(c));
@@ -628,6 +681,7 @@ function run(info, val, infos, meter) {
       default: unsupported(`operation ${op}`);
     }
     val.set(id, r);
+    checkRequired(id);
   }
 }
 
