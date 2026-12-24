@@ -38,7 +38,7 @@ The inventory also contains:
 ## Gaps and next steps
 
 1. Read every test body and fixture, not only imports and declared test names.
-2. Build an explicit operation registry inventory from `core.py` and `numeric.py`, then link each operation to tests for success, invalid inputs, limits, and cross-backend parity.
+2. See the [operation registry to test trace](OPERATION-REGISTRY-TEST-TRACE.md) for the first direct operation-family mapping. Continue by reviewing remaining test bodies, fixtures, and backend-specific paths; the trace explicitly distinguishes helper tests from graph-operation tests.
 3. Inspect all 15 `src/nova/` files line by line and record function-level evidence.
 4. Inspect browser verifier source and JS harnesses alongside Python receipt generation.
 5. Re-run the complete CI matrix after any code change; this inventory itself does not claim a test run.
