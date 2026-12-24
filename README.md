@@ -1248,3 +1248,20 @@ MIT. See [LICENSE](LICENSE).
 MIT. انظر ملف [LICENSE](LICENSE).
 
 </div>
+
+
+## Reproducible computation pilot · تجربة الحساب القابل لإعادة التحقق
+
+The experimental CI pilot at `tools/reproducibility_experiment.py` runs 20 fixed, deterministic `i32` arithmetic/comparison cases through an independent Python oracle, the NOVA reference interpreter, and the experimental Python backend. It creates and verifies NOVA receipts, then changes each result and recomputes its public digest to test whether semantic replay still rejects the altered claim. The report records correctness counts and per-path timings.
+
+**Scope limitation:** this is an execution/reproducibility pilot, not an AI-model benchmark. No LLM generates answers, so model accuracy, prompt sensitivity, token use, and end-to-end cost are not measured. The small operation set and CI timing do not establish general language superiority or performance. Receipts establish reproducibility under the declared implementations, not author identity or truth of a real-world claim.
+
+<div dir="rtl" lang="ar">
+
+## تجربة أولية للحساب القابل لإعادة التحقق
+
+يشغّل اختبار CI التجريبي في `tools/reproducibility_experiment.py` عشرين حالة حسابية ومنطقية ثابتة وحتمية من نوع `i32` عبر مرجع مستقل مكتوب بـPython، والمفسّر المرجعي لـNOVA، ومنفّذ Python التجريبي. ينشئ إيصالات NOVA ويتحقق منها، ثم يغيّر نتيجة كل إيصال ويعيد حساب البصمة العامة لاختبار ما إذا كانت إعادة التنفيذ الدلالية سترفض الادعاء المعدّل. يسجل التقرير أعداد النتائج الصحيحة وأزمنة كل مسار.
+
+**حدود النطاق:** هذه تجربة تنفيذ وقابلية إعادة إنتاج، وليست اختبارًا لنموذج ذكاء اصطناعي. لا يُستخدم أي نموذج لغوي لتوليد الإجابات؛ لذلك لا نقيس دقة النموذج أو حساسيته لصياغة الطلب أو استهلاك الرموز أو التكلفة الكلية. مجموعة العمليات صغيرة وقياسات CI لا تثبت تفوق NOVA كلغة عامة أو تفوقها في الأداء. تثبت الإيصالات قابلية إعادة الإنتاج وفق المنفّذات المعلنة، لا هوية المنشئ ولا صحة ادعاء عن العالم الحقيقي.
+
+</div>
