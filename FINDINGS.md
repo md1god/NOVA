@@ -334,3 +334,14 @@ W8–W10 now have English/Arabic research briefs for provider-neutral agent exch
 أصبحت لدى W8–W10 موجزات بحث باللغتين لتبادل الملفات بين الوكلاء، والنماذج المتكاملة للتطبيقات والعتاد، والحوكمة القابلة للفرض. هذه مخرجات بحث وليست تنفيذات: لا ندعي وجود بروتوكول وكلاء متوافق أو وجهة تطبيق إنتاجية أو منفّذ عتاد مخصص أو سير حوكمة مفروض بالكامل. راجع `docs/PARALLEL-RESEARCH-W8-W10.ar.md` ولوحة الحالة.
 
 </div>
+
+
+## Operation registry to test trace · ربط سجل العمليات بالاختبارات
+
+A targeted source-to-test pass read the registered operation signatures in `src/nova/core.py`, `src/nova/numeric.py`, and `src/nova/int64.py`, then inspected the relevant bodies in `test_core.py`, `test_numeric.py`, `test_numeric_properties.py`, `test_i64.py`, `test_scan.py`, `test_spearman.py`, `test_adjusted.py`, `test_bootstrap.py`, `test_confirm.py`, and `test_split.py`. The bilingual trace distinguishes direct graph-operation evidence from helper-only coverage and explicitly lists cases not established by the reviewed tests. No runtime code changed and no tests were run in this documentation pass. W0 remains open. See `docs/OPERATION-REGISTRY-TEST-TRACE.md` and `docs/OPERATION-REGISTRY-TEST-TRACE.ar.md`.
+
+<div dir="rtl" lang="ar">
+
+أجرت هذه الجولة تتبعًا محددًا لسجلات العمليات في `src/nova/core.py` و`src/nova/numeric.py` و`src/nova/int64.py`، وراجعت أجسام الاختبارات المرتبطة بها. تميز الخريطة الثنائية اللغة بين اختبار عقدة العملية مباشرة واختبار دالة مساعدة فقط، وتسجل الحالات التي لم تثبتها الاختبارات التي تمت مراجعتها. لم يتغير كود التشغيل ولم تُشغّل اختبارات في هذه الجولة التوثيقية. يظل W0 مفتوحًا. راجع `docs/OPERATION-REGISTRY-TEST-TRACE.ar.md` والنسخة الإنجليزية.
+
+</div>
