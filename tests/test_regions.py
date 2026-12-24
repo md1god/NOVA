@@ -81,6 +81,27 @@ class ConditionalRegionTests(unittest.TestCase):
             {"answer": 41},
         )
 
+    def test_both_valid_branch_choices_match_across_python_executors(self):
+        module = parse_text(SOURCE)
+        cases = [
+            ({"condition": True, "x": 40}, {"answer": 41}),
+            ({"condition": False, "x": 40}, {"answer": 39}),
+        ]
+        for given, expected in cases:
+            self.assertEqual(execute_module(module, "main", {}, given), expected)
+            self.assertEqual(execute_module_compiled(module, "main", {}, given), expected)
+
+    def test_both_valid_branch_receipts_reproduce_in_browser(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        module = parse_text(SOURCE)
+        then_receipt = make_receipt(module, "main", {"condition": True, "x": 40})
+        else_receipt = make_receipt(module, "main", {"condition": False, "x": 40})
+        self.assertEqual(then_receipt["result"], {"answer": 41})
+        self.assertEqual(else_receipt["result"], {"answer": 39})
+        self.assertEqual(run_js({"then": then_receipt, "else": else_receipt}),
+                         {"then": "verified", "else": "verified"})
+
     def test_text_parser_extracts_region_attributes(self):
         module = parse_text(SOURCE)
         conditional = next(n for n in module["graphs"][-1]["nodes"] if n["op"] == "core.region.if")
