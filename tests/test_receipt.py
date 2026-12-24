@@ -218,3 +218,55 @@ graph main {
             ["Unknown receipt field 'alpha'.", "Unknown receipt field 'zeta'."],
         )
 
+
+
+class StrictNestedReceiptSchemaTests(unittest.TestCase):
+    V2_SOURCE = """module v2
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  positive: bool = core.i32.gt(left: n, right: zero)
+  ensure positive
+  out n = n
+}
+"""
+
+    def receipts(self):
+        return (
+            make_receipt(parse_text(SRC), inputs={"x": 40, "y": 2}),
+            make_receipt(parse_text(self.V2_SOURCE), inputs={"n": 1}),
+        )
+
+    def test_module_must_be_an_embedded_object_not_json_text(self):
+        for receipt in self.receipts():
+            with self.subTest(format=receipt["format"]):
+                bad = copy.deepcopy(receipt)
+                bad["module"] = json.dumps(bad["module"], sort_keys=True)
+                bad["digests"]["module"] = digest(bad["module"])
+                self.assertIn("'module' must be an object.", verify_receipt(bad))
+
+    def test_inputs_must_be_an_object_not_a_pair_array(self):
+        for receipt in self.receipts():
+            with self.subTest(format=receipt["format"]):
+                bad = copy.deepcopy(receipt)
+                bad["inputs"] = [[key, value] for key, value in receipt["inputs"].items()]
+                bad["digests"]["inputs"] = digest(bad["inputs"])
+                self.assertIn("'inputs' must be an object.", verify_receipt(bad))
+
+    def test_graph_must_be_the_resolved_graph_name(self):
+        for receipt in self.receipts():
+            with self.subTest(format=receipt["format"]):
+                bad = copy.deepcopy(receipt)
+                bad["graph"] = None
+                self.assertIn("'graph' must be a non-empty string.", verify_receipt(bad))
+
+    def test_digest_keys_must_match_the_receipt_version_exactly(self):
+        for receipt in self.receipts():
+            with self.subTest(format=receipt["format"]):
+                extra = copy.deepcopy(receipt)
+                extra["digests"]["future"] = "0" * 64
+                self.assertIn("Unknown digest field 'future'.", verify_receipt(extra))
+
+                missing = copy.deepcopy(receipt)
+                del missing["digests"]["inputs"]
+                self.assertIn("Missing digest field 'inputs'.", verify_receipt(missing))
