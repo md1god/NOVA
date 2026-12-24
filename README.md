@@ -1394,3 +1394,18 @@ Regression tests cover both a nested conditional graph (7 executed nodes) and a 
 تغطي اختبارات الانحدار رسمًا شرطيًا متداخلًا (7 عقد منفذة) ومنطقة شرطية داخل جسم حلقة (19 عقدة منفذة)، وتتحقق من رفض وحدة واحدة أقل من الحد الدقيق وقبول الحد نفسه. يؤثر هذا التغيير في فرض الميزانية فقط، ولا يغير نتائج التحكم في التدفق.
 
 </div>
+
+
+## Strict receipt envelope validation / التحقق الصارم من غلاف الإيصال
+
+Receipt verification now enforces the declared JSON shape before replay: `graph` must be a resolved non-empty graph-name string; `module`, `inputs`, and `result` must be JSON objects; V0.2 `contracts` must be an object; and `digests` must contain exactly the version-specific required keys. This closes cases where JSON text was accepted in place of the embedded module, an array of input pairs was silently coerced into a mapping, a null graph selected the default graph, or unknown digest fields were ignored. Valid receipts produced by `make_receipt` are unchanged.
+
+Regression tests cover both receipt versions and reseal altered fields where relevant, so rejection is based on schema rather than stale digest detection. Receipts remain unsigned reproducibility evidence, not proof of authorship or truth.
+
+<div dir="rtl" lang="ar">
+
+أصبح متحقق الإيصالات يفرض شكل JSON المعلن قبل إعادة التنفيذ: يجب أن يكون `graph` نصًا غير فارغ يحدد اسم الرسم، وأن تكون `module` و`inputs` و`result` كائنات JSON، وأن تكون `contracts` في V0.2 كائنًا، وأن يحتوي `digests` على المفاتيح المطلوبة لهذا الإصدار دون زيادة أو نقص. يغلق هذا حالات قبول نص JSON بدل كائن الوحدة، أو تحويل قائمة أزواج المدخلات ضمنيًا إلى قاموس، أو استخدام `null` لاختيار الرسم الافتراضي، أو تجاهل مفاتيح بصمات غير معروفة. لا تتغير الإيصالات الصحيحة التي ينتجها `make_receipt`.
+
+تغطي اختبارات الانحدار الإصدارين، وتعيد حساب البصمات عند تعديل الحقول ذات الصلة، لكي يكون الرفض بسبب مخالفة المخطط لا بسبب بصمة قديمة فقط. تظل الإيصالات دليلًا غير موقّع على قابلية إعادة الإنتاج، وليست إثباتًا لهوية المنشئ أو لصحة الادعاء.
+
+</div>
