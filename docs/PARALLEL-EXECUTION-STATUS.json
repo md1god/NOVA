@@ -105,41 +105,51 @@
     {
       "id": "W5",
       "name": "Standard library, packages, and interoperability",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         5,
         6
       ],
       "first_deliverable": "Standard-library domain inventory and package/ABI trust requirements.",
-      "evidence": [],
-      "blockers": []
+      "evidence": [
+        "docs/PARALLEL-RESEARCH-W5-W7.md",
+        "docs/PARALLEL-RESEARCH-W5-W7.ar.md"
+      ],
+      "blockers": [
+        "No package registry, standard-library contract, package trust model, or stable FFI/ABI exists."
+      ]
     },
     {
       "id": "W6",
       "name": "SDK, tooling, and developer experience",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         8
       ],
       "first_deliverable": "Toolchain capability inventory and prioritized CLI/LSP/editor requirements.",
-      "evidence": [],
-      "blockers": []
+      "evidence": [
+        "docs/PARALLEL-RESEARCH-W5-W7.md",
+        "docs/PARALLEL-RESEARCH-W5-W7.ar.md"
+      ],
+      "blockers": [
+        "No stable public SDK, source-map protocol, LSP, formatter, debugger, or profiler contract exists."
+      ]
     },
     {
       "id": "W7",
       "name": "Discovery, reproducibility, and proof",
-      "status": "queued",
+      "status": "researching",
       "stage_coverage": [
         11,
         12
       ],
       "first_deliverable": "Evidence/provenance model and explicit receipt-versus-proof boundary.",
       "evidence": [
-        "docs/PROOF-ARTIFACTS-001.md",
-        "docs/explorer-integration.md"
+        "docs/PARALLEL-RESEARCH-W5-W7.md",
+        "docs/PARALLEL-RESEARCH-W5-W7.ar.md"
       ],
       "blockers": [
-        "No proof checker is implemented."
+        "Proof RFC/schema are design-only; no proof kernel/checker exists. Explorer observations remain separate non-executable data."
       ]
     },
     {
