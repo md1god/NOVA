@@ -21,7 +21,7 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import core, loops, numeric
+from . import core, loops, numeric, regions
 from .core import Capability, Limits, NovaError
 
 SUPPORTED_TYPES = {"bool", "i32", "i64"}
@@ -119,6 +119,17 @@ class _Code:
     def if_(self) -> None:
         self.op("if_", bytes([EMPTY]))
 
+    def if_type(self, type_index: int) -> None:
+        """Start an if/else block using a multi-value block type from the type section."""
+        self.op("if_", _sleb(type_index))
+
+    def propagate_status(self, status_local: int) -> None:
+        """Return a nested helper's status with zero padding for the enclosing function."""
+        self.get(status_local)
+        for vt in self.results[1:]:
+            self.c32(0) if vt == I32 else self.c64(0)
+        self.op("ret")
+
     def fail(self, site: int) -> None:
         """Return status ``site + 1`` (non-zero) with zero padding for the remaining results."""
         self.c32(site + 1)
@@ -153,6 +164,9 @@ class _Lowering:
         self.types: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
         self.funcs: list[tuple[int, _Code]] = []   # (type index, code); index 0 reserved for entry
         self.body_index: dict[str, int] = {}
+        self.region_index: dict[str, int] = {}
+        self.checked_graphs: set[tuple[str, bool]] = set()
+        self.checking_graphs: set[tuple[str, bool]] = {}
 
     def site(self, message: str) -> int:
         self.sites.append(message)
@@ -167,22 +181,36 @@ class _Lowering:
     # -- graph checks -------------------------------------------------------------------------
     def check_graph(self, graph: dict[str, Any], is_entry: bool) -> None:
         name = graph["name"]
-        if graph.get("capabilities"):
-            raise _unsupported(f"graph {name} declares capabilities")
-        if graph.get("adjusted_only"):
-            raise _unsupported(f"graph {name} uses adjusted_only")
-        for node in graph["nodes"]:
-            op, nid = node["op"], node["id"]
-            if op in ("core.const", "core.input", loops.LOOP_OP):
-                pass
-            elif op not in SUPPORTED_OPS:
-                raise _unsupported(f"operation {op} (node {nid})")
-            if node["outputs"]["value"] not in SUPPORTED_TYPES:
-                raise _unsupported(f"type {node['outputs']['value']} (node {nid})")
-            if op == loops.LOOP_OP:
-                if not is_entry:
-                    raise _unsupported("loops outside the entry graph")
-                self.check_graph(self.graphs[node["attributes"]["body"]], False)
+        key = (name, is_entry)
+        if key in self.checked_graphs:
+            return
+        if key in self.checking_graphs:
+            raise _unsupported(f"recursive control-flow graph reference at {name}")
+        self.checking_graphs.add(key)
+        try:
+            if graph.get("capabilities"):
+                raise _unsupported(f"graph {name} declares capabilities")
+            if graph.get("adjusted_only"):
+                raise _unsupported(f"graph {name} uses adjusted_only")
+            for node in graph["nodes"]:
+                op, nid = node["op"], node["id"]
+                if op in ("core.const", "core.input", loops.LOOP_OP, regions.IF_OP):
+                    pass
+                elif op not in SUPPORTED_OPS:
+                    raise _unsupported(f"operation {op} (node {nid})")
+                if node["outputs"]["value"] not in SUPPORTED_TYPES:
+                    raise _unsupported(f"type {node['outputs']['value']} (node {nid})")
+                if op == loops.LOOP_OP:
+                    if not is_entry:
+                        raise _unsupported("loops outside the entry graph")
+                    self.check_graph(self.graphs[node["attributes"]["body"]], False)
+                elif op == regions.IF_OP:
+                    attrs = node["attributes"]
+                    self.check_graph(self.graphs[attrs["then"]], False)
+                    self.check_graph(self.graphs[attrs["else"]], False)
+            self.checked_graphs.add(key)
+        finally:
+            self.checking_graphs.discard(key)
 
     # -- function emission --------------------------------------------------------------------
     def emit_nodes(self, graph: dict[str, Any], c: _Code, local_of: dict[str, int],
@@ -211,6 +239,8 @@ class _Lowering:
                 c.set(dst)
             elif op == loops.LOOP_OP:
                 self.emit_loop(node, c, local_of, dst, where)
+            elif op == regions.IF_OP:
+                self.emit_if(node, c, local_of, dst, where)
             else:
                 args = [local_of[core._split_ref(node["inputs"][k], nid)[0]] for k in core.OPS[op][0]]
                 self.emit_op(op, c, args, dst, where)
@@ -283,6 +313,68 @@ class _Lowering:
     @staticmethod
     def _i64_and(c: _Code) -> None:
         c.b.append(0x83)  # i64.and
+
+    def region_function(self, graph_name: str, names: list[str]) -> int:
+        """Compile a pure scalar region to a helper returning (status, value)."""
+        if graph_name in self.region_index:
+            return self.region_index[graph_name]
+        graph = self.graphs[graph_name]
+        input_types = {
+            node["id"]: node["outputs"]["value"]
+            for node in graph["nodes"] if node["op"] == "core.input"
+        }
+        params = [VT[input_types[name]] for name in names]
+        producer = core._split_ref(graph["outputs"]["value"], graph_name)[0]
+        output_types = {node["id"]: node["outputs"]["value"] for node in graph["nodes"]}
+        result_vt = VT[output_types[producer]]
+        code = _Code(params, [I32, result_vt])
+
+        # Reserve the function index before emitting nested regions. This keeps
+        # every call index stable when a branch itself contains another branch.
+        index = len(self.funcs)
+        self.region_index[graph_name] = index
+        self.funcs.append((self.type_index(params, [I32, result_vt]), code))
+        local_of = {name: pos for pos, name in enumerate(names)}
+        self.emit_nodes(graph, code, local_of, False)
+        code.c32(0)
+        code.get(local_of[producer])
+        return index
+
+    def emit_if(self, node: dict[str, Any], c: _Code, local_of: dict[str, int],
+                dst: int, where: str) -> None:
+        """Lower lazy branches to a WebAssembly multi-value if selecting one helper call."""
+        attrs = node["attributes"]
+        names = sorted(key for key in node["inputs"] if key != "condition")
+        then_function = self.region_function(attrs["then"], names)
+        else_function = self.region_function(attrs["else"], names)
+        result_vt = VT[node["outputs"]["value"]]
+        result_signature = self.type_index([], [I32, result_vt])
+
+        condition = core._split_ref(node["inputs"]["condition"], node["id"])[0]
+        c.get(local_of[condition])
+        c.if_type(result_signature)
+        for name in names:
+            producer = core._split_ref(node["inputs"][name], node["id"])[0]
+            c.get(local_of[producer])
+        c.op("call", _uleb(then_function))
+        c.op("else_")
+        for name in names:
+            producer = core._split_ref(node["inputs"][name], node["id"])[0]
+            c.get(local_of[producer])
+        c.op("call", _uleb(else_function))
+        c.end()
+
+        # The if expression leaves [status, value] on the stack.
+        status_local = c.local(I32)
+        result_local = c.local(result_vt)
+        c.set(result_local)
+        c.set(status_local)
+        c.get(status_local)
+        c.if_()
+        c.propagate_status(status_local)
+        c.end()
+        c.get(result_local)
+        c.set(dst)
 
     def emit_loop(self, node: dict[str, Any], c: _Code, local_of: dict[str, int], dst: int, where: str) -> None:
         attrs = node["attributes"]
@@ -371,7 +463,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         entry.get(local_of[core._split_ref(ref, name)[0]]); entry.op("gset", _uleb(i))
     entry.c32(0)
 
-    # body functions were appended after the entry placeholder while emitting; keep entry at index 0
+    # Entry occupies function index 0; loop and region helpers follow it.
     funcs = low.funcs
     entry_idx = next(i for i, (_, code) in enumerate(funcs) if code is entry)
     assert entry_idx == 0
