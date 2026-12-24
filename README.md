@@ -1379,3 +1379,18 @@ Trace handler failure behavior is also tested across the reference interpreter a
 كما أصبحت دلالات فشل متعامل trace مختبرة في المفسّر المرجعي ومنفّذ Python المترجم: يؤدي استثناء المتعامل المضيف إلى إيقاف التنفيذ وانتقال الاستثناء إلى المستدعي، لكن الآثار الخارجية التي اكتملت قبل الاستثناء لا يتم التراجع عنها. هذه حدود آثار خارجية وليست معاملة ذرية.
 
 </div>
+
+
+## Nested execution budget accounting / محاسبة ميزانية التنفيذ المتداخل
+
+The interpreter now shares the run's `max_steps` and `max_work` counters across recursively executed conditional regions and loop-body graphs. Previously, a selected nested region received a fresh local counter, so its nodes were not included in the caller's total. Conditional regions may nest up to 16 levels, and loop bodies may contain conditional regions, so this could under-enforce caller-supplied budgets. The recursive calls now use one run-scoped step/work counter while retaining the existing per-iteration cell-budget behavior.
+
+Regression tests cover both a nested conditional graph (7 executed nodes) and a conditional region inside a loop body (19 executed nodes), checking that one unit below the exact boundary fails and the exact boundary succeeds. This changes budget enforcement only; control-flow results are unchanged.
+
+<div dir="rtl" lang="ar">
+
+أصبح المفسّر يشارك عدّادي `max_steps` و`max_work` على مستوى التشغيل الواحد بين المناطق الشرطية المنفذة تكراريًا ورسوم أجسام الحلقات. سابقًا، كانت المنطقة المتداخلة المختارة تحصل على عدّاد محلي جديد، فلا تدخل عقدها في مجموع المستدعي. ويسمح تصميم المناطق الشرطية بالتداخل حتى 16 مستوى، كما يمكن أن يحتوي جسم الحلقة على منطقة شرطية؛ لذلك كان من الممكن عدم فرض الميزانية المطلوبة بالكامل. تستخدم الاستدعاءات المتداخلة الآن عدّاد خطوات وعمل مشتركًا للتشغيل، مع الحفاظ على سلوك ميزانية الخلايا لكل تكرار.
+
+تغطي اختبارات الانحدار رسمًا شرطيًا متداخلًا (7 عقد منفذة) ومنطقة شرطية داخل جسم حلقة (19 عقدة منفذة)، وتتحقق من رفض وحدة واحدة أقل من الحد الدقيق وقبول الحد نفسه. يؤثر هذا التغيير في فرض الميزانية فقط، ولا يغير نتائج التحكم في التدفق.
+
+</div>
