@@ -119,7 +119,7 @@ def _mean_difference_module(bootstrap: bool):
     if bootstrap:
         operation = ("ci: f64[] = core.stats.bootstrap_ci.mean_diff("
                      "x: x, y: y, resamples: b, seed: seed, alpha: alpha)")
-        constants = "  alpha: f64 = const 0.1\\n"
+        constants = "  alpha: f64 = const 0.1\n"
         result_name = "ci"
     else:
         operation = ("p: f64 = core.stats.permutation_test.mean_diff("
@@ -127,15 +127,15 @@ def _mean_difference_module(bootstrap: bool):
         constants = ""
         result_name = "p"
     return parse_text(
-        "module unequal_samples\\ngraph main {\\n"
-        "  input x: f64[]\\n"
-        "  input y: f64[]\\n"
-        "  b: i32 = const 3\\n"
-        "  seed: i32 = const 11\\n"
+        "module unequal_samples\ngraph main {\n"
+        "  input x: f64[]\n"
+        "  input y: f64[]\n"
+        "  b: i32 = const 3\n"
+        "  seed: i32 = const 11\n"
         + constants
-        + "  " + operation + "\\n"
-        + f"  out result = {result_name}\\n"
-        + "}\\n"
+        + "  " + operation + "\n"
+        + f"  out result = {result_name}\n"
+        + "}\n"
     )
 
 
