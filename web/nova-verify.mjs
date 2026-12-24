@@ -1,7 +1,8 @@
 // NOVA receipt verifier for browsers and Node (no dependencies, no network, no server).
 //
 // It re-executes `nova.receipt/0.1` and `nova.receipt/0.2` receipts locally and checks every applicable SHA-256 digest.
-// Scope: i32, i64, bool and scalar f64 programs, including bounded loops. f64[] arrays support len, get, sum, mean, min and max. Anything else (statistics, capabilities,
+// Scope: i32, i64, bool and scalar f64 programs, including bounded loops and pure lazy conditional
+// regions. f64[] arrays support len, get, sum, mean, min and max. Anything else (statistics, capabilities,
 // effects) is reported as "unsupported", never as "verified".
 //
 // What "verified" means: the claimed result is reproducible from the embedded program and
@@ -18,8 +19,10 @@ const MAX_ID = 256;
 const I64_MIN = -(2n ** 63n);
 const I64_MAX = 2n ** 63n - 1n;
 const LOOP_OP = "core.loop.fold";
+const REGION_IF_OP = "core.region.if";
 const MAX_ITERS_LIMIT = 1000000000;
 const MAX_LOOP_WORK = 5000000; // body nodes evaluated in loops before the browser gives up
+const MAX_REGION_WORK = 5000000; // selected conditional-region nodes replayed before the browser gives up
 
 class Failed extends Error {}
 class Unsupported extends Error {}
@@ -345,6 +348,21 @@ function validateGraph(graph) {
       types.set(id, t);
       continue;
     }
+    if (op === REGION_IF_OP) {
+      if (!sameKeys(attrs, ["then", "else"])) fail(`Node ${id}: a conditional needs exactly the attributes then and else.`);
+      if (typeof attrs.then !== "string" || typeof attrs.else !== "string" || !attrs.then.trim() || !attrs.else.trim())
+        fail(`Node ${id}: then and else must be non-empty graph names.`);
+      if (!Object.hasOwn(inputs, "condition")) fail(`Node ${id}: conditional requires a bool input named condition.`);
+      if (!sameKeys(outputs, ["value"]) || !SCALAR_TYPES.has(outputs.value))
+        fail(`Node ${id}: a conditional declares one scalar output named value.`);
+      for (const ref of Object.values(inputs)) {
+        const [p] = splitRef(ref, id);
+        if (!byId.has(p)) fail(`Node ${id}: missing producer node ${p}.`);
+        deps.get(id).add(p);
+      }
+      types.set(id, outputs.value);
+      continue;
+    }
     if (op === LOOP_OP) {
       if (!sameKeys(attrs, ["body", "max_iters", "result"])) fail(`Node ${id}: a loop needs exactly body, max_iters and result.`);
       if (typeof attrs.body !== "string" || typeof attrs.result !== "string") fail(`Node ${id}: body and result must be names.`);
@@ -379,6 +397,13 @@ function validateGraph(graph) {
   for (const [id, node] of byId) {
     const op = node.op;
     if (op === "core.const" || op === "core.input") continue;
+    if (op === REGION_IF_OP) {
+      for (const ref of Object.values(node.inputs)) {
+        const [p, o] = splitRef(ref, id);
+        if (o !== "value" || !types.has(p)) fail(`Node ${id}: producer ${p} has no output ${o}.`);
+      }
+      continue; // branch graphs are checked after all graphs are validated
+    }
     if (op === LOOP_OP) {
       for (const ref of Object.values(node.inputs)) {
         const [p, o] = splitRef(ref, id);
@@ -515,6 +540,45 @@ function checkLoops([, info], infos) {
   }
 }
 
+function checkConditionalRegions([, info], infos) {
+  for (const [id, node] of info.byId) {
+    if (node.op !== REGION_IF_OP) continue;
+    const { then: thenName, else: elseName } = node.attributes;
+    if (!info.types.has(splitRef(node.inputs.condition, id)[0]) ||
+        info.types.get(splitRef(node.inputs.condition, id)[0]) !== "bool")
+      fail(`Node ${id}: condition must be bool.`);
+    const argumentTypes = new Map();
+    for (const [name, ref] of Object.entries(node.inputs)) {
+      if (name === "condition") continue;
+      argumentTypes.set(name, info.types.get(splitRef(ref, id)[0]));
+    }
+    if ([...argumentTypes.values()].some((t) => !SCALAR_TYPES.has(t)))
+      fail(`Node ${id}: conditional arguments must be scalar bool/i32/i64/f64 values.`);
+    const resultTypes = [];
+    for (const [key, branchName] of [["then", thenName], ["else", elseName]]) {
+      if (!infos.has(branchName)) fail(`Node ${id}: unknown ${key} region ${JSON.stringify(branchName)}.`);
+      const [graph, inner] = infos.get(branchName);
+      if (Object.keys(graph.capabilities ?? {}).length || inner.contracts.requires.length || inner.contracts.ensures.length)
+        fail(`Node ${id}: conditional regions may not declare capabilities or contracts.`);
+      if ([...inner.byId.values()].some((n) => n.op === LOOP_OP || n.op === REGION_IF_OP))
+        fail(`Node ${id}: nested control flow is not supported inside conditional regions.`);
+      if ([...inner.types.values()].some((t) => !SCALAR_TYPES.has(t)))
+        fail(`Node ${id}: conditional regions may only produce scalar bool/i32/i64/f64 values.`);
+      const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([name]) => name);
+      if (declared.length !== argumentTypes.size ||
+          declared.some((name) => argumentTypes.get(name) !== inner.types.get(name)))
+        fail(`Node ${id}: ${key} region inputs must match the conditional arguments by name and type.`);
+      if (!sameKeys(inner.outs, ["value"])) fail(`Node ${id}: ${key} region must expose exactly one output named value.`);
+      const [producer, output] = splitRef(inner.outs.value, id);
+      if (output !== "value" || !inner.byId.has(producer))
+        fail(`Node ${id}: ${key} region has an invalid value reference.`);
+      resultTypes.push(inner.types.get(producer));
+    }
+    if (resultTypes[0] !== resultTypes[1] || node.outputs.value !== resultTypes[0])
+      fail(`Node ${id}: then and else regions must return the declared same result type.`);
+  }
+}
+
 // ---- execution (BigInt so i32 and i64 arithmetic cannot lose precision) ---------------------
 function execute(info, provided, infos) {
   const { byId, types, outs, contracts } = info;
@@ -600,6 +664,23 @@ function run(info, val, infos, meter) {
     if (op === "core.const") {
       const t = types.get(id), c = node.attributes.value;
       val.set(id, t === "bool" ? c : t === "f64[]" ? asArray(c) : t === "f64" ? asF64(c) : BigInt(c));
+      checkRequired(id);
+      continue;
+    }
+    if (op === REGION_IF_OP) {
+      const condition = val.get(splitRef(node.inputs.condition, id)[0]);
+      const branchName = condition ? node.attributes.then : node.attributes.else;
+      const [, inner] = infos.get(branchName);
+      meter.regionWork = (meter.regionWork ?? 0) + inner.byId.size;
+      if (meter.regionWork > MAX_REGION_WORK) unsupported("conditional region is too large to replay in the browser");
+      const branchValues = new Map();
+      for (const [name, branchNode] of inner.byId) {
+        if (branchNode.op === "core.input")
+          branchValues.set(name, val.get(splitRef(node.inputs[name], id)[0]));
+      }
+      run(inner, branchValues, infos, meter);
+      const [producer] = splitRef(inner.outs.value, id);
+      val.set(id, branchValues.get(producer));
       checkRequired(id);
       continue;
     }
@@ -740,6 +821,7 @@ export async function verifyReceipt(receipt) {
       infos.set(g.name, [g, info]);
     }
     for (const entry of infos.values()) checkLoops(entry, infos);
+    for (const entry of infos.values()) checkConditionalRegions(entry, infos);
     if (!infos.has(receipt.graph)) fail(`Unknown graph ${String(receipt.graph).slice(0, 40)}.`);
     const [, info] = infos.get(receipt.graph);
     const declared = info.contracts.ensures;

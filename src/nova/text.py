@@ -16,6 +16,7 @@ Rules:
 - ``name: type = const VALUE`` declares a constant (integers, floats, true/false).
 - ``name: type = op.name(input: node, ...)`` declares an operation node (version 1).
   An argument value is a node id (the ``value`` output is implied) or ``node.output``.
+- Experimental ``core.region.if`` calls may include ``@then: GRAPH`` and ``@else: GRAPH`` attributes; these are stored separately from the operation's explicit input references.
 - ``capability NAME: Domain.Access`` (inside a graph) requests an authority. It grants nothing;
   the execution environment decides what to hand over.
 - ``name: type = op(...) using NAME`` binds an effectful operation to a requested capability.
@@ -36,6 +37,7 @@ import re
 from typing import Any
 
 from .errors import NovaError
+from . import regions
 from .loops import MAX_ITERS_LIMIT
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -267,6 +269,18 @@ def parse_text(source: str) -> dict[str, Any]:
                             attributes[key] = int(raw)
                         else:
                             attributes[key] = raw
+                    else:
+                        kept.append(part)
+                args = ",".join(kept)
+            elif op == regions.IF_OP:  # attributes are written @then: graph, @else: graph
+                kept = []
+                for part in args.split(","):
+                    attr = re.match(r"^\s*@(then|else)\s*:\s*(\S+)\s*$", part)
+                    if attr:
+                        key, raw = attr.groups()
+                        if key in attributes:
+                            raise _error(line_no, f"duplicate conditional attribute '@{key}'.")
+                        attributes[key] = raw
                     else:
                         kept.append(part)
                 args = ",".join(kept)

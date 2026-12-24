@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import int64, loops, numeric
+from . import int64, loops, numeric, regions
 from .core import (
     default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
@@ -52,6 +52,7 @@ class CompiledGraph:
     declared_inputs: Mapping[str, str] = field(default_factory=dict)
     folds: Mapping[str, Any] = field(default_factory=dict)
     limits: Any = field(default=None, compare=False)
+    conditionals: Mapping[str, tuple["CompiledGraph", "CompiledGraph"]] = field(default_factory=dict, kw_only=True)
     _run: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -61,6 +62,7 @@ class CompiledGraph:
             "_bind": self._bind, "_wrap": wrap_i32, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
             "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
             "_out": numeric.export, "_i64": int64.evaluate, "_fold": self._fold,
+            "_branch": self._branch,
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -68,6 +70,11 @@ class CompiledGraph:
     def _fold(self, node_id: str, state: dict) -> Any:
         attrs, body = self.folds[node_id]
         return loops.run(attrs, state, lambda st: body.run({}, st), lambda: None, f"Node {node_id}")
+
+    def _branch(self, node_id: str, condition: bool, inputs: Mapping[str, Any]) -> Any:
+        then_graph, else_graph = self.conditionals[node_id]
+        selected = then_graph if condition else else_graph
+        return selected.run({}, inputs)["value"]
 
     def _bind(self, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
         stub = {"name": self.name, "nodes": [
@@ -103,6 +110,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    if {target} is not True:\n        raise NovaError({message!r})")
 
     folds: dict[str, Any] = {}
+    conditionals: dict[str, tuple[CompiledGraph, CompiledGraph]] = {}
     lines = ["def run(grants, inputs):", "    bound = _bind(inputs)"]
     for cap_name, authority in graph.get("capabilities", {}).items():
         lines.append(f"    _grant(grants, {cap_name!r}, {authority!r}, {('Graph ' + selected)!r})")
@@ -117,6 +125,20 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             value = numeric.normalize(node["attributes"]["value"], node["outputs"]["value"], where,
                                       (limits or DEFAULT_LIMITS).max_array_length)
             lines.append(f"    {target} = {value!r}")
+            contract(node_id, target)
+            continue
+        if op == regions.IF_OP:
+            attrs = node["attributes"]
+            conditionals[node_id] = (
+                compile_graph(module, attrs["then"], limits),
+                compile_graph(module, attrs["else"], limits),
+            )
+            condition = ref(node["inputs"]["condition"], node_id)
+            pairs = ", ".join(
+                f"{key!r}: {ref(raw, node_id)}"
+                for key, raw in node["inputs"].items() if key != "condition"
+            )
+            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}})")
             contract(node_id, target)
             continue
         if op == loops.LOOP_OP:
@@ -161,7 +183,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
-    return CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits)
+    return CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits,
+                          conditionals=conditionals)
 
 
 def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,

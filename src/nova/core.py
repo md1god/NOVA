@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import int64, loops, numeric
+from . import int64, loops, numeric, regions
 from .errors import NovaError
 
 
@@ -268,7 +268,7 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
 
         for node_id, node in by_id.items():
             op = node.get("op")
-            _require(isinstance(op, str) and (op in {"core.const", "core.input", loops.LOOP_OP} or op in OPS),
+            _require(isinstance(op, str) and (op in {"core.const", "core.input", loops.LOOP_OP, regions.IF_OP} or op in OPS),
                      f"Graph {name}, node {node_id}: unknown operation {op!r}.")
             _require(type(node.get("version")) is int and node["version"] == 1,
                      f"Graph {name}, node {node_id}: unsupported operation version.")
@@ -311,6 +311,19 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                 output_types[(node_id, "value")] = value_type
                 continue
 
+            if op == regions.IF_OP:
+                regions.check_attributes(node_id, attrs)
+                _require("condition" in inputs,
+                         f"Node {node_id}: {regions.IF_OP} requires an input named condition.")
+                _require(isinstance(outputs, dict) and set(outputs) == {"value"}
+                         and isinstance(outputs["value"], str) and outputs["value"] in regions.STATE_TYPES,
+                         f"Node {node_id}: a conditional declares one scalar output named value.")
+                for ref in inputs.values():
+                    producer, _ = _split_ref(ref, node_id)
+                    _require(producer in by_id, f"Node {node_id}: missing producer node {producer}.")
+                    dependencies[node_id].add(producer)
+                output_types[(node_id, "value")] = outputs["value"]
+                continue
             if op == loops.LOOP_OP:
                 loops.check_attributes(node_id, attrs)
                 _require(isinstance(inputs, dict) and inputs, f"Node {node_id}: a loop needs state inputs.")
@@ -341,6 +354,15 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
         for node_id, node in by_id.items():
             op = node["op"]
             if op in {"core.const", "core.input"}:
+                continue
+            if op == regions.IF_OP:
+                input_types = {}
+                for key, ref in node["inputs"].items():
+                    producer, output_name = _split_ref(ref, node_id)
+                    _require((producer, output_name) in output_types,
+                             f"Node {node_id}: producer {producer} has no output {output_name}.")
+                    input_types[key] = output_types[(producer, output_name)]
+                regions.validate(node, input_types, graphs_by_name)
                 continue
             if op == loops.LOOP_OP:
                 state_types = {}
@@ -623,6 +645,30 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
             body_budget = None if budget is None or budget.max_cells is None else Budget(max_cells=budget.max_cells - cells)
             result = loops.run(attrs, state, lambda st: execute_module(
                 module, attrs["body"], None, st, limits, None, body_budget, orders), charge, f"Node {node_id}")
+        elif op == regions.IF_OP:
+            condition = values[_split_ref(node["inputs"]["condition"], node_id)]
+            branch_name = attrs["then"] if condition else attrs["else"]
+            branch_graph = graphs[branch_name]
+            branch_nodes = len(branch_graph["nodes"])
+            steps += branch_nodes
+            branch_budget = None
+            if budget is not None:
+                _require(budget.max_steps is None or steps <= budget.max_steps,
+                         f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
+                if budget.max_work is not None:
+                    work += branch_nodes
+                    _require(work <= budget.max_work,
+                             f"Node {node_id}: work budget of {budget.max_work} exceeded.")
+                if budget.max_cells is not None:
+                    branch_budget = Budget(max_cells=budget.max_cells - cells)
+            branch_inputs = {
+                key: values[_split_ref(ref, node_id)]
+                for key, ref in node["inputs"].items() if key != "condition"
+            }
+            branch_result = execute_module(
+                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders
+            )
+            result = branch_result["value"]
         else:
             args = [values[_split_ref(node["inputs"][key], node_id)]
                     for key in OPS[op][0]]

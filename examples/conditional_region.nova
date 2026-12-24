@@ -1,0 +1,22 @@
+module conditional_region_demo
+
+graph when_positive {
+  input amount: i64
+  one: i64 = const 1
+  answer: i64 = core.i64.add.checked(left: amount, right: one)
+  out value = answer
+}
+
+graph when_not_positive {
+  input amount: i64
+  one: i64 = const 1
+  answer: i64 = core.i64.sub.checked(left: amount, right: one)
+  out value = answer
+}
+
+graph main {
+  input is_positive: bool
+  input amount: i64
+  result: i64 = core.region.if(condition: is_positive, amount: amount, @then: when_positive, @else: when_not_positive)
+  out result = result
+}
