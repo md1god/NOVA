@@ -279,3 +279,12 @@ The browser validator now uses the same urgent-first, code-point node-id priorit
 **حدود التفسير:** هذه ليست مقارنة لنموذج ذكاء اصطناعي. لم يُنتج أي نموذج الحلول، ولم يُقَس استهلاك الرموز أو تكلفة النموذج. تختبر التجربة قدرة مسار الإيصالات الحالي في NOVA على التحقق القابل لإعادة الإنتاج من فئة ضيقة من الحسابات. ولا تثبت تفوقًا عامًا لـNOVA على Python، أو أمانًا شاملًا، أو هوية المنشئ، أو صحة ادعاءات خارجية.
 
 </div>
+
+
+The pilot also includes a deliberate wrong-algorithm negative control: the task is to multiply 6 by 7, but the valid graph performs addition. NOVA successfully reproduces the graph's result (13), while the independent task oracle identifies that it is not the requested answer (42). This is intentional: a receipt proves what the declared graph computed, not that the graph correctly represents the user's task or that its specification is true.
+
+<div dir="rtl" lang="ar">
+
+تتضمن التجربة أيضًا حالة ضبط سلبية بخوارزمية خاطئة عمدًا: المطلوب ضرب 6 في 7، لكن الرسم الصحيح بنيويًا ينفّذ عملية الجمع. تنجح NOVA في إعادة إنتاج نتيجة الرسم (13)، بينما يكتشف مرجع المهمة المستقل أنها ليست الإجابة المطلوبة (42). هذا مقصود: الإيصال يثبت ما حسبه الرسم المعلن، ولا يثبت أن الرسم يمثّل طلب المستخدم بشكل صحيح أو أن مواصفاته صحيحة.
+
+</div>
