@@ -111,6 +111,17 @@ Every operation declares one of:
 
 Receipts must record the semantic program identity and environment facts needed by the operation's declared reproducibility tier. A receipt is evidence of recorded execution, not proof that the result is true or that the host was honest.
 
+### 4.8 Resource accounting and isolation
+
+Resource policy has distinct layers and must not conflate them:
+- Static validation limits (graph size, nesting, declared tensor dimensions).
+- Deterministic logical work budgets (steps, elements, iterations).
+- Runtime quotas (memory, file descriptors, handles, concurrency).
+- Wall-clock deadlines and cancellation.
+- Operating-system or hardware isolation.
+
+A logical budget is not a sandbox. A production runtime must enforce host-level limits independently of Core declarations. Every backend must publish which limits it actually enforces; unsupported limits must fail closed or be explicitly marked unavailable.
+
 ### 4.9 Evidence and formal proof
 
 NOVA must distinguish static validation, finite testing, runtime contract checks, receipt reproduction, independent replication, formal proof, and source-to-target refinement. These labels describe different evidence and MUST NOT be collapsed into one `verified` status.
@@ -123,17 +134,6 @@ NOVA must distinguish static validation, finite testing, runtime contract checks
 - A backend refinement claim must identify every source-to-target transformation and target model. A missing link breaks the end-to-end claim.
 
 The proposed artifact and claim model is specified separately in [Proof artifacts and verification claims](PROOF-ARTIFACTS-001.md). It is not implemented. Existing receipt formats and their reproducibility semantics remain unchanged.
-
-### 4.8 Resource accounting and isolation
-
-Resource policy has distinct layers and must not conflate them:
-- Static validation limits (graph size, nesting, declared tensor dimensions).
-- Deterministic logical work budgets (steps, elements, iterations).
-- Runtime quotas (memory, file descriptors, handles, concurrency).
-- Wall-clock deadlines and cancellation.
-- Operating-system or hardware isolation.
-
-A logical budget is not a sandbox. A production runtime must enforce host-level limits independently of Core declarations. Every backend must publish which limits it actually enforces; unsupported limits must fail closed or be explicitly marked unavailable.
 
 ## 5. Canonical execution contract
 
