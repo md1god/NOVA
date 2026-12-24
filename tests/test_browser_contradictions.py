@@ -63,7 +63,6 @@ class BrowserContradictions(unittest.TestCase):
     def test_array_loop_state_is_rejected(self):
         receipt = _loop_receipt()
         graphs = receipt["module"]["graphs"]
-        body = next(g for g in graphs if g["name"] == "step")
         main = next(g for g in graphs if g["name"] == "main")
         loop = next(n for n in main["nodes"] if n["op"] == "core.loop.fold")
         main["nodes"].append({
@@ -74,16 +73,8 @@ class BrowserContradictions(unittest.TestCase):
             "outputs": {"value": "f64[]"},
             "attributes": {"value": [1.0]},
         })
-        loop["inputs"]["extra"] = "array_seed.value"
-        body["nodes"].append({
-            "id": "extra",
-            "op": "core.input",
-            "version": 1,
-            "inputs": {},
-            "outputs": {"value": "f64[]"},
-            "attributes": {},
-        })
-        body["outputs"]["next_extra"] = "extra.value"
+        # Keep the body itself scalar; the array enters only through the loop state.
+        loop["inputs"]["n"] = "array_seed.value"
         _reseal_module(receipt)
         self.assertTrue(verify_receipt(receipt))
         verdict = run_js({"array_state": receipt})["array_state"]
