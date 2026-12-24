@@ -163,7 +163,7 @@ A bridge in [Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) ar
 - The archive formats `NOVA-OBS/0.1` and `NOVA-OBS-ARCHIVE/0.1` are separate from the executable NOVA Core Graph.
 - The bridge preserves raw observations, measurements, hypotheses, provenance, and limitations; it does not assign universal meanings to numbers or signals.
 - This does not mean the current NOVA interpreter can execute or understand sensor streams, nor that Explorer translates bird, plant, or inanimate communication.
-- A NOVA-side archive reader is not implemented yet. See the [integration contract](docs/explorer-integration.md).
+- NOVA includes an experimental read-only archive validator (`nova-obs ARCHIVE.json`, implemented in `src/nova/obs.py`). It checks the archive schema, record count and unique IDs, duplicate/forbidden JSON keys, finite numbers, and size/depth limits. It does not execute observations or establish that they are true or authentic; see the [integration contract](docs/explorer-integration.md).
 
 This creates a reproducible data-gathering path for future experiments. It does not claim to abolish mathematics, physical data encoding, or to prove a new communication language.
 
@@ -176,7 +176,7 @@ This creates a reproducible data-gathering path for future experiments. It does 
 - صيغة الأرشيف منفصلة عن رسم التنفيذ: `NOVA-OBS/0.1` و`NOVA-OBS-ARCHIVE/0.1`.
 - الجسر يحفظ البيانات الخام والقياسات والفرضيات ومصدرها وحدودها؛ ولا يضع معنى عالمياً للأرقام أو الإشارات.
 - هذا التكامل لا يعني أن مفسّر NOVA الحالي ينفّذ الإشارات أو يفهمها، ولا أن مستكشف يترجم لغة الطيور أو النبات أو الجماد.
-- قارئ الأرشيف داخل NOVA لم يُنفذ بعد؛ التفاصيل والقيود في [وثيقة التكامل](docs/explorer-integration.md).
+- تتضمن NOVA قارئًا تجريبيًا للتحقق من الأرشيف دون تنفيذ بياناته (`nova-obs ARCHIVE.json` في `src/nova/obs.py`). يفحص مخطط الأرشيف وعدد السجلات وتفرّد المعرّفات ومفاتيح JSON المكررة أو المحظورة والأعداد المحدودة وحدود الحجم والتداخل. لا ينفّذ الملاحظات ولا يثبت صحتها أو أصالتها؛ راجع [وثيقة التكامل](docs/explorer-integration.md).
 
 هذا مسار لجمع بيانات قابلة لإعادة الفحص وبناء تجارب لاحقة، وليس ادعاءً بإلغاء الرياضيات أو الترميز الفيزيائي أو إثبات لغة تواصل جديدة.
 
