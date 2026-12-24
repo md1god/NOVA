@@ -60,7 +60,7 @@
         "browser-verifier"
       ],
       "limits": [
-        "Browser verifier supports scalar f64 only; f64[] remains unsupported."
+        "Browser verifier supports f64[] len, get, sum, mean, min and max only (maximum 1,000,000 elements); remaining array operations and statistical extensions are unsupported. Integers beyond 2^53 in an f64/f64[] position are unsupported rather than misclassified as invalid."
       ]
     },
     {
@@ -135,7 +135,7 @@
         "browser-verifier"
       ],
       "limits": [
-        "The browser verifier implements the scalar f64 operation subset, including sqrt. Finite shared differential vectors cover add/sub/mul/div, all six comparisons, neg, abs, and sqrt against independent Decimal and exact-rational oracles across Python and JavaScript on the CI host, including signed zero, subnormals, overflow, underflow signs, and zero divisors. These are finite checks, not an exhaustive proof for every binary64 input; arrays and statistics are unsupported."
+        "The browser verifier implements the scalar f64 operation subset, including sqrt, plus the basic f64[] operations len, get, sum, mean, min and max. Finite shared differential vectors cover scalar arithmetic and comparisons; focused regression tests cover browser arrays, loop restrictions, wide integers in f64 positions, and integer negative zero. Remaining array operations and statistics are unsupported. These are finite checks, not an exhaustive proof for every binary64 input."
       ]
     },
     {
@@ -148,7 +148,7 @@
         "python-backend"
       ],
       "limits": [
-        "Browser verifier reports arrays and this statistical extension unsupported."
+        "Browser verifier reports this statistical extension and the remaining f64[] operations unsupported; len, get, sum, mean, min and max are supported for f64[] arrays."
       ]
     },
     {
