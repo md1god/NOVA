@@ -1,0 +1,44 @@
+"""The browser verifier must reproduce the basic f64[] operations bit for bit."""
+import random
+import unittest
+
+from nova import NovaError
+from nova.receipt import make_receipt
+from nova.text import parse_text
+from test_browser_f64 import random_float
+from test_conformance_agreement import NODE, run_js
+
+OPS = ("sum", "mean", "min", "max")
+
+
+def program(op):
+    return parse_text(f"module m\ngraph g {{\n input x: f64[]\n r: f64 = core.f64a.{op}(array: x)\n"
+                      f" n: i32 = core.f64a.len(array: x)\n out r = r\n out n = n\n out x = x\n}}\n")
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserArrays(unittest.TestCase):
+    def test_random_and_hard_sums(self):
+        rng = random.Random(1074)
+        arrays = [[1.0, 1e100, 1.0, -1e100], [0.1] * 10, [-0.0], [0.0, -0.0], [-0.0, 0.0], [5e-324] * 3,
+                  [2.0**53, 1.0], [2.0**53, 1.0, 2.0**-60], [1, 2, 3]]
+        arrays += [[rng.uniform(-1, 1) * 10.0 ** rng.randint(-30, 30) for _ in range(rng.randint(1, 40))]
+                   for _ in range(200)]
+        arrays += [[random_float(rng) for _ in range(rng.randint(1, 6))] for _ in range(200)]
+        receipts = {}
+        for i, x in enumerate(arrays):
+            for op in OPS:
+                try:
+                    receipts[f"{i}-{op}"] = make_receipt(program(op), inputs={"x": x})
+                except NovaError:
+                    continue  # overflow: no receipt exists
+        self.assertGreater(len(receipts), 1000)
+        got = run_js(receipts)
+        # "unsupported" is allowed only near overflow; a contradiction is never allowed.
+        self.assertEqual({k: v for k, v in got.items() if v["status"] == "failed"}, {})
+        self.assertGreater(sum(v["status"] == "verified" for v in got.values()), 0.9 * len(receipts))
+
+    def test_changed_sum_fails(self):
+        receipt = make_receipt(program("sum"), inputs={"x": [0.1] * 10})
+        receipt["result"]["r"] = 0.9999999999999999
+        self.assertEqual(run_js({"forged": receipt})["forged"]["status"], "failed")

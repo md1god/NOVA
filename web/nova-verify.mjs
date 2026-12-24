@@ -1,7 +1,7 @@
 // NOVA receipt verifier for browsers and Node (no dependencies, no network, no server).
 //
 // It re-executes a `nova.receipt/0.1` receipt locally and checks every SHA-256 digest.
-// Scope: i32, i64, bool and scalar f64 programs, including bounded loops. Anything else (arrays, statistics, capabilities,
+// Scope: i32, i64, bool and scalar f64 programs, including bounded loops. f64[] arrays support len, get, sum, mean, min and max. Anything else (statistics, capabilities,
 // effects) is reported as "unsupported", never as "verified".
 //
 // What "verified" means: the claimed result is reproducible from the embedded program and
@@ -55,8 +55,13 @@ const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "
 const onlyKnown = (obj, allowed, what) => {
   for (const k of Object.keys(obj)) if (!allowed.has(k)) unsupported(`unknown ${what} field ${JSON.stringify(k).slice(0, 40)}`);
 };
-const OTHER_TYPES = new Set(["u32", "u64", "f32", "f64[]"]);
-const SCALAR_TYPES = new Set(["i32", "i64", "bool", "f64"]);
+const OTHER_TYPES = new Set(["u32", "u64", "f32"]);
+const SCALAR_TYPES = new Set(["i32", "i64", "bool", "f64"]); // loop state stays scalar
+const VALUE_TYPES = new Set([...SCALAR_TYPES, "f64[]"]);
+const MAX_ARRAY = 1000000;
+OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
+OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
+for (const n of ["sum", "mean", "min", "max"]) OPS[`core.f64a.${n}`] = [["array"], ["f64[]"], "f64"];
 for (const n of ["add", "sub", "mul", "div", "rem"]) OPS[`core.i64.${n}.checked`] = [["left", "right"], ["i64", "i64"], "i64"];
 for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.i64.${n}`] = [["left", "right"], ["i64", "i64"], "bool"];
 OPS["core.i32.to_i64"] = [["value"], ["i32"], "i64"];
@@ -139,6 +144,38 @@ function asInt(v, type) {
   const [low, high] = type === "i32" ? [I32_MIN, I32_MAX] : [I64_MIN, I64_MAX];
   return n < low || n > high ? null : n;
 }
+// A finite f64 array as plain numbers, or null. Integers count only when exact.
+function asArray(v) {
+  if (!Array.isArray(v) || v.length > MAX_ARRAY) return null;
+  const out = v.map((x) => (x instanceof F64 ? x.v : Number.isSafeInteger(x) ? x : NaN));
+  return out.every(Number.isFinite) ? out : null;
+}
+// The exactly rounded sum (Python's math.fsum): add as integers in units of 2^-1074, round once.
+function exactSum(values) {
+  const view = new DataView(new ArrayBuffer(8));
+  let total = 0n, magnitude = 0n;
+  for (const x of values) {
+    view.setFloat64(0, x);
+    const bits = view.getBigUint64(0);
+    const exp = (bits >> 52n) & 0x7ffn;
+    const frac = bits & 0xfffffffffffffn;
+    const units = exp === 0n ? frac : (frac | 0x10000000000000n) << (exp - 1n);
+    total += bits >> 63n ? -units : units;
+    magnitude += units;
+  }
+  // Near overflow, fsum may raise where the exact sum is finite, so do not guess.
+  if (!Number.isFinite(fromUnits(magnitude))) unsupported("array magnitudes too large to replay");
+  return total < 0n ? -fromUnits(-total) : fromUnits(total);
+}
+function fromUnits(a) {
+  const length = a.toString(2).length;
+  if (length <= 53) return Number(a) * 2 ** -1074;
+  const shift = BigInt(length - 53);
+  let q = a >> shift;
+  const rest = a - (q << shift), half = 1n << (shift - 1n);
+  if (rest > half || (rest === half && (q & 1n) === 1n)) q += 1n;
+  return Number(q) * 2 ** (Number(shift) - 1074);
+}
 function splitRef(ref, id) {
   if (typeof ref !== "string" || !ref.includes(".")) fail(`Node ${id}: references must use node_id.output_name.`);
   const k = ref.indexOf(".");
@@ -183,7 +220,7 @@ function validateGraph(graph) {
       if (Object.keys(inputs).length || Object.keys(attrs).length) fail(`Node ${id}: input takes no inputs or attributes.`);
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: input outputs value only.`);
       const t = outputs.value;
-      if (!SCALAR_TYPES.has(t)) {
+      if (!VALUE_TYPES.has(t)) {
         if (OTHER_TYPES.has(t)) unsupported(`input type ${t}`);
         fail(`Node ${id}: unsupported input type.`);
       }
@@ -199,6 +236,8 @@ function validateGraph(graph) {
         if (asInt(v, t) === null) fail(`Node ${id}: expected an ${t} constant.`);
       } else if (t === "f64") {
         if (!(v instanceof F64 ? Number.isFinite(v.v) : Number.isSafeInteger(v))) fail(`Node ${id}: expected a finite numeric constant.`);
+      } else if (t === "f64[]") {
+        if (asArray(v) === null) fail(`Node ${id}: expected an array of finite numbers.`);
       } else if (t === "bool") {
         if (typeof v !== "boolean") fail(`Node ${id}: expected bool constant.`);
       } else if (OTHER_TYPES.has(t)) unsupported(`constant type ${t}`);
@@ -226,7 +265,7 @@ function validateGraph(graph) {
     if (!sameKeys(inputs, names)) fail(`Node ${id}: ${op} inputs must be exactly ${names}.`);
     if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: ${op} must declare one output named value.`);
     if (Object.keys(attrs).length) fail(`Node ${id}: ${op} does not accept attributes.`);
-    if (!SCALAR_TYPES.has(outputs.value)) {
+    if (!VALUE_TYPES.has(outputs.value)) {
       if (OTHER_TYPES.has(outputs.value)) unsupported(`type ${outputs.value}`);
       fail(`Node ${id}: unsupported output type.`);
     }
@@ -337,6 +376,10 @@ function execute(info, provided, infos) {
     if (t === "bool") {
       if (typeof v !== "boolean") fail(`Node ${id}: input must be bool.`);
       val.set(id, v);
+    } else if (t === "f64[]") {
+      const a = asArray(v);
+      if (a === null) fail(`Node ${id}: input must be an array of finite numbers.`);
+      val.set(id, a);
     } else if (t === "f64") {
       const n = v instanceof F64 ? v.v : v;
       if (typeof n !== "number" || !Number.isFinite(n)) fail(`Node ${id}: input must be f64.`);
@@ -354,7 +397,8 @@ function execute(info, provided, infos) {
   const result = {};
   for (const [oname, ref] of Object.entries(outs)) {
     const id = splitRef(ref, oname)[0], v = val.get(id);
-    result[oname] = types.get(id) === "f64" ? new F64(v) : v;
+    const t = types.get(id);
+    result[oname] = t === "f64" ? new F64(v) : t === "f64[]" ? v.map((x) => new F64(x)) : v;
   }
   return result;
 }
@@ -394,7 +438,7 @@ function run(info, val, infos, meter) {
     if (op === "core.input") continue;
     if (op === "core.const") {
       const t = types.get(id), c = node.attributes.value;
-      val.set(id, t === "bool" ? c : t === "f64" ? (c instanceof F64 ? c.v : c) : BigInt(c));
+      val.set(id, t === "bool" ? c : t === "f64[]" ? asArray(c) : t === "f64" ? (c instanceof F64 ? c.v : c) : BigInt(c));
       continue;
     }
     if (op === LOOP_OP) {
@@ -429,6 +473,17 @@ function run(info, val, infos, meter) {
       case "core.bool.not": r = !a[0]; break;
       case "core.bool.select": r = a[0] ? a[1] : a[2]; break;
       case "core.i32.to_f64": r = Number(a[0]); break;
+      case "core.f64a.len": r = BigInt(a[0].length); break;
+      case "core.f64a.get":
+        if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);
+        r = a[0][Number(a[1])]; break;
+      case "core.f64a.sum": case "core.f64a.mean": case "core.f64a.min": case "core.f64a.max":
+        if (op !== "core.f64a.sum" && !a[0].length) fail(`Node ${id}: needs at least 1 element.`);
+        if (op === "core.f64a.sum") r = finite(exactSum(a[0]), id);
+        else if (op === "core.f64a.mean") r = finite(exactSum(a[0]) / a[0].length, id);
+        else if (op === "core.f64a.min") r = a[0].reduce((m, x) => (x < m ? x : m));
+        else r = a[0].reduce((m, x) => (x > m ? x : m));
+        break;
       case "core.i32.to_i64": r = a[0]; break;
       case "core.i64.to_i32.checked":
         if (a[0] < I32_MIN || a[0] > I32_MAX) fail(`Node ${id}: value does not fit in i32.`);

@@ -75,7 +75,7 @@ class BrowserVerifierTests(unittest.TestCase):
         self.assertEqual(run_js({"forged_loop": forged}), {"forged_loop": "failed"})
 
     def test_unsupported_is_never_verified(self):
-        array = make_receipt(parse_text("module m\ngraph g {\n a: f64[] = const [1.5]\n out r = a\n}\n"))
+        array = make_receipt(parse_text("module m\ngraph g {\n a: f64[] = const [1.5, 2.5]\n r: f64 = core.f64a.var.sample(array: a)\n out r = r\n}\n"))
         u64 = make_receipt(parse_text("module m\ngraph g {\n a: u64 = const 5\n out r = a\n}\n"))
         floaty = json.dumps(make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n")))
         floaty = floaty.replace('"value": 5', '"value": 5.0')  # JSON.parse cannot tell 5.0 from 5
