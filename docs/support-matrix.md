@@ -17,6 +17,8 @@ What each executor accepts today (checked against the code; update with every ch
 | Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | **unsupported** | **unsupported** |
 | Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset | no |
 
+**Extreme-scale mean.** The browser verifier mirrors Python's scaled fallback when the `math.fsum`-style partial accumulation for `f64[] mean` would overflow, then rounds the normalized sum before scaling back. `f64[] sum` remains fail-closed near magnitude overflow and may be reported as `unsupported` rather than guessed.
+
 **Receipt schema.** `verify_receipt` (Python) accepts only the top-level fields `format`, `graph`, `module`, `inputs`, `result`, `digests`, `backends`, and (for format `nova.receipt/0.2`) `contracts`. Any other top-level field is rejected with one `Unknown receipt field 'x'.` message per unknown field, sorted. A 0.1 receipt cannot carry `contracts`.
 
 **Receipt verification differs.** The Python `verify_receipt` returns a `list[str]` of problems (an empty list means the receipt reproduces) and re-executes the receipt on the interpreter and Python backend. The browser verifier returns `{status, problems, contracts}` and re-executes only with its own JavaScript interpreter; unknown top-level fields are reported as `Unknown receipt field 'x'.` problems by Python and as `unsupported` by the browser, and unknown module/graph/node fields surface as `NovaError` problems in Python and as `unsupported` in the browser.
@@ -36,6 +38,6 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 
 **حدود الحلقات:** يدعم المدقق والمفسر المرجعي وPython backend الامتداد التجريبي الجزئي `core.loop.fold`، ويدعمه متحقق المتصفح حتى 5 ملايين تقييم لعقد جسم الحلقة، ثم يرفض الحلقات الأطول بوصفها غير مدعومة. يقتصر جسم الحلقة على نتائج مفردة من `bool` و`i32` و`i64` و`f64`، ولا يسمح بالمصفوفات أو الصلاحيات أو العقود أو الحلقات المتداخلة، حتى يظل تقدير العمل لكل عقدة ذا معنى. وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات.
 
-**تغطية الأعداد العائمة والمصفوفات في المتصفح:** يدعم المتحقق العمليات العددية على `f64` المفردة، والعمليات الأساسية على `f64[]`: `len` و`get` و`sum` و`mean` و`min` و`max`، بحد أقصى مليون عنصر. تظل بقية عمليات المصفوفات والعمليات الإحصائية غير مدعومة؛ ويقبل ±2^53 بدقة في مواضع `f64`، لكنه يعرض الأعداد الصحيحة خارج هذا النطاق بوصفها «غير مدعومة» بدل تقريبها.
+**تغطية الأعداد العائمة والمصفوفات في المتصفح:** يدعم المتحقق العمليات العددية على `f64` المفردة، والعمليات الأساسية على `f64[]`: `len` و`get` و`sum` و`mean` و`min` و`max`، بحد أقصى مليون عنصر. ويطابق `mean` مسار التطبيع الاحتياطي في Python عندما يفيض تجميع `math.fsum` الوسيط؛ أما `sum` فيظل مغلقًا بأمان قرب فيض مجموع المقادير وقد يُعرض «غير مدعوم» بدل التخمين. تظل بقية عمليات المصفوفات والعمليات الإحصائية غير مدعومة؛ ويقبل ±2^53 بدقة في مواضع `f64`، لكنه يعرض الأعداد الصحيحة خارج هذا النطاق بوصفها «غير مدعومة» بدل تقريبها.
 
 </div>

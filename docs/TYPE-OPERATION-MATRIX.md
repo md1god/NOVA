@@ -10,7 +10,7 @@
 | `bool` | yes | yes | yes | Supported in the implemented boolean/i32 subset |
 | `i32` | yes | yes | yes | Supported in the implemented checked/wrapping arithmetic and comparison subset |
 | `f64` | yes | yes | yes | Supported by Python implementations; browser verifier supports the documented scalar arithmetic/comparison subset |
-| `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements) |
+| `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements); its mean mirrors Python's scaled fallback on fsum intermediate overflow |
 | `i64` | yes | yes | yes | Supported by Python executors and the browser verifier (BigInt-based checked arithmetic, comparisons, and explicit casts); browser differential tests cover arithmetic/overflow, all six comparisons, and both casts |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
 | `u64` | yes | no | no | Constant-only; not a general executable value type |
