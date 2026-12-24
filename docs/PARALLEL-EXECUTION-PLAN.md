@@ -102,3 +102,8 @@ See [Universal roadmap](ROADMAP-UNIVERSAL.md), [Core v1 design](CORE-V1-SEMANTIC
 ## W2–W4 research artifacts
 
 - [Parallel research briefs](PARALLEL-RESEARCH-W2-W4.md) ([Arabic](PARALLEL-RESEARCH-W2-W4.ar.md)) — current frontend, backend-parity, runtime, memory, and security evidence plus next experiments. Research only; no new runtime feature is claimed.
+
+
+## W5–W7 research artifacts
+
+- [Parallel research briefs](PARALLEL-RESEARCH-W5-W7.md) ([Arabic](PARALLEL-RESEARCH-W5-W7.ar.md)) — standard library/packages/FFI, developer tooling/SDK, and provenance/reproducibility/proof boundaries.
