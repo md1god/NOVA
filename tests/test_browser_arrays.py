@@ -38,6 +38,20 @@ class BrowserArrays(unittest.TestCase):
         self.assertEqual({k: v for k, v in got.items() if v["status"] == "failed"}, {})
         self.assertGreater(sum(v["status"] == "verified" for v in got.values()), 0.9 * len(receipts))
 
+    def test_mean_when_fsum_intermediates_overflow(self):
+        arrays = {
+            "same_sign": [1e308, 1e308],
+            "cancellation_after_overflow": [1e308, 1e308, -1e308, -1e308],
+            "large_but_fsum_safe": [-9e307, 5e307],
+        }
+        receipts = {
+            name: make_receipt(program("mean"), inputs={"x": values})
+            for name, values in arrays.items()
+        }
+        got = run_js(receipts)
+        self.assertEqual({name: result["status"] for name, result in got.items()},
+                         {name: "verified" for name in receipts})
+
     def test_changed_sum_fails(self):
         receipt = make_receipt(program("sum"), inputs={"x": [0.1] * 10})
         receipt["result"]["r"] = 0.9999999999999999

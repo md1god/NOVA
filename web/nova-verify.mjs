@@ -174,7 +174,7 @@ function asArray(v) {
   return out.every(Number.isFinite) ? out : null;
 }
 // The exactly rounded sum (Python's math.fsum): add as integers in units of 2^-1074, round once.
-function exactSum(values) {
+function exactSum(values, checkMagnitude = true) {
   const view = new DataView(new ArrayBuffer(8));
   let total = 0n, magnitude = 0n;
   for (const x of values) {
@@ -186,9 +186,53 @@ function exactSum(values) {
     total += bits >> 63n ? -units : units;
     magnitude += units;
   }
-  // Near overflow, fsum may raise where the exact sum is finite, so do not guess.
-  if (!Number.isFinite(fromUnits(magnitude))) unsupported("array magnitudes too large to replay");
+  // For sum, retain the conservative magnitude guard. Mean can use the exact signed total
+  // when Python's math.fsum partial accumulation would succeed.
+  if (checkMagnitude && !Number.isFinite(fromUnits(magnitude)))
+    unsupported("array magnitudes too large to replay");
   return total < 0n ? -fromUnits(-total) : fromUnits(total);
+}
+// Match Python's math.fsum partials algorithm when deciding whether the ordinary sum overflows.
+function fsumWouldOverflow(values) {
+  const partials = [];
+  for (const input of values) {
+    let x = input, j = 0;
+    for (let i = 0; i < partials.length; i++) {
+      let y = partials[i];
+      if (Math.abs(x) < Math.abs(y)) [x, y] = [y, x];
+      const hi = x + y;
+      if (!Number.isFinite(hi)) return true;
+      const yr = hi - x;
+      const lo = y - yr;
+      if (lo !== 0) partials[j++] = lo;
+      x = hi;
+    }
+    partials.length = j + 1;
+    partials[j] = x;
+  }
+  let hi = 0;
+  for (let i = partials.length - 1; i >= 0; i--) {
+    const x = partials[i], y = hi + x;
+    if (!Number.isFinite(y)) return true;
+    const yr = y - hi, lo = x - yr;
+    hi = y;
+    if (lo !== 0) {
+      if (i > 0 && ((lo < 0 && partials[i - 1] < 0) || (lo > 0 && partials[i - 1] > 0))) {
+        const correction = lo * 2, corrected = hi + correction;
+        if (correction === corrected - hi) hi = corrected;
+      }
+      break;
+    }
+  }
+  return !Number.isFinite(hi);
+}
+function stableMean(values) {
+  if (!fsumWouldOverflow(values)) return exactSum(values, false) / values.length;
+  let scale = 0;
+  for (const value of values) scale = Math.max(scale, Math.abs(value));
+  if (scale === 0) return 0;
+  const normalized = values.map((value) => value / scale);
+  return scale * (exactSum(normalized) / values.length);
 }
 function fromUnits(a) {
   const length = a.toString(2).length;
@@ -508,7 +552,7 @@ function run(info, val, infos, meter) {
       case "core.f64a.sum": case "core.f64a.mean": case "core.f64a.min": case "core.f64a.max":
         if (op !== "core.f64a.sum" && !a[0].length) fail(`Node ${id}: needs at least 1 element.`);
         if (op === "core.f64a.sum") r = finite(exactSum(a[0]), id);
-        else if (op === "core.f64a.mean") r = finite(exactSum(a[0]) / a[0].length, id);
+        else if (op === "core.f64a.mean") r = finite(stableMean(a[0]), id);
         else if (op === "core.f64a.min") r = a[0].reduce((m, x) => (x < m ? x : m));
         else r = a[0].reduce((m, x) => (x > m ? x : m));
         break;
