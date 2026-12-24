@@ -535,12 +535,13 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
 class Budget:
     """Execution budget of one run; separate from validation ``Limits``.
 
-    ``max_steps`` bounds executed nodes. ``max_work`` bounds estimated work units:
-    1 per node, plus the elements of every array argument, plus permutations (or
-    resamples) x sample size for resampling operations. ``None`` means unbounded.
-    Exceeding a budget aborts the run with ``NovaError`` (fail closed); it is
-    never reported as a result. ``max_cells`` bounds the memory held by node results: one
-    cell per scalar and one per array element, summed over all results of the run (the
+    ``max_steps`` bounds every executed graph node across the run, including nodes in
+    selected nested conditional regions and loop bodies. ``max_work`` bounds estimated
+    work units across the same run: 1 per node, plus the elements of every array argument,
+    plus permutations (or resamples) x sample size for resampling operations. ``None``
+    means unbounded. Exceeding a budget aborts the run with ``NovaError`` (fail closed);
+    it is never reported as a result. ``max_cells`` bounds the memory held by node results:
+    one cell per scalar and one per array element, summed over all results of the run (the
     interpreter keeps every result until the run ends, so the sum is the peak). Each loop
     body iteration is limited by the remaining cells and body results do not accumulate
     across iterations.
