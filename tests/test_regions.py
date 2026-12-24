@@ -1,6 +1,6 @@
 import unittest
 
-from nova.core import NovaError, execute_module
+from nova.core import Budget, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
 from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
@@ -65,6 +65,21 @@ class ConditionalRegionTests(unittest.TestCase):
             self.assertEqual(execute(module, "main", {}, {"condition": True, "x": 40}), {"answer": 41})
             with self.assertRaisesRegex(NovaError, "division by zero"):
                 execute(module, "main", {}, {"condition": False, "x": 40})
+
+    def test_interpreter_budget_accounts_only_selected_region_peak(self):
+        module = parse_text(DANGEROUS_SOURCE)
+        with self.assertRaisesRegex(NovaError, "step budget"):
+            execute_module(module, "main", {}, {"condition": True, "x": 40}, budget=Budget(max_steps=5))
+        self.assertEqual(
+            execute_module(module, "main", {}, {"condition": True, "x": 40}, budget=Budget(max_steps=6)),
+            {"answer": 41},
+        )
+        with self.assertRaisesRegex(NovaError, "memory budget"):
+            execute_module(module, "main", {}, {"condition": True, "x": 40}, budget=Budget(max_cells=4))
+        self.assertEqual(
+            execute_module(module, "main", {}, {"condition": True, "x": 40}, budget=Budget(max_cells=5)),
+            {"answer": 41},
+        )
 
     def test_text_parser_extracts_region_attributes(self):
         module = parse_text(SOURCE)
