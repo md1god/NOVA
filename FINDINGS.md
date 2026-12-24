@@ -70,6 +70,7 @@ Results below are what the pipeline found; most re-derive known facts.
 ## Not established · لم يثبت
 
 - A new, publishable scientific result. This needs an original question and original data. · نتيجة علمية جديدة تحتاج سؤالًا وبيانات أصلية.
+- A formal proof system, proof checker, proof-carrying compiler, or machine-code correctness guarantee. The proof-artifact RFC is design-only; runtime contracts, receipts, tests, and backend agreement are not formal proofs. · نظام إثبات رسمي أو مدقق براهين أو مترجم يحمل إثباتًا أو ضمان صحة للشيفرة الثنائية؛ وثيقة شهادات الإثبات ما زالت تصميمًا فقط، والعقود والإيصالات والاختبارات واتفاق المنفذات ليست براهين رسمية.
 - Any speed or size advantage of NOVA. · أي أفضلية في السرعة أو الحجم.
 - That receipts prove a hypothesis: they prove only that a computation is reproducible. · أن الإيصالات تثبت فرضية؛ هي تثبت قابلية إعادة الإنتاج فقط.
 

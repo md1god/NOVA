@@ -122,6 +122,20 @@ Statuses:
 
 **Evidence required:** Regression coverage for changed and unchanged state, invalid state names, and cross-executor agreement. This decision does not alter the body-first `core.loop.fold` evaluation order or the separate Core v1 pre-test-loop proposal.
 
+## NOVA-ADR-0012 — Separate proof artifacts from runtime and reproducibility evidence
+
+**Status:** PROVISIONAL for the evidence vocabulary; DEFERRED for the proof language, artifact encoding, and checker.
+
+**Decision direction:** Keep static validation, finite tests, runtime contract checks, receipt reproduction, independent replication, formal proof, and compiler refinement as separate evidence classes. A future formal proof must bind an exact typed proposition, canonical Core digest, semantic versions, assumptions, proof object, checker identity, and trusted-base declaration. AI agents and solvers may produce candidate proof artifacts but cannot certify them.
+
+**Compatibility:** Do not change receipt formats 0.1/0.2 or reinterpret their current `verified` result. Current receipts remain reproducibility evidence; a runtime `ensure` remains a verdict for one run.
+
+**Rationale:** Proof-oriented systems such as Rattle show the value of explicit proof obligations and trusted-base accounting. NOVA must avoid importing their claims without the checker, semantics, and assumptions needed to justify them.
+
+**Deferred choices:** No proof assistant, solver, proof-term format, kernel, or compiler backend is selected. Lean/AnTT and externally checkable solver certificates remain candidates for research only.
+
+**Acceptance evidence:** A small independent checker, closed proposition/envelope schemas, positive and negative proof fixtures, stale-artifact rejection, explicit assumption reporting, and independent review.
+
 ## Open decisions
 
 - Core v1 control-flow representation and region semantics.
