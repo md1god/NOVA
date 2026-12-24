@@ -40,8 +40,8 @@ Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics
 ## Verified · متحقَّق
 
 | Claim · الادعاء | How · بماذا |
-| Latest fully green `main` CI after lazy WASM conditional-region lowering: 458 unit tests on each of Python 3.10/3.12/3.13; interpreter and Python conformance 129/129; WASM 93 supported, 36 explicitly unsupported/skipped, 0 failed; reproducibility 20/20 correct, 20/20 receipts reproduced, 20/20 tampered results rejected · أحدث CI ناجح بالكامل بعد دعم المناطق الشرطية في WASM | [CI run 51674153870](https://github.com/md1god/NOVA/actions/runs/51674153870), [security/quality audit 51674154474](https://github.com/md1god/NOVA/actions/runs/51674154474); logs for all three Python jobs |
 |---|---|
+| Latest fully green `main` CI after lazy WASM conditional-region lowering: 458 unit tests on each of Python 3.10/3.12/3.13; interpreter and Python conformance 129/129; WASM 93 supported, 36 explicitly unsupported/skipped, 0 failed; reproducibility 20/20 correct, 20/20 receipts reproduced, 20/20 tampered results rejected · أحدث CI ناجح بالكامل بعد دعم المناطق الشرطية في WASM | [CI run 51674153870](https://github.com/md1god/NOVA/actions/runs/51674153870), [security/quality audit 51674154474](https://github.com/md1god/NOVA/actions/runs/51674154474); logs for all three Python jobs |
 | Cohen's d and Pearson r equal SciPy's (~1e-15) · حجم الأثر وارتباط بيرسون يطابقان SciPy | `tests/test_iris_experiment.py` |
 | Permutation p-value equals an independently written reference, exactly · قيمة p تطابق تنفيذًا مرجعيًا مستقلًا تمامًا | `tests/test_numeric.py` |
 | Null p-values and bootstrap coverage are calibrated (simulation) · معايرة p والتغطية بالمحاكاة | `tests/test_numeric.py`, `tests/test_bootstrap.py` |
