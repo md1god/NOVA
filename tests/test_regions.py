@@ -260,11 +260,32 @@ class ConditionalRegionTests(unittest.TestCase):
 
     def test_conditional_region_depth_limit_is_enforced(self):
         allowed = _nested_depth_module(15)  # main plus 15 nested region edges = 16 levels
-        self.assertEqual(execute_module(allowed, "main", {}, {"condition": True, "x": 7}),
-                         {"answer": 7})
+        expected = {"answer": 7}
+        self.assertEqual(execute_module(allowed, "main", {}, {"condition": True, "x": 7}), expected)
+        self.assertEqual(execute_module_compiled(allowed, "main", {}, {"condition": True, "x": 7}), expected)
         too_deep = _nested_depth_module(16)
-        with self.assertRaisesRegex(NovaError, "nesting exceeds 16 levels"):
-            execute_module(too_deep, "main", {}, {"condition": True, "x": 7})
+        for execute in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "nesting exceeds 16 levels"):
+                execute(too_deep, "main", {}, {"condition": True, "x": 7})
+
+    def test_browser_rejects_recursive_conditional_region_references(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        module = parse_text(NESTED_SOURCE)
+        receipt = make_receipt(module, "main", {"outer": True, "inner": True, "x": 40})
+        nested = next(g for g in receipt["module"]["graphs"] if g["name"] == "nested_true")
+        operation = next(n for n in nested["nodes"] if n["op"] == "core.region.if")
+        operation["attributes"]["else"] = "main"
+        receipt["digests"]["module"] = digest(receipt["module"])
+        self.assertEqual(run_js({"cycle": receipt}), {"cycle": "failed"})
+
+    def test_browser_enforces_conditional_region_depth_limit(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        receipt = make_receipt(_nested_depth_module(15), "main", {"condition": True, "x": 7})
+        receipt["module"] = _nested_depth_module(16)
+        receipt["digests"]["module"] = digest(receipt["module"])
+        self.assertEqual(run_js({"too_deep": receipt}), {"too_deep": "failed"})
 
     def test_text_parser_extracts_region_attributes(self):
         module = parse_text(SOURCE)
