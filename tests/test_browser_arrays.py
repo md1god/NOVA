@@ -42,3 +42,25 @@ class BrowserArrays(unittest.TestCase):
         receipt = make_receipt(program("sum"), inputs={"x": [0.1] * 10})
         receipt["result"]["r"] = 0.9999999999999999
         self.assertEqual(run_js({"forged": receipt})["forged"]["status"], "failed")
+
+
+    def test_get_and_empty_sum(self):
+        get_program = parse_text(
+            "module m\ngraph g {\n input x: f64[]\n input i: i32\n"
+            " value: f64 = core.f64a.get(array: x, index: i)\n out value = value\n}\n"
+        )
+        empty_sum_program = parse_text(
+            "module m\ngraph g {\n input x: f64[]\n"
+            " total: f64 = core.f64a.sum(array: x)\n"
+            " count: i32 = core.f64a.len(array: x)\n out total = total\n out count = count\n}\n"
+        )
+        receipts = {
+            "get_first": make_receipt(get_program, inputs={"x": [-0.0, 1.25, 3.5], "i": 0}),
+            "get_last": make_receipt(get_program, inputs={"x": [-0.0, 1.25, 3.5], "i": 2}),
+            "empty_sum": make_receipt(empty_sum_program, inputs={"x": []}),
+        }
+        got = run_js(receipts)
+        self.assertEqual(
+            {name: result["status"] for name, result in got.items()},
+            {name: "verified" for name in receipts},
+        )
