@@ -188,6 +188,60 @@ class ConditionalRegionTests(unittest.TestCase):
             {"answer": 41},
         )
 
+    def test_nested_region_nodes_share_the_parent_step_and_work_budgets(self):
+        module = _nested_depth_module(1)
+        inputs = {"condition": True, "x": 7}
+        with self.assertRaisesRegex(NovaError, "step budget"):
+            execute_module(module, "main", {}, inputs, budget=Budget(max_steps=6))
+        self.assertEqual(
+            execute_module(module, "main", {}, inputs, budget=Budget(max_steps=7)),
+            {"answer": 7},
+        )
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, "main", {}, inputs, budget=Budget(max_work=6))
+        self.assertEqual(
+            execute_module(module, "main", {}, inputs, budget=Budget(max_work=7)),
+            {"answer": 7},
+        )
+
+    def test_nested_regions_inside_loop_body_share_the_parent_budgets(self):
+        module = parse_text("""module loop_region_budget
+graph passthrough {
+  input x: i32
+  out value = x
+}
+graph body {
+  input i: i32
+  input limit: i32
+  choose: bool = const true
+  carried: i32 = core.region.if(condition: choose, x: i, @then: passthrough, @else: passthrough)
+  one: i32 = const 1
+  next: i32 = core.i32.add.checked(left: carried, right: one)
+  more: bool = core.i32.lt(left: next, right: limit)
+  out continue = more
+  out next_i = next
+}
+graph main {
+  input limit: i32
+  zero: i32 = const 0
+  result: i32 = core.loop.fold(i: zero, limit: limit, @body: body, @max_iters: 1, @result: i)
+  out result = result
+}
+""")
+        inputs = {"limit": 2}
+        with self.assertRaisesRegex(NovaError, "step budget"):
+            execute_module(module, "main", {}, inputs, budget=Budget(max_steps=18))
+        self.assertEqual(
+            execute_module(module, "main", {}, inputs, budget=Budget(max_steps=19)),
+            {"result": 1},
+        )
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, "main", {}, inputs, budget=Budget(max_work=18))
+        self.assertEqual(
+            execute_module(module, "main", {}, inputs, budget=Budget(max_work=19)),
+            {"result": 1},
+        )
+
     def test_both_valid_branch_choices_match_across_python_executors(self):
         module = parse_text(SOURCE)
         cases = [
