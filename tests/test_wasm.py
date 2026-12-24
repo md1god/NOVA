@@ -263,6 +263,85 @@ graph main {
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+class ConditionalRegionTests(unittest.TestCase):
+    def test_nested_conditional_example_matches_reference(self):
+        module = load_module(ROOT / "examples" / "nested_conditional_region.nova")
+        cases = (
+            ({"outer": True, "inner": True, "x": 40}, {"answer": 42}),
+            ({"outer": True, "inner": False, "x": 40}, {"answer": 41}),
+            ({"outer": False, "inner": True, "x": 40}, {"answer": 39}),
+            ({"outer": False, "inner": False, "x": 40}, {"answer": 38}),
+        )
+        for given, expected in cases:
+            self.assertEqual(wasm.execute_module_wasm(module, "main", None, given), expected)
+            self.assertEqual(execute_module(module, "main", None, given), expected)
+
+    def test_nested_conditional_is_lazy_and_propagates_selected_branch_errors(self):
+        module = load_module(ROOT / "examples" / "nested_conditional_region.nova")
+        module["graphs"].append({
+            "name": "dangerous",
+            "nodes": [
+                node("x", "core.input", "i64"),
+                node("zero", "core.const", "i64", attrs={"value": 0}),
+                node("bad", "core.i64.div.checked", "i64", {"left": "x", "right": "zero"}),
+            ],
+            "outputs": {"value": "bad.value"},
+        })
+        nested_true = next(g for g in module["graphs"] if g["name"] == "nested_true")
+        conditional = next(n for n in nested_true["nodes"] if n["op"] == "core.region.if")
+        conditional["attributes"]["else"] = "dangerous"
+
+        selected = {"outer": True, "inner": True, "x": 40}
+        self.assertEqual(wasm.execute_module_wasm(module, "main", None, selected), {"answer": 42})
+        self.assertEqual(execute_module(module, "main", None, selected), {"answer": 42})
+
+        failing = {"outer": True, "inner": False, "x": 40}
+        expected = outcome(lambda: execute_module(module, "main", None, failing))
+        actual = outcome(lambda: wasm.execute_module_wasm(module, "main", None, failing))
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual[0], "err")
+        self.assertIn("division by zero", actual[1])
+
+    def test_conditional_inside_loop_body_matches_reference(self):
+        source = """module conditional_loop
+graph increment {
+  input x: i64
+  one: i64 = const 1
+  value: i64 = core.i64.add.checked(left: x, right: one)
+  out value = value
+}
+graph identity {
+  input x: i64
+  out value = x
+}
+graph body {
+  input x: i64
+  input limit: i64
+  go: bool = core.i64.lt(left: x, right: limit)
+  next_x: i64 = core.region.if(condition: go, x: x, @then: increment, @else: identity)
+  out continue = go
+  out next_x = next_x
+}
+graph main {
+  input start: i64
+  input limit: i64
+  result: i64 = core.loop.fold(x: start, limit: limit, @body: body, @max_iters: 10, @result: x)
+  out result = result
+}
+"""
+        module = parse_text(source)
+        for given in (
+            {"start": 1, "limit": 4},
+            {"start": 4, "limit": 4},
+            {"start": 5, "limit": 4},
+        ):
+            expected = outcome(lambda: execute_module(module, "main", None, given))
+            actual = outcome(lambda: wasm.execute_module_wasm(module, "main", None, given))
+            self.assertEqual(actual, expected, given)
+            self.assertEqual(actual[0], "ok")
+
+
+@unittest.skipUnless(NODE, "node is not installed")
 class UnsupportedTests(unittest.TestCase):
     def check(self, src, **inputs):
         with self.assertRaises(wasm.WasmUnsupported) as ctx:
