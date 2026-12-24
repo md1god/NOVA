@@ -112,46 +112,33 @@ class BrowserContradictions(unittest.TestCase):
 
     def test_exact_f64_integer_boundary_is_supported(self):
         scalar_input = parse_text(
-            "module m\\ngraph g {\\n input x: f64\\n out x = x\\n}\\n"
+            "module m\ngraph g {\n input x: f64\n out x = x\n}\n"
         )
-        scalar_constant = parse_text(
-            "module m\\ngraph g {\\n x: f64 = const 0\\n out x = x\\n}\\n"
+        scalar_constant_pos = parse_text(
+            "module m\ngraph g {\n x: f64 = const 0\n out x = x\n}\n"
+        )
+        scalar_constant_neg = parse_text(
+            "module m\ngraph g {\n x: f64 = const 0\n out x = x\n}\n"
         )
         array_input = parse_text(
-            "module m\\ngraph g {\\n input x: f64[]\\n out x = x\\n}\\n"
+            "module m\ngraph g {\n input x: f64[]\n out x = x\n}\n"
         )
         array_constant = parse_text(
-            "module m\\ngraph g {\\n x: f64[] = const [0]\\n out x = x\\n}\\n"
+            "module m\ngraph g {\n x: f64[] = const [0]\n out x = x\n}\n"
         )
+        scalar_constant_pos["graphs"][0]["nodes"][0]["attributes"]["value"] = EXACT_BOUNDARY
+        scalar_constant_neg["graphs"][0]["nodes"][0]["attributes"]["value"] = -EXACT_BOUNDARY
+        array_constant["graphs"][0]["nodes"][0]["attributes"]["value"] = [
+            EXACT_BOUNDARY, -EXACT_BOUNDARY
+        ]
         receipts = {
             "scalar_input_pos": make_receipt(scalar_input, inputs={"x": EXACT_BOUNDARY}),
             "scalar_input_neg": make_receipt(scalar_input, inputs={"x": -EXACT_BOUNDARY}),
-            "scalar_constant_pos": make_receipt(scalar_constant),
-            "scalar_constant_neg": make_receipt(scalar_constant),
+            "scalar_constant_pos": make_receipt(scalar_constant_pos),
+            "scalar_constant_neg": make_receipt(scalar_constant_neg),
             "array_input": make_receipt(array_input, inputs={"x": [EXACT_BOUNDARY, -EXACT_BOUNDARY]}),
             "array_constant": make_receipt(array_constant),
         }
-        receipts["scalar_constant_pos"]["module"]["graphs"][0]["nodes"][0]["attributes"]["value"] = EXACT_BOUNDARY
-        receipts["scalar_constant_neg"]["module"]["graphs"][0]["nodes"][0]["attributes"]["value"] = -EXACT_BOUNDARY
-        receipts["array_constant"]["module"]["graphs"][0]["nodes"][0]["attributes"]["value"] = [
-            EXACT_BOUNDARY, -EXACT_BOUNDARY
-        ]
-        # Rebuild receipts after setting exact integer constants so their digests are correct.
-        receipts["scalar_constant_pos"] = make_receipt(
-            {**scalar_constant, "graphs": [{**scalar_constant["graphs"][0],
-             "nodes": [{**scalar_constant["graphs"][0]["nodes"][0],
-                        "attributes": {"value": EXACT_BOUNDARY}}]}]}
-        )
-        receipts["scalar_constant_neg"] = make_receipt(
-            {**scalar_constant, "graphs": [{**scalar_constant["graphs"][0],
-             "nodes": [{**scalar_constant["graphs"][0]["nodes"][0],
-                        "attributes": {"value": -EXACT_BOUNDARY}}]}]}
-        )
-        receipts["array_constant"] = make_receipt(
-            {**array_constant, "graphs": [{**array_constant["graphs"][0],
-             "nodes": [{**array_constant["graphs"][0]["nodes"][0],
-                        "attributes": {"value": [EXACT_BOUNDARY, -EXACT_BOUNDARY]}}]}]}
-        )
         for receipt in receipts.values():
             self.assertEqual(verify_receipt(receipt), [])
         got = run_js({name: receipt for name, receipt in receipts.items()})
