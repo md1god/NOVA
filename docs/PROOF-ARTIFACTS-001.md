@@ -55,6 +55,12 @@ A record that omits a required binding is incomplete and MUST NOT be reported as
 
 The proposition must be machine-interpretable. Human-readable text is explanatory metadata only and cannot change the proposition. Unknown claim fields, proposition forms, operation versions, assumptions, or proof formats MUST fail closed as invalid or unsupported; they must never be silently ignored.
 
+### 3.1 Candidate envelope schema
+
+A first **proposed data-shape schema** is available at [`docs/schemas/nova-proof-artifact-0.1.schema.json`](schemas/nova-proof-artifact-0.1.schema.json). It defines the outer subject, proposition payload, assumptions, proof payload, and producer fields.
+
+This JSON Schema is not yet normative and is not a proof checker. It cannot establish that base64 payloads decode to canonical proposition/proof bytes, that their SHA-256 digests match, that a proposition is well typed, that assumptions are sound, or that a proof is valid. Those checks belong to a future independent checker and semantic specification. The schema MUST NOT be described as implementing formal verification.
+
 ## 4. Proof obligation classes
 
 NOVA should distinguish at least these obligation classes:
