@@ -1,6 +1,6 @@
 # NOVA RFC: Core v1 control flow (proposal 001)
 
-**Status: draft; not implemented or accepted.** This proposal does not change the v0.1 graph format or the experimental `core.loop.fold` operation. It is a candidate semantic contract for review. See the [Core v1 blueprint](CORE-V1-SEMANTIC-DESIGN.md), [decision register](DECISION_REGISTER.md), and [v0.1 specification](../spec/NOVA-IR-v0.1.md).
+**Status: draft; not implemented or accepted.** This proposal does not change the v0.1 graph format, the experimental `core.loop.fold` operation, or the separate v0.1 `core.region.if` prototype. The prototype is narrower: pure scalar then/else graphs, explicit inputs, one result, no nested control flow or effects. This RFC remains the candidate semantic contract for the general Core v1 model. See the [Core v1 blueprint](CORE-V1-SEMANTIC-DESIGN.md), [decision register](DECISION_REGISTER.md), and [v0.1 specification](../spec/NOVA-IR-v0.1.md).
 
 ## 1. Problem and scope
 
@@ -104,7 +104,7 @@ Eager conditional evaluation was rejected for this slice because it would execut
 - The experimental `core.loop.fold` keeps its current semantics and restrictions. It is not retroactively redefined as a pre-test loop.
 - A v1 control-flow encoding must carry an explicit semantic/version identity. A backend that does not support it must reject it as unsupported.
 - Migration from `core.loop.fold` must be demonstrated with differential fixtures. Where the body-first and pre-test forms cannot be translated without changing observable behavior, migration must be explicit rather than automatic.
-- No current support-matrix entry may claim general branches, functions, or v1 loops until implementation and conformance evidence exist.
+- The experimental v0.1 `core.region.if` subset is documented separately in the v0.1 specification; it does not make general Core v1 branches, functions, or v1 loops supported.
 
 ## 8. Required conformance matrix
 
@@ -155,4 +155,4 @@ No compiler framework or memory model is selected by this RFC.
 
 تحدد المسودة أيضًا نطاق القيم، ومنع الالتقاط الضمني لقيم المناطق الخارجية، والتحقق من الفرعين حتى لو لم يُنفذ أحدهما، ومعنى حد التكرار صفر وحد التكرار المستنفد. والأهم أنها تُبقي دلالة `core.loop.fold` التجريبية في v0.1 كما هي؛ فلا يجوز تغييرها ضمنيًا لتطابق الحلقة الجديدة المقترحة.
 
-لا تُعد الفروع أو حلقات Core v1 مدعومة حتى تُنفذ وتُختبر على منفذين مستقلين وتُراجع المواصفة. تبقى دلالات الذاكرة والملكية والتأثيرات والأخطاء والإلغاء وبعض تفاصيل التمثيل مؤجلة إلى أن تتوفر أدلة ومراجعة كافية.
+يوجد الآن امتداد تجريبي أضيق في v0.1 باسم `core.region.if`، لكنه لا يعني أن فروع Core v1 العامة أو حلقاته أصبحت مدعومة. تظل ميزات Core v1 المقترحة غير معتمدة حتى تُنفذ وتُختبر على منفذين مستقلين وتُراجع المواصفة. تبقى دلالات الذاكرة والملكية والتأثيرات والأخطاء والإلغاء وبعض تفاصيل التمثيل مؤجلة إلى أن تتوفر أدلة ومراجعة كافية.
