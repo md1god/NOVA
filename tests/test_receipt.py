@@ -51,6 +51,19 @@ class ReceiptTests(unittest.TestCase):
                      {**self.receipt, "digests": 3}, {**self.receipt, "module": 7}):
             self.assertTrue(verify_receipt(junk))
 
+    def test_make_receipt_rejects_malformed_graph_containers_with_nova_error(self):
+        malformed = (
+            {},
+            {"format": "nova.graph/0.1", "graphs": []},
+            {"format": "nova.graph/0.1", "graphs": {}},
+            {"format": "nova.graph/0.1", "graphs": [None]},
+            {"format": "nova.graph/0.1", "graphs": [{"nodes": [], "outputs": {}}]},
+        )
+        for module in malformed:
+            with self.subTest(module=module):
+                with self.assertRaises(NovaError):
+                    make_receipt(module)
+
     def test_overflow_input_fails_closed(self):
         with self.assertRaises(NovaError):
             make_receipt(self.module, inputs={"x": 2**31 - 1, "y": 1})

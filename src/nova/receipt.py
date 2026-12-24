@@ -37,7 +37,19 @@ def digest(value: Any) -> str:
 
 
 def _resolve_graph(module: dict, graph: str | None) -> str:
-    names = [g["name"] for g in module["graphs"]]
+    if not isinstance(module, dict):
+        raise NovaError("A NOVA module must be an object.")
+    graphs = module.get("graphs")
+    if not isinstance(graphs, list) or not graphs:
+        raise NovaError("Module must contain a non-empty graphs array.")
+    names = []
+    for item in graphs:
+        if not isinstance(item, dict):
+            raise NovaError("Each graph must be an object.")
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise NovaError("Each graph needs a non-empty name.")
+        names.append(name)
     if graph is None:
         return default_graph_name(names)
     if graph not in names:
