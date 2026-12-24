@@ -651,6 +651,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
             branch_graph = graphs[branch_name]
             branch_nodes = len(branch_graph["nodes"])
             steps += branch_nodes
+            branch_budget = None
             if budget is not None:
                 _require(budget.max_steps is None or steps <= budget.max_steps,
                          f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
@@ -658,10 +659,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                     work += branch_nodes
                     _require(work <= budget.max_work,
                              f"Node {node_id}: work budget of {budget.max_work} exceeded.")
-                branch_budget = (
-                    None if budget.max_cells is None
-                    else Budget(max_cells=budget.max_cells - cells)
-                )
+                if budget.max_cells is not None:
+                    branch_budget = Budget(max_cells=budget.max_cells - cells)
             branch_inputs = {
                 key: values[_split_ref(ref, node_id)]
                 for key, ref in node["inputs"].items() if key != "condition"
