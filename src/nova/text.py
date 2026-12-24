@@ -36,6 +36,7 @@ import re
 from typing import Any
 
 from .errors import NovaError
+from .loops import MAX_ITERS_LIMIT
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 _TYPE = rf"{_IDENT}(?:\[\])?"  # e.g. i32, f64, f64[]
@@ -257,7 +258,15 @@ def parse_text(source: str) -> dict[str, Any]:
                         key, raw = attr.groups()
                         if key in attributes:
                             raise _error(line_no, f"duplicate loop attribute '@{key}'.")
-                        attributes[key] = int(raw) if key == "max_iters" and _INT.match(raw) else raw
+                        if key == "max_iters" and _INT.match(raw):
+                            # No valid loop limit needs more digits than MAX_ITERS_LIMIT.
+                            # Guard before int() so hostile decimal tokens never leak ValueError
+                            # or trigger expensive conversion on runtimes with a higher digit cap.
+                            if len(raw.lstrip("+-")) > len(str(MAX_ITERS_LIMIT)):
+                                raise _error(line_no, f"'max_iters' exceeds the supported limit of {MAX_ITERS_LIMIT}.")
+                            attributes[key] = int(raw)
+                        else:
+                            attributes[key] = raw
                     else:
                         kept.append(part)
                 args = ",".join(kept)
