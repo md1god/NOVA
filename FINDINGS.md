@@ -323,3 +323,14 @@ W5–W7 now have English/Arabic research briefs covering package/FFI trust bound
 أصبحت لدى W5–W7 موجزات بحث باللغتين حول حدود الثقة للحزم وFFI، وعدم اكتمال أدوات التطوير، والفصل بين أرشيف الملاحظات والإيصالات القابلة لإعادة التشغيل والبراهين الرسمية. هذه مخرجات بحث فقط؛ لا يوجد في هذه اللقطة سجل حزم عام أو SDK/LSP مكتمل أو مدقق براهين. راجع `docs/PARALLEL-RESEARCH-W5-W7.ar.md` ولوحة الحالة.
 
 </div>
+
+
+## W8–W10 research snapshot · لقطة بحث W8–W10
+
+W8–W10 now have English/Arabic research briefs for provider-neutral agent exchange, application/hardware vertical slices, and enforceable governance. They are research deliverables, not implementations: there is no interoperable agent protocol, production application destination, custom hardware backend, or fully enforced governance workflow claimed here. See `docs/PARALLEL-RESEARCH-W8-W10.md` and the live status tracker.
+
+<div dir="rtl" lang="ar">
+
+أصبحت لدى W8–W10 موجزات بحث باللغتين لتبادل الملفات بين الوكلاء، والنماذج المتكاملة للتطبيقات والعتاد، والحوكمة القابلة للفرض. هذه مخرجات بحث وليست تنفيذات: لا ندعي وجود بروتوكول وكلاء متوافق أو وجهة تطبيق إنتاجية أو منفّذ عتاد مخصص أو سير حوكمة مفروض بالكامل. راجع `docs/PARALLEL-RESEARCH-W8-W10.ar.md` ولوحة الحالة.
+
+</div>
