@@ -271,3 +271,26 @@ The browser validator now uses the same urgent-first, code-point node-id priorit
 **الخلل والإصلاح:** كان `nova-receipt make` ينشئ خريطة المدخلات باستخدام بناء قاموسي مباشر من وسائط `--input` المتكررة؛ لذلك كان تكرار الاسم يستبدل القيمة السابقة بالأخيرة بصمت، على خلاف أمر `nova` الذي يرفض أسماء المدخلات المكررة. أصبح CLI الإيصالات يحلل الوسائط صراحةً ويرفع `NovaError` عند تكرار الاسم، قبل تحميل الوحدة أو تنفيذها. اختبار الانحدار: `tests/test_receipt.py::ReceiptTests.test_receipt_make_rejects_duplicate_input_names`.
 
 </div>
+
+## Reproducible computation pilot · تجربة الحساب القابل لإعادة التحقق
+
+**Experiment added:** CI now runs `tools/reproducibility_experiment.py` over 20 fixed `i32` arithmetic/comparison cases. Each case is checked against an independent Python oracle, the NOVA reference interpreter, and the Python backend. The experiment creates a receipt, verifies its replay, then alters the result and recomputes the result digest; rejection therefore tests semantic replay rather than only stale-checksum detection. The JSON report includes per-case outcomes and timings.
+
+**Interpretation boundary:** this is not an LLM comparison. No model generated any solution, and no token or model cost was measured. It tests whether the current NOVA receipt path reproducibly validates this narrow class of calculations. It does not prove general Python-vs-NOVA superiority, broad security, authorship, or truth of external claims.
+
+<div dir="rtl" lang="ar">
+
+**إضافة التجربة:** يشغّل CI الآن `tools/reproducibility_experiment.py` على عشرين حالة ثابتة من العمليات الحسابية والمقارنات `i32`. تُقارن كل حالة بمرجع مستقل مكتوب بـPython، وبالمفسّر المرجعي لـNOVA، ومنفّذ Python. تنشئ التجربة إيصالًا وتتحقق من إعادة تشغيله، ثم تغيّر النتيجة وتعيد حساب بصمتها؛ وبذلك يختبر الرفض إعادة التنفيذ الدلالية، لا مجرد اكتشاف بصمة قديمة غير متطابقة. يتضمن تقرير JSON نتائج كل حالة وقياساتها الزمنية.
+
+**حدود التفسير:** هذه ليست مقارنة لنموذج ذكاء اصطناعي. لم يُنتج أي نموذج الحلول، ولم يُقَس استهلاك الرموز أو تكلفة النموذج. تختبر التجربة قدرة مسار الإيصالات الحالي في NOVA على التحقق القابل لإعادة الإنتاج من فئة ضيقة من الحسابات. ولا تثبت تفوقًا عامًا لـNOVA على Python، أو أمانًا شاملًا، أو هوية المنشئ، أو صحة ادعاءات خارجية.
+
+</div>
+
+
+The pilot also includes a deliberate wrong-algorithm negative control: the task is to multiply 6 by 7, but the valid graph performs addition. NOVA successfully reproduces the graph's result (13), while the independent task oracle identifies that it is not the requested answer (42). This is intentional: a receipt proves what the declared graph computed, not that the graph correctly represents the user's task or that its specification is true.
+
+<div dir="rtl" lang="ar">
+
+تتضمن التجربة أيضًا حالة ضبط سلبية بخوارزمية خاطئة عمدًا: المطلوب ضرب 6 في 7، لكن الرسم الصحيح بنيويًا ينفّذ عملية الجمع. تنجح NOVA في إعادة إنتاج نتيجة الرسم (13)، بينما يكتشف مرجع المهمة المستقل أنها ليست الإجابة المطلوبة (42). هذا مقصود: الإيصال يثبت ما حسبه الرسم المعلن، ولا يثبت أن الرسم يمثّل طلب المستخدم بشكل صحيح أو أن مواصفاته صحيحة.
+
+</div>

@@ -49,6 +49,16 @@ jobs:
         run: nova-conformance conformance --backend python
       - name: Conformance (wasm backend, supported subset; unsupported cases are reported as skipped)
         run: nova-conformance conformance --backend wasm
+      - name: NOVA reproducibility experiment (20 fixed cases)
+        run: python tools/reproducibility_experiment.py --report experiment-report.json --repeats 100
+      - name: Publish experiment report in job log
+        if: always()
+        run: |
+          if [ -f experiment-report.json ]; then
+            cat experiment-report.json
+          else
+            echo "Experiment report was not produced."
+          fi
       - name: Execute examples
         run: |
           nova examples/add.json
