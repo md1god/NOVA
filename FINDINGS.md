@@ -186,3 +186,13 @@ The repository security/quality audit [run 51430490940](https://github.com/md1go
 **منفَّذ.** يحتفظ المتوسط بمسار `math.fsum` المعتاد عندما يكون آمنًا، ويستخدم عند فيض الجمع الوسيط حسابًا كسريًا دقيقًا لقيم binary64 بوحدات صحيحة من `2^-1074` مع تقريب واحد للنتيجة. وتحافظ المعالجة المطبّعة على التباين العيني القابل للتمثيل عندما تفيض مجاميع مربعات الانحرافات؛ ويُحسب الانحراف المعياري من مكونات التباين المطبّعة عندما ينكمش التباين إلى الصفر أو يتجاوز نطاق binary64. وتستخدم Cohen's d وعمليات bootstrap واختبارات التبديل المعتمدة على المتوسط المتوسط المقاوم للفيض، مع مسار ثابت القياس لحجم الأثر. توجد اختبارات الانحدار في `tests/test_numeric.py` وتُشغّل على المفسّر المرجعي ومنفّذ Python المترجم. ويطابق `mean` في متحقق المتصفح الحساب النسبي الدقيق الاحتياطي في Python باستخدام BigInt ووحدات `2^-1074` وتقريب واحد للنسبة النهائية؛ ويغطيه `tests/test_browser_arrays.py` بحالات فيض `fsum`، وحالات المقادير الكبيرة التي لا يفيض فيها، وباقٍ صغير كان التطبيع سيسقطه. ويظل `sum` غير مدعوم تحفظيًا قرب فيض مجموع المقادير. وتقارن حالة حدّ التباين بحساب مستقل باستخدام `Fraction` الدقيق؛ هذه تغطية انحدار محدودة وليست برهانًا شاملًا على IEEE-754.
 
 </div>
+
+## Receipt backend declaration integrity · سلامة إعلان منفّذات الإيصال
+
+**Finding and correction:** `verify_receipt` previously replayed every receipt on the interpreter and Python backend but did not require or validate the receipt's `backends` metadata. A receipt could therefore omit the declaration or claim an unrelated backend list while still being reported as verified. Verification now requires the field and accepts only the exact ordered list `["interpreter", "python"]`, which matches the implementations actually replayed. Regression tests cover a missing field, empty/partial/reversed/extra lists, a string, and null. This checks truthful metadata; it does not make receipts authentic or signed.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح:** كان `verify_receipt` يعيد تشغيل كل إيصال على المفسّر ومنفّذ Python، لكنه لم يكن يشترط وجود بيانات `backends` الوصفية أو يتحقق منها. لذلك كان يمكن حذف الإعلان أو الادعاء بقائمة منفّذات مختلفة، مع استمرار ظهور الإيصال على أنه متحقق. أصبح التحقق يشترط الحقل ويقبل القائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`، وهي القائمة الموافقة للمنفّذين اللذين يُعاد التشغيل عليهما فعليًا. تغطي اختبارات الانحدار الحقل المفقود والقوائم الفارغة والجزئية والمعكوسة والزائدة، وكذلك القيمة النصية و`null`. هذا يضمن صدق البيانات الوصفية فقط؛ ولا يجعل الإيصالات موثّقة المصدر أو موقّعة.
+
+</div>
