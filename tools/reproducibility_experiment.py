@@ -136,10 +136,27 @@ def main() -> int:
             "receipt_verify_seconds": verify_seconds,
         })
 
+    # Negative control: a valid, reproducible graph can still encode the wrong
+    # algorithm for the task. Receipts prove replay of the graph, not task intent.
+    wrong_task_expected = 6 * 7
+    wrong_module = module_for("core.i32.add.checked")
+    wrong_inputs = {"x": 6, "y": 7}
+    wrong_receipt = make_receipt(wrong_module, graph="main", inputs=wrong_inputs)
+    wrong_receipt_problems = verify_receipt(wrong_receipt)
+    wrong_graph_result = wrong_receipt["result"]["answer"]
+    negative_control = {
+        "task": "multiply 6 by 7",
+        "expected_task_result": wrong_task_expected,
+        "graph_operation": "core.i32.add.checked",
+        "graph_result": wrong_graph_result,
+        "receipt_reproduced": wrong_receipt_problems == [],
+        "task_oracle_detects_wrong_algorithm": wrong_graph_result != wrong_task_expected,
+    }
+
     report = {
         "experiment": "NOVA reproducible computation pilot",
         "version": 1,
-        "scope": "20 deterministic i32 arithmetic/comparison cases; no LLM invoked",
+        "scope": "20 deterministic i32 arithmetic/comparison cases plus one wrong-algorithm negative control; no LLM invoked",
         "environment": {
             "python": sys.version,
             "platform": platform.platform(),
@@ -165,17 +182,21 @@ def main() -> int:
             "Timing is a small CI-runner microbenchmark and is not a language-wide performance comparison.",
             "A receipt proves reproducibility under the declared NOVA implementations, not author identity or truth of the real-world claim.",
         ],
+        "negative_control": negative_control,
         "cases": rows,
     }
 
     Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True))
-    if correct != len(CASES) or receipt_ok != len(CASES) or tamper_detected != len(CASES):
+    if (correct != len(CASES) or receipt_ok != len(CASES) or tamper_detected != len(CASES)
+            or not negative_control["receipt_reproduced"]
+            or not negative_control["task_oracle_detects_wrong_algorithm"]):
         print("EXPERIMENT FAILED: at least one correctness/reproducibility/tamper check failed.", file=sys.stderr)
         return 1
     print(f"EXPERIMENT PASS: {correct}/{len(CASES)} correct; "
           f"{receipt_ok}/{len(CASES)} receipts reproduced; "
-          f"{tamper_detected}/{len(CASES)} tampered results rejected.")
+          f"{tamper_detected}/{len(CASES)} tampered results rejected; "
+          f"negative control reproduced wrong algorithm as expected.")
     return 0
 
 
