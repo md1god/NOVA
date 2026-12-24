@@ -15,6 +15,7 @@ Everything here is *specified*, not incidental, so that two independent implemen
 from __future__ import annotations
 
 import math
+import sys
 from typing import Any, Sequence
 
 from .errors import NovaError
@@ -191,8 +192,9 @@ def _corr_setup(x: Sequence[float], y: Sequence[float], where: str):
         ssx = math.fsum(a * a for a in xc)
         ssy = math.fsum(b * b for b in yc)
         product = ssx * ssy
-        if (ssx > 0.0 and ssy > 0.0 and math.isfinite(ssx) and math.isfinite(ssy)
-                and product > 0.0 and math.isfinite(product)):
+        if (ssx >= sys.float_info.min and ssy >= sys.float_info.min
+                and math.isfinite(ssx) and math.isfinite(ssy)
+                and product >= sys.float_info.min and math.isfinite(product)):
             den = math.sqrt(product)
             cross = math.fsum(a * b for a, b in zip(xc, yc))
             if den > 0.0 and math.isfinite(den) and math.isfinite(cross):
