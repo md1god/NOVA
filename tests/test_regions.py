@@ -263,13 +263,13 @@ class ConditionalRegionTests(unittest.TestCase):
                 execute(module, "main", {}, {"outer": True, "inner": False, "x": 40})
 
     def test_recursive_conditional_region_references_are_rejected(self):
-        module = parse_text(NESTED_SOURCE)
-        nested = next(g for g in module["graphs"] if g["name"] == "nested_true")
+        module = _nested_depth_module(1)
+        nested = next(g for g in module["graphs"] if g["name"] == "region_0")
         operation = next(n for n in nested["nodes"] if n["op"] == "core.region.if")
-        operation["attributes"]["else"] = "main"
+        operation["attributes"]["else"] = "region_0"
         for execute in (execute_module, execute_module_compiled):
             with self.assertRaisesRegex(NovaError, "recursive conditional-region graph reference cycle"):
-                execute(module, "main", {}, {"outer": True, "inner": True, "x": 40})
+                execute(module, "main", {}, {"condition": True, "x": 7})
 
     def test_conditional_region_depth_limit_is_enforced(self):
         allowed = _nested_depth_module(15)  # main plus 15 nested region edges = 16 levels
@@ -284,11 +284,11 @@ class ConditionalRegionTests(unittest.TestCase):
     def test_browser_rejects_recursive_conditional_region_references(self):
         if not NODE:
             self.skipTest("node is not installed")
-        module = parse_text(NESTED_SOURCE)
-        receipt = make_receipt(module, "main", {"outer": True, "inner": True, "x": 40})
-        nested = next(g for g in receipt["module"]["graphs"] if g["name"] == "nested_true")
+        module = _nested_depth_module(1)
+        receipt = make_receipt(module, "main", {"condition": True, "x": 7})
+        nested = next(g for g in receipt["module"]["graphs"] if g["name"] == "region_0")
         operation = next(n for n in nested["nodes"] if n["op"] == "core.region.if")
-        operation["attributes"]["else"] = "main"
+        operation["attributes"]["else"] = "region_0"
         receipt["digests"]["module"] = digest(receipt["module"])
         self.assertEqual(run_js({"cycle": receipt}), {"cycle": "failed"})
 
