@@ -99,7 +99,7 @@
     {
       "id": "control.conditional-regions",
       "status": "partial",
-      "scope": "Experimental core.region.if: statically validated pure scalar then/else graph regions with identical explicit inputs and one same-typed scalar result; executes only the selected region.",
+      "scope": "Experimental core.region.if: statically validated pure scalar then/else graph regions with identical explicit inputs and one same-typed scalar result; executes only the selected region; pure conditional nesting is bounded to 16 levels.",
       "executors": [
         "validator",
         "reference-interpreter",
@@ -108,7 +108,8 @@
       ],
       "limits": [
         "Both regions are validated before execution; only the selected region is evaluated.",
-        "Regions cannot use implicit captures, arrays, capabilities, contracts, effects, nested loops, or nested conditionals.",
+        "Recursive conditional-region graph references are rejected before execution or compilation.",
+        "Regions cannot use implicit captures, arrays, capabilities, contracts, effects, or nested loops; pure nested conditionals are allowed up to 16 levels.",
         "Reference interpreter accounts selected-region node visits in its optional Budget; Python backend does not enforce Budget.",
         "Browser verifier caps cumulative selected-region replay at 5,000,000 region-node evaluations and reports larger replays as unsupported.",
         "WASM backend reports core.region.if unsupported; this is not the general Core v1 control-flow model."
