@@ -147,6 +147,10 @@ class Statistics(unittest.TestCase):
         large = [-1e200, 1e200, -1e200, 1e200]
         expected_large = math.sqrt(4.0 / 3.0) * 1e200
         self.assertAlmostEqual(stat1("core.f64a.std.sample", large), expected_large, delta=expected_large * 1e-15)
+        subnormal_variance = [0.0, 1e-160]
+        expected_subnormal = 1e-160 / math.sqrt(2.0)
+        self.assertAlmostEqual(stat1("core.f64a.std.sample", subnormal_variance), expected_subnormal,
+                               delta=expected_subnormal * 1e-15)
         tiny = [0.0, 1e-200]
         expected_tiny = 1e-200 / math.sqrt(2.0)
         self.assertAlmostEqual(stat1("core.f64a.std.sample", tiny), expected_tiny, delta=expected_tiny * 1e-15)

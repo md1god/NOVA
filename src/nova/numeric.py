@@ -241,7 +241,7 @@ def std_sample(array: Sequence[float], where: str) -> float:
     _need(array, 2, "sample standard deviation", where)
     try:
         variance = var_sample(array, where)
-        if variance > 0.0:
+        if variance >= sys.float_info.min:
             return math.sqrt(variance)
     except NovaError:
         # The variance itself may exceed f64 even though its square root is finite.
