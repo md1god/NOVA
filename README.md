@@ -1330,3 +1330,14 @@ Arabic companion links / روابط النسخ العربية:
 - [تدقيق المرحلة 0](docs/STAGE-0-CONTENT-AUDIT.ar.md)
 - [قرارات Core v1](docs/CORE-V1-DECISION-QUEUE.ar.md)
 - [موجزات البحث W2–W4](docs/PARALLEL-RESEARCH-W2-W4.ar.md)
+
+
+## W5–W7 research briefs / موجزات البحث للمسارات W5–W7
+
+- [English](docs/PARALLEL-RESEARCH-W5-W7.md) · [العربية](docs/PARALLEL-RESEARCH-W5-W7.ar.md)
+
+<div dir="rtl" lang="ar">
+
+تغطي الموجزات المكتبة القياسية والحزم وواجهات الربط، وأدوات التطوير وSDK، ومصدر البيانات وقابلية التكرار والإثبات. وهي توثق الفجوات والاختبارات المطلوبة ولا تدعي وجود هذه البنى مكتملة.
+
+</div>
