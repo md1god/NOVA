@@ -676,7 +676,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                     max_cells=budget.max_cells - cells,
                 )
             branch_inputs = {
-                key: values[_split_ref(ref, node_id) for key, ref in node["inputs"].items() if key != "condition"
+                key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items() if key != "condition"
             }
             branch_result = execute_module(
                 module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders, budget_state
