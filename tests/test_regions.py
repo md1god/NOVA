@@ -2,7 +2,7 @@ import unittest
 
 from nova.core import NovaError, execute_module
 from nova.pybackend import execute_module_compiled
-from nova.receipt import make_receipt, verify_receipt
+from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
 from nova.wasm import execute_module_wasm, WasmUnsupported, node_path
 
@@ -91,15 +91,32 @@ class ConditionalRegionTests(unittest.TestCase):
 
     def test_branch_result_signature_must_match(self):
         module = parse_text(SOURCE)
-        negative = next(g for g in module["graphs"] if g["name"] == "negative")
-        negative["nodes"][1]["outputs"]["value"] = "f64"
-        negative["nodes"][1]["attributes"]["value"] = 1.0
-        negative["nodes"][2]["outputs"]["value"] = "f64"
-        negative["nodes"][2]["inputs"] = {
-            "left": "x.value", "right": "one.value"
-        }
-        with self.assertRaises(NovaError):
+        module["graphs"].append({
+            "name": "float_region",
+            "nodes": [
+                {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                 "outputs": {"value": "i64"}, "attributes": {}},
+                {"id": "value", "op": "core.const", "version": 1, "inputs": {},
+                 "outputs": {"value": "f64"}, "attributes": {"value": 1.0}},
+            ],
+            "outputs": {"value": "value.value"},
+        })
+        main = next(g for g in module["graphs"] if g["name"] == "main")
+        conditional = next(n for n in main["nodes"] if n["op"] == "core.region.if")
+        conditional["attributes"]["else"] = "float_region"
+        with self.assertRaisesRegex(NovaError, "same type|incorrect output type"):
             execute_module(module, "main", {}, {"condition": True, "x": 40})
+
+    def test_browser_rejects_malformed_unselected_region(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        module = parse_text(DANGEROUS_SOURCE)
+        receipt = make_receipt(module, "main", {"condition": True, "x": 40})
+        dangerous = next(g for g in receipt["module"]["graphs"] if g["name"] == "dangerous")
+        operation = next(n for n in dangerous["nodes"] if n["op"] == "core.i64.div.checked")
+        operation["inputs"]["right"] = "absent.value"
+        receipt["digests"]["module"] = digest(receipt["module"])
+        self.assertEqual(run_js({"malformed": receipt}), {"malformed": "failed"})
 
     @unittest.skipUnless(node_path(), "node is not installed")
     def test_wasm_reports_conditional_region_as_unsupported(self):
