@@ -16,7 +16,7 @@ import json
 import sys
 from typing import Any
 
-from .core import NovaError, _unique_json_object, default_graph_name, execute_module, load_module
+from .core import NovaError, _unique_json_object, default_graph_name, execute_module, load_module, validate_module
 from .pybackend import execute_module_compiled
 
 FORMAT = "nova.receipt/0.1"
@@ -93,11 +93,15 @@ def contract_outcome(receipt: dict) -> str:
 
 def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -> dict:
     module = load_module(source)
+    orders = validate_module(module)
     graph = _resolve_graph(module, graph)
     inputs = dict(inputs or {})
     ensures = next(g for g in module["graphs"] if g["name"] == graph).get("ensures", [])
     if ensures:
-        result, verdicts = _verdict_run(module, graph, inputs, execute_module)
+        def run_validated(view, selected, grants, supplied):
+            return execute_module(view, selected, grants, supplied, _orders=orders)
+
+        result, verdicts = _verdict_run(module, graph, inputs, run_validated)
         block = _contracts_block(list(ensures), verdicts)
         return {
             "format": FORMAT_V2, "graph": graph, "module": module, "inputs": inputs,
@@ -106,7 +110,7 @@ def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -
                         "contracts": digest(block)},
             "backends": ["interpreter", "python"],
         }
-    result = execute_module(copy.deepcopy(module), graph, {}, inputs)
+    result = execute_module(copy.deepcopy(module), graph, {}, inputs, _orders=orders)
     return {
         "format": FORMAT,
         "graph": graph,

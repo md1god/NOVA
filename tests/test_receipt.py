@@ -58,6 +58,7 @@ class ReceiptTests(unittest.TestCase):
             {"format": "nova.graph/0.1", "graphs": {}},
             {"format": "nova.graph/0.1", "graphs": [None]},
             {"format": "nova.graph/0.1", "graphs": [{"nodes": [], "outputs": {}}]},
+            {"format": "nova.graph/0.1", "graphs": [{"name": "main", "nodes": [], "outputs": {}, "ensures": 7}]},
         )
         for module in malformed:
             with self.subTest(module=module):
