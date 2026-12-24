@@ -1324,3 +1324,9 @@ NOVA's roadmap is executed through parallel workstreams rather than a strictly s
 أُضيفت موجزات بحث موثقة للغة وواجهات التأليف، وتكافؤ المترجمات والمنفّذات، وبيئة التشغيل والذاكرة والأمان. هذه أعمال بحث وتصميم وليست ادعاءً بتنفيذ ميزات جديدة.
 
 </div>
+
+
+Arabic companion links / روابط النسخ العربية:
+- [تدقيق المرحلة 0](docs/STAGE-0-CONTENT-AUDIT.ar.md)
+- [قرارات Core v1](docs/CORE-V1-DECISION-QUEUE.ar.md)
+- [موجزات البحث W2–W4](docs/PARALLEL-RESEARCH-W2-W4.ar.md)
