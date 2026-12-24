@@ -1277,3 +1277,14 @@ The pilot also includes a deliberate wrong-algorithm negative control: the task 
 تتضمن التجربة أيضًا حالة ضبط سلبية بخوارزمية خاطئة عمدًا: المطلوب ضرب 6 في 7، لكن الرسم الصحيح بنيويًا ينفّذ عملية الجمع. تنجح NOVA في إعادة إنتاج نتيجة الرسم (13)، بينما يكتشف مرجع المهمة المستقل أنها ليست الإجابة المطلوبة (42). هذا مقصود: الإيصال يثبت ما حسبه الرسم المعلن، ولا يثبت أن الرسم يمثّل طلب المستخدم بشكل صحيح أو أن مواصفاته صحيحة.
 
 </div>
+
+
+## Parallel execution / التنفيذ المتوازي
+
+NOVA's roadmap is executed through parallel workstreams rather than a strictly serial stage queue. Research and isolated prototypes can advance together while integration remains subject to explicit semantic, conformance, security, and release gates. See the [English execution program](docs/PARALLEL-EXECUTION-PLAN.md) and [برنامج التنفيذ بالعربية](docs/PARALLEL-EXECUTION-PLAN.ar.md). Opening workstreams is not a claim that their implementation is complete.
+
+<div dir="rtl" lang="ar">
+
+تُنفذ خارطة NOVA عبر مسارات عمل متوازية بدل انتظار اكتمال كل مرحلة قبل بدء التالية. يمكن أن يتقدم البحث والنماذج المعزولة معًا، بينما يظل الدمج خاضعًا لبوابات الدلالات والمطابقة والأمان والإصدار. راجع [برنامج التنفيذ بالعربية](docs/PARALLEL-EXECUTION-PLAN.ar.md) و[النسخة الإنجليزية](docs/PARALLEL-EXECUTION-PLAN.md). فتح المسارات لا يعني اكتمال تنفيذها.
+
+</div>
