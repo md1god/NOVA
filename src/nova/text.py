@@ -16,6 +16,7 @@ Rules:
 - ``name: type = const VALUE`` declares a constant (integers, floats, true/false).
 - ``name: type = op.name(input: node, ...)`` declares an operation node (version 1).
   An argument value is a node id (the ``value`` output is implied) or ``node.output``.
+- Experimental ``core.region.if`` calls may include ``@then: GRAPH`` and ``@else: GRAPH`` attributes; these are stored separately from the operation's explicit input references.
 - ``capability NAME: Domain.Access`` (inside a graph) requests an authority. It grants nothing;
   the execution environment decides what to hand over.
 - ``name: type = op(...) using NAME`` binds an effectful operation to a requested capability.
