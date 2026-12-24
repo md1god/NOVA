@@ -1288,3 +1288,67 @@ NOVA's roadmap is executed through parallel workstreams rather than a strictly s
 تُنفذ خارطة NOVA عبر مسارات عمل متوازية بدل انتظار اكتمال كل مرحلة قبل بدء التالية. يمكن أن يتقدم البحث والنماذج المعزولة معًا، بينما يظل الدمج خاضعًا لبوابات الدلالات والمطابقة والأمان والإصدار. راجع [برنامج التنفيذ بالعربية](docs/PARALLEL-EXECUTION-PLAN.ar.md) و[النسخة الإنجليزية](docs/PARALLEL-EXECUTION-PLAN.md). فتح المسارات لا يعني اكتمال تنفيذها.
 
 </div>
+
+
+## Active workstream artifacts / مخرجات المسارات الجارية
+
+- [Stage 0 inventory and audit coverage](docs/STAGE-0-CONTENT-AUDIT.md) — partial inventory and targeted review; not a completed full audit.
+- [Core v1 semantic decision queue](docs/CORE-V1-DECISION-QUEUE.md) — open decisions and evidence gates; not a frozen specification.
+
+<div dir="rtl" lang="ar">
+
+- [جرد المرحلة 0 ونطاق التدقيق](docs/STAGE-0-CONTENT-AUDIT.md) — جرد ومراجعة مستهدفة جزئية، وليس تدقيقًا شاملًا مكتملًا.
+- [قائمة القرارات الدلالية لـ Core v1](docs/CORE-V1-DECISION-QUEUE.md) — القرارات المفتوحة وبوابات الأدلة، وليست مواصفة نهائية مجمدة.
+
+</div>
+
+
+## W0/W1 artifacts / مخرجات المسارين W0 وW1
+
+- [Stage 0 audit ledger — English](docs/STAGE-0-CONTENT-AUDIT.md) · [العربية](docs/STAGE-0-CONTENT-AUDIT.ar.md)
+- [Core v1 decision queue — English](docs/CORE-V1-DECISION-QUEUE.md) · [العربية](docs/CORE-V1-DECISION-QUEUE.ar.md)
+
+<div dir="rtl" lang="ar">
+
+بدأ تنفيذ مخرجات المسارين W0 وW1: سجل جرد وتدقيق المرحلة 0، وقائمة قرارات Core v1 المفتوحة، ولكل منهما نسخة عربية وإنجليزية. هذه مخرجات جزئية قيد المراجعة وليست إعلانًا عن اكتمال المرحلة 0 أو تجميد Core v1.
+
+</div>
+
+
+## W2–W4 research briefs / موجزات البحث للمسارات W2–W4
+
+- [English research briefs](docs/PARALLEL-RESEARCH-W2-W4.md) · [الموجزات بالعربية](docs/PARALLEL-RESEARCH-W2-W4.ar.md)
+
+<div dir="rtl" lang="ar">
+
+أُضيفت موجزات بحث موثقة للغة وواجهات التأليف، وتكافؤ المترجمات والمنفّذات، وبيئة التشغيل والذاكرة والأمان. هذه أعمال بحث وتصميم وليست ادعاءً بتنفيذ ميزات جديدة.
+
+</div>
+
+
+Arabic companion links / روابط النسخ العربية:
+- [تدقيق المرحلة 0](docs/STAGE-0-CONTENT-AUDIT.ar.md)
+- [قرارات Core v1](docs/CORE-V1-DECISION-QUEUE.ar.md)
+- [موجزات البحث W2–W4](docs/PARALLEL-RESEARCH-W2-W4.ar.md)
+
+
+## W5–W7 research briefs / موجزات البحث للمسارات W5–W7
+
+- [English](docs/PARALLEL-RESEARCH-W5-W7.md) · [العربية](docs/PARALLEL-RESEARCH-W5-W7.ar.md)
+
+<div dir="rtl" lang="ar">
+
+تغطي الموجزات المكتبة القياسية والحزم وواجهات الربط، وأدوات التطوير وSDK، ومصدر البيانات وقابلية التكرار والإثبات. وهي توثق الفجوات والاختبارات المطلوبة ولا تدعي وجود هذه البنى مكتملة.
+
+</div>
+
+
+## W8–W10 research briefs / موجزات البحث للمسارات W8–W10
+
+- [English](docs/PARALLEL-RESEARCH-W8-W10.md) · [العربية](docs/PARALLEL-RESEARCH-W8-W10.ar.md)
+
+<div dir="rtl" lang="ar">
+
+تغطي هذه الموجزات بروتوكول الوكلاء، ونماذج التطبيقات والعتاد، والحوكمة والتوافق. وهي تحدد العقود والبوابات المطلوبة ولا تدعي اكتمال تنفيذها.
+
+</div>

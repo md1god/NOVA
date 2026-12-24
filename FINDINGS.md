@@ -297,3 +297,40 @@ The pilot also includes a deliberate wrong-algorithm negative control: the task 
 تتضمن التجربة أيضًا حالة ضبط سلبية بخوارزمية خاطئة عمدًا: المطلوب ضرب 6 في 7، لكن الرسم الصحيح بنيويًا ينفّذ عملية الجمع. تنجح NOVA في إعادة إنتاج نتيجة الرسم (13)، بينما يكتشف مرجع المهمة المستقل أنها ليست الإجابة المطلوبة (42). هذا مقصود: الإيصال يثبت ما حسبه الرسم المعلن، ولا يثبت أن الرسم يمثّل طلب المستخدم بشكل صحيح أو أن مواصفاته صحيحة.
 
 </div>
+
+
+## Parallel workstream audit snapshot · لقطة تدقيق مسارات العمل المتوازية
+
+**2026-12-25 — inventory only, not a completed full audit.** The recursive Git tree at `c7aa8f9654a5472afd10a039817c2d80e99cf505` contained 330 file blobs and 22 directory entries (352 total; tree not truncated): 15 files under `src/`, 56 under `tests/`, and 19 under `docs/`. A targeted review of the Core validator, loop/region semantics, NOVA Text parser, Python/WASM backends, receipt handling, Core v1 design, control-flow RFC, decision register, support matrix, feature status, and threat model is recorded in `docs/STAGE-0-CONTENT-AUDIT.md`. This does **not** mean all tracked files were read or tested; full Stage 0 audit remains open.
+
+W0–W4 have reviewable research artifacts: Stage 0 inventory, Core v1 decisions C1–C14, and W2–W4 frontend/backend/security briefs. These are documentation/research deliverables only; they do not add runtime features or freeze Core v1. See `docs/PARALLEL-EXECUTION-STATUS.json` for current evidence-backed status.
+
+<div dir="rtl" lang="ar">
+
+**2026-12-25 — لقطة جرد وليست تدقيقًا شاملًا مكتملًا.** احتوت شجرة Git عند الالتزام `c7aa8f9654a5472afd10a039817c2d80e99cf505` على 330 ملفًا و22 مجلدًا (352 مدخلًا، دون اقتطاع): 15 ملفًا تحت `src/` و56 تحت `tests/` و19 تحت `docs/`. سُجلت مراجعة مستهدفة للمدقق ودلالات الحلقات والمناطق ومحلل NOVA Text ومنفّذات Python وWASM والإيصالات وتصميم Core v1 ومقترح التحكم وسجل القرارات ومصفوفة الدعم وحالة الميزات ونموذج التهديد في `docs/STAGE-0-CONTENT-AUDIT.md`. لا يعني ذلك قراءة أو اختبار كل الملفات؛ يظل تدقيق المرحلة 0 الكامل مفتوحًا.
+
+أصبحت لدى W0–W4 مخرجات بحث قابلة للمراجعة: جرد المرحلة 0، وقرارات Core v1 من C1 إلى C14، وموجزات اللغة والمنفّذات والأمان. هذه مخرجات توثيق وبحث فقط؛ لا تضيف ميزات تشغيلية ولا تجمد Core v1. راجع `docs/PARALLEL-EXECUTION-STATUS.json` للحالة المبنية على الأدلة.
+
+</div>
+
+
+## W5–W7 research snapshot · لقطة بحث W5–W7
+
+W5–W7 now have English/Arabic research briefs covering package/FFI trust boundaries, the incomplete developer toolchain, and the distinction between observation archives, replayable receipts, and formal proof. These are research artifacts only: NOVA has no general package registry, complete SDK/LSP, or proof checker at this snapshot. See `docs/PARALLEL-RESEARCH-W5-W7.md` and the live tracker.
+
+<div dir="rtl" lang="ar">
+
+أصبحت لدى W5–W7 موجزات بحث باللغتين حول حدود الثقة للحزم وFFI، وعدم اكتمال أدوات التطوير، والفصل بين أرشيف الملاحظات والإيصالات القابلة لإعادة التشغيل والبراهين الرسمية. هذه مخرجات بحث فقط؛ لا يوجد في هذه اللقطة سجل حزم عام أو SDK/LSP مكتمل أو مدقق براهين. راجع `docs/PARALLEL-RESEARCH-W5-W7.ar.md` ولوحة الحالة.
+
+</div>
+
+
+## W8–W10 research snapshot · لقطة بحث W8–W10
+
+W8–W10 now have English/Arabic research briefs for provider-neutral agent exchange, application/hardware vertical slices, and enforceable governance. They are research deliverables, not implementations: there is no interoperable agent protocol, production application destination, custom hardware backend, or fully enforced governance workflow claimed here. See `docs/PARALLEL-RESEARCH-W8-W10.md` and the live status tracker.
+
+<div dir="rtl" lang="ar">
+
+أصبحت لدى W8–W10 موجزات بحث باللغتين لتبادل الملفات بين الوكلاء، والنماذج المتكاملة للتطبيقات والعتاد، والحوكمة القابلة للفرض. هذه مخرجات بحث وليست تنفيذات: لا ندعي وجود بروتوكول وكلاء متوافق أو وجهة تطبيق إنتاجية أو منفّذ عتاد مخصص أو سير حوكمة مفروض بالكامل. راجع `docs/PARALLEL-RESEARCH-W8-W10.ar.md` ولوحة الحالة.
+
+</div>

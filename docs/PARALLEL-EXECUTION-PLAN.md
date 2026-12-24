@@ -2,7 +2,7 @@
 
 **Status:** Execution framework established; workstreams opened for parallel discovery and implementation. This does not mark any roadmap stage complete.
 **Snapshot:** 2026-12-25
-**Baseline:** `main` at `1fa90aa8e71fdf53b7c040dbacc77eda7909c87f` (experimental v0.1).
+**Baseline:** `main` at `c7aa8f9654a5472afd10a039817c2d80e99cf505` (experimental v0.1).
 
 ## 1. Operating decision
 
@@ -91,3 +91,24 @@ This program changes **execution order**, not technical ambition or acceptance c
 The live status board is [PARALLEL-EXECUTION-STATUS.json](PARALLEL-EXECUTION-STATUS.json). Update it when evidence changes a workstream state.
 
 See [Universal roadmap](ROADMAP-UNIVERSAL.md), [Core v1 design](CORE-V1-SEMANTIC-DESIGN.md), [Feature status](FEATURE-STATUS.json), [Support matrix](support-matrix.md), and [FINDINGS](../FINDINGS.md).
+
+
+## Current W0/W1 artifacts
+
+- [Stage 0 content audit and coverage ledger](STAGE-0-CONTENT-AUDIT.md) ([Arabic](STAGE-0-CONTENT-AUDIT.ar.md)) — inventory plus targeted review only; the full audit remains open.
+- [Core v1 semantic decision queue](CORE-V1-DECISION-QUEUE.md) ([Arabic](CORE-V1-DECISION-QUEUE.ar.md)) — C1–C14 decisions remain open; no v1 freeze is implied.
+
+
+## W2–W4 research artifacts
+
+- [Parallel research briefs](PARALLEL-RESEARCH-W2-W4.md) ([Arabic](PARALLEL-RESEARCH-W2-W4.ar.md)) — current frontend, backend-parity, runtime, memory, and security evidence plus next experiments. Research only; no new runtime feature is claimed.
+
+
+## W5–W7 research artifacts
+
+- [Parallel research briefs](PARALLEL-RESEARCH-W5-W7.md) ([Arabic](PARALLEL-RESEARCH-W5-W7.ar.md)) — standard library/packages/FFI, developer tooling/SDK, and provenance/reproducibility/proof boundaries.
+
+
+## W8–W10 research artifacts
+
+- [Parallel research briefs](PARALLEL-RESEARCH-W8-W10.md) ([Arabic](PARALLEL-RESEARCH-W8-W10.ar.md)) — agent protocol, application/hardware vertical slices, and enforceable governance/compatibility policy.
