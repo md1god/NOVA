@@ -78,7 +78,7 @@ The CLI exposes `--max-steps` and `--max-work` only for the reference interprete
 
 ### 5.2 Documentation drift
 
-The threat model's execution-budget scope has now been corrected: interpreter-only `max_steps`/`max_work` are documented, with the absent wall-clock, CPU-time, memory budgets and OS sandbox stated explicitly. The browser verifier's scalar-`f64` support and remaining `f64[]`/statistics exclusions are also documented. See follow-up commits `a5da51f` (threat model), `c2d6c47` (README), `32b31d1` (roadmap), and `b413ee3` (README).
+The threat model's execution-budget scope has now been corrected: interpreter-only `max_steps`/`max_work` are documented, with the absent wall-clock, CPU-time, memory budgets and OS sandbox stated explicitly. The browser verifier's scalar-`f64` support and its basic `f64[]` `len`/`get`/`sum`/`mean`/`min`/`max` subset are documented; remaining array operations and statistics are still excluded. See follow-up commits `a5da51f` (threat model), `c2d6c47` (README), `32b31d1` (roadmap), and `b413ee3` (README).
 
 ### 5.3 Core control flow is incomplete
 
