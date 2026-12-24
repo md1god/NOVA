@@ -496,6 +496,9 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                          f"Graph {name}: adjusted_only: output {output_name} carries an unadjusted p-value.")
         orders[name] = order
 
+    # Run graph-reference cycle/depth analysis only after per-graph and total-node
+    # limits have been enforced, so hostile oversized modules cannot bypass them.
+    regions.validate_graph_nesting(graphs_by_name)
     return orders
 
 

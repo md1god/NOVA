@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from nova.core import Budget, NovaError, execute_module
+from nova.core import Budget, Limits, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
 from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
@@ -59,6 +59,102 @@ graph main {
 """
 
 
+NESTED_SOURCE = """module nested_lazy_region
+graph add_two {
+  input x: i64
+  two: i64 = const 2
+  value: i64 = core.i64.add.checked(left: x, right: two)
+  out value = value
+}
+graph add_one {
+  input x: i64
+  one: i64 = const 1
+  value: i64 = core.i64.add.checked(left: x, right: one)
+  out value = value
+}
+graph sub_one {
+  input x: i64
+  one: i64 = const 1
+  value: i64 = core.i64.sub.checked(left: x, right: one)
+  out value = value
+}
+graph sub_two {
+  input x: i64
+  two: i64 = const 2
+  value: i64 = core.i64.sub.checked(left: x, right: two)
+  out value = value
+}
+graph dangerous {
+  input x: i64
+  zero: i64 = const 0
+  value: i64 = core.i64.div.checked(left: x, right: zero)
+  out value = value
+}
+graph nested_true {
+  input inner: bool
+  input x: i64
+  value: i64 = core.region.if(condition: inner, x: x, @then: add_two, @else: add_one)
+  out value = value
+}
+graph nested_false {
+  input inner: bool
+  input x: i64
+  value: i64 = core.region.if(condition: inner, x: x, @then: sub_one, @else: sub_two)
+  out value = value
+}
+graph main {
+  input outer: bool
+  input inner: bool
+  input x: i64
+  answer: i64 = core.region.if(condition: outer, inner: inner, x: x, @then: nested_true, @else: nested_false)
+  out answer = answer
+}
+"""
+
+
+def _nested_depth_module(region_count: int) -> dict:
+    """Build a linear conditional-region chain; every nested region has one i64 input."""
+    graphs = [{
+        "name": "leaf",
+        "nodes": [
+            {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+             "outputs": {"value": "i64"}, "attributes": {}},
+        ],
+        "outputs": {"value": "x.value"},
+    }]
+    for index in reversed(range(region_count)):
+        graphs.append({
+            "name": f"region_{index}",
+            "nodes": [
+                {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                 "outputs": {"value": "i64"}, "attributes": {}},
+                {"id": "choose", "op": "core.const", "version": 1, "inputs": {},
+                 "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                {"id": "nested", "op": "core.region.if", "version": 1,
+                 "inputs": {"condition": "choose.value", "x": "x.value"},
+                 "outputs": {"value": "i64"},
+                 "attributes": {"then": f"region_{index + 1}" if index + 1 < region_count else "leaf",
+                                "else": "leaf"}},
+            ],
+            "outputs": {"value": "nested.value"},
+        })
+    graphs.append({
+        "name": "main",
+        "nodes": [
+            {"id": "condition", "op": "core.input", "version": 1, "inputs": {},
+             "outputs": {"value": "bool"}, "attributes": {}},
+            {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+             "outputs": {"value": "i64"}, "attributes": {}},
+            {"id": "nested", "op": "core.region.if", "version": 1,
+             "inputs": {"condition": "condition.value", "x": "x.value"},
+             "outputs": {"value": "i64"},
+             "attributes": {"then": "region_0" if region_count else "leaf", "else": "leaf"}},
+        ],
+        "outputs": {"answer": "nested.value"},
+    })
+    return {"format": "nova.graph/0.1", "module": "nested-depth", "graphs": graphs}
+
+
 class ConditionalRegionTests(unittest.TestCase):
     def test_checked_in_example_parses_and_runs_on_both_python_executors(self):
         source = Path(__file__).resolve().parents[1] / "examples" / "conditional_region.nova"
@@ -112,6 +208,108 @@ class ConditionalRegionTests(unittest.TestCase):
         self.assertEqual(else_receipt["result"], {"answer": 39})
         self.assertEqual(run_js({"then": then_receipt, "else": else_receipt}),
                          {"then": "verified", "else": "verified"})
+
+    def test_nested_conditional_example_runs_on_both_python_executors(self):
+        source = Path(__file__).resolve().parents[1] / "examples" / "nested_conditional_region.nova"
+        module = parse_text(source.read_text(encoding="utf-8"))
+        cases = (
+            ({"outer": True, "inner": True, "x": 40}, {"answer": 42}),
+            ({"outer": True, "inner": False, "x": 40}, {"answer": 41}),
+            ({"outer": False, "inner": True, "x": 40}, {"answer": 39}),
+            ({"outer": False, "inner": False, "x": 40}, {"answer": 38}),
+        )
+        for given, expected in cases:
+            self.assertEqual(execute_module(module, "main", {}, given), expected)
+            self.assertEqual(execute_module_compiled(module, "main", {}, given), expected)
+
+    def test_nested_conditional_regions_execute_on_both_python_executors(self):
+        module = parse_text(NESTED_SOURCE)
+        cases = (
+            ({"outer": True, "inner": True, "x": 40}, {"answer": 42}),
+            ({"outer": True, "inner": False, "x": 40}, {"answer": 41}),
+            ({"outer": False, "inner": True, "x": 40}, {"answer": 39}),
+            ({"outer": False, "inner": False, "x": 40}, {"answer": 38}),
+        )
+        for given, expected in cases:
+            self.assertEqual(execute_module(module, "main", {}, given), expected)
+            self.assertEqual(execute_module_compiled(module, "main", {}, given), expected)
+
+    def test_nested_conditional_browser_receipt_reproduces(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        module = parse_text(NESTED_SOURCE)
+        receipts = {
+            "outer_then_inner_then": make_receipt(module, "main", {"outer": True, "inner": True, "x": 40}),
+            "outer_then_inner_else": make_receipt(module, "main", {"outer": True, "inner": False, "x": 40}),
+            "outer_else_inner_then": make_receipt(module, "main", {"outer": False, "inner": True, "x": 40}),
+            "outer_else_inner_else": make_receipt(module, "main", {"outer": False, "inner": False, "x": 40}),
+        }
+        self.assertEqual(
+            {name: value["result"]["answer"] for name, value in receipts.items()},
+            {"outer_then_inner_then": 42, "outer_then_inner_else": 41,
+             "outer_else_inner_then": 39, "outer_else_inner_else": 38},
+        )
+        self.assertEqual(set(run_js(receipts).values()), {"verified"})
+
+    def test_nested_conditional_remains_lazy(self):
+        module = parse_text(NESTED_SOURCE)
+        nested = next(g for g in module["graphs"] if g["name"] == "nested_true")
+        operation = next(n for n in nested["nodes"] if n["op"] == "core.region.if")
+        operation["attributes"]["else"] = "dangerous"
+        for execute in (execute_module, execute_module_compiled):
+            self.assertEqual(execute(module, "main", {}, {"outer": True, "inner": True, "x": 40}),
+                             {"answer": 42})
+            with self.assertRaisesRegex(NovaError, "division by zero"):
+                execute(module, "main", {}, {"outer": True, "inner": False, "x": 40})
+
+    def test_recursive_conditional_region_references_are_rejected(self):
+        module = _nested_depth_module(1)
+        nested = next(g for g in module["graphs"] if g["name"] == "region_0")
+        operation = next(n for n in nested["nodes"] if n["op"] == "core.region.if")
+        operation["attributes"]["else"] = "region_0"
+        for execute in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "recursive conditional-region graph reference cycle"):
+                execute(module, "main", {}, {"condition": True, "x": 7})
+
+    def test_graph_size_limits_precede_region_reference_analysis(self):
+        module = _nested_depth_module(1)
+        region = next(g for g in module["graphs"] if g["name"] == "region_0")
+        conditional = next(n for n in region["nodes"] if n["op"] == "core.region.if")
+        conditional["attributes"]["else"] = "region_0"  # a valid-signature cycle
+        with self.assertRaisesRegex(NovaError, "nodes exceed the limit of 1"):
+            execute_module(
+                module, "main", {}, {"condition": True, "x": 7},
+                limits=Limits(max_nodes_per_graph=1),
+            )
+
+    def test_conditional_region_depth_limit_is_enforced(self):
+        allowed = _nested_depth_module(15)  # main plus 15 nested region edges = 16 levels
+        expected = {"answer": 7}
+        self.assertEqual(execute_module(allowed, "main", {}, {"condition": True, "x": 7}), expected)
+        self.assertEqual(execute_module_compiled(allowed, "main", {}, {"condition": True, "x": 7}), expected)
+        too_deep = _nested_depth_module(16)
+        for execute in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "nesting exceeds 16 levels"):
+                execute(too_deep, "main", {}, {"condition": True, "x": 7})
+
+    def test_browser_rejects_recursive_conditional_region_references(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        module = _nested_depth_module(1)
+        receipt = make_receipt(module, "main", {"condition": True, "x": 7})
+        nested = next(g for g in receipt["module"]["graphs"] if g["name"] == "region_0")
+        operation = next(n for n in nested["nodes"] if n["op"] == "core.region.if")
+        operation["attributes"]["else"] = "region_0"
+        receipt["digests"]["module"] = digest(receipt["module"])
+        self.assertEqual(run_js({"cycle": receipt}), {"cycle": "failed"})
+
+    def test_browser_enforces_conditional_region_depth_limit(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        receipt = make_receipt(_nested_depth_module(15), "main", {"condition": True, "x": 7})
+        receipt["module"] = _nested_depth_module(16)
+        receipt["digests"]["module"] = digest(receipt["module"])
+        self.assertEqual(run_js({"too_deep": receipt}), {"too_deep": "failed"})
 
     def test_text_parser_extracts_region_attributes(self):
         module = parse_text(SOURCE)

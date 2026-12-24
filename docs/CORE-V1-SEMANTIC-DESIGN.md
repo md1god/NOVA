@@ -61,7 +61,7 @@ Unknown operations or versions are rejected. Display labels, comments, and model
 
 ### 4.3 Graphs, regions, and control flow
 
-The current v0.1 DAG is retained as a deliberately restricted subset. A narrow experimental v0.1 `core.region.if` extension now provides pure scalar then/else graphs with explicit arguments and one result; both branches are statically checked and only the selected one executes. It does not provide general region parameters/yields, nested control flow, effects, or a portable Core v1 budget. Existing `core.bool.select` remains eager. Core v1 should evolve toward a complete region-based graph with explicit control flow:
+The current v0.1 DAG is retained as a deliberately restricted subset. A narrow experimental v0.1 `core.region.if` extension now provides pure scalar then/else graphs with explicit arguments and one result; both branches are statically checked and only the selected one executes. Pure conditional regions may nest to 16 levels, with recursive graph-reference cycles rejected. It does not provide general region parameters/yields, nested loops, effects, or a portable Core v1 budget. Existing `core.bool.select` remains eager. Core v1 should evolve toward a complete region-based graph with explicit control flow:
 
 - Basic blocks or structured regions.
 - Conditional branches with typed merge values.

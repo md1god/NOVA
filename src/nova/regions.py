@@ -2,7 +2,9 @@
 
 core.region.if evaluates exactly one of two explicitly named, statically checked
 regions. Both regions share a scalar input signature and one scalar value result.
-This is a deliberately narrow experiment, not the general Core v1 control-flow model.
+Pure conditional regions may nest to a bounded depth; recursive graph references,
+nested loops, effects, and implicit captures remain rejected. This is not the
+general Core v1 control-flow model.
 """
 from __future__ import annotations
 
@@ -13,6 +15,54 @@ from . import loops
 
 IF_OP = "core.region.if"
 STATE_TYPES = {"bool", "i32", "i64", "f64"}
+MAX_NESTED_REGION_DEPTH = 16
+
+
+def validate_graph_nesting(graphs: Mapping[str, dict[str, Any]]) -> None:
+    """Reject recursive region calls and bound nested conditional depth.
+
+    Graph references are static control-flow edges, not ordinary data dependencies.
+    Requiring this graph to be acyclic prevents recursive execution and compiler
+    recursion; the depth cap also bounds verifier/compiler call-stack use.
+    """
+    edges: dict[str, set[str]] = {name: set() for name in graphs}
+    for name, graph in graphs.items():
+        nodes = graph.get("nodes")
+        if not isinstance(nodes, list):
+            continue
+        for node in nodes:
+            if not isinstance(node, dict) or node.get("op") != IF_OP:
+                continue
+            attrs = node.get("attributes")
+            if not isinstance(attrs, dict):
+                continue
+            for key in ("then", "else"):
+                target = attrs.get(key)
+                if isinstance(target, str) and target in graphs:
+                    edges[name].add(target)
+
+    state: dict[str, int] = {}
+    depth_cache: dict[str, int] = {}
+
+    def visit(name: str) -> int:
+        marker = state.get(name, 0)
+        _require(marker != 1,
+                 f"Graph {name}: recursive conditional-region graph reference cycle detected.")
+        if marker == 2:
+            return depth_cache[name]
+        state[name] = 1
+        depth = 0
+        for child in sorted(edges[name]):
+            depth = max(depth, 1 + visit(child))
+        _require(depth <= MAX_NESTED_REGION_DEPTH,
+                 f"Graph {name}: conditional-region nesting exceeds "
+                 f"{MAX_NESTED_REGION_DEPTH} levels.")
+        state[name] = 2
+        depth_cache[name] = depth
+        return depth
+
+    for name in graphs:
+        visit(name)
 
 
 def _require(condition: bool, message: str) -> None:
@@ -62,8 +112,8 @@ def validate(node: dict[str, Any], input_types: Mapping[str, str],
                      f"{where}: every region node must declare a value output.")
             _require(body_node["outputs"]["value"] in STATE_TYPES,
                      f"{where}: conditional regions may only produce scalar bool/i32/i64/f64 values.")
-            _require(body_node.get("op") not in {loops.LOOP_OP, IF_OP, "core.i32.trace"},
-                     f"{where}: nested control flow and effects are not supported inside conditional regions.")
+            _require(body_node.get("op") not in {loops.LOOP_OP, "core.i32.trace"},
+                     f"{where}: nested loops and effects are not supported inside conditional regions.")
 
         declared = {
             body_node["id"]: body_node["outputs"]["value"]

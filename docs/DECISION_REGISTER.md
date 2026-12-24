@@ -138,11 +138,11 @@ Statuses:
 
 ## NOVA-ADR-0013 — Prototype lazy pure conditional regions as a separate v0.1 extension
 
-**Status:** PROVISIONAL; implementation and cross-executor review pending.
+**Status:** PROVISIONAL; the original v0.1 conditional is implemented, while the bounded nested-region extension is undergoing full CI validation. This does not accept the separate Core v1 control-flow model.
 
 **Decision direction:** Add `core.region.if` as a narrow, additive experiment. A conditional node names `then` and `else` graphs, passes an explicit scalar input signature, and returns one scalar `value`. Both regions are validated before execution, but only the selected region is evaluated.
 
-**Purity and scope:** Region graphs may not declare capabilities, runtime contracts, or effects; may not contain arrays, nested loops, or nested conditionals; may not capture parent values implicitly; and must have exactly matching input names/types and one same-typed result. This is not the general Core v1 region model.
+**Purity and scope:** Region graphs may not declare capabilities, runtime contracts, or effects; may not contain arrays or nested loops; may not capture parent values implicitly; and must have exactly matching input names/types and one same-typed result. Pure nested `core.region.if` is permitted to a maximum depth of 16; recursive region-graph references are rejected. This is not the general Core v1 region model.
 
 **Compatibility:** Existing `core.bool.select` remains eager and unchanged. Existing `core.loop.fold` remains body-first and unchanged. WASM must report `core.region.if` unsupported until it has an implementation that preserves lazy branch semantics.
 

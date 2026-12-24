@@ -58,6 +58,8 @@ Agreement of three implementations raises confidence in the semantics; it is not
 
 9. **Finite hostile-input fuzzing.** Fixed-seed mutation suites cover NOVA Text parsing, JSON module loading, structural validation, Python receipt verification, observation archive reading, and the browser verifier (1,500 mutations in total as of 2026-12-23). They require valid results or `NovaError`, and minimized regressions from earlier findings remain in focused test modules. Passing them is sampled evidence only; malformed inputs outside the seeds are not guaranteed to be crash-free.
 
+10. **Conditional-region graph references.** Pure `core.region.if` graphs may nest to at most 16 levels. Recursive graph-reference cycles are rejected before execution or compilation, and the reference implementation performs this graph-reference analysis only after graph-count, per-graph node, and total-node limits have been enforced. Conditional regions remain scalar and effect-free; WASM remains unsupported. The depth bound limits recursive validator, compiler, and browser-verifier traversal, but it is not a runtime sandbox or a general Core v1 control-flow guarantee.
+
 ## Execution-budget scope
 
 | Control | Reference interpreter | Python backend | Browser verifier |

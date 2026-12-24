@@ -88,12 +88,19 @@ class CompiledGraph:
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None,
-                  limits: Limits | None = None) -> CompiledGraph:
-    orders = validate_module(module, limits)
+                  limits: Limits | None = None, *,
+                  _orders: Mapping[str, list[str]] | None = None,
+                  _cache: dict[str, CompiledGraph] | None = None) -> CompiledGraph:
+    # Nested region graphs share one validated order map and one compilation cache.
+    # This avoids repeatedly validating/recompiling shared region subgraphs.
+    orders = validate_module(module, limits) if _orders is None else _orders
+    cache = {} if _cache is None else _cache
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = graph_name or default_graph_name(list(graphs))
     if selected not in graphs:
         raise NovaError(f"Unknown graph {selected!r}.")
+    if selected in cache:
+        return cache[selected]
     graph = graphs[selected]
     nodes = {node["id"]: node for node in graph["nodes"]}
     var = {node_id: f"n{i}" for i, node_id in enumerate(orders[selected])}
@@ -130,8 +137,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         if op == regions.IF_OP:
             attrs = node["attributes"]
             conditionals[node_id] = (
-                compile_graph(module, attrs["then"], limits),
-                compile_graph(module, attrs["else"], limits),
+                compile_graph(module, attrs["then"], limits, _orders=orders, _cache=cache),
+                compile_graph(module, attrs["else"], limits, _orders=orders, _cache=cache),
             )
             condition = ref(node["inputs"]["condition"], node_id)
             pairs = ", ".join(
@@ -183,8 +190,10 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
-    return CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits,
-                          conditionals=conditionals)
+    compiled = CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits,
+                              conditionals=conditionals)
+    cache[selected] = compiled
+    return compiled
 
 
 def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,

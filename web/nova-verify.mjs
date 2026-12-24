@@ -23,6 +23,7 @@ const REGION_IF_OP = "core.region.if";
 const MAX_ITERS_LIMIT = 1000000000;
 const MAX_LOOP_WORK = 5000000; // body nodes evaluated in loops before the browser gives up
 const MAX_REGION_WORK = 5000000; // selected conditional-region nodes replayed before the browser gives up
+const MAX_NESTED_REGION_DEPTH = 16;
 
 class Failed extends Error {}
 class Unsupported extends Error {}
@@ -560,8 +561,8 @@ function checkConditionalRegions([, info], infos) {
       const [graph, inner] = infos.get(branchName);
       if (Object.keys(graph.capabilities ?? {}).length || inner.contracts.requires.length || inner.contracts.ensures.length)
         fail(`Node ${id}: conditional regions may not declare capabilities or contracts.`);
-      if ([...inner.byId.values()].some((n) => n.op === LOOP_OP || n.op === REGION_IF_OP))
-        fail(`Node ${id}: nested control flow is not supported inside conditional regions.`);
+      if ([...inner.byId.values()].some((n) => n.op === LOOP_OP))
+        fail(`Node ${id}: nested loops are not supported inside conditional regions.`);
       if ([...inner.types.values()].some((t) => !SCALAR_TYPES.has(t)))
         fail(`Node ${id}: conditional regions may only produce scalar bool/i32/i64/f64 values.`);
       const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([name]) => name);
@@ -577,6 +578,30 @@ function checkConditionalRegions([, info], infos) {
     if (resultTypes[0] !== resultTypes[1] || node.outputs.value !== resultTypes[0])
       fail(`Node ${id}: then and else regions must return the declared same result type.`);
   }
+}
+
+function checkConditionalRegionNesting(infos) {
+  const state = new Map();
+  const depthCache = new Map();
+  const visit = (name) => {
+    const marker = state.get(name) ?? 0;
+    if (marker === 1) fail(`Graph ${name}: recursive conditional-region graph reference cycle detected.`);
+    if (marker === 2) return depthCache.get(name);
+    state.set(name, 1);
+    const [, info] = infos.get(name);
+    let depth = 0;
+    for (const node of info.byId.values()) {
+      if (node.op !== REGION_IF_OP) continue;
+      for (const child of [node.attributes.then, node.attributes.else])
+        depth = Math.max(depth, 1 + visit(child));
+    }
+    if (depth > MAX_NESTED_REGION_DEPTH)
+      fail(`Graph ${name}: conditional-region nesting exceeds ${MAX_NESTED_REGION_DEPTH} levels.`);
+    state.set(name, 2);
+    depthCache.set(name, depth);
+    return depth;
+  };
+  for (const name of infos.keys()) visit(name);
 }
 
 // ---- execution (BigInt so i32 and i64 arithmetic cannot lose precision) ---------------------
@@ -822,6 +847,7 @@ export async function verifyReceipt(receipt) {
     }
     for (const entry of infos.values()) checkLoops(entry, infos);
     for (const entry of infos.values()) checkConditionalRegions(entry, infos);
+    checkConditionalRegionNesting(infos);
     if (!infos.has(receipt.graph)) fail(`Unknown graph ${String(receipt.graph).slice(0, 40)}.`);
     const [, info] = infos.get(receipt.graph);
     const declared = info.contracts.ensures;

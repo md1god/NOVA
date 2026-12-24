@@ -1,0 +1,51 @@
+module nested_conditional_region
+
+graph add_two {
+  input x: i64
+  two: i64 = const 2
+  value: i64 = core.i64.add.checked(left: x, right: two)
+  out value = value
+}
+
+graph add_one {
+  input x: i64
+  one: i64 = const 1
+  value: i64 = core.i64.add.checked(left: x, right: one)
+  out value = value
+}
+
+graph sub_one {
+  input x: i64
+  one: i64 = const 1
+  value: i64 = core.i64.sub.checked(left: x, right: one)
+  out value = value
+}
+
+graph sub_two {
+  input x: i64
+  two: i64 = const 2
+  value: i64 = core.i64.sub.checked(left: x, right: two)
+  out value = value
+}
+
+graph nested_true {
+  input inner: bool
+  input x: i64
+  value: i64 = core.region.if(condition: inner, x: x, @then: add_two, @else: add_one)
+  out value = value
+}
+
+graph nested_false {
+  input inner: bool
+  input x: i64
+  value: i64 = core.region.if(condition: inner, x: x, @then: sub_one, @else: sub_two)
+  out value = value
+}
+
+graph main {
+  input outer: bool
+  input inner: bool
+  input x: i64
+  answer: i64 = core.region.if(condition: outer, inner: inner, x: x, @then: nested_true, @else: nested_false)
+  out answer = answer
+}
