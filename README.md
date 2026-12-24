@@ -127,7 +127,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 ## Architecture layers
 
-- **NOVA Text:** readable authoring and review syntax. A small line-oriented v0.1 subset is implemented in `src/nova/text.py` and lowers to Core Graph JSON; see [examples/add.nova](examples/add.nova). It has no capability or effect syntax yet.
+- **NOVA Text:** readable authoring and review syntax. A small line-oriented v0.1 subset is implemented in `src/nova/text.py` and lowers to Core Graph JSON; see [examples/add.nova](examples/add.nova). It supports `capability NAME: Domain.Access` declarations and `name: type = op(...) using NAME` bindings for effectful nodes; the validator checks authority match and ordering.
 - **NOVA Core Graph:** versioned JSON interchange graph of operations, typed values, and dependencies.
 - **Validator:** checks graph structure, operation identity/version, exact input names, types, value references, constants, and dependency cycles.
 - **Reference interpreter:** executes constants, checked i32 arithmetic (including truncating division and remainder), i32 comparisons, and boolean selection.
@@ -203,7 +203,7 @@ The example computes 19 + 23 and returns:
 }
 ~~~
 
-The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.add/sub/mul.wrapping (two's-complement wrap, never fail), core.i32.div.checked, core.i32.rem.checked (truncating; zero divisor and INT_MIN / -1 are errors), core.i32.eq/ne/lt/le/gt/ge, core.bool.and/or/not, core.bool.select, core.input (caller-supplied i32 or bool), the effectful core.i32.trace (requires a granted Trace.Write capability), and the Track S numeric operations on `f64`/`f64[]` (arithmetic, array statistics, Pearson correlation, seeded permutation tests, bootstrap, Cohen's d, p-value adjustment, `core.bool.assert`; see spec sections 14 and 17). See the [support matrix](docs/support-matrix.md) for what each runtime accepts.
+The current interpreter supports: core.const, core.i32.add.checked, core.i32.sub.checked, core.i32.mul.checked, core.i32.add/sub/mul.wrapping (two's-complement wrap, never fail), core.i32.div.checked, core.i32.rem.checked (truncating; a zero divisor is an error, and INT_MIN rem -1 is 0), core.i32.eq/ne/lt/le/gt/ge, core.i32.to_i64, core.i64.to_i32.checked, core.bool.and/or/not, core.bool.select, core.input (i32/i64/bool/f64/f64[] inputs), the effectful core.i32.trace (requires a granted Trace.Write capability), and the Track S numeric operations on f64/f64[] (arithmetic, array statistics, Pearson correlation, seeded permutation tests, bootstrap, Cohen's d, p-value adjustment, core.bool.assert; see spec sections 14 and 17). See the [support matrix](docs/support-matrix.md) for what each runtime accepts.
 
 The file [sketches/racing.nova](sketches/racing.nova) is a **design sketch, not executable NOVA Text**. The parser rejects it (it uses `capability` declarations and operations that do not exist in v0.1).
 
