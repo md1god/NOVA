@@ -237,7 +237,8 @@
       "limits": [
         "No proof kernel, proof artifact checker, proof-producing compiler, or machine-checked theorem corpus is implemented.",
         "Current require/ensure contracts are runtime checks for one execution; receipts establish reproducibility, not formal proof.",
-        "No proof assistant, solver, proof format, or compiler-refinement backend has been selected."
+        "No proof assistant, solver, proof format, or compiler-refinement backend has been selected.",
+        "A proposed JSON Schema describes only an envelope shape; it does not verify proposition typing, payload digests, assumptions, or proof validity."
       ]
     },
     {
@@ -251,7 +252,8 @@
     "docs/TYPE-OPERATION-MATRIX.md",
     "spec/NOVA-IR-v0.1.md",
     "docs/THREAT_MODEL.md",
-    "docs/PROOF-ARTIFACTS-001.md"
+    "docs/PROOF-ARTIFACTS-001.md",
+    "docs/schemas/nova-proof-artifact-0.1.schema.json"
   ],
   "policy": [
     "A feature marked partial must retain its listed limitations in user-facing claims.",
