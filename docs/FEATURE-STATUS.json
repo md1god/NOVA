@@ -135,7 +135,7 @@
         "browser-verifier"
       ],
       "limits": [
-        "The browser verifier implements the scalar f64 operation subset, including sqrt, plus the basic f64[] operations len, get, sum, mean, min and max. Finite shared differential vectors cover scalar arithmetic and comparisons; focused regression tests cover browser arrays, loop restrictions, wide integers in f64 positions, and integer negative zero. Remaining array operations and statistics are unsupported. These are finite checks, not an exhaustive proof for every binary64 input."
+        "The browser verifier implements the scalar f64 operation subset, including sqrt. Finite shared differential vectors cover scalar arithmetic and comparisons; focused regression tests cover this scalar subset. Browser f64[] support is tracked under types.f64-f64-array; the remaining statistical operations are unsupported. These are finite checks, not an exhaustive proof for every binary64 input."
       ]
     },
     {
