@@ -535,12 +535,13 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
 class Budget:
     """Execution budget of one run; separate from validation ``Limits``.
 
-    ``max_steps`` bounds executed nodes. ``max_work`` bounds estimated work units:
-    1 per node, plus the elements of every array argument, plus permutations (or
-    resamples) x sample size for resampling operations. ``None`` means unbounded.
-    Exceeding a budget aborts the run with ``NovaError`` (fail closed); it is
-    never reported as a result. ``max_cells`` bounds the memory held by node results: one
-    cell per scalar and one per array element, summed over all results of the run (the
+    ``max_steps`` bounds every executed graph node across the run, including nodes in
+    selected nested conditional regions and loop bodies. ``max_work`` bounds estimated
+    work units across the same run: 1 per node, plus the elements of every array argument,
+    plus permutations (or resamples) x sample size for resampling operations. ``None``
+    means unbounded. Exceeding a budget aborts the run with ``NovaError`` (fail closed);
+    it is never reported as a result. ``max_cells`` bounds the memory held by node results:
+    one cell per scalar and one per array element, summed over all results of the run (the
     interpreter keeps every result until the run ends, so the sum is the peak). Each loop
     body iteration is limited by the remaining cells and body results do not accumulate
     across iterations.
@@ -548,6 +549,13 @@ class Budget:
     max_steps: int | None = None
     max_work: int | None = None
     max_cells: int | None = None
+
+
+@dataclass
+class _ExecutionBudgetState:
+    """Mutable step/work counters shared by recursively executed graphs in one run."""
+    steps: int = 0
+    work: int = 0
 
 
 _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
@@ -580,7 +588,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    limits: Limits | None = None,
                    node_trace: list[tuple[str, str, Any]] | None = None,
                    budget: Budget | None = None,
-                   _orders: dict[str, list[str]] | None = None) -> dict[str, Any]:
+                   _orders: dict[str, list[str]] | None = None,
+                   _budget_state: _ExecutionBudgetState | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -614,20 +623,19 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         checked_grant(cap_name, authority, f"Graph {selected}")
 
     required_ids = set(graph.get("requires", []))
-    steps = 0
-    work = 0
+    budget_state = _budget_state if _budget_state is not None else _ExecutionBudgetState()
     cells = 0
     for node_id in orders[selected]:
         node = nodes[node_id]
         op = node["op"]
         attrs = node.get("attributes", {})
-        steps += 1
+        budget_state.steps += 1
         if budget is not None:
-            _require(budget.max_steps is None or steps <= budget.max_steps,
+            _require(budget.max_steps is None or budget_state.steps <= budget.max_steps,
                      f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
             if budget.max_work is not None:
-                work += 1  # Every executed node consumes one base work unit.
-                _require(work <= budget.max_work,
+                budget_state.work += 1  # Every executed node consumes one base work unit.
+                _require(budget_state.work <= budget.max_work,
                          f"Node {node_id}: work budget of {budget.max_work} exceeded.")
         if op == "core.const":
             result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
@@ -638,42 +646,41 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
             body_nodes = len(graphs[attrs["body"]]["nodes"])
 
             def charge() -> None:
-                nonlocal steps, work
-                steps += body_nodes
+                # The body executor shares the run counters and charges every body node,
+                # including any selected conditional-region nodes nested inside it. This
+                # pre-check avoids starting an iteration when its direct nodes cannot fit.
                 if budget is not None:
-                    _require(budget.max_steps is None or steps <= budget.max_steps,
+                    _require(budget.max_steps is None or budget_state.steps + body_nodes <= budget.max_steps,
                              f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
-                    if budget.max_work is not None:
-                        work += body_nodes
-                        _require(work <= budget.max_work,
-                                 f"Node {node_id}: work budget of {budget.max_work} exceeded.")
+                    _require(budget.max_work is None or budget_state.work + body_nodes <= budget.max_work,
+                             f"Node {node_id}: work budget of {budget.max_work} exceeded.")
 
             state = {key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items()}
-            body_budget = None if budget is None or budget.max_cells is None else Budget(max_cells=budget.max_cells - cells)
+            body_budget = budget
+            if budget is not None and budget.max_cells is not None:
+                body_budget = Budget(
+                    max_steps=budget.max_steps,
+                    max_work=budget.max_work,
+                    max_cells=budget.max_cells - cells,
+                )
             result = loops.run(attrs, state, lambda st: execute_module(
-                module, attrs["body"], None, st, limits, None, body_budget, orders), charge, f"Node {node_id}")
+                module, attrs["body"], None, st, limits, None, body_budget, orders, budget_state),
+                charge, f"Node {node_id}")
         elif op == regions.IF_OP:
             condition = values[_split_ref(node["inputs"]["condition"], node_id)]
             branch_name = attrs["then"] if condition else attrs["else"]
-            branch_graph = graphs[branch_name]
-            branch_nodes = len(branch_graph["nodes"])
-            steps += branch_nodes
-            branch_budget = None
-            if budget is not None:
-                _require(budget.max_steps is None or steps <= budget.max_steps,
-                         f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
-                if budget.max_work is not None:
-                    work += branch_nodes
-                    _require(work <= budget.max_work,
-                             f"Node {node_id}: work budget of {budget.max_work} exceeded.")
-                if budget.max_cells is not None:
-                    branch_budget = Budget(max_cells=budget.max_cells - cells)
+            branch_budget = budget
+            if budget is not None and budget.max_cells is not None:
+                branch_budget = Budget(
+                    max_steps=budget.max_steps,
+                    max_work=budget.max_work,
+                    max_cells=budget.max_cells - cells,
+                )
             branch_inputs = {
-                key: values[_split_ref(ref, node_id)]
-                for key, ref in node["inputs"].items() if key != "condition"
+                key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items() if key != "condition"
             }
             branch_result = execute_module(
-                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders
+                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders, budget_state
             )
             result = branch_result["value"]
         else:
@@ -681,8 +688,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                     for key in OPS[op][0]]
             if budget is not None and budget.max_work is not None:
                 # The base unit was charged above; add only argument/resampling work here.
-                work += _work_units(op, args) - 1
-                _require(work <= budget.max_work,
+                budget_state.work += _work_units(op, args) - 1
+                _require(budget_state.work <= budget.max_work,
                          f"Node {node_id}: work budget of {budget.max_work} exceeded.")
             if op == "core.i32.add.checked":
                 result = args[0] + args[1]
