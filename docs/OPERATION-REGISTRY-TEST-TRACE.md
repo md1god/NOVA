@@ -23,7 +23,7 @@
 | `core.bool.and/or/not` | `test_pybackend.py::DifferentialTests::test_random_graphs_match_reference_interpreter` includes and/or/not in its seeded random-operation pool | Randomized differential exercise exists; deterministic truth-table cases and per-operation hit guarantees remain unestablished. |
 | `core.bool.select` | `test_numeric.py::Validation::test_select_works_for_floats_and_arrays`; `test_pybackend.py` random generator includes i32 and bool selects | Direct false-branch array selection plus randomized differential exercise for i32/bool selection; deterministic true/false and per-type coverage remains incomplete. |
 | `core.bool.assert` | `test_numeric.py::Scalars::test_assert` | Direct pass/fail behavior and Python reference/compiled parity. |
-| `core.i32.trace` | Effect-focused test families are listed in the inventory, but its exact graph-level coverage was not read in this pass | Do not infer trace operation coverage from generic effect tests; inspect `test_effects.py` and `test_pybackend.py` next. |
+| `core.i32.trace` | `test_effects.py::EffectTests` directly runs ordered trace nodes and checks grants, wrong authority, revocation, and effect ordering; `test_pybackend.py::GeneratedSourceTests::test_revocation_checked_per_effect` covers compiled execution | Direct reference-interpreter effect tests and compiled revocation test are present. Continue checking partial-effect failure semantics and handler behavior. |
 
 ## i64 operations and casts
 
