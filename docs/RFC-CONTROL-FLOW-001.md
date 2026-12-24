@@ -1,6 +1,6 @@
 # NOVA RFC: Core v1 control flow (proposal 001)
 
-**Status: draft; not implemented or accepted.** This proposal does not change the v0.1 graph format, the experimental `core.loop.fold` operation, or the separate v0.1 `core.region.if` prototype. The prototype is narrower: pure scalar then/else graphs, explicit inputs, one result, no nested control flow or effects. This RFC remains the candidate semantic contract for the general Core v1 model. See the [Core v1 blueprint](CORE-V1-SEMANTIC-DESIGN.md), [decision register](DECISION_REGISTER.md), and [v0.1 specification](../spec/NOVA-IR-v0.1.md).
+**Status: draft; not implemented or accepted.** This proposal does not change the v0.1 graph format or the experimental `core.loop.fold` operation. The v0.1 `core.region.if` prototype now permits pure nested conditional regions up to 16 levels, rejects recursive graph-reference cycles, and still excludes nested loops and effects. It remains narrower than the general Core v1 model: scalar then/else graphs, explicit inputs, and one result. This RFC remains the candidate semantic contract for general Core v1 control flow. See the [Core v1 blueprint](CORE-V1-SEMANTIC-DESIGN.md), [decision register](DECISION_REGISTER.md), and [v0.1 specification](../spec/NOVA-IR-v0.1.md).
 
 ## 1. Problem and scope
 
