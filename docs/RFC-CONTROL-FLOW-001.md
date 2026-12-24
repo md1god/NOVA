@@ -4,7 +4,7 @@
 
 ## 1. Problem and scope
 
-The v0.1 Core is primarily a typed dataflow DAG. The implementation also has an experimental scalar fold, but it is not a general branch, function, or loop system. Core v1 needs explicit control flow and state merges without relying on incidental node order or silently evaluating both sides of a branch.
+The v0.1 Core is primarily a typed dataflow DAG. The implementation now has two narrow experiments: a body-first scalar fold (`core.loop.fold`) and a pure scalar conditional (`core.region.if`) that statically validates both named graphs but executes only the selected one. Neither is a general branch, function, or loop system. Core v1 needs a complete control-flow model and state merges without relying on incidental node order or silently evaluating both sides of a branch.
 
 This RFC covers the first structured-control-flow slice only:
 
