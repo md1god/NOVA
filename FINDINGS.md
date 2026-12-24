@@ -23,12 +23,17 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Discovery confirmation operation `core.stats.confirm.bh` (BH on discovery, Bonferroni plus same-sign on holdout) · عملية التأكيد | `tests/test_confirm.py`, conformance `confirm-bh-family`, `confirm-bh-length-mismatch` |
 | Discovery/holdout split as a language operation (`core.stats.split.*`), so search and confirmation live in one replayable receipt · التقسيم اكتشاف/تحقق كعملية في اللغة | `tests/test_split.py`, conformance `split-discovery-holdout`, `split-too-small` |
 | Interpreter execution budget (steps, work units, result cells), fails closed; loop body iterations are limited by the remaining cells and body results do not accumulate across iterations · ميزانية تنفيذ للمفسّر (الخطوات ووحدات العمل وخلايا النتائج)، تفشّل دائمًا؛ وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات | `tests/test_budget.py`; interpreter only |
+| Partial loop-state updates: a body must return `continue`, but may omit `next_<state>` for unchanged variables; omitted state is carried forward consistently by Python, browser, and WASM executors · تحديث جزئي لحالة الحلقة: يجب إخراج `continue` ويمكن حذف `next_<state>` للمتغيرات غير المتغيرة؛ وتحتفظ بقيمتها في منفذات Python والمتصفح وWASM | `src/nova/loops.py`, `src/nova/wasm.py`, `web/nova-verify.mjs`, `tests/test_loops.py`, `tests/test_wasm.py` |
 | Typed graph IR, validator, interpreter, NOVA Text, capabilities, limits · التمثيل والمدقّق والمفسّر والصياغة النصية | `src/nova/`, `tests/`, `conformance/` |
 | `f64`, `f64[]`, exact sums, SplitMix64 RNG with reference vectors · الأعداد العلمية والمولّد العشوائي المحدد | spec §14, `tests/test_numeric.py` |
 | Seeded permutation tests, BH/Bonferroni, Cohen's d, bootstrap CI · اختبارات التبديل وتصحيح p وحجم الأثر وbootstrap | spec §14, §17, `tests/test_numeric.py`, `tests/test_bootstrap.py` |
 | Receipts (SHA-256) replayed on two backends; closed top-level receipt schema · إيصالات قابلة لإعادة التشغيل على تنفيذين؛ schema الإيصال العلوي المغلق | `src/nova/receipt.py`, `tests/` |
 | Run-time contracts `require`/`ensure` · العقود أثناء التشغيل | spec §16, `tests/test_contracts.py` |
 | Browser verifier (no server), including basic `f64[]` `len`/`get`/`sum`/`mean`/`min`/`max` · متحقق المتصفح بلا خادم، ويدعم عمليات المصفوفات الأساسية | `web/nova-verify.mjs`, `tests/test_browser_arrays.py` |
+
+## Rattle research · أبحاث Rattle
+
+Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics/rattle) on 2026-12-24. The useful design lessons for NOVA are proof-oriented function contracts, explicit proof obligations over an intermediate representation, independently checked lowering stages, and a documented trusted base. Rattle is a research preview, not maintained or accepting contributions, and its own README warns that it is unaudited and has known gaps. NOVA records these as research inputs only; no Rattle proof capability, compiler guarantee, or AnTT dependency is claimed. See `docs/LANGUAGE-RESEARCH-MATRIX.md`.
 
 ## Verified · متحقَّق
 
