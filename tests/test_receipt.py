@@ -138,6 +138,23 @@ graph main {
         self.assertEqual(status, 2)
         self.assertIn("Duplicate JSON object key 'format'.", stderr.getvalue())
 
+    def test_receipt_make_rejects_duplicate_input_names(self):
+        import tempfile
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+        from pathlib import Path
+        from nova.receipt import main as receipt_main
+
+        with tempfile.TemporaryDirectory() as directory:
+            module_path = Path(directory) / "inputs.nova"
+            module_path.write_text(SRC, encoding="utf-8")
+            stderr, stdout = StringIO(), StringIO()
+            with redirect_stderr(stderr), redirect_stdout(stdout):
+                status = receipt_main(["make", str(module_path), "--input", "x=40", "--input", "x=41"])
+        self.assertEqual(status, 2)
+        self.assertIn("Duplicate --input 'x'.", stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), "")
+
     def test_canonical_rejects_nan(self):
         with self.assertRaises(NovaError):
             canonical({"a": float("nan")})
