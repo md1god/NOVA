@@ -55,6 +55,26 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             make_receipt(self.module, inputs={"x": 2**31 - 1, "y": 1})
 
+    def test_receipt_cli_rejects_duplicate_json_keys(self):
+        import tempfile
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from pathlib import Path
+        from nova.receipt import main as receipt_main
+
+        raw = json.dumps(self.receipt, separators=(",", ":"))
+        token = '"format":"nova.receipt/0.1"'
+        self.assertIn(token, raw)
+        raw = raw.replace(token, token + ',"format":"nova.receipt/0.1"', 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "duplicate.receipt.json"
+            path.write_text(raw, encoding="utf-8")
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                status = receipt_main(["verify", str(path)])
+        self.assertEqual(status, 2)
+        self.assertIn("Duplicate JSON object key 'format'.", stderr.getvalue())
+
     def test_canonical_rejects_nan(self):
         with self.assertRaises(NovaError):
             canonical({"a": float("nan")})

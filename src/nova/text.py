@@ -255,6 +255,8 @@ def parse_text(source: str) -> dict[str, Any]:
                     attr = re.match(r"^\s*@(body|max_iters|result)\s*:\s*(\S+)\s*$", part)
                     if attr:
                         key, raw = attr.groups()
+                        if key in attributes:
+                            raise _error(line_no, f"duplicate loop attribute '@{key}'.")
                         attributes[key] = int(raw) if key == "max_iters" and _INT.match(raw) else raw
                     else:
                         kept.append(part)

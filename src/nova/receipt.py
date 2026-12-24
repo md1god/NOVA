@@ -16,7 +16,7 @@ import json
 import sys
 from typing import Any
 
-from .core import NovaError, default_graph_name, execute_module, load_module
+from .core import NovaError, _unique_json_object, default_graph_name, execute_module, load_module
 from .pybackend import execute_module_compiled
 
 FORMAT = "nova.receipt/0.1"
@@ -178,7 +178,7 @@ def main(argv=None) -> int:
             print(json.dumps(receipt, indent=2, sort_keys=True))
             return 0
         with open(args.receipt, encoding="utf-8") as handle:
-            receipt = json.load(handle)
+            receipt = json.load(handle, object_pairs_hook=_unique_json_object)
         problems = verify_receipt(receipt)
     except (NovaError, OSError, ValueError, RecursionError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)

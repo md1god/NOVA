@@ -72,6 +72,24 @@ graph g {
         with self.assertRaises(NovaError):
             parse_text("graph g {\n  a: i32 = const 1\n  out r = a\n  out r = a\n}")
 
+    def test_duplicate_loop_fold_attributes_are_rejected(self):
+        base = "@body: step, @max_iters: 10, @result: n"
+        duplicates = (
+            base + ", @body: other",
+            base + ", @max_iters: 11",
+            base + ", @result: other",
+        )
+        for args in duplicates:
+            source = (
+                "module m\ngraph main {\n"
+                f"  loop: i32 = core.loop.fold({args}, n: seed)\n"
+                "  out result = loop\n"
+                "}\n"
+            )
+            with self.subTest(args=args):
+                with self.assertRaisesRegex(NovaError, "duplicate loop attribute"):
+                    parse_text(source)
+
     def test_semantic_checks_still_run_on_parsed_text(self):
         module = parse_text("graph g {\n  a: bool = const 1\n  out r = a\n}")
         with self.assertRaises(NovaError):

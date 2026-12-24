@@ -37,6 +37,16 @@ class Limits:
 DEFAULT_LIMITS = Limits()
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build one JSON object and reject ambiguous repeated member names."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise NovaError(f"Duplicate JSON object key {key!r}.")
+        result[key] = value
+    return result
+
+
 # Closed schema: an unknown field might be meant to carry semantics, so it is rejected, never ignored.
 MODULE_KEYS = {"format", "module", "graphs"}
 GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures", "adjusted_only"}
@@ -144,7 +154,7 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             pass
         raw = source
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_unique_json_object)
     except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
         raise NovaError(f"Invalid NOVA JSON: {str(exc)[:200]}") from exc
     if not isinstance(data, dict):
