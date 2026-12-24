@@ -459,10 +459,8 @@ class RegisteredNumericOperationCoverageTests(unittest.TestCase):
   rank_x: f64[] = core.f64a.rank(array: x)
   rank_y: f64[] = core.f64a.rank(array: y)
   rho: f64 = core.f64a.corr.spearman(x: x, y: y)
-  p_spearman: f64 = core.stats.permutation_test.spearman(
-    x: x, y: y, permutations: permutations, seed: seed)
-  p_ranked: f64 = core.stats.permutation_test.corr(
-    x: rank_x, y: rank_y, permutations: permutations, seed: seed)
+  p_spearman: f64 = core.stats.permutation_test.spearman(x: x, y: y, permutations: permutations, seed: seed)
+  p_ranked: f64 = core.stats.permutation_test.corr(x: rank_x, y: rank_y, permutations: permutations, seed: seed)
   out rank_x = rank_x
   out rho = rho
   out p_spearman = p_spearman
@@ -484,10 +482,8 @@ class RegisteredNumericOperationCoverageTests(unittest.TestCase):
   resamples: i32 = const 60
   seed: i32 = const 0
   alpha: f64 = const 0.1
-  corr_ci: f64[] = core.stats.bootstrap_ci.corr(
-    x: x, y: y, resamples: resamples, seed: seed, alpha: alpha)
-  diff_ci: f64[] = core.stats.bootstrap_ci.mean_diff(
-    x: x, y: y, resamples: resamples, seed: seed, alpha: alpha)
+  corr_ci: f64[] = core.stats.bootstrap_ci.corr(x: x, y: y, resamples: resamples, seed: seed, alpha: alpha)
+  diff_ci: f64[] = core.stats.bootstrap_ci.mean_diff(x: x, y: y, resamples: resamples, seed: seed, alpha: alpha)
   out corr_ci = corr_ci
   out diff_ci = diff_ci
 """
