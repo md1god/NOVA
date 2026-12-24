@@ -2,7 +2,9 @@
 
 core.region.if evaluates exactly one of two explicitly named, statically checked
 regions. Both regions share a scalar input signature and one scalar value result.
-This is a deliberately narrow experiment, not the general Core v1 control-flow model.
+Pure conditional regions may nest to a bounded depth; recursive graph references,
+nested loops, effects, and implicit captures remain rejected. This is not the
+general Core v1 control-flow model.
 """
 from __future__ import annotations
 
