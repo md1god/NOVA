@@ -377,3 +377,12 @@ A test-only expansion now adds direct graph-operation cases for checked i32 subt
 ## Bootstrap oracle evidence clarification · توضيح دليل مرجع Bootstrap
 
 The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_corr` and `bootstrap_ci_mean_diff` against an independent SplitMix64/statistics implementation at 300 resamples. These are helper-level numerical oracle tests. The recently added `tests/test_numeric.py` graph cases separately establish operation dispatch, deterministic results, interval shape, and parity between the reference and compiled Python executors; they do not themselves call the independent oracle through a graph node. The operation trace and README now state this distinction accurately.
+
+
+## Nested conditional-region execution budget undercount · نقص حساب ميزانية تنفيذ المناطق الشرطية المتداخلة
+
+**Finding:** `execute_module` previously counted the direct nodes of a selected `core.region.if` branch in the current graph's local counters, then recursively executed that branch with a fresh `steps/work` pair. If the selected branch contained another conditional region, the nested selected graph's nodes were counted only in its own local counters and not in the run's total. Conditional regions allow up to 16 levels of nesting. Loop bodies also allow `core.region.if`, and their recursive execution used the same isolated-counter behavior. Therefore `max_steps` and `max_work` could be exceeded by actual executed nodes across nested regions.
+
+**Correction:** a private run-scoped `_ExecutionBudgetState` now carries shared step/work counters through recursive region and loop-body execution. Each graph node charges those counters exactly when executed. Loop iteration pre-checks remain, and per-iteration `max_cells` behavior remains scoped to the existing body peak rather than accumulating results between iterations.
+
+**Regression evidence added:** `tests/test_regions.py` verifies a nested conditional chain with 7 executed nodes (6 fails, 7 passes) and a loop body containing a selected conditional region with 19 executed nodes (18 fails, 19 passes), for both `max_steps` and `max_work`. CI is pending for this branch.
