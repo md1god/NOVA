@@ -255,3 +255,13 @@ The browser validator now uses the same urgent-first, code-point node-id priorit
 أصبح متحقق المتصفح يستخدم أولوية Kahn نفسها: العقد المطلوبة وتبعياتها أولًا، ثم ترتيب معرّفات العقد بنقاط Unicode. ويفحص المنفّذ كل عقدة `requires` فور تقييمها، بما في ذلك عقد الإدخال، مع إبقاء فحص `ensures` في نهاية الرسم. يحتوي إيصال الانحدار على شرط منطقي مطلوب قيمته false وعقدة مستقلة يحدث فيها فيض حسابي؛ ويجب أن يعرض المتصفح فشل الشرط أولًا. التغطية: `tests/test_browser_verifier.py::BrowserVerifierContractTests.test_failed_precondition_preempts_unrelated_overflow`.
 
 </div>
+
+## Duplicate input names in receipt CLI · منع تكرار أسماء المدخلات في CLI الإيصالات
+
+**Finding and correction:** `nova-receipt make` previously built its input mapping with a dictionary comprehension over repeated `--input` arguments. Repeating a name silently kept the last value, unlike `nova`, which rejects duplicate input names. The receipt CLI now parses the arguments explicitly and raises `NovaError` on a repeated name before reading or executing the module. Regression coverage: `tests/test_receipt.py::ReceiptTests.test_receipt_make_rejects_duplicate_input_names`.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح:** كان `nova-receipt make` ينشئ خريطة المدخلات باستخدام بناء قاموسي مباشر من وسائط `--input` المتكررة؛ لذلك كان تكرار الاسم يستبدل القيمة السابقة بالأخيرة بصمت، على خلاف أمر `nova` الذي يرفض أسماء المدخلات المكررة. أصبح CLI الإيصالات يحلل الوسائط صراحةً ويرفع `NovaError` عند تكرار الاسم، قبل تحميل الوحدة أو تنفيذها. اختبار الانحدار: `tests/test_receipt.py::ReceiptTests.test_receipt_make_rejects_duplicate_input_names`.
+
+</div>

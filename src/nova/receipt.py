@@ -180,6 +180,17 @@ def _parse_input(item: str):
         raise NovaError(f"Invalid --input value {raw[:40]!r}.") from None
 
 
+def _parse_inputs(items: list[str]) -> dict:
+    """Parse repeatable CLI inputs without silently replacing duplicate names."""
+    inputs = {}
+    for item in items:
+        name, value = _parse_input(item)
+        if name in inputs:
+            raise NovaError(f"Duplicate --input {name!r}.")
+        inputs[name] = value
+    return inputs
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="nova-receipt", description="Make or verify NOVA execution receipts.")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -192,7 +203,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.cmd == "make":
-            receipt = make_receipt(args.module, args.graph, dict(_parse_input(i) for i in args.input))
+            receipt = make_receipt(args.module, args.graph, _parse_inputs(args.input))
             print(json.dumps(receipt, indent=2, sort_keys=True))
             return 0
         with open(args.receipt, encoding="utf-8") as handle:
