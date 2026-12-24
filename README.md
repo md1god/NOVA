@@ -1364,3 +1364,18 @@ Arabic companion links / روابط النسخ العربية:
 أُضيفت خريطة تربط مناطق المصدر بمجموعات الاختبار، وتتبع لعائلات العمليات المسجلة إلى أجسام الاختبارات. كما أُضيفت اختبارات رسم مباشرة لمجموعات i32 والمنطق وi64 وعمليات f64 وSpearman وBootstrap في منفّذي Python المرجعي والمترجم. نجحت مصفوفة CI على Python 3.10 و3.12 و3.13 (469 اختبارًا لكل إصدار)، مع مطابقة 129/129 للمفسّر و129/129 لمنفّذ Python، و93/129 لـWASM مع تخطي 36 عملية غير مدعومة وصفر إخفاقات. نجحت كذلك مراجعة الأمن والجودة ومراجع f64 على x64 وARM64. تظل الخريطة وثيقة أدلة جزئية وليست نسبة تغطية أو إعلانًا عن اكتمال المرحلة 0.
 
 </div>
+
+
+## Resource-budget and effect-failure follow-up / متابعة ميزانية الموارد وفشل الآثار
+
+The interpreter's work estimate now charges both samples for `core.stats.permutation_test.mean_diff` and `core.stats.bootstrap_ci.mean_diff`. These operations process the pooled or independently resampled contents of both arrays; charging only the first sample undercounted work whenever the second sample was non-empty. Regression tests use unequal sample lengths and check the exact `max_work` boundary in `tests/test_budget.py`. This changes only budget enforcement for unequal-size samples, not statistical results.
+
+Trace handler failure behavior is also tested across the reference interpreter and compiled Python backend: a host-handler exception aborts execution and propagates to the caller, but host effects completed before that exception are not rolled back. This is an external side-effect boundary, not a transaction.
+
+<div dir="rtl" lang="ar">
+
+أصبحت ميزانية العمل في المفسّر تحتسب حجم العينتين معًا في العمليتين `core.stats.permutation_test.mean_diff` و`core.stats.bootstrap_ci.mean_diff`. فهاتان العمليتان تعالجان محتوى العينتين المدمج أو تعيدان سحب كل عينة على حدة؛ وكان احتساب حجم العينة الأولى فقط يقلل تقدير العمل عندما تختلف الأحجام. تتحقق اختبارات الانحدار في `tests/test_budget.py` من أحجام غير متساوية ومن الحد الدقيق لـ`max_work`. يؤثر هذا التغيير فقط في فرض الميزانية للعينات غير المتساوية، ولا يغير النتائج الإحصائية.
+
+كما أصبحت دلالات فشل متعامل trace مختبرة في المفسّر المرجعي ومنفّذ Python المترجم: يؤدي استثناء المتعامل المضيف إلى إيقاف التنفيذ وانتقال الاستثناء إلى المستدعي، لكن الآثار الخارجية التي اكتملت قبل الاستثناء لا يتم التراجع عنها. هذه حدود آثار خارجية وليست معاملة ذرية.
+
+</div>
