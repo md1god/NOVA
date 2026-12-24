@@ -88,4 +88,6 @@ A stage may contain work in several states. Do not assign a percentage unless it
 
 This program changes **execution order**, not technical ambition or acceptance criteria. Numbered stages describe maturity and dependencies; workstreams are parallel operating lanes. One workstream may contribute to several stages, and one stage may receive work from several workstreams.
 
+The live status board is [PARALLEL-EXECUTION-STATUS.json](PARALLEL-EXECUTION-STATUS.json). Update it when evidence changes a workstream state.
+
 See [Universal roadmap](ROADMAP-UNIVERSAL.md), [Core v1 design](CORE-V1-SEMANTIC-DESIGN.md), [Feature status](FEATURE-STATUS.json), [Support matrix](support-matrix.md), and [FINDINGS](../FINDINGS.md).
