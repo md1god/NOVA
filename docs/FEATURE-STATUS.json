@@ -193,14 +193,16 @@
     {
       "id": "ops.scientific-statistics",
       "status": "partial",
-      "scope": "Array statistics, Pearson correlation, seeded permutation tests, bootstrap, effect size, p-value adjustment, and assertion operations.",
+      "scope": "Array statistics, Pearson correlation, seeded permutation tests, bootstrap, effect size, p-value adjustment, and assertion operations. Includes `core.stats.fisher_exact(a,b,c,d:i32)->f64`, `core.stats.chi_square(a,b,c,d:i32)->f64`, and `core.stats.bootstrap_ci.median(x:f64[],resamples:i32,seed:i32,alpha:f64)->f64[]` (merged PR #167).",
       "executors": [
         "validator",
         "reference-interpreter",
         "python-backend"
       ],
       "limits": [
-        "Browser verifier reports this statistical extension and the remaining f64[] operations unsupported; len, get, sum, mean, min and max are supported for f64[] arrays."
+        "Browser verifier reports this statistical extension and the remaining f64[] operations unsupported; len, get, sum, mean, min and max are supported for f64[] arrays.",
+        "The three categorical/median operations are supported by the reference interpreter and Python backend only; browser verifier and WASM must reject/report them as unsupported.",
+        "Fisher exact uses exact two-sided probability<=observed arithmetic and fails closed if a positive exact p-value underflows to binary64 zero. Chi-square is Pearson 2x2, df=1, no continuity correction, using portable fixed-precision Decimal Q(1/2,x) with no libm transcendental calls; it fails closed on binary64 underflow. Median bootstrap uses deterministic SplitMix64 and an overflow-safe midpoint."
       ]
     },
     {
