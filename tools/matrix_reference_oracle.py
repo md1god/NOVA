@@ -56,7 +56,11 @@ def matmul_reference(
                 except OverflowError:
                     raise ValueError("non-finite binary64 product") from None
                 exact_sum += Fraction.from_float(product)
-            out.append(_finite(float(exact_sum)))
+            try:
+                rounded_sum = float(exact_sum)
+            except OverflowError:
+                raise ValueError("non-finite binary64 sum") from None
+            out.append(_finite(rounded_sum))
     return tuple(out)
 
 
