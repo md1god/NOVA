@@ -868,8 +868,9 @@ def _power_parameters(n1: int, n2: int, p1: float, p2: float, b: int,
                       alpha: float, where: str, lim: Any, work_multiplier: int = 1) -> None:
     if type(n1) is not int or type(n2) is not int or n1 < 2 or n2 < 2:
         raise NovaError(f"{where}: n1 and n2 must be integers >= 2.")
-    if not (0.0 <= p1 <= 1.0 and 0.0 <= p2 <= 1.0):
-        raise NovaError(f"{where}: probabilities must lie in [0, 1].")
+    if any(type(value) not in (int, float) or not math.isfinite(value) or not 0.0 <= value <= 1.0
+           for value in (p1, p2)):
+        raise NovaError(f"{where}: probabilities must be finite numbers in [0, 1].")
     if alpha not in _POWER_CRITICAL_Z:
         raise NovaError(f"{where}: alpha must be exactly one of 0.10, 0.05, or 0.01.")
     if type(b) is not int or not 1 <= b <= lim.max_permutations:
