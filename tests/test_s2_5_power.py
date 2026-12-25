@@ -23,6 +23,10 @@ class TwoProportionPowerTests(unittest.TestCase):
         self.assertGreaterEqual(power_two_proportion(0.2, 0.2 + actual, 12, 120, 17,
                                                       0.05, "at-bound", DEFAULT_LIMITS), 0.65)
 
+    def test_exact_fisher_decision_does_not_underflow_for_large_extreme_tables(self):
+        self.assertEqual(power_two_proportion(0.0, 1.0, 200, 10, 9, 0.05,
+                                               "extreme", DEFAULT_LIMITS), 1.0)
+
     def test_graph_executes_on_both_python_paths(self):
         source = """module s25
 graph main {
