@@ -279,7 +279,8 @@ graph main {
         from pathlib import Path
         from nova.receipt import main as receipt_main
 
-        raw = json.dumps(self.receipt, separators=(",", ":"))
+        receipt = self.receipts()[0]
+        raw = json.dumps(receipt, separators=(",", ":"))
         token = '"inputs":{"x":40,"y":2}'
         self.assertIn(token, raw)
         raw = raw.replace(token, '"inputs":{"x":40,"x":40,"y":2}', 1)
