@@ -33,6 +33,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Run-time contracts `require`/`ensure` · العقود أثناء التشغيل | spec §16, `tests/test_contracts.py` |
 | Contract report and restricted static analysis · تقرير العقود والتحليل الساكن المحدود | `src/nova/contracts.py`, `tests/test_contract_report.py`; `tests/test_contract_proof.py` covers 11 cases across `proven`, `disproven`, `unproved`, and `vacuous` results. This is a sound but incomplete abstract interpreter for direct input-vs-constant `bool`/`i32` contracts, not a general theorem prover. |
 | Browser verifier (no server), including basic `f64[]` `len`/`get`/`sum`/`mean`/`min`/`max` · متحقق المتصفح بلا خادم، ويدعم عمليات المصفوفات الأساسية | `web/nova-verify.mjs`, `tests/test_browser_arrays.py` |
+| Seeded property laws for all 44 operations registered in `nova.numeric.NUM_OPS` (algebraic identities, interval bounds, symmetry/antisymmetry, permutation invariance, interval/ordering invariants, deterministic resampling, p-value resolution, split partition completeness) · قوانين خصائص مبذورة لجميع العمليات العددية الـ44 | `tests/test_numeric_properties.py` (22 tests, including a coverage guard that fails when a registered operation has no mapped property law); finite sampled evidence, not formal proof. |
 
 ## Rattle research · أبحاث Rattle
 
