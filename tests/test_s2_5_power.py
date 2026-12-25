@@ -15,6 +15,22 @@ class TwoProportionPowerTests(unittest.TestCase):
         self.assertEqual(power_two_proportion(*args, "oracle", DEFAULT_LIMITS), expected)
         self.assertEqual(power_two_proportion(*args, "repeat", DEFAULT_LIMITS), expected)
 
+    def test_calibration_edge_grid_matches_independent_oracle(self):
+        # Exercise endpoint probabilities, small samples, and signed seed extremes.
+        # The oracle uses exact Fraction Fisher probabilities and an independent RNG.
+        cases = [
+            (0.0, 1.0, 2, 17, -(2**31), 0.05),
+            (0.0, 0.5, 3, 31, 2**31 - 1, 0.1),
+            (0.25, 0.75, 4, 29, -1, 0.01),
+            (0.5, 0.5, 5, 37, 0, 0.5),
+            (0.9, 1.0, 6, 41, 123456789, 0.05),
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                expected = power_reference(*args)
+                self.assertEqual(power_two_proportion(*args, "edge-grid", DEFAULT_LIMITS),
+                                 expected)
+
     def test_seeded_mde_matches_independent_oracle(self):
         args = (0.2, 0.65, 12, 120, 17, 0.05)
         expected = mde_reference(*args)
