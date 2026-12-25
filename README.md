@@ -1440,3 +1440,18 @@ The browser verifier now measures graph-name and node-id limits in Unicode code 
 أصبح متحقق المتصفح يقيس حد طول اسم الرسم ومعرّف العقدة بنقاط Unicode، بما يطابق طريقة Python في حساب طول النص. كان يستخدم سابقًا String.length في JavaScript، وهي تحسب وحدات UTF‑16؛ لذلك كان معرّف من 129 محرفًا خارج BMP يظهر بطول 258 وحدة ويرفضه المتصفح رغم قبول Python له ضمن حد 256 محرفًا. تغطي اختبارات الانحدار أسماء الرسوم ومعرّفات العقد التي تحتوي على 129 محرفًا خارج BMP.
 
 </div>
+
+## Experiment and Finding schema validator / مدقق مخطط التجربة والنتيجة
+
+`src/nova/experiment.py` adds strict JSON schemas and a fail-closed validator for preregistered `nova.experiment/0.1` documents and `nova.finding/0.1` findings, exposed through `python -m nova.experiment` and the `nova-experiment` command. An experiment records a non-empty hypothesis and explicit null model, preregistered alpha/test/permutation count/seed, hashed data references, and a declared comparison family with Bonferroni or Benjamini-Hochberg correction. A finding must bind the exact canonical experiment digest, cover exactly the declared comparisons, include `testCount`, and report corrected p-values that match the declared correction. A `supported` finding requires a corrected p-value at or below the preregistered alpha; a `refuted` finding must not contain one; a non-`unreviewed` finding requires its experiment for validation. Changed experiments create a new document with an optional `supersedes` link and mandatory non-empty reason. This is a validator for data interchange, not an experiment engine, replay system, or proof of scientific truth.
+
+```text
+python -m nova.experiment experiment.json
+python -m nova.experiment finding.json --experiment experiment.json
+```
+
+<div dir="rtl" lang="ar">
+
+يضيف `src/nova/experiment.py` مخططات JSON صارمة ومدققًا يرفض الفشل المغلق لمستندات `nova.experiment/0.1` المسجلة مسبقًا ونتائج `nova.finding/0.1`، ويتاح عبر `python -m nova.experiment` وأمر `nova-experiment`. تسجل التجربة فرضية غير فارغة ونموذجًا صفريًا صريحًا، ومستوى الدلالة والاختبار وعدد التبديلات والبذرة المسجلة مسبقًا، ومراجع بيانات مبصومة، وعائلة مقارنات معلنة مع تصحيح Bonferroni أو Benjamini-Hochberg. يجب أن ترتبط النتيجة ببصمة التجربة القانونية الدقيقة، وأن تغطي المقارنات المعلنة بالضبط، وأن تتضمن `testCount`، وأن تقدم قيم p مصححة تطابق التصحيح المعلن. تتطلب النتيجة `supported` قيمة p مصححة عند مستوى alpha المسجل أو أقل؛ ويجب ألا تحتوي النتيجة `refuted` على ذلك؛ وتتطلب أي نتيجة ليست `unreviewed` مستند التجربة للتحقق. إنشاء تجربة معدلة يستلزم مستندًا جديدًا مع رابط `supersedes` اختياري وسبب غير فارغ إلزامي. هذا مدقق لتبادل البيانات، وليس محرك تجارب أو نظام إعادة تشغيل أو إثباتًا للحقيقة العلمية.
+
+</div>

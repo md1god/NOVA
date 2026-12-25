@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-24",
+  "as_of": "2026-12-25",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -180,6 +180,18 @@
         "reference-interpreter",
         "python-backend",
         "browser-verifier"
+      ]
+    },
+    {
+      "id": "experiments.schema-validation",
+      "status": "implemented",
+      "scope": "Standalone strict JSON validators for preregistered nova.experiment/0.1 documents and nova.finding/0.1 findings: hypothesis/null model, preregistration, hashed data references, comparison family, canonical digest binding, correction recomputation, and fail-closed finding status rules.",
+      "executors": [
+        "experiment-validator"
+      ],
+      "limits": [
+        "Schema and consistency validation only; it does not execute experiments, replay archives, or prove scientific claims.",
+        "The validator enforces fail-closed JSON shape and correction/status consistency, but it cannot judge whether a hypothesis is scientifically falsifiable or whether a data hash corresponds to authentic data."
       ]
     },
     {
