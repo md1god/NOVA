@@ -916,7 +916,7 @@ def mde_two_proportion(n1: int, n2: int, p1: float, target_power: float, b: int,
     """Seeded upward MDE risk difference using common random numbers and 32 bisection steps."""
     if not 0.0 < target_power < 1.0:
         raise NovaError(f"{where}: target_power must be strictly between 0 and 1.")
-    _power_parameters(n1, n2, p1, 1.0, b, alpha, where, lim, _MDE_SEARCH_STEPS)
+    _power_parameters(n1, n2, p1, 1.0, b, alpha, where, lim, _MDE_SEARCH_STEPS + 1)
     low, high = p1, 1.0
     if _simulate_two_proportion_power(n1, n2, p1, high, b, seed, alpha, where) < target_power:
         raise NovaError(f"{where}: target power is not reached for p2 <= 1.")
