@@ -146,9 +146,13 @@
       "owner": "runtime/stats",
       "depends_on": [],
       "paths": [
-        "src/nova/stats.py",
-        "tests/test_stats_categorical.py",
-        "tests/test_bootstrap.py"
+        "src/nova/numeric.py",
+        "tests/test_stats_fisher_exact.py",
+        "tests/test_stats_chi_square.py",
+        "tests/test_stats_median_bootstrap.py",
+        "tests/test_numeric_properties.py",
+        "tools/stats_reference_oracle.py",
+        "tests/test_stats_reference_oracle.py"
       ],
       "blocked_reason": "",
       "evidence": [
