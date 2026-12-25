@@ -228,3 +228,56 @@ graph main {
         got = run_js({**cases, "plain": base})
         self.assertEqual(got, {"graph": "unsupported", "node": "unsupported", "module": "unsupported",
                                "receipt": "unsupported", "plain": "verified"})
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserVerifierStrictNestedReceiptSchemaTests(unittest.TestCase):
+    V2_SOURCE = """module v2
+graph main {
+  input n: i32
+  zero: i32 = const 0
+  positive: bool = core.i32.gt(left: n, right: zero)
+  ensure positive
+  out n = n
+}
+"""
+
+    def test_python_and_browser_reject_the_same_noncanonical_receipt_shapes(self):
+        valid = {
+            "v1": make_receipt(parse_text("module m\\ngraph main {\\n  input x: i32\\n  out x = x\\n}\\n"),
+                               inputs={"x": 5}),
+            "v2": make_receipt(parse_text(self.V2_SOURCE), inputs={"n": 1}),
+        }
+        cases = {}
+        for version, base in valid.items():
+            mutations = {
+                "module_text": lambda r: r.update({"module": json.dumps(r["module"], sort_keys=True)}),
+                "inputs_pairs": lambda r: r.update({"inputs": [[k, v] for k, v in r["inputs"].items()]}),
+                "graph_null": lambda r: r.update({"graph": None}),
+                "result_scalar": lambda r: r.update({"result": 5}),
+                "digest_extra": lambda r: r["digests"].update({"future": "0" * 64}),
+            }
+            if version == "v2":
+                mutations["contracts_array"] = lambda r: r.update({"contracts": []})
+            for label, mutate in mutations.items():
+                bad = copy.deepcopy(base)
+                mutate(bad)
+                for field in ("module", "inputs", "result", "contracts"):
+                    if field in bad and field in base and bad[field] != base[field]:
+                        bad["digests"][field] = digest(bad[field])
+                cases[f"{version}_{label}"] = bad
+
+            missing = copy.deepcopy(base)
+            del missing["digests"]["inputs"]
+            cases[f"{version}_digest_missing"] = missing
+
+        expected = {name: "failed" for name in cases}
+        expected.update({f"valid_{name}": "verified" for name in valid})
+        got = run_js({**cases, **{f"valid_{name}": r for name, r in valid.items()}})
+        self.assertEqual(got, expected)
+
+        # Keep the Python side of the agreement explicit as well; do not infer it
+        # from the browser's result alone.
+        for name, receipt in cases.items():
+            with self.subTest(receipt=name):
+                self.assertTrue(verify_receipt(receipt))
