@@ -228,7 +228,7 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 **Exit criteria:** a third party can verify an example finding from the receipt alone, on a runtime that shares no code with the one that produced it.
 
 
-X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
+X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records. Core tensor opcodes and automatic graph inference remain unimplemented; S4-2 now provides a separate explicit caller-bound archive/graph bridge.
 
 
 S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` are registered over row-major `f64[]` with explicit dimensions in the interpreter and compiled Python backend. Browser now supports both operations with exact binary64 product/sum behavior; Python and browser use exact integer-unit accumulators with a single final rounding; WASM and full cross-backend conformance remain outstanding. Independent exact-rational oracle and generated Python backend tests are implemented.
