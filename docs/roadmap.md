@@ -229,3 +229,5 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 
 
 X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
+
+S2-2 cancellation parity note: the compiled Python backend now accepts the same cooperative cancellation callback as the reference interpreter and checks it at graph-node and loop safe points; Browser/WASM error surfaces remain separate.
