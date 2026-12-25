@@ -63,3 +63,16 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 **مخطط الإيصال وإعلان المنفّذات:** يشترط التنسيقان `nova.receipt/0.1` و`nova.receipt/0.2` وجود الحقل `backends` بالقائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`. ويضيف التنسيق `0.2` حقل `contracts`، بينما لا يسمح التنسيق `0.1` به. يتحقق Python من الإيصال بإعادة تشغيل المفسّر ومنفّذ Python، أما المتصفح فيعيد التشغيل داخل JavaScript فقط ويتحقق من صحة الإعلان؛ ولا يعد ذلك توقيعًا أو إثباتًا لهوية منشئ الإيصال.
 
 </div>
+
+
+### S2-5 two-proportion power (partial)
+
+`core.stats.power.two_proportion` and `core.stats.mde.two_proportion` are implemented in the Python interpreter and compiled Python backend. Browser and WASM remain unsupported and must reject both operations. The independent oracle verifies the Python paths; this does not imply cross-backend parity.
+
+<div dir="rtl" lang="ar">
+
+### قدرة اختبار النسبتين في S2-5 (تنفيذ جزئي)
+
+تعمل العمليتان `core.stats.power.two_proportion` و`core.stats.mde.two_proportion` في المفسّر وواجهة Python المترجمة فقط. لا يدعمهما المتصفح أو WASM، ويجب أن يرفضا التنفيذ بدل ادعاء التحقق. المرجع المستقل يغطي مساري Python ولا يعني تحقق التطابق بين الواجهات.
+
+</div>
