@@ -108,6 +108,13 @@ class MatrixRuntimeTests(unittest.TestCase):
             with self.assertRaises(NovaError):
                 run(scalar_body, {"left": [1e308, 1e308], "right": [1.0, 1.0]}, backend)
 
+    def test_direct_matmul_exact_sum_survives_intermediate_overflow(self):
+        self.assertEqual(
+            matrix_matmul([1e308, 1e308, -1e308], [1.0, 1.0, 1.0],
+                          1, 3, 1, "direct matrix test", Limits()),
+            (1e308,),
+        )
+
     def test_direct_matmul_sum_overflow_is_a_nova_error(self):
         with self.assertRaises(NovaError):
             matrix_matmul([1e308, 1e308], [1.0, 1.0], 1, 2, 1,
