@@ -41,6 +41,23 @@ The following files were retrieved from the repository and examined for their de
 
 This is a targeted review, not a line-by-line review of these files or a complete review of every repository file. The table records the scope actually examined.
 
+## 2.1 Additional source-module review (follow-up pass)
+
+The following eight remaining source modules were retrieved from the audited revision and examined at module level. This extends the source inventory review to all 15 paths under `src/nova/`; it does **not** claim a complete line-by-line proof, exhaustive symbol/reference analysis, or independent security audit.
+
+| File | Review focus | Observed boundary / evidence |
+|---|---|---|
+| `src/nova/contracts.py` | Contract declaration report and CLI | Reports requires/ensures and flags literal ensures; it is an observability aid, not a judge of contract strength or correctness. |
+| `src/nova/int64.py` | i64 operations and casts | Checked arithmetic, truncation-toward-zero division, explicit widening/narrowing; Python executors share this helper, while the browser uses a separate BigInt implementation. |
+| `src/nova/obs.py` | Explorer archive reader | Strict archive/record schemas, duplicate and forbidden-key rejection, depth/size/count bounds; archive data is not executable Core IR. |
+| `src/nova/cli.py` | User-facing interpreter CLI | Exposes interpreter-only budget and trace controls and rejects those controls for the Python backend; input syntax is intentionally limited to bool, integer, float, and arrays. |
+| `src/nova/conformance.py` | Fixture loading and backend runner | Separates unsupported skips from passes; valid/invalid fixtures are run through an injected executor contract. |
+| `src/nova/pybackend.py` | Generated Python lowering and execution | Validates before lowering, emits generated variables and literal-safe names, executes with empty builtins; it does not implement interpreter node tracing or execution Budget. |
+| `src/nova/numeric.py` | Numeric/statistical operations | Includes finite f64 normalization, exact/scaled numeric fallbacks, SplitMix64 resampling, and explicit work checks for permutation/bootstrap/scan operations. |
+| `src/nova/__init__.py` | Public package exports | Exports the v0.1 reference API only; this is not a stable SDK/ABI declaration. |
+
+No new runtime defect was established by this module-level pass. The remaining source audit is cross-checking every public symbol, call path, operation registration, and test reference, followed by the broader test/docs/workflow review. Stage 0 remains partial.
+
 ## 3. Confirmed architectural boundaries to preserve during parallel work
 
 1. v0.1 remains the compatibility baseline; do not silently redefine existing operation behavior.
@@ -53,7 +70,7 @@ This is a targeted review, not a line-by-line review of these files or a complet
 
 ## 4. Known audit gaps — work still required
 
-- No complete content review of all 330 tracked files has been performed.
+- No complete content review of all 348 tracked files has been performed.
 - No complete cross-check of every public README, example, fixture, workflow, schema, benchmark, and implementation claim has been completed.
 - No full symbol/reference/dead-code analysis has been performed.
 - No complete audit of CI path filters, branch protection, dependency/security configuration, and release automation has been performed in this pass.
@@ -62,9 +79,9 @@ This is a targeted review, not a line-by-line review of these files or a complet
 
 ## 5. Next audit actions
 
-1. Review all 15 `src/nova/` files and map public functions/operation handlers to tests and conformance fixtures.
-2. Review all 56 `tests/` files and classify unit, property/fuzz, oracle, conformance, integration, and fixture coverage.
-3. Review all 19 `docs/` files plus root README/FINDINGS/specification; reconcile every support and maturity claim against source and tests.
+1. Cross-check public functions and operation handlers across all 15 `src/nova/` modules against tests and conformance fixtures; the module-level review is recorded above.
+2. Review all 57 `tests/` files and classify unit, property/fuzz, oracle, conformance, integration, and fixture coverage.
+3. Review all 34 `docs/` files plus root README/FINDINGS/specification; reconcile every support and maturity claim against source and tests.
 4. Review workflows, dependency manifests, schemas, examples, benchmarks, and Explorer integration.
 5. Publish a path-by-path coverage ledger with `not inspected / inspected / cross-checked / tested` states and named evidence.
 6. Convert verified discrepancies into focused issues/PRs; do not make speculative cleanup changes.
