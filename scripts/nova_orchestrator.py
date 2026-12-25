@@ -229,7 +229,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         deps = task.get("depends_on")
         if not isinstance(tid, str) or not isinstance(status, str):
             continue
-        if status in {"done", "blocked"}:
+        if status in {"done", "blocked", "in_progress"}:
             continue
         if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
             blocked_by_deps.append({"id": tid, "reason": "invalid depends_on"})
@@ -254,6 +254,14 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
     ready.sort(key=lambda x: x["id"])
     selected: list[dict[str, Any]] = []
     blocked_by_resources: list[dict[str, Any]] = []
+    reserved_paths = [
+        (task.get("id"), path)
+        for task in tasks
+        if task.get("status") == "in_progress" and isinstance(task.get("id"), str)
+        and isinstance(task.get("paths"), list)
+        for path in task["paths"]
+        if isinstance(path, str)
+    ]
     selected_paths: list[tuple[str, str]] = []
     for task in ready:
         if len(selected) >= max_agents:
@@ -261,7 +269,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         conflicts = [
             {"task_id": owner_id, "path": owner_path, "conflicting_path": path}
             for path in task["paths"]
-            for owner_id, owner_path in selected_paths
+            for owner_id, owner_path in [*reserved_paths, *selected_paths]
             if _paths_overlap(path, owner_path)
         ]
         if conflicts:
