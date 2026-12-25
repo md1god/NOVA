@@ -621,6 +621,22 @@ def bootstrap_ci_mean_diff(x, y, b: int, seed: int, alpha: float, where: str, li
     return _percentile_interval(values, b, alpha)
 
 
+def _median_midpoint(a: float, b: float) -> float:
+    """Overflow-safe midpoint of two finite floats, preserving signed zero."""
+    if a == 0.0 and b == 0.0:
+        # +0.0 unless both are -0.0
+        if math.copysign(1.0, a) < 0.0 and math.copysign(1.0, b) < 0.0:
+            return -0.0
+        return 0.0
+    if a == b:
+        return a
+    # Mixed signs: sum cannot overflow.
+    if (a < 0.0) != (b < 0.0):
+        return (a + b) / 2.0
+    # Same sign: avoid overflow by halving the difference.
+    return a + (b - a) / 2.0
+
+
 def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
     """Percentile bootstrap interval for the median. Each resample draws n indices with below(n)."""
     _need(x, 1, "bootstrap median", where)
@@ -635,7 +651,7 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
         if n % 2 == 1:
             values.append(sample[mid])
         else:
-            values.append(_finite((sample[mid - 1] + sample[mid]) / 2.0, where))
+            values.append(_finite(_median_midpoint(sample[mid - 1], sample[mid]), where))
     return _percentile_interval(values, b, alpha)
 
 
