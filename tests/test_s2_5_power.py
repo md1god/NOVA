@@ -1,0 +1,65 @@
+import unittest
+
+from nova.core import DEFAULT_LIMITS, execute_module
+from nova.errors import NovaError
+from nova.numeric import mde_two_proportion, power_two_proportion
+from nova.pybackend import execute_module_compiled
+from nova.text import parse_text
+from tools.power_reference_oracle import mde_reference, power_reference
+
+
+class TwoProportionPowerTests(unittest.TestCase):
+    def test_seeded_power_matches_independent_exact_fisher_oracle(self):
+        args = (0.2, 0.5, 12, 120, 17, 0.05)
+        expected = power_reference(*args)
+        self.assertEqual(power_two_proportion(*args, "oracle", DEFAULT_LIMITS), expected)
+        self.assertEqual(power_two_proportion(*args, "repeat", DEFAULT_LIMITS), expected)
+
+    def test_seeded_mde_matches_independent_oracle(self):
+        args = (0.2, 0.65, 12, 120, 17, 0.05)
+        expected = mde_reference(*args)
+        actual = mde_two_proportion(*args, "oracle", DEFAULT_LIMITS)
+        self.assertEqual(actual, expected)
+        self.assertGreaterEqual(power_two_proportion(0.2, 0.2 + actual, 12, 120, 17,
+                                                      0.05, "at-bound", DEFAULT_LIMITS), 0.65)
+
+    def test_graph_executes_on_both_python_paths(self):
+        source = """module s25
+graph main {
+ input control: f64
+ input treatment: f64
+ n: i32 = const 12
+ simulations: i32 = const 120
+ seed: i32 = const 17
+ alpha: f64 = const 0.05
+ result: f64 = core.stats.power.two_proportion(control_probability: control, treatment_probability: treatment, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+ out result = result
+}
+"""
+        module = parse_text(source)
+        inputs = {"control": 0.2, "treatment": 0.5}
+        self.assertEqual(execute_module(module, inputs=inputs),
+                         execute_module_compiled(module, inputs=inputs))
+        self.assertEqual(execute_module(module, inputs=inputs)["result"],
+                         power_reference(0.2, 0.5, 12, 120, 17, 0.05))
+
+    def test_invalid_inputs_and_work_limit_fail_closed(self):
+        with self.assertRaises(NovaError):
+            power_two_proportion(-0.1, 0.5, 12, 120, 17, 0.05, "bad", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
+            power_two_proportion(0.2, 0.5, 1, 120, 17, 0.05, "bad", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
+            power_two_proportion(0.2, 0.5, 12, 0, 17, 0.05, "bad", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
+            power_two_proportion(0.2, 0.5, 12, 120, 17, 1.0, "bad", DEFAULT_LIMITS)
+        limits = type(DEFAULT_LIMITS)(max_permutations=1000, max_permutation_work=100)
+        with self.assertRaises(NovaError):
+            mde_two_proportion(0.2, 0.8, 12, 120, 17, 0.05, "budget", limits)
+
+    def test_unattainable_mde_is_not_reported_as_a_number(self):
+        with self.assertRaises(NovaError):
+            mde_two_proportion(0.2, 0.999, 2, 20, 17, 0.05, "unattainable", DEFAULT_LIMITS)
+
+
+if __name__ == "__main__":
+    unittest.main()
