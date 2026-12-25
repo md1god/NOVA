@@ -63,3 +63,17 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 **مخطط الإيصال وإعلان المنفّذات:** يشترط التنسيقان `nova.receipt/0.1` و`nova.receipt/0.2` وجود الحقل `backends` بالقائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`. ويضيف التنسيق `0.2` حقل `contracts`، بينما لا يسمح التنسيق `0.1` به. يتحقق Python من الإيصال بإعادة تشغيل المفسّر ومنفّذ Python، أما المتصفح فيعيد التشغيل داخل JavaScript فقط ويتحقق من صحة الإعلان؛ ولا يعد ذلك توقيعًا أو إثباتًا لهوية منشئ الإيصال.
 
 </div>
+
+
+### S1-4 matrix runtime (partial)
+
+`core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter, compiled Python backend, and browser verifier over explicit row-major `f64[]` shapes. Python uses an exact integer superaccumulator; browser uses exact BigInt binary64 units. WASM remains unsupported. Matrix work is bounded by `Limits.max_matrix_work`; output cells are bounded by `max_array_length`. This is not first-class matrix type support.
+
+
+### S2-5 power/MDE operations (partial)
+
+`core.stats.power.two_proportion` and `core.stats.mde.two_proportion` are implemented in the Python interpreter and compiled Python backend only. They use seeded SplitMix64 Monte Carlo simulation for a two-sided pooled two-proportion z test, with alpha restricted to 0.10, 0.05, and 0.01. Browser and WASM remain unsupported. Results are approximate and bounded by `Limits.max_power_work`.
+
+### S4-2 archive execution bridge (partial)
+
+`nova.archive.execute_archive_graph` accepts a validated OBS archive, a caller-supplied NOVA graph, and explicit input-name-to-path bindings restricted to `raw`/`measurements`. `f64[]` bindings require an explicit shape and use the X-3 extractor; scalar bindings are exact-type checked. `receipt_to_archive` verifies a receipt before appending it under `analysis.receipt`. No automatic graph inference, archive-only replay, or Explorer UI is implemented.
