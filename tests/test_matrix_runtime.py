@@ -7,7 +7,7 @@ from nova.text import parse_text
 
 def run(body, inputs=None, backend=execute_module, **kwargs):
     module = parse_text("module matrix_test\ngraph main {\n" + body + "\n}\n")
-    return backend(module, inputs=inputs or {}, **kwargs)
+    return backend(module, None, None, inputs or {}, **kwargs)
 
 
 def both(body, inputs=None, **kwargs):
