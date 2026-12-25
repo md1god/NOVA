@@ -60,6 +60,12 @@ class PowerMDETests(unittest.TestCase):
         with self.assertRaises(NovaError):
             run(call, inputs, budget=Budget(max_work=1000))
 
+    def test_mde_runtime_budget_includes_feasibility_check_and_all_rounds(self):
+        exact_bisection_only = Limits(max_power_work=100 * 160 * 32)
+        with self.assertRaises(NovaError):
+            mde_two_proportion(80, 80, 0.2, 0.8, 100, 77, 0.05,
+                               "budget", exact_bisection_only)
+
     def test_mde_runtime_budget_includes_all_search_rounds(self):
         tight = Limits(max_power_work=1000)
         with self.assertRaises(NovaError):
