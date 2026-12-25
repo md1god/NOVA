@@ -576,7 +576,7 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
     """Two-sided Fisher exact test for a 2x2 table [[a,b],[c,d]].
 
     Uses the probability<=observed-probability convention over all tables with the same margins.
-    Computation is exact integer arithmetic (math.comb) converted once to float.
+    Computation is exact integer arithmetic (math.comb/Fraction) converted once to float.
     """
     row1, row2, col1, _col2 = _check_contingency_2x2(a, b, c, d, where)
     n = row1 + row2
@@ -588,7 +588,13 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
 
     observed = prob(a)
     p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
-    return float(p)
+    p_float = float(p)
+    if p > 0 and p_float == 0.0:
+        raise NovaError(
+            f"{where}: exact p-value {p} is positive but underflows to 0.0 in float64; "
+            "refusing to return a misleading zero (use a smaller table or exact arithmetic)."
+        )
+    return p_float
 
 
 
