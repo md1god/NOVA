@@ -45,18 +45,18 @@ Notes:
 
 ## Cancellation and safe points (C9)
 
-Cancellation is cooperative and host-controlled (`execute_module(..., cancelled=callable)` in the Python interpreter). The check is a safe point: NOVA does not interrupt arbitrary host code; it checks between graph nodes and before/through loop iterations.
+Cancellation is cooperative and host-controlled (`execute_module(..., cancelled=callable)` and `execute_module_compiled(..., cancelled=callable)` in the Python interpreter and compiled-Python backend). The check is a safe point: NOVA does not interrupt arbitrary host code; it checks between graph nodes and before/through loop iterations.
 
 Current safe points:
-- before each graph node execution (interpreter);
-- before each loop iteration and before executing a loop body iteration (`core.loop.fold`);
+- before each graph node execution in both Python execution paths;
+- before each loop iteration and before executing each loop-body node (`core.loop.fold`) in both Python execution paths;
 - budget exhaustion points: step, work, and cell budget checks fail closed with resource codes;
 - loop iteration limit exhaustion fails closed with `nova.resource.iteration_limit_exceeded`.
 
 Behavior:
 - cancellation raises `NovaError` with code `nova.cancellation.cancelled` and category `cancellation`;
 - no partial success is returned; the run fails closed;
-- Python compiled backend does not accept a cancellation callback (it remains a conformance/lowering experiment); interpreter and compiled backend still surface the same structured codes for the cases they both execute.
+- the interpreter and compiled-Python backend raise the same structured cancellation code, category, message, and `where` payload at corresponding safe points;
 
 ## Compatibility
 
