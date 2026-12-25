@@ -166,14 +166,8 @@ Source: `obs.py`.
 1. **No frozen cross-backend control-flow/resource contract.** Interpreter `Budget` is interpreter-only; Python backend does not enforce it; browser verifier uses fixed caps (5,000,000 body/region-node cap) and reports unsupported beyond cap; WASM has no interpreter Budget enforcement. This does not satisfy RFC 001 acceptance gate for a common cross-backend resource policy.
 2. **Loop semantics mismatch with RFC candidate.** Implemented `core.loop.fold` is body-first with `max_iters` >= 1; RFC discusses pre-test `max_advances` and allows `N=0` case. No migration/differential contract from fold to pre-test loop is implemented.
 3. **Conditional regions remain narrow/experimental.** No multi-result, no effects in branches, no nested loops in regions, no general region ABI/encoding, max nesting depth fixed to 16.
-4. **No stable machine-readable error taxonomy.** Errors are `NovaError` strings; no stable typed error-code contract across backends/CLI/receipt verifier.
-5. **Receipt doc/code wording drift (observed).** `receipt.py` top docstring says receipts are only made for graphs that need no capabilities, but code implements v0.3 effectful receipts with noop grants/assumptions. Behavior is implemented; wording is stale (code-change needed to fix docstring, out of scope for this slice).
-6. **No canonical binary serialization.** JSON/text interchange only; no canonical binary format, no signed receipts.
-7. **No general memory/ownership model.** Only interpreter cell-count budget and structural limits exist.
-8. **S0-2 success criterion is only partially satisfied by this slice.** This doc makes rules explicit and adds pinning tests, but it does not by itself create/freeze a complete normative cross-backend spec for all four areas; review/freeze is still needed.
+4. **Error taxonomy is accepted-experimental, not frozen or universal.** `docs/ERROR-TAXONOMY.md` defines stable machine-readable `code`/`category`/`payload` fields and the current code set. Migration is incomplete (some legacy sites use the default validation code); Python interpreter/compiled backend share structured codes for overlapping cases, while Browser/WASM keep separate error surfaces.
+5. **No canonical binary serialization.** JSON/text interchange only; no canonical binary format, no signed receipts.
+6. **No general memory/ownership model.** Only interpreter cell-count budget and structural limits exist.
+7. **S0-2 success criterion is only partially satisfied by this slice.** This doc makes rules explicit and adds pinning tests, but it does not by itself create/freeze a complete normative cross-backend spec for all four areas; review/freeze is still needed.
 
-## 7. Suggested ROADMAP-PROGRESS update (for coordinator; not applied)
-
-Do **not** apply directly in shared registry from this agent. Suggested text:
-
-- `S0-2` -> `PARTIAL` (or keep `READY` pending review): "Normative as-implemented exact-rules doc added (`docs/S0-2-EXACT-RULES.md`) plus pinning tests (`tests/test_s0_2_exact_rules.py`) for control-flow/budget/error/canonical-receipt behaviors. Gaps remain: no cross-backend resource policy, loop semantics still body-first vs RFC pre-test candidate, no stable error-code taxonomy, no canonical binary serialization, no ownership model, receipt docstring drift unresolved (code-owned)."
