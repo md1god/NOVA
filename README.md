@@ -1420,3 +1420,13 @@ The browser verifier now stores dynamically named graph outputs and contract ver
 أصبح متحقق المتصفح يخزن مخرجات الرسوم وأحكام العقود ذات الأسماء الديناميكية في كائنات بلا prototype. يحافظ هذا على معرّفات NOVA القانونية مثل `__proto__` كمفاتيح بيانات عادية مملوكة للكائن، بدل استدعاء setter الموروث الخاص بـprototype في JavaScript. تغطي اختبارات الانحدار مخرج V0.1 باسم `__proto__` وعقدة `ensure` في V0.2 بهذا المعرّف، بما في ذلك إيصالات مزورة أُعيد حساب بصماتها.
 
 </div>
+
+## Aggregate module node limit in browser receipts / حد إجمالي لعقد الوحدة في إيصالات المتصفح
+
+The browser verifier now enforces the same default aggregate node ceiling as the Python validator: at most 250,000 nodes across the whole module, in addition to the existing 100,000-node per-graph ceiling and 64-graph limit. Previously, the browser checked only each graph separately, so a module containing many individually valid large graphs could pass browser validation even though Python rejected the aggregate count. A regression receipt uses three graphs below the per-graph ceiling but above the module-wide total and must be rejected before replay.
+
+<div dir="rtl" lang="ar">
+
+أصبح متحقق المتصفح يفرض الحد الافتراضي الإجمالي نفسه الذي يفرضه مدقق Python: بحد أقصى 250,000 عقدة في الوحدة كلها، بالإضافة إلى حد 100,000 عقدة لكل رسم وحد 64 رسمًا. سابقًا، كان المتصفح يفحص كل رسم منفردًا فقط؛ لذلك كان يمكن لوحدة تحتوي على عدة رسوم كبيرة، كل منها ضمن الحد، أن تجتاز تحقق المتصفح رغم رفض Python للمجموع الكلي. يستخدم اختبار الانحدار إيصالًا بثلاثة رسوم كل منها دون الحد الفردي لكن مجموعها يتجاوزه، ويشترط رفضه قبل إعادة التنفيذ.
+
+</div>
