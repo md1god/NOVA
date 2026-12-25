@@ -21,6 +21,12 @@ _FORBIDDEN = {"__proto__", "prototype", "constructor"}
 MAX_BINDINGS = 256
 
 
+def _read_archive(data: bytes) -> dict[str, Any]:
+    if type(data) is not bytes:
+        raise NovaError("archive_bytes must be bytes.")
+    return obs.read_archive(data)
+
+
 def _path_tokens(path: Any, where: str) -> list[str | int]:
     if not isinstance(path, list) or not 1 <= len(path) <= 32:
         raise NovaError(f"{where}: path must contain 1..32 tokens.")
@@ -91,7 +97,7 @@ def execute_archive_graph(
     {"path": [...], "shape": [...]} for f64[] inputs. Paths must begin at raw or
     measurements. No implicit unit conversion, reshaping, or semantic inference occurs.
     """
-    archive = obs.read_archive(archive_bytes)
+    archive = _read_archive(archive_bytes)
     if not isinstance(record_id, str) or not record_id:
         raise NovaError("record_id must be a non-empty string.")
     records = [item for item in archive["observations"] if item["id"] == record_id]
@@ -191,5 +197,5 @@ def receipt_to_archive(
         encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
     except (TypeError, ValueError):
         raise NovaError("Resulting archive is not valid finite JSON.") from None
-    obs.read_archive(encoded)
+    _read_archive(encoded)
     return encoded
