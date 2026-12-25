@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/md1god/NOVA/docs/schemas/nova-tensor-descriptor-0.1.schema.json",
+  "title": "NOVA typed tensor descriptor 0.1 (contract)",
+  "description": "Contract-only descriptor for a finite typed numeric tensor/stream value used by analysis operations. This schema defines the interchange shape; it does not make tensor operations executable in NOVA Core.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "dtype", "shape", "data"],
+  "properties": {
+    "format": { "const": "nova.tensor-descriptor/0.1" },
+    "dtype": { "enum": ["f64"] },
+    "shape": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+    },
+    "data": {
+      "type": "array",
+      "maxItems": 1000000,
+      "items": { "type": "number" }
+    },
+    "order": { "const": "row-major" },
+    "semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["tensor", "stream"] },
+        "label": { "$ref": "#/$defs/text" },
+        "unit": { "$ref": "#/$defs/text" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archiveFormat", "recordId", "path"],
+      "properties": {
+        "archiveFormat": { "const": "NOVA-OBS-ARCHIVE/0.1" },
+        "recordId": { "$ref": "#/$defs/text" },
+        "path": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/pathToken" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S" },
+    "pathToken": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$" },
+        { "type": "integer", "minimum": 0, "maximum": 1000000 }
+      ]
+    }
+  }
+}
