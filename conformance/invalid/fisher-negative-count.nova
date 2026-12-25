@@ -1,0 +1,10 @@
+# expect-error: non-negative i32 count
+module m
+graph main {
+  a: i32 = const -1
+  b: i32 = const 1
+  c: i32 = const 1
+  d: i32 = const 1
+  p: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
+  out p = p
+}
