@@ -50,22 +50,26 @@ class CorpusAgreement(unittest.TestCase):
         self.assertEqual(wrong, {})
         self.assertGreater(sum(v["status"] == "verified" for v in results.values()), 0)
 
-    def test_matrix_runtime_is_unsupported_in_browser_not_misverified(self):
+    def test_matrix_operations_replay_in_browser(self):
         module = parse_text("""module matrix_browser
  graph main {
+  input matrix: f64[]
   input left: f64[]
   input right: f64[]
-  rows: i32 = const 1
-  inner: i32 = const 1
-  columns: i32 = const 1
+  rows: i32 = const 2
+  columns: i32 = const 3
+  inner: i32 = const 3
+  transposed: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
   product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out transposed = transposed
   out product = product
-}
+ }
 """)
-        receipt = make_receipt(module, "main", {"left": [2.0], "right": [3.0]})
+        inputs = {"matrix": [1, 2, 3, 4, 5, 6], "left": [1, 2, 3, 4, 5, 6],
+                  "right": [7, 8, 9, 10, 11, 12, 13, 14, 15]}
+        receipt = make_receipt(module, "main", inputs)
         verdict = run_js({"matrix": receipt})["matrix"]
-        self.assertEqual(verdict["status"], "unsupported", verdict["problems"])
-
+        self.assertEqual(verdict["status"], "verified", verdict["problems"])
     def test_invalid_cases_are_never_accepted(self):
         receipts = {}
         for case in load_cases(ROOT / "conformance"):
