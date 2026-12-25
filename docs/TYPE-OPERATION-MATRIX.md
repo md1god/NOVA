@@ -13,7 +13,7 @@
 | `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements); its mean mirrors Python's exact-ratio fallback on fsum intermediate overflow |
 | `i64` | yes | yes | yes | Supported by Python executors and the browser verifier (BigInt-based checked arithmetic, comparisons, and explicit casts); browser differential tests cover arithmetic/overflow, all six comparisons, and both casts |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
-| `u64` | yes | no | no | Constant-only; not a general executable value type |
+| `u64` | yes | yes | yes | Scalar operations supported by Python/browser/WASM; WASM uses unsigned i64 opcodes. Loop/region state and arrays remain unsupported. |
 | `f32` | yes | no | no | Constant-only; binary32 rounding/serialization semantics are not established |
 | `bytes[N]` | no | no | no | Specification-level proposal only |
 | `tensor<T, shape>` | no | no | no | Specification-level proposal only |
