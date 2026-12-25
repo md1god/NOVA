@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import math
 import unittest
 from pathlib import Path
@@ -32,6 +33,7 @@ graph main {
         receipt = execution["receipt"]
         self.assertEqual(receipt["result"]["total"], math.fsum([0.12, -3.0, 1e-7]))
         self.assertEqual(execution["source"]["recordId"], NUMERIC_RECORD)
+        self.assertEqual(execution["source"]["archiveSha256"], hashlib.sha256(ARCHIVE).hexdigest())
         self.assertEqual(verify_receipt(receipt), [])
 
     def test_scalar_text_binding_is_explicit_and_not_interpreted(self):
