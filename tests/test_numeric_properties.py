@@ -592,12 +592,43 @@ COVERED_BY = {
     "core.stats.fisher_exact": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.bootstrap_ci.median": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.chi_square": "test_chi_square_laws",
+    "core.f64m.transpose": "test_matrix_transpose_laws",
+    "core.f64m.matmul": "test_matrix_matmul_laws",
     "core.stats.power.two_proportion": "test_two_proportion_power_and_mde_laws",
     "core.stats.mde.two_proportion": "test_two_proportion_power_and_mde_laws",
     "core.stats.confirm.bh": "test_confirm_bh_laws",
     "core.stats.split.discovery": "test_split_partition_laws",
     "core.stats.split.holdout": "test_split_partition_laws",
 }
+
+
+class MatrixNumericLaws(unittest.TestCase):
+    def test_matrix_transpose_laws(self):
+        rng = random.Random(0x4D4154)
+        for _ in range(40):
+            rows, columns = rng.randint(1, 8), rng.randint(1, 8)
+            matrix = [_moderate(rng) for _ in range(rows * columns)]
+            transposed = call_op("core.f64m.transpose", matrix, rows, columns)
+            self.assertEqual(len(transposed), len(matrix))
+            self.assertEqual(call_op("core.f64m.transpose", transposed, columns, rows), matrix)
+            self.assertEqual(transposed, call_op("core.f64m.transpose", matrix, rows, columns))
+
+    def test_matrix_matmul_laws(self):
+        rng = random.Random(0x4D41554C)
+        for _ in range(40):
+            rows, inner, columns = (rng.randint(1, 5) for _ in range(3))
+            left = [_moderate(rng, -10.0, 10.0) for _ in range(rows * inner)]
+            right = [_moderate(rng, -10.0, 10.0) for _ in range(inner * columns)]
+            result = call_op("core.f64m.matmul", left, right, rows, inner, columns)
+            self.assertEqual(len(result), rows * columns)
+            self.assertEqual(result, call_op("core.f64m.matmul", left, right, rows, inner, columns))
+            for r in range(rows):
+                for col in range(columns):
+                    expected = math.fsum(left[r * inner + k] * right[k * columns + col]
+                                          for k in range(inner))
+                    assert_close(self, result[r * columns + col], expected, rel=1e-13, abs_tol=1e-12)
+
+
 
 
 class NumericPropertyCoverage(unittest.TestCase):
@@ -607,7 +638,8 @@ class NumericPropertyCoverage(unittest.TestCase):
             with self.subTest(op=op):
                 self.assertTrue(callable(getattr(StatisticalOperationLaws, method_name, None)
                                         or getattr(ScalarNumericLaws, method_name, None)
-                                        or getattr(ArrayNumericLaws, method_name, None)))
+                                        or getattr(ArrayNumericLaws, method_name, None)
+                                        or getattr(MatrixNumericLaws, method_name, None)))
 
 
 if __name__ == "__main__":
