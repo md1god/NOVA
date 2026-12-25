@@ -188,7 +188,7 @@ alpha, test or data after seeing results (a change creates a *new* experiment, l
 without the number of tests that were run.
 
 - [x] Experiment/Finding schema and validator. `src/nova/experiment.py` and `nova-experiment` validate strict `nova.experiment/0.1` / `nova.finding/0.1` JSON: hypothesis, explicit null model, preregistered alpha/test/permutations/seed, hashed data references, declared comparison family, canonical experiment-digest binding, recomputed correction values, and fail-closed status/evidence rules. Tests: `tests/test_experiment.py`. This is schema/consistency validation, not an experiment engine or replay.
-- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS.
+- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS. Partial explicit bridge: `src/nova/archive.py` binds validated `raw`/`measurements` paths to caller-supplied graph inputs and exports verified receipts as `analysis.receipt`; it does not infer graphs or implement S4-3 archive-only replay.
 - [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding.
 
 **Exit criteria:** an independent party can re-run a published experiment from its archive alone and get the identical result; attempts to p-hack are rejected by the validator, with tests.
@@ -229,3 +229,7 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 
 
 X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
+
+
+S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` are registered over row-major `f64[]` with explicit dimensions in the interpreter and compiled Python backend. Browser now supports both operations with exact binary64 product/sum behavior; Python and browser use exact integer-unit accumulators with a single final rounding; WASM and full cross-backend conformance remain outstanding. Independent exact-rational oracle and generated Python backend tests are implemented.
+S2-5 partial runtime note: `core.stats.power.two_proportion` and `core.stats.mde.two_proportion` implement seeded Monte Carlo estimation for a two-sided pooled two-proportion z test. Fixed alpha values and an explicit work budget bound the implementation; independent oracle/calibration tests are included. Browser/WASM support and broader statistical calibration remain open.
