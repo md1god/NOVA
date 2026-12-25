@@ -53,11 +53,11 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 **Status: In progress (experimental operation subset).** The interpreter executes constants and inputs, checked/wrapping i32 arithmetic, comparisons and boolean operations, finite f64/f64[] operations, selected array/statistical operations, contracts, and a narrow capability-gated trace effect. The graph remains a constrained dataflow/DAG model; this is not general control flow or a complete language runtime.
 
 - [x] Initial interpreter operation subset.
-- [x] Caller-supplied graph inputs (`core.input`, i32/bool/f64/f64[]) with fail-closed missing/unknown/mistyped checks; CLI `--input` (the HTTP bridge was removed).
+- [x] Caller-supplied graph inputs (`core.input`, i32/i64/u64/bool/f64/f64[]/str) with fail-closed missing/unknown/mistyped checks; CLI `--input` (the HTTP bridge was removed).
 - [x] Checked i32 arithmetic overflow behavior.
 - [x] Separately named wrapping i32 arithmetic, full i32 comparisons, and bool logic operations.
 - [ ] Explicit value/resource lifetime management.
-- [ ] Defined cancellation and richer error propagation.
+- [x] Structured error taxonomy and cancellation safe points (accepted experimental slice, PR #141 / S2-2): stable error code/category fields and an optional interpreter cancellation check that fails closed with `nova.cancellation.cancelled`; broader propagation/lifecycle semantics remain not frozen/complete.
 - [x] Execution traces for debugging (`node_trace` / `--trace-nodes`, interpreter only; no backend trace parity yet).
 - [x] Capability checks at effect boundaries (first slice, fail closed; revocation checked per effect).
 - [x] Validation-time limits for selected graph/input dimensions and hardened handling of hostile JSON/literals.
@@ -146,7 +146,7 @@ re-checkable evidence** now, and **formal verification of the language's own sem
 - [x] Deterministic RNG (SplitMix64) specified bit-exactly, with published reference vectors.
 - [x] `core.bool.assert` contracts that fail closed.
 - [x] Interpreter, Python backend, NOVA Text (`f64[]`, array constants), CLI `--input` floats/arrays, conformance fixtures.
-- [ ] Unicode strings with a *versioned* Arabic normalization form (needed for text corpora such as Explorer's).
+- [x] `str` type and versioned Arabic normalization `core.str.normalize_arabic.arabic_1` (accepted experimental slice; deterministic/pure, versioned `arabic_1` form for text corpora such as Explorer's; not a general string library or linguistic-completeness claim).
 - [ ] Integers wider than i32 (i64/u64) as computable types; units of measure and uncertainty as types. Partial: `u64` computable type landed (constants/inputs, checked arithmetic, comparisons, explicit i64↔u64 checked casts; `tests/test_u64.py`, conformance `u64-arith`/`u64-overflow`). Units/uncertainty remain deferred as library-layer contract.
 - [ ] Matrices, a documented decision on transcendental functions (exp/log/sin) and how to keep them reproducible.
 

@@ -79,6 +79,37 @@
       ]
     },
     {
+      "id": "types.u64",
+      "status": "partial",
+      "scope": "u64 inputs, constants, checked add/sub/mul/div/rem arithmetic, comparisons, and explicit checked casts (core.i64.to_u64.checked, core.u64.to_i64.checked).",
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend",
+        "browser-verifier"
+      ],
+      "limits": [
+        "WASM backend does not support u64 and must report unsupported/fail closed.",
+        "Browser verifier uses a separate JS/BigInt implementation; differential tests cover arithmetic/overflow, comparisons, and both explicit casts.",
+        "Python executors share the same implementation path; browser is an independent implementation."
+      ]
+    },
+    {
+      "id": "types.str-and-normalize-arabic",
+      "status": "partial",
+      "scope": "str inputs/constants and core.str.normalize_arabic.arabic_1 (versioned deterministic Arabic normalization form 'arabic_1').",
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Only the versioned 'arabic_1' normalization form is implemented; no general string library.",
+        "Browser verifier and WASM backend do not support str / normalize_arabic and must report unsupported/fail closed.",
+        "Normalization is deterministic/pure but not a claim of linguistic completeness."
+      ]
+    },
+    {
       "id": "control.loop-fold",
       "status": "partial",
       "scope": "core.loop.fold: bounded data-dependent loop over a body graph (state variables, continue flag, max_iters; hitting the limit is an error).",
@@ -119,13 +150,14 @@
     {
       "id": "types.u32-u64-f32",
       "status": "partial",
-      "scope": "Accepted in limited constant paths only.",
+      "scope": "Constant-only u32/f32 type paths remain limited. (u64 is a separate general typed feature; see types.u64.)",
       "executors": [
         "validator",
         "reference-interpreter"
       ],
       "limits": [
-        "Not general input or operation types; f32 constant handling does not establish IEEE-754 binary32 rounding semantics."
+        "Not general input or operation types for u32/f32; f32 constant handling does not establish IEEE-754 binary32 rounding semantics.",
+        "u64 was promoted to a general typed value (see types.u64); this entry no longer describes u64 as constant-only."
       ]
     },
     {
