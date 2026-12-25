@@ -285,3 +285,29 @@ graph main {
         for name, receipt in cases.items():
             with self.subTest(receipt=name):
                 self.assertTrue(verify_receipt(receipt))
+
+
+    def test_duplicate_json_object_keys_are_rejected_before_receipt_replay(self):
+        base = make_receipt(parse_text("""module m
+graph main {
+  input x: i32
+  out value = x
+}
+"""), inputs={"x": 5})
+        raw = json.dumps(base, separators=(",", ":"))
+        duplicate_top = raw.replace(
+            '"format":"nova.receipt/0.1"',
+            '"format":"nova.receipt/0.1","format":"nova.receipt/0.1"',
+            1,
+        )
+        duplicate_nested = raw.replace(
+            '"inputs":{"x":5}',
+            '"inputs":{"x":5,"x":5}',
+            1,
+        )
+        self.assertIn('"format":"nova.receipt/0.1","format"', duplicate_top)
+        self.assertIn('"inputs":{"x":5,"x":5}', duplicate_nested)
+        self.assertEqual(
+            run_js({"top": duplicate_top, "nested": duplicate_nested}),
+            {"top": "failed", "nested": "failed"},
+        )
