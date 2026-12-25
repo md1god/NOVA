@@ -617,7 +617,7 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
 #       cf = 1/(b0+ a1/(b1+ a2/(b2+ ...))),  b0=x+1-a, b_i=b0+2i, a_i = -i*(i-a)
 #
 # exp(-x) is computed by a pure-Decimal Taylor series with range reduction
-# (exp(-x) = exp(-x/2^k)^(2^k)), no math.exp. sqrt uses Decimal.sqrt / math.sqrt
+# (exp(-x) = exp(-x/2^k)^(2^k)), no math.exp. sqrt uses the Decimal sqrt primitive
 # (correctly-rounded primitive). Gamma(1/2)=sqrt(pi) with a fixed high-precision
 # pi constant. Fixed Decimal precision (120 digits) and rounding make the result
 # deterministic and identical across platforms; result is rounded once to binary64.
