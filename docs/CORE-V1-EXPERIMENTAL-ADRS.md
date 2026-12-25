@@ -104,6 +104,7 @@
 **Validation / reconsideration:** exact/boundary/error tests, independent reference comparisons, and documented unsupported backends.
 
 ## NOVA-ADR-0030 — Power and minimum-detectable-effect estimation
+**Implementation note (2026-12-25):** Partial runtime slice: `core.stats.power.two_proportion` and `core.stats.mde.two_proportion` use seeded SplitMix64 Bernoulli simulation for the two-sided pooled two-proportion z test. Alpha is limited to 0.10, 0.05, and 0.01 with fixed tabulated critical values. MDE is an upward risk-difference search over p2 ∈ [p1,1] using 32 bisection rounds and common random numbers. This is an approximation, not an exact test; Browser/WASM parity is not implemented.
 **Status:** `ACCEPTED-EXPERIMENTAL`
 **Decision:** Prefer documented seeded simulation for power/MDE, calibrated against an independent statistical reference and constrained by explicit work limits; document approximation limits and avoid presenting a null result as proof of absence.
 **Alternatives not chosen now:** closed-form approximations only; external library calls inside Core.
