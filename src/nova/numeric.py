@@ -889,7 +889,7 @@ def _power_two_proportion(control_probability: float, treatment_probability: flo
     control_cut = int(control_probability * (1 << 53))
     treatment_cut = int(treatment_probability * (1 << 53))
     rng = SplitMix64(seed)
-    alpha_exact = Fraction.from_float(alpha)
+    alpha_exact = Fraction.from_float(float(alpha))
     rejected = 0
     for _ in range(simulations):
         control_success = treatment_success = 0
@@ -942,7 +942,7 @@ def mde_two_proportion(control_probability: float, target_power: float,
         estimated = _power_two_proportion(control_probability,
                                           control_probability + middle,
                                           sample_size, simulations, seed, alpha,
-                                          where, lim, 24)
+                                          where, lim, 25)
         if estimated >= target_power:
             high = middle
         else:
