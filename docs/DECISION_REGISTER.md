@@ -1,9 +1,10 @@
 # NOVA Architecture Decision Register
 
 **Status:** Initial register; entries marked PROVISIONAL are research directions, not frozen architecture.  
-**Last updated:** 2026-12-22  
+**Last updated:** 2026-12-25  
 **Canonical roadmap:** [Universal Roadmap](ROADMAP-UNIVERSAL.md)  
-**Baseline audit:** [Stage 0 Audit](AUDIT-BASELINE.md)
+**Baseline audit:** [Stage 0 Audit](AUDIT-BASELINE.md)  
+**Experimental Core v1 decisions:** [Core v1 experimental ADRs](CORE-V1-EXPERIMENTAL-ADRS.md)
 
 ## Decision process
 
@@ -11,6 +12,7 @@ Every significant decision records: ID, status, context, alternatives, evidence,
 
 Statuses:
 - **PROVISIONAL** — preferred direction pending prototypes and review.
+- **ACCEPTED-EXPERIMENTAL** — maintainer accepted a direction for prototyping and incremental implementation; **not frozen and not independently reviewed**. Used by the 2026-12-25 Core v1 decisions; does not satisfy the freeze gate.
 - **ACCEPTED** — approved for the stated scope and version.
 - **REJECTED** — deliberately not selected, with rationale.
 - **DEFERRED** — insufficient evidence or prerequisites.
@@ -87,7 +89,7 @@ Statuses:
 
 ## NOVA-ADR-0008 — Memory and ownership model is not yet selected
 
-**Status:** DEFERRED  
+**Status:** DEFERRED (2026-12-25 update: a prototype direction — immutable values with graph/region-scoped arenas and deterministic release — is now `ACCEPTED-EXPERIMENTAL` in NOVA-ADR-0020; the model is still not frozen)
 **Candidates to evaluate:** ownership/borrowing, regions/arenas, reference counting, tracing garbage collection, explicit allocation, and carefully scoped unsafe operations.
 
 **Decision:** Do not copy Rust, C, or a GC language wholesale. Specify observable memory semantics and safety goals, prototype representative cases, and choose a coherent model.
@@ -152,13 +154,12 @@ Statuses:
 
 ## Open decisions
 
-- Core v1 control-flow representation and region semantics.
-- Function/module ABI and generic type model.
-- Memory ownership, aliasing, and concurrency semantics.
-- Effect row model and capability lifecycle.
-- Error, exception, cancellation, and resource cleanup model.
-- Canonical binary serialization and signature/provenance envelope.
-- Deterministic floating-point and cross-platform numeric guarantees.
-- Compiler backend and optimization validation strategy.
+The 2026-12-25 decisions in [Core v1 experimental ADRs](CORE-V1-EXPERIMENTAL-ADRS.md) settle prototype directions for C1–C14 and several non-C items as `ACCEPTED-EXPERIMENTAL`. They are **not frozen**, have **not** received independent review, and do **not** close S0-1. Still open or deferred:
+
+- Freeze and independent review of the experimental C1–C14 directions.
+- Independent second verifier/runtime and normative cross-language conformance evidence (C13).
+- Optional authorship signatures (deferred 2026-12-25).
+- Formal proof assistant/SMT selection, trusted kernel, and supported theorem classes (deferred 2026-12-25).
+- Any change in the MDM1.org repository (owner approval required; contract preparation is tracked in NOVA).
 - Package identity, dependency resolution, and supply-chain trust.
-- Formal proof language, trusted kernel, and supported theorem classes.
+- ABI/FFI details after types, memory, and effects stabilize (C14).
