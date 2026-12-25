@@ -88,5 +88,42 @@ class TensorDescriptorRuntimeTests(unittest.TestCase):
             extract_numeric_path(archive, "r2", ["measurements", "x"], [2])
 
 
+    def test_extracts_nested_values_by_explicit_array_path(self):
+        archive = {
+            "format": "NOVA-OBS-ARCHIVE/0.1",
+            "observations": [{
+                "id": "nested-1",
+                "raw": {"channels": [{"values": [2, 4]}, {"values": [6, 8]}]},
+            }],
+        }
+        result = extract_numeric_path(
+            archive, "nested-1", ["raw", "channels", 1, "values"], [2]
+        )
+        self.assertEqual(result["data"], [6.0, 8.0])
+        self.assertEqual(result["source"]["path"], ["raw", "channels", 1, "values"])
+
+    def test_rejects_unsafe_path_tokens_duplicate_ids_and_bad_limits(self):
+        archive = {
+            "format": "NOVA-OBS-ARCHIVE/0.1",
+            "observations": [{"id": "r", "raw": {"x": [1]}}],
+        }
+        for path in (["raw", "__proto__"], ["raw", "constructor"], ["raw", -1],
+                     ["raw", True], [], ["raw"] * 33):
+            with self.subTest(path=path), self.assertRaises(NovaError):
+                extract_numeric_path(archive, "r", path, [1])
+        duplicate = {
+            "format": "NOVA-OBS-ARCHIVE/0.1",
+            "observations": [{"id": "r", "raw": {"x": [1]}},
+                             {"id": "r", "raw": {"x": [2]}}],
+        }
+        with self.assertRaises(NovaError):
+            extract_numeric_path(duplicate, "r", ["raw", "x"], [1])
+        with self.assertRaises(NovaError):
+            validate_descriptor({
+                "format": "nova.tensor-descriptor/0.1", "dtype": "f64",
+                "shape": [1], "data": [1],
+            }, max_cells=0)
+
+
 if __name__ == "__main__":
     unittest.main()
