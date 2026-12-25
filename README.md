@@ -1479,3 +1479,16 @@ python -m nova.experiment finding.json --experiment experiment.json
 يضيف `src/nova/experiment.py` مخططات JSON صارمة ومدققًا يرفض الفشل المغلق لمستندات `nova.experiment/0.1` المسجلة مسبقًا ونتائج `nova.finding/0.1`، ويتاح عبر `python -m nova.experiment` وأمر `nova-experiment`. تسجل التجربة فرضية غير فارغة ونموذجًا صفريًا صريحًا، ومستوى الدلالة والاختبار وعدد التبديلات والبذرة المسجلة مسبقًا، ومراجع بيانات مبصومة، وعائلة مقارنات معلنة مع تصحيح Bonferroni أو Benjamini-Hochberg. يجب أن ترتبط النتيجة ببصمة التجربة القانونية الدقيقة، وأن تغطي المقارنات المعلنة بالضبط، وأن تتضمن `testCount`، وأن تقدم قيم p مصححة تطابق التصحيح المعلن. تتطلب النتيجة `supported` قيمة p مصححة عند مستوى alpha المسجل أو أقل؛ ويجب ألا تحتوي النتيجة `refuted` على ذلك؛ وتتطلب أي نتيجة ليست `unreviewed` مستند التجربة للتحقق. إنشاء تجربة معدلة يستلزم مستندًا جديدًا مع رابط `supersedes` اختياري وسبب غير فارغ إلزامي. هذا مدقق لتبادل البيانات، وليس محرك تجارب أو نظام إعادة تشغيل أو إثباتًا للحقيقة العلمية.
 
 </div>
+
+
+## Local orchestration helper
+
+The deterministic local task-registry helper is documented in [docs/orchestration/README.md](docs/orchestration/README.md). It reports task status, selects dependency-ready work, and validates registry structure and declared path ownership. It does not spawn agents, access networks, or prove that a task is complete; statuses require repository evidence.
+
+<div dir="rtl" lang="ar">
+
+## أداة تنسيق العمل المحلية
+
+توثّق [docs/orchestration/README.md](docs/orchestration/README.md) أداة محلية حتمية لقراءة سجل المهام وعرض حالتها واختيار المهام الجاهزة بعد استيفاء الاعتماديات والتحقق من بنية السجل وتعارض مسارات الملكية. لا تشغّل وكلاء ولا تتصل بالشبكة ولا تثبت اكتمال أي مهمة؛ يجب أن تستند الحالات إلى أدلة فعلية من المستودع.
+
+</div>
