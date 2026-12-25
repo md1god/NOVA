@@ -220,6 +220,81 @@ class MedianBootstrap(unittest.TestCase):
         got_even = run_both(SRC, {"x": [1.0, 2.0, 2.0, 9.0], "resamples": 19, "seed": 2, "alpha": 0.1})["ci"]
         self.assertEqual(got_even, bootstrap_median_ref([1.0, 2.0, 2.0, 9.0], 19, 2, 0.1))
 
+    def test_subnormal_underflow_adjacent_midpoint_behavior(self):
+        # Subnormal/underflow-adjacent even-midpoint cases must be deterministic and
+        # match the contract (safe midpoint), not merely "not crash".
+        tiny = 5e-324          # minimum positive subnormal
+        tiny2 = 1.5e-323       # 3 * min subnormal
+
+        # Equal subnormals: midpoint is the same subnormal (no underflow collapse).
+        got = list(bootstrap_ci_median([tiny, tiny], 9, 0, 0.2, "t", LIM))
+        self.assertEqual(got, [tiny, tiny])
+        got_neg = list(bootstrap_ci_median([-tiny, -tiny], 9, 0, 0.2, "t", LIM))
+        self.assertEqual(got_neg, [-tiny, -tiny])
+        self.assertTrue(math.copysign(1.0, got_neg[0]) < 0)
+        self.assertTrue(math.copysign(1.0, got_neg[1]) < 0)
+
+        # Adjacent/nearby subnormals: deterministic, within bounds, reference-equal.
+        cases = [
+            ([tiny, tiny2], 1, 0, 0.2, [1e-323, 1e-323]),
+            ([tiny, tiny2], 1, 1, 0.2, [1.5e-323, 1.5e-323]),
+            ([tiny, tiny2], 9, 0, 0.2, [1e-323, 1.5e-323]),
+            ([0.0, tiny], 9, 0, 0.2, [0.0, tiny]),
+            ([-1.5e-323, -tiny], 9, 0, 0.2, [-1e-323, -5e-324]),
+            ([tiny, tiny2, 2e-323, 2.5e-323, 5e-324], 99, 7, 0.1, [5e-324, 2.5e-323]),
+        ]
+        for x, b, seed, alpha, expected in cases:
+            with self.subTest(x=x, b=b, seed=seed):
+                got_case = list(bootstrap_ci_median(x, b, seed, alpha, "t", LIM))
+                self.assertEqual(got_case, expected)
+                self.assertEqual(got_case, bootstrap_median_ref(x, b, seed, alpha))
+                self.assertTrue(min(x) <= min(got_case))
+                self.assertTrue(max(got_case) <= max(x))
+
+        # Underflow-adjacent single-resample midpoint (0.0, tiny) is deterministic.
+        # True midpoint is 2.5e-324; round-to-nearest-even representable is 0.0.
+        got_under = list(bootstrap_ci_median([0.0, tiny], 1, 0, 0.2, "t", LIM))
+        self.assertEqual(got_under, [0.0, 0.0])
+        self.assertTrue(math.copysign(1.0, got_under[0]) > 0)
+
+        # Mixed-sign subnormal midpoint is exact zero (+0.0).
+        got_mix = list(bootstrap_ci_median([-tiny, tiny], 1, 0, 0.2, "t", LIM))
+        self.assertEqual(got_mix, [0.0, 0.0])
+        self.assertTrue(math.copysign(1.0, got_mix[0]) > 0)
+
+    def test_boundary_reproducibility_across_backends(self):
+        # Same boundary inputs must produce identical results on interpreter and compiled backends.
+        tiny = 5e-324
+        cases = [
+            {"x": [1e308, 1e308], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [-1e308, -1e308], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [-1e308, 1e308], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [-0.0, -0.0], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [-0.0, 0.0], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [tiny, tiny], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [-tiny, tiny], "resamples": 9, "seed": 0, "alpha": 0.2},
+            {"x": [tiny, 1.5e-323, 2.5e-323], "resamples": 19, "seed": 7, "alpha": 0.1},
+        ]
+        for inputs in cases:
+            with self.subTest(inputs=inputs):
+                module = parse_text(SRC)
+                interp = execute_module(module, None, None, inputs)
+                comp = execute_module_compiled(module, None, None, inputs)
+                self.assertEqual(interp, comp)
+                # also deterministic on repeated runs per backend
+                interp2 = execute_module(module, None, None, inputs)
+                comp2 = execute_module_compiled(module, None, None, inputs)
+                self.assertEqual(interp, interp2)
+                self.assertEqual(comp, comp2)
+                # behavior/property assertions (not just "no crash")
+                ci = interp["ci"]
+                self.assertEqual(len(ci), 2)
+                self.assertTrue(ci[0] <= ci[1])
+                self.assertTrue(all(math.isfinite(v) for v in ci))
+                if all(v == v and math.isfinite(v) for v in inputs["x"]):
+                    self.assertTrue(min(inputs["x"]) <= ci[0])
+                    self.assertTrue(ci[1] <= max(inputs["x"]))
+
     def test_matches_numpy_reference_when_available(self):
         # Optional independent reference check (numpy/scipy not a project dependency).
         try:
