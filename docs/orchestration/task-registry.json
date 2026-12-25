@@ -4,8 +4,8 @@
   "source": {
     "repo": "md1god/NOVA",
     "baseline_branch": "main",
-    "baseline_commit": "736004d1381aeb8d0975e3c1f07244ee2a8b1ed8",
-    "notes": "Snapshot derived from docs/ROADMAP-PROGRESS.md and docs/PARALLEL-EXECUTION-STATUS.json on main (2026-12-25). Statuses are factual; no invented DONE."
+    "baseline_commit": "380536b13a09dd3cb5a2667c4a2f09de453038e2",
+    "notes": "Snapshot derived from docs/ROADMAP-PROGRESS.md and docs/PARALLEL-EXECUTION-STATUS.json on main (2026-12-25). Updated for merged PRs #157 (99a5eb5, roadmap-progress mojibake fix), #154 (ed19c5f, blockers/alternatives doc), #155 (380536b, S6-2 repro benchmark harness) and open PRs #148,#149,#152,#153,#156,#158,#159,#160. Statuses are factual; no invented DONE for blocked items."
   },
   "tasks": [
     {
@@ -40,7 +40,9 @@
       "evidence": [
         "PR #138",
         "docs/S0-2-EXACT-RULES.md",
-        "tests/test_s0_2_exact_rules.py"
+        "tests/test_s0_2_exact_rules.py",
+        "PR #150 merged (roadmap-sync context)",
+        "PR #157 merged 99a5eb5 (roadmap-progress maintenance context)"
       ]
     },
     {
@@ -96,7 +98,9 @@
       "blocked_reason": "",
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (S1-4 READY)",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0016/ADR-0028 accepted-experimental)"
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0016/ADR-0028 accepted-experimental)",
+        "Open PR #149 (S1-4 collections/text contract spec slice, review)",
+        "Open PR #158 (S1-4 bytes/list basics slice, review)"
       ]
     },
     {
@@ -189,6 +193,23 @@
       ]
     },
     {
+      "id": "S4-1",
+      "title": "Experiment/Finding schema and validator",
+      "status": "done",
+      "owner": "runtime/experiment",
+      "depends_on": [],
+      "paths": [
+        "src/nova/experiment.py",
+        "tests/test_experiment.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S4-1 DONE)",
+        "src/nova/experiment.py",
+        "tests/test_experiment.py"
+      ]
+    },
+    {
       "id": "S4-2",
       "title": "Executable archives: observations become runnable graphs and graphs export NOVA-OBS",
       "status": "ready",
@@ -205,24 +226,25 @@
       "blocked_reason": "",
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (S4-2 READY; depends on X-3 implementation)",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0034 accepted-experimental)"
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0034 accepted-experimental)",
+        "Open PR #148 (S4-2 stream operator design, design-only, review)"
       ]
     },
     {
-      "id": "S4-1",
-      "title": "Experiment/Finding schema and validator",
+      "id": "S6-2",
+      "title": "Reproducible benchmark harness (S6-2 slice)",
       "status": "done",
-      "owner": "runtime/experiment",
+      "owner": "tooling/perf",
       "depends_on": [],
       "paths": [
-        "src/nova/experiment.py",
-        "tests/test_experiment.py"
+        "scripts/bench_harness.py",
+        "tests/test_bench_harness.py",
+        "docs/S6-2-BENCH-HARNESS.md"
       ],
       "blocked_reason": "",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (S4-1 DONE)",
-        "src/nova/experiment.py",
-        "tests/test_experiment.py"
+        "PR #155 merged 380536b13a09dd3cb5a2667c4a2f09de453038e2",
+        "commit 6330cd2 (feat: add S6-2 reproducible benchmark harness)"
       ]
     },
     {
@@ -259,7 +281,146 @@
       "blocked_reason": "",
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (S3-1 READY)",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)"
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)",
+        "Open PR #153 (S3-1 FFT/filter n-gram contract, design-only, review)"
+      ]
+    },
+    {
+      "id": "PR148-S4-2-DESIGN",
+      "title": "S4-2 stream operator design (design-only, PR #148)",
+      "status": "in_progress",
+      "owner": "docs/design",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s4-2-stream-operator-design.md",
+        "tests/test_s4_2_design_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #148 open (docs: add S4-2 stream operator design (design-only))",
+        "branch docs/s4-2-stream-operators-design-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR149-S1-4-CONTRACT",
+      "title": "S1-4 collections/text contract spec slice (PR #149)",
+      "status": "in_progress",
+      "owner": "docs/spec",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s1-4-collections-text-contract.md",
+        "tests/test_s1_4_contract_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #149 open (docs: add S1-4 collections/text contract spec slice)",
+        "branch docs/s1-4-collections-text-contract-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR152-S3-2-CONTRACT",
+      "title": "S3-2 File.Read/Audio.Read capability contract spec (PR #152)",
+      "status": "in_progress",
+      "owner": "docs/spec",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s3-2-file-audio-capability-contract.md",
+        "tests/test_s3_2_contract_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #152 open (docs: add S3-2 File.Read/Audio.Read capability contract spec)",
+        "branch docs/s3-2-file-audio-capability-contract-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR153-S3-1-CONTRACT",
+      "title": "S3-1 FFT/filter n-gram contract (design-only, PR #153)",
+      "status": "in_progress",
+      "owner": "docs/spec",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s3-1-fft-filter-ngram-contract.md",
+        "tests/test_s3_1_contract_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #153 open (docs: add S3-1 FFT/filter n-gram contract (design-only))",
+        "branch docs/s3-1-fft-ngram-contract-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR156-S6-4-CONFORMANCE",
+      "title": "S6-4 conformance suite hardening/reporting (PR #156)",
+      "status": "in_progress",
+      "owner": "tooling/conformance",
+      "depends_on": [],
+      "paths": [
+        "docs/S6-4-CONFORMANCE-SUITE.md",
+        "scripts/conformance_suite.py",
+        "tests/test_conformance_suite.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #156 open (test: harden conformance suite reporting and manifest (S6-4))",
+        "branch test/s6-4-conformance-hardening-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR158-S1-4-BYTES",
+      "title": "S1-4 bytes type and deterministic basics slice (PR #158)",
+      "status": "in_progress",
+      "owner": "runtime/core-types",
+      "depends_on": [],
+      "paths": [
+        "conformance/invalid/bytes-bad-element.nova",
+        "conformance/invalid/bytes-get-oob.nova",
+        "conformance/valid/bytes-basics.expected.json",
+        "conformance/valid/bytes-basics.nova",
+        "src/nova/bytes.py",
+        "src/nova/core.py",
+        "src/nova/pybackend.py",
+        "src/nova/wasm.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #158 open (feat: add bytes type and deterministic basics (S1-4 slice))",
+        "branch feat/s1-4-bytes-lists-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR159-S0-4-VERIFIER",
+      "title": "S0-4 standalone independent receipt verifier prototype (PR #159)",
+      "status": "in_progress",
+      "owner": "tooling/verifier",
+      "depends_on": [],
+      "paths": [
+        "docs/S0-4-INDEPENDENT-VERIFIER-PROTOTYPE.md",
+        "tests/test_independent_verifier.py",
+        "tools/independent_verifier.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #159 open (feat(s0-4): standalone independent receipt verifier prototype)",
+        "branch feat/s0-4-independent-verifier-prototype-2026-12-25"
+      ]
+    },
+    {
+      "id": "PR160-ORCHESTRATOR",
+      "title": "Deterministic orchestrator task registry tooling (PR #160)",
+      "status": "in_progress",
+      "owner": "tooling/orchestration",
+      "depends_on": [],
+      "paths": [
+        "docs/orchestration/README.md",
+        "docs/orchestration/task-registry.json",
+        "scripts/nova_orchestrator.py",
+        "tests/test_nova_orchestrator.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #160 open (feat: add deterministic orchestrator task registry tooling)",
+        "branch feat/nova-orchestrator-2026-12-25"
       ]
     }
   ]
