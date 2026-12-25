@@ -1430,3 +1430,13 @@ The browser verifier now enforces the same default aggregate node ceiling as the
 أصبح متحقق المتصفح يفرض الحد الافتراضي الإجمالي نفسه الذي يفرضه مدقق Python: بحد أقصى 250,000 عقدة في الوحدة كلها، بالإضافة إلى حد 100,000 عقدة لكل رسم وحد 64 رسمًا. سابقًا، كان المتصفح يفحص كل رسم منفردًا فقط؛ لذلك كان يمكن لوحدة تحتوي على عدة رسوم كبيرة، كل منها ضمن الحد، أن تجتاز تحقق المتصفح رغم رفض Python للمجموع الكلي. يستخدم اختبار الانحدار إيصالًا بثلاثة رسوم كل منها دون الحد الفردي لكن مجموعها يتجاوزه، ويشترط رفضه قبل إعادة التنفيذ.
 
 </div>
+
+## Unicode identifier length parity / توحيد حساب طول المعرّفات Unicode
+
+The browser verifier now measures graph-name and node-id limits in Unicode code points, matching Python's string length semantics. It previously used JavaScript String.length, which counts UTF-16 code units; a 129-character supplementary-plane identifier therefore appeared as 258 units and was rejected by the browser even though Python accepted it under the 256-character limit. Regression tests cover both graph names and node IDs containing 129 supplementary-plane characters.
+
+<div dir="rtl" lang="ar">
+
+أصبح متحقق المتصفح يقيس حد طول اسم الرسم ومعرّف العقدة بنقاط Unicode، بما يطابق طريقة Python في حساب طول النص. كان يستخدم سابقًا String.length في JavaScript، وهي تحسب وحدات UTF‑16؛ لذلك كان معرّف من 129 محرفًا خارج BMP يظهر بطول 258 وحدة ويرفضه المتصفح رغم قبول Python له ضمن حد 256 محرفًا. تغطي اختبارات الانحدار أسماء الرسوم ومعرّفات العقد التي تحتوي على 129 محرفًا خارج BMP.
+
+</div>

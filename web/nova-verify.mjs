@@ -85,6 +85,7 @@ const sameKeys = (obj, keys) => {
   const b = [...keys].sort();
   return a.length === b.length && a.every((k, i) => k === b[i]);
 };
+const codePointLength = (value) => Array.from(value).length;
 
 // ---- canonical JSON (must equal Python: sort_keys, compact, ensure_ascii) -----------------
 function cmpCodePoints(a, b) {
@@ -294,7 +295,7 @@ function validateGraph(graph) {
   onlyKnown(graph, GRAPH_KEYS, "graph");
   const name = graph.name;
   if (typeof name !== "string" || !name.trim()) fail("Each graph needs a non-empty name.");
-  if (name.length > MAX_ID) fail("Graph name too long.");
+  if (codePointLength(name) > MAX_ID) fail("Graph name too long.");
   const caps = graph.capabilities ?? {};
   if (!isObj(caps)) fail(`Graph ${name}: capabilities must be an object.`);
   if (Object.keys(caps).length) unsupported("capabilities/effects are not supported by the browser verifier");
@@ -307,7 +308,7 @@ function validateGraph(graph) {
     onlyKnown(node, NODE_KEYS, "node");
     const id = node.id;
     if (typeof id !== "string" || !id.trim()) fail(`Graph ${name}: every node needs a non-empty id.`);
-    if (id.length > MAX_ID) fail(`Graph ${name}: node id too long.`);
+    if (codePointLength(id) > MAX_ID) fail(`Graph ${name}: node id too long.`);
     if (byId.has(id)) fail(`Graph ${name}: duplicate node id ${id}.`);
     byId.set(id, node);
   }

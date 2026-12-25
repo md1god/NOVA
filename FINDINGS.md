@@ -447,3 +447,21 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **دليل الانحدار:** ينشئ الاختبار tests/test_browser_verifier.py::BrowserTotalModuleNodeLimitTests::test_total_nodes_across_graphs_cannot_exceed_python_default_limit ثلاثة رسوم، في كل منها 83,334 عقدة (أقل من 100,000 لكل رسم) ومجموع يتجاوز 250,000. يجب أن يعيد متحقق المتصفح failed مع تشخيص تجاوز الحد الإجمالي. الثابت الافتراضي في Python هو Limits.max_total_nodes = 250_000؛ كما يفحص test_limits.py فرض المجموع الكلي باستخدام حد مخصص صغير. CI لم يكتمل لهذا الفرع بعد.
 
 </div>
+
+## Browser verifier used UTF-16 units for identifier limits · استخدام وحدات UTF-16 بدل نقاط Unicode في حدود المعرّفات
+
+**Finding:** Python validates graph-name and node-id length with `len(str)`, which counts Unicode code points. The browser verifier used JavaScript `String.length`, which counts UTF-16 code units. For supplementary-plane characters such as emoji, one Python character occupies two JavaScript code units. Thus a 129-code-point graph name or node ID passed Python's 256-character limit but failed the browser's 256-unit check. The current Core Graph validation does not impose an ASCII-only grammar for JSON graph names or node IDs; NOVA Text's ASCII identifier grammar is a separate frontend constraint.
+
+**Correction:** the browser now uses `Array.from(value).length` for graph names and node IDs, matching Python code-point counting, including supplementary-plane characters and unpaired surrogates as individual code points.
+
+**Regression evidence:** `tests/test_browser_verifier.py::BrowserUnicodeIdentifierLengthTests` creates valid Python receipts with a 129-character supplementary-plane graph name and, separately, a 129-character supplementary-plane node ID. Python and browser verification must both accept each receipt. CI is pending for this branch.
+
+<div dir="rtl" lang="ar">
+
+**الخلل:** يتحقق Python من طول اسم الرسم ومعرّف العقدة باستخدام `len(str)`، وهو يعد نقاط Unicode. أما متحقق المتصفح فكان يستخدم `String.length` في JavaScript، وهي تعد وحدات UTF‑16. بالنسبة إلى رموز خارج BMP مثل emoji، يشغل المحرف الواحد نقطـة Unicode واحدة في Python ووحدتين في JavaScript. لذلك كان اسم رسم أو معرّف عقدة بطول 129 نقطة ينجح ضمن حد Python البالغ 256 محرفًا، لكنه يفشل في فحص المتصفح البالغ 256 وحدة. لا يفرض تحقق Core Graph الحالي قواعد ASCII فقط على أسماء الرسوم أو معرّفات العقد في JSON؛ فقواعد NOVA Text ذات المعرّفات ASCII قيد منفصل خاص بواجهة النص.
+
+**الإصلاح:** يستخدم المتصفح الآن `Array.from(value).length` لأسماء الرسوم ومعرّفات العقد، بما يطابق عدّ Python لنقاط Unicode، بما في ذلك المحارف خارج BMP والـsurrogates المنفردة بوصف كل منها نقطة واحدة.
+
+**دليل الانحدار:** ينشئ `tests/test_browser_verifier.py::BrowserUnicodeIdentifierLengthTests` إيصال Python صالحًا باسم رسم من 129 محرفًا خارج BMP، وإيصالًا آخر بمعرّف عقدة بالطول نفسه. يجب أن يقبل متحقق Python والمتصفح الإيصالين. CI لم يكتمل لهذا الفرع بعد.
+
+</div>
