@@ -885,6 +885,20 @@ def _matrix_cells(rows: int, columns: int, where: str, lim: Any) -> int:
     return cells
 
 
+def _exact_f64_sum(values: Sequence[float], where: str) -> float:
+    """Correctly round the exact sum of finite binary64 values using 2**-1074 units."""
+    total_units = 0
+    for value in values:
+        numerator, denominator = value.as_integer_ratio()
+        denominator_exponent = denominator.bit_length() - 1
+        total_units += numerator << (1074 - denominator_exponent)
+    try:
+        result = float(Fraction(total_units, 1 << 1074))
+    except OverflowError:
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+    return _finite(result, where)
+
+
 def matrix_transpose(matrix: Sequence[float], rows: int, columns: int, where: str, lim: Any) -> tuple[float, ...]:
     """Transpose a row-major rows×columns matrix; each cell visit consumes one work unit."""
     cells = _matrix_cells(rows, columns, where, lim)
@@ -903,7 +917,7 @@ def matrix_matmul(
     left: Sequence[float], right: Sequence[float], rows: int, inner: int, columns: int,
     where: str, lim: Any,
 ) -> tuple[float, ...]:
-    """Multiply row-major matrices; products round to f64 and each output uses math.fsum."""
+    """Multiply row-major matrices; products round to f64 and each cell sums exact binary64 units."""
     left_cells = _matrix_cells(rows, inner, where, lim)
     right_cells = _matrix_cells(inner, columns, where, lim)
     output_cells = _matrix_cells(rows, columns, where, lim)
@@ -918,15 +932,11 @@ def matrix_matmul(
     for row in range(rows):
         left_offset = row * inner
         for column in range(columns):
-            products = (
+            products = [
                 _finite(left[left_offset + k] * right[k * columns + column], where)
                 for k in range(inner)
-            )
-            try:
-                total = math.fsum(products)
-            except OverflowError:
-                raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
-            result.append(_finite(total, where))
+            ]
+            result.append(_exact_f64_sum(products, where))
     if len(result) != output_cells:
         raise NovaError(f"{where}: internal matrix result length mismatch.")
     return tuple(result)
