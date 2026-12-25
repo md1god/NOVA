@@ -636,7 +636,7 @@ def _work_units(op: str, args: list[Any]) -> int:
     work = 1 + sum(len(a) for a in args if isinstance(a, (list, tuple)))
     if op in {"core.stats.power.two_proportion", "core.stats.mde.two_proportion"}:
         simulations = args[4]
-        multiplier = 32 if op == "core.stats.mde.two_proportion" else 1
+        multiplier = 33 if op == "core.stats.mde.two_proportion" else 1
         if isinstance(simulations, int) and not isinstance(simulations, bool):
             work += max(simulations, 0) * max(args[0] + args[1], 1) * multiplier
     index = _RESAMPLING.get(op)
