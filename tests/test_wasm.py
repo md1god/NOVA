@@ -491,6 +491,20 @@ class UnsupportedTests(unittest.TestCase):
     def test_f64(self):
         self.check("module m\ngraph main {\n  input x: f64\n  y: f64 = core.f64.add(left: x, right: x)\n  out y = y\n}\n", x=1.0)
 
+    def test_s2_5_power_operations_remain_unsupported(self):
+        self.check("""module m
+graph main {
+ control: f64 = const 0.2
+ treatment: f64 = const 0.5
+ n: i32 = const 12
+ simulations: i32 = const 120
+ seed: i32 = const 17
+ alpha: f64 = const 0.05
+ result: f64 = core.stats.power.two_proportion(control_probability: control, treatment_probability: treatment, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+ out result = result
+}
+""")
+
     def test_f64_array(self):
         self.check("module m\ngraph main {\n  input x: f64[]\n  out x = x\n}\n", x=[1.0])
 
