@@ -6,8 +6,8 @@ checks that every digest and result reproduces.
 
 What this proves (bounded): for a pure graph, the claimed result is reproducible from the
 embedded program and inputs under NOVA's deterministic semantics. For an effectful graph
-(v0.3), the receipt records declared 	rustedBase identities and explicit per-step
-ssumptions (for example core.i32.trace under a host-granted capability); effect
+(v0.3), the receipt records declared `trustedBase` identities and explicit per-step
+`assumptions` (for example core.i32.trace under a host-granted capability); effect
 outcomes are assumed/trusted host behavior, not verified by replay.
 
 What it does NOT prove: who made the receipt (no signature), that the program matches a
