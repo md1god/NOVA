@@ -491,6 +491,35 @@ class UnsupportedTests(unittest.TestCase):
     def test_f64(self):
         self.check("module m\ngraph main {\n  input x: f64\n  y: f64 = core.f64.add(left: x, right: x)\n  out y = y\n}\n", x=1.0)
 
+    def test_matrix_operations_remain_unsupported(self):
+        self.check("""module m
+graph main {
+ input matrix: f64[]
+ rows: i32 = const 2
+ columns: i32 = const 2
+ result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+ out result = result
+}
+""", matrix=[1.0, 2.0, 3.0, 4.0])
+
+    def test_power_and_mde_remain_unsupported(self):
+        self.check("""module m
+graph main {
+ input n1: i32
+ input n2: i32
+ input p1: f64
+ input p2: f64
+ input target_power: f64
+ input resamples: i32
+ input seed: i32
+ input alpha: f64
+ power: f64 = core.stats.power.two_proportion(n1: n1, n2: n2, p1: p1, p2: p2, resamples: resamples, seed: seed, alpha: alpha)
+ mde: f64 = core.stats.mde.two_proportion(n1: n1, n2: n2, p1: p1, target_power: target_power, resamples: resamples, seed: seed, alpha: alpha)
+ out power = power
+ out mde = mde
+}
+""", n1=20, n2=20, p1=0.2, p2=0.8, target_power=0.5, resamples=100, seed=7, alpha=0.05)
+
     def test_f64_array(self):
         self.check("module m\ngraph main {\n  input x: f64[]\n  out x = x\n}\n", x=[1.0])
 
