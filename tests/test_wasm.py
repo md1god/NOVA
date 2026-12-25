@@ -385,6 +385,7 @@ graph main {
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+@unittest.skipUnless(NODE, "node is not installed")
 class U64WasmTests(unittest.TestCase):
     def run_both(self, source, inputs):
         module = parse_text(source)
