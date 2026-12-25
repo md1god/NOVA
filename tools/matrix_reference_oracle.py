@@ -73,6 +73,8 @@ def self_check() -> bool:
         return False
     if matmul_reference([1e16, 1.0, -1e16], [1.0, 1.0, 1.0], 1, 3, 1) != (1.0,):
         return False
+    if matmul_reference([1e308, 1e308, -1e308], [1.0, 1.0, 1.0], 1, 3, 1) != (1e308,):
+        return False
     return True
 
 
