@@ -12,6 +12,7 @@ from nova import NovaError
 from nova.conformance import load_cases
 from nova.core import load_module
 from nova.receipt import digest, make_receipt, verify_receipt
+from nova.text import parse_text
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NODE = shutil.which("node")
@@ -49,6 +50,26 @@ class CorpusAgreement(unittest.TestCase):
         self.assertEqual(wrong, {})
         self.assertGreater(sum(v["status"] == "verified" for v in results.values()), 0)
 
+    def test_matrix_operations_replay_in_browser(self):
+        module = parse_text("""module matrix_browser
+ graph main {
+  input matrix: f64[]
+  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 3
+  inner: i32 = const 3
+  transposed: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out transposed = transposed
+  out product = product
+ }
+""")
+        inputs = {"matrix": [1, 2, 3, 4, 5, 6], "left": [1e308, 1e308, -1e308, 4, 5, 6],
+                  "right": [1, 0, 0, 1, 0, 0, 1, 0, 0]}
+        receipt = make_receipt(module, "main", inputs)
+        verdict = run_js({"matrix": receipt})["matrix"]
+        self.assertEqual(verdict["status"], "verified", verdict["problems"])
     def test_invalid_cases_are_never_accepted(self):
         receipts = {}
         for case in load_cases(ROOT / "conformance"):
