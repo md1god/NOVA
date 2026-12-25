@@ -1,7 +1,7 @@
-﻿# S3-1 FFT/filter and n-gram/frequency operation contract (design/contract only)
+# S3-1 FFT/filter and n-gram/frequency operation contract (design/contract only)
 
 **Status:** Design/contract slice only. No runtime implementation; no code implementation. No implementation yet.
-**Scope:** reserved contract for signal FFT/filter operations and text/audio n-gram/frequency operations, grounded in existing NOVA ADRs and numeric/OBS contracts.
+**Scope:** reserved contract for signal FFT/filter operations and text n-gram/frequency operations, grounded in existing NOVA ADRs and numeric/OBS contracts. Audio is in scope only as numeric signal input to the FFT/filter path via the X-3/OBS boundary; no audio semantic decoding and no audio n-gram/frequency decoding contract is defined here.
 **Depends on (normative context):**
 - ADR-0016 (C3 type universe and conversions, ACCEPTED-EXPERIMENTAL)
 - ADR-0023 (C10 determinism and reproducibility tiers, ACCEPTED-EXPERIMENTAL)
@@ -27,7 +27,7 @@ This document reserves names and states constraints/blockers only. It does not a
 
 - Numeric signal inputs/outputs use finite `f64` / `f64[]` carriers as defined by existing numeric rules and X-3 (`dtype f64`, finite only; NaN/+Inf/-Inf invalid).
 - Shape-aware values, when needed, MUST use the X-3 `nova.tensor-descriptor/0.1` contract (`shape`, row-major, `max_tensor_cells` fail-closed) or an explicitly versioned future descriptor; no ad-hoc shape encoding.
-- Text inputs for n-gram/frequency operations require an explicit string/token representation. C3/ADR-0016 accepts a staged Unicode string direction, but NOVA Core does not yet expose a frozen runtime string/token type for these ops; this is a blocker (see section 5).
+- Text inputs for n-gram/frequency operations require an explicit token/text representation. S1-2 already provides a `str` scalar on main (`core.str.eq` and versioned `core.str.normalize_arabic.arabic_1`), but there is no frozen tokenization contract, no string/container map result type, and no frequency-result contract for these ops. The blocker is missing tokenization/container/map/frequency-result contract (S1-4/types + C3 decisions), not absence of any string scalar (see section 5).
 - Complex numbers are not a NOVA Core primitive type in this slice. Any FFT contract that requires complex values MUST declare an explicit representation and is blocked until that representation is versioned.
 
 ### 2.2 Limits (fail closed)
@@ -66,22 +66,24 @@ These names are reserved under ADR-0024 naming/registry rules. They are NOT regi
 
 | Operation (reserved) | Intended input | Intended output | Contract intent | Status/blocker |
 |---|---|---|---|---|
-| `core.text.token.frequency` | token sequence (explicit string/token type) | frequency map/count structure (explicit versioned type) | Deterministic token frequency counting for a declared tokenization/version. | **Blocked / not implemented.** Depends on S1-4/types (string/token/container type decisions), Unicode normalization/version policy (C3/ADR-0016), and deterministic map/ordering contract. |
-| `core.text.ngram.frequency` | token sequence (explicit string/token type), `n` (positive integer) | n-gram frequency map/count structure (explicit versioned type) | Deterministic n-gram frequency counting over a declared token stream. | **Blocked / not implemented.** Depends on S1-4/types, tokenization boundary contract, Unicode normalization/version policy (C3), and integer/container output type decision. |
+| `core.text.token.frequency` | token sequence (explicit string/token type) | frequency map/count structure (explicit versioned type) | Deterministic token frequency counting for a declared tokenization/version. | **Blocked / not implemented.** Depends on S1-4/types + C3 decisions (tokenization/container/result contract), Unicode normalization/version policy (C3/ADR-0016), and deterministic count integer width + ordering/serialization contract. |
+| `core.text.ngram.frequency` | token sequence (explicit string/token type), `n` (positive integer) | n-gram frequency map/count structure (explicit versioned type) | Deterministic n-gram frequency counting over a declared token stream. | **Blocked / not implemented.** Depends on S1-4/types + C3 decisions, tokenization boundary contract, Unicode normalization/version policy (C3), and deterministic count integer width + container ordering/serialization contract. |
 
 ### 4.1 N-gram/frequency-specific constraints
 
-- **S1-4/types dependency:** text/token operations require frozen string/token/container/result types not yet available in this slice. No ad-hoc string encoding is assumed.
+- **S1-2 baseline (existing):** `str` scalar already exists on main (`core.str.eq` and versioned `core.str.normalize_arabic.arabic_1`, S1-2/#144). This does not provide tokenization, token streams, n-gram windows, or frequency-count result containers.
+- **S1-4/types dependency:** text/token operations require frozen tokenization and container/map/frequency-result contracts not yet available in this slice. The blocker is missing tokenization/container/map/frequency-result contract (S1-4/types + C3 decisions), not absence of any string scalar. No ad-hoc string encoding is assumed.
 - **Unicode/text policy (C3):** any text normalization must use an exported, versioned Unicode/Arabic normalization operation/fixture policy as required by ADR-0016; no implicit locale/platform normalization.
-- **Determinism (C10):** frequency counting is pure/deterministic only when tokenization, normalization version, case/fold rules, n-gram boundary rules, and output ordering are explicitly fixed. Unspecified ordering (e.g., hash-map iteration) MUST NOT leak into observable output.
-- **Audio/text boundary:** "audio frequency statistics" in roadmap text is not satisfied by this contract. Audio signal spectra require the FFT/filter path above (blocked). Text/token frequency requires S1-4/types. This contract makes no claim of audio semantic decoding.
-- **OBS compatibility:** if n-gram/frequency inputs are derived from OBS text fields, extraction must be explicit and fail-closed; numeric-only tensor extraction rules from X-3 do not apply to strings unless a future contract defines them.
+- **Determinism (C10):** frequency counting is pure/deterministic only when tokenization, normalization version, case/fold rules, n-gram boundary rules, and output ordering/serialization are explicitly fixed. Unspecified ordering (e.g., hash-map iteration) MUST NOT leak into observable output.
+- **Audio/text boundary:** "audio frequency statistics" in roadmap text is not satisfied by this contract. Audio signal spectra require the FFT/filter path above (blocked). Text/token frequency requires S1-4/types + C3 decisions. This contract makes no claim of audio semantic decoding and defines no audio n-gram/frequency decoding contract.
+- **OBS compatibility:** if n-gram/frequency inputs are derived from OBS text fields, extraction must be explicit and fail-closed; numeric-only tensor extraction rules from X-3 do not apply to strings unless a future contract defines them. OBS `raw`/`measurements` numeric extraction remains the X-3 fail-closed boundary for signal data only.
 
 ## 5. Dependencies and blockers (explicit)
 
 | Dependency/blocker | Why it blocks | Required before implementation |
 |---|---|---|
-| **S1-4/types** | Missing frozen string/token/container/map result types for text n-gram/frequency ops; also affects structured complex/filter result typing. | Land S1-4 type decisions and versioned encodings. |
+| **S1-4/types + C3 decisions (tokenization/container/result)** | `str` scalar exists on main (S1-2: `core.str.eq`, `core.str.normalize_arabic.arabic_1`), but there is no frozen tokenization contract, token/container type, or frequency-result container/map contract for text n-gram/frequency ops. | Land S1-4/C3 decisions for token representation, tokenization boundaries, and versioned result container encoding. |
+| **Frequency count/result container type (integer width + deterministic ordering/serialization)** | Frequency counts need an explicit integer width/type and a deterministic result container with defined ordering/serialization; unspecified hash-map iteration or width would leak nondeterminism/ambiguity. | Define versioned count integer type/width, result container shape, key ordering, tie/serialization rules, and overflow/fail-closed behavior. |
 | **transcendental policy (ADR-0028)** | FFT requires trig twiddle factors; window/filter design may require transcendental math. Platform `libm` is non-portable. | Versioned library algorithm, named accuracy/rounding contract, independent numerical reference/oracle vectors. |
 | **C3 complex/representation gap (ADR-0016)** | No complex primitive/standard representation for FFT spectra. | Explicit versioned complex representation (or equivalent tensor convention) decided under C3/C11. |
 | **C10 determinism/accuracy contract (ADR-0023)** | Float FFT/filter rounding can vary; pure-tier claim requires pinned algorithm and reproducibility evidence. | Determinism tier statement + cross-backend/oracle vectors. |
