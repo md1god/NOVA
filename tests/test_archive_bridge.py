@@ -25,11 +25,13 @@ graph main {
  out total = total
 }
 """)
-        receipt = execute_archive_graph(
+        execution = execute_archive_graph(
             ARCHIVE, module, NUMERIC_RECORD,
             {"samples": {"path": ["raw", "samples"], "shape": [3]}},
         )
+        receipt = execution["receipt"]
         self.assertEqual(receipt["result"]["total"], math.fsum([0.12, -3.0, 1e-7]))
+        self.assertEqual(execution["source"]["recordId"], NUMERIC_RECORD)
         self.assertEqual(verify_receipt(receipt), [])
 
     def test_scalar_text_binding_is_explicit_and_not_interpreted(self):
@@ -39,12 +41,12 @@ graph main {
  out prompt = prompt
 }
 """)
-        receipt = execute_archive_graph(
+        execution = execute_archive_graph(
             ARCHIVE, module, TEXT_RECORD,
             {"prompt": {"path": ["raw", "prompt"]}},
         )
-        self.assertEqual(receipt["result"]["prompt"], "اختبار محايد")
-        self.assertEqual(verify_receipt(receipt), [])
+        self.assertEqual(execution["receipt"]["result"]["prompt"], "اختبار محايد")
+        self.assertEqual(verify_receipt(execution["receipt"]), [])
 
     def test_receipt_exports_as_obs_analysis_record_and_round_trips(self):
         module = parse_text("""module archive_sum
@@ -54,11 +56,12 @@ graph main {
  out total = total
 }
 """)
-        receipt = execute_archive_graph(
+        execution = execute_archive_graph(
             ARCHIVE, module, NUMERIC_RECORD,
             {"samples": {"path": ["raw", "samples"], "shape": [3]}},
         )
-        exported = receipt_to_archive(ARCHIVE, receipt, "Verified NOVA receipt",
+        receipt = execution["receipt"]
+        exported = receipt_to_archive(ARCHIVE, execution, "Verified NOVA receipt",
                                       "2026-12-25T18:00:00Z")
         archive = read_archive(exported)
         self.assertEqual(archive["recordCount"], 3)
@@ -66,10 +69,12 @@ graph main {
         record = archive["observations"][-1]
         self.assertEqual(record["kind"], "nova-execution-receipt")
         self.assertEqual(record["analysis"]["receipt"], receipt)
+        self.assertEqual(record["analysis"]["archiveBinding"], execution["source"])
         self.assertEqual(record["provenance"]["receiptDigest"], digest(receipt))
+        self.assertEqual(record["provenance"]["executionDigest"], execution["digest"])
         self.assertEqual(read_archive(exported), archive)
         with self.assertRaises(NovaError):
-            receipt_to_archive(exported, receipt, "Duplicate", "2026-12-25T18:01:00Z")
+            receipt_to_archive(exported, execution, "Duplicate", "2026-12-25T18:01:00Z")
 
     def test_archive_api_requires_bytes(self):
         with self.assertRaises(NovaError):
@@ -113,14 +118,21 @@ graph main {
  out total = total
 }
 """)
-        receipt = execute_archive_graph(
+        execution = execute_archive_graph(
             ARCHIVE, valid_module, NUMERIC_RECORD,
             {"samples": {"path": ["raw", "samples"], "shape": [3]}},
         )
-        tampered = copy.deepcopy(receipt)
-        tampered["result"]["total"] += 1.0
+        tampered = copy.deepcopy(execution)
+        tampered["receipt"]["result"]["total"] += 1.0
         with self.assertRaises(NovaError):
             receipt_to_archive(ARCHIVE, tampered, "Tampered", "2026-12-25T18:02:00Z")
+        tampered_source = copy.deepcopy(execution)
+        tampered_source["source"]["bindings"]["samples"]["path"] = ["raw", "prompt"]
+        tampered_source["digest"] = digest({
+            "receipt": tampered_source["receipt"], "source": tampered_source["source"]
+        })
+        with self.assertRaises(NovaError):
+            receipt_to_archive(ARCHIVE, tampered_source, "Forged source", "2026-12-25T18:03:00Z")
 
 
 if __name__ == "__main__":
