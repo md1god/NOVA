@@ -63,3 +63,7 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 **مخطط الإيصال وإعلان المنفّذات:** يشترط التنسيقان `nova.receipt/0.1` و`nova.receipt/0.2` وجود الحقل `backends` بالقائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`. ويضيف التنسيق `0.2` حقل `contracts`، بينما لا يسمح التنسيق `0.1` به. يتحقق Python من الإيصال بإعادة تشغيل المفسّر ومنفّذ Python، أما المتصفح فيعيد التشغيل داخل JavaScript فقط ويتحقق من صحة الإعلان؛ ولا يعد ذلك توقيعًا أو إثباتًا لهوية منشئ الإيصال.
 
 </div>
+
+### S2-5 power/MDE operations (partial)
+
+`core.stats.power.two_proportion` and `core.stats.mde.two_proportion` are implemented in the Python interpreter and compiled Python backend only. They use seeded SplitMix64 Monte Carlo simulation for a two-sided pooled two-proportion z test, with alpha restricted to 0.10, 0.05, and 0.01. Browser and WASM remain unsupported. Results are approximate and bounded by `Limits.max_power_work`.
