@@ -3,7 +3,7 @@
   "as_of": "2026-12-25",
   "baseline": {
     "branch": "main",
-    "commit": "c7aa8f9654a5472afd10a039817c2d80e99cf505",
+    "commit": "733d940fd7a5a10b87a61af9c09e6328c57ef67d",
     "project_status": "experimental-v0.1",
     "stage_0_complete": false,
     "core_v1_frozen": false

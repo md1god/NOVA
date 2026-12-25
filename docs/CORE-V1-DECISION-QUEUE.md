@@ -2,7 +2,7 @@
 
 **Status:** Research queue; no decision in this document is frozen.  
 **Snapshot:** 2026-12-25  
-**Baseline:** v0.1 implementation at `main` commit `c7aa8f9654a5472afd10a039817c2d80e99cf505`.  
+**Baseline:** v0.1 implementation at `main` commit `733d940fd7a5a10b87a61af9c09e6328c57ef67d`.  
 **Parent design:** [Core v1 Semantic Design](CORE-V1-SEMANTIC-DESIGN.md).  
 **Control-flow proposal:** [RFC-CONTROL-FLOW-001](RFC-CONTROL-FLOW-001.md).
 
