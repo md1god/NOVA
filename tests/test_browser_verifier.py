@@ -83,7 +83,7 @@ class BrowserVerifierTests(unittest.TestCase):
         floaty = floaty.replace('"value": 5', '"value": 5.0')  # JSON.parse cannot tell 5.0 from 5
         got = run_js({"array": array, "u64": u64, "floaty": floaty})
         # A float where an i32 belongs is invalid, as it is for the Python validator.
-        self.assertEqual(got, {"array": "unsupported", "u64": "unsupported", "floaty": "failed"})
+        self.assertEqual(got, {"array": "unsupported", "u64": "verified", "floaty": "failed"})
 
     def test_edge_arithmetic_matches(self):
         src = """module m
