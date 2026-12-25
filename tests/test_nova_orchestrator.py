@@ -125,6 +125,47 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertEqual([t["id"] for t in result["ready"]], ["B", "E"])  # deterministic lexical order
         self.assertEqual([t["id"] for t in result["selected"]], ["B"])
 
+    def test_next_does_not_select_overlapping_owned_paths(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A",
+                    "title": "Owns docs tree",
+                    "status": "ready",
+                    "owner": "one",
+                    "depends_on": [],
+                    "paths": ["docs/orchestration"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "B",
+                    "title": "Owns nested registry file",
+                    "status": "ready",
+                    "owner": "two",
+                    "depends_on": [],
+                    "paths": ["docs/orchestration/task-registry.json"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "C",
+                    "title": "Independent task",
+                    "status": "ready",
+                    "owner": "three",
+                    "depends_on": [],
+                    "paths": ["src/independent.py"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+            ],
+        }
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual([task["id"] for task in result["selected"]], ["A", "C"])
+        self.assertEqual(result["blocked_by_resources"][0]["id"], "B")
+        self.assertEqual(result["blocked_by_resources"][0]["conflicts_with"][0]["task_id"], "A")
+
     def test_validate_detects_missing_dep_duplicate_id_invalid_status(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
