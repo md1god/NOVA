@@ -379,3 +379,128 @@ class BrowserUnicodeIdentifierLengthTests(unittest.TestCase):
         receipt = self._receipt(node_id=node_id)
         self.assertEqual(verify_receipt(receipt), [])
         self.assertEqual(run_js({"unicode_node": receipt}), {"unicode_node": "verified"})
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserPythonWhitespaceParityTests(unittest.TestCase):
+    def _simple_receipt(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "main",
+                "nodes": [{
+                    "id": "value_node",
+                    "op": "core.const",
+                    "version": 1,
+                    "inputs": {},
+                    "outputs": {"value": "i32"},
+                    "attributes": {"value": 7},
+                }],
+                "outputs": {"answer": "value_node.value"},
+            }],
+        }
+        return make_receipt(module)
+
+    def test_bom_is_not_python_whitespace_for_graph_node_and_output_names(self):
+        bom = "\ufeff"
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": bom,
+                "nodes": [{
+                    "id": bom,
+                    "op": "core.const",
+                    "version": 1,
+                    "inputs": {},
+                    "outputs": {"value": "i32"},
+                    "attributes": {"value": 7},
+                }],
+                "outputs": {bom: f"{bom}.value"},
+            }],
+        }
+        receipt = make_receipt(module, bom)
+        self.assertEqual(verify_receipt(receipt), [])
+        self.assertEqual(run_js({"bom_names": receipt}), {"bom_names": "verified"})
+
+        region_module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "condition", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    {"id": "selected", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "condition.value"}, "outputs": {"value": "i32"},
+                     "attributes": {"then": bom, "else": bom}},
+                ],
+                "outputs": {"answer": "selected.value"},
+            }, {
+                "name": bom,
+                "nodes": [{"id": "v", "op": "core.const", "version": 1, "inputs": {},
+                           "outputs": {"value": "i32"}, "attributes": {"value": 7}}],
+                "outputs": {"value": "v.value"},
+            }],
+        }
+        region_receipt = make_receipt(region_module, "main")
+        self.assertEqual(verify_receipt(region_receipt), [])
+        self.assertEqual(run_js({"bom_region": region_receipt}), {"bom_region": "verified"})
+
+    def test_python_strip_controls_are_rejected_by_both_verifiers(self):
+        control = "\x1c"
+        base = self._simple_receipt()
+        cases = {}
+
+        graph_name = copy.deepcopy(base)
+        graph_name["graph"] = control
+        graph_name["module"]["graphs"][0]["name"] = control
+        graph_name["digests"]["module"] = digest(graph_name["module"])
+        cases["graph_name_control"] = graph_name
+
+        node_id = copy.deepcopy(base)
+        graph = node_id["module"]["graphs"][0]
+        graph["nodes"][0]["id"] = control
+        graph["outputs"]["answer"] = f"{control}.value"
+        node_id["digests"]["module"] = digest(node_id["module"])
+        cases["node_id_control"] = node_id
+
+        output_name = copy.deepcopy(base)
+        graph = output_name["module"]["graphs"][0]
+        graph["outputs"] = {control: graph["outputs"]["answer"]}
+        output_name["digests"]["module"] = digest(output_name["module"])
+        cases["output_name_control"] = output_name
+
+        region_module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "condition", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    {"id": "selected", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "condition.value"}, "outputs": {"value": "i32"},
+                     "attributes": {"then": "branch", "else": "branch"}},
+                ],
+                "outputs": {"answer": "selected.value"},
+            }, {
+                "name": "branch",
+                "nodes": [{"id": "v", "op": "core.const", "version": 1, "inputs": {},
+                           "outputs": {"value": "i32"}, "attributes": {"value": 7}}],
+                "outputs": {"value": "v.value"},
+            }],
+        }
+        region_receipt = make_receipt(region_module, "main")
+        bad_region = copy.deepcopy(region_receipt)
+        bad_region["module"]["graphs"][0]["nodes"][1]["attributes"] = {
+            "then": control, "else": control
+        }
+        bad_region["digests"]["module"] = digest(bad_region["module"])
+        cases["region_graph_attributes"] = bad_region
+
+        for name, receipt in cases.items():
+            with self.subTest(receipt=name):
+                self.assertTrue(verify_receipt(receipt), name)
+
+        self.assertEqual(
+            run_js(cases),
+            {name: "failed" for name in cases},
+        )
