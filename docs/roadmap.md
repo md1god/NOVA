@@ -234,3 +234,5 @@ X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and 
 S2-5 partial runtime note: two-proportion seeded Monte Carlo power and positive-increase MDE operations are implemented in the Python interpreter/compiled backend using a two-sided Fisher exact test; independent exact-Fisher oracle and bounded-work tests are included. Browser/WASM support and cross-backend conformance remain open.
 
 S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` v1 are implemented over explicit row-major `f64[]` in the interpreter, compiled Python backend, and browser verifier. Python and browser use exact binary64-unit accumulators with one final rounding; work and output cells are bounded. WASM and full cross-backend conformance remain outstanding. No first-class matrix type is introduced.
+
+S2-2 cancellation parity note: the compiled Python backend now accepts the same cooperative cancellation callback as the reference interpreter and checks it at graph-node and loop safe points; Browser/WASM error surfaces remain separate.
