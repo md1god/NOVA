@@ -286,7 +286,11 @@ python -m unittest discover -s tests -p "test_limits_bench.py" -v
 
 Validation establishes conformance to implemented rules. It does not prove that a program achieves its real-world goal, is secure against every attack, or is free of bugs.
 
+`tests/test_numeric_properties.py` contains deterministic seeded property laws for all 44 operations registered in `nova.numeric.NUM_OPS` (scalar `f64`, comparisons, arrays, rank/Spearman, permutation tests, effect sizes, bootstrap intervals, p-value adjustment, scans, confirmation, and splits). A coverage test fails if a registered numeric operation has no mapped property law. These are finite random samples and algebraic checks, not formal proofs or exhaustive validation.
+
 <div dir="rtl" lang="ar">
+
+يتضمن `tests/test_numeric_properties.py` قوانين خصائص مبذورة وحتمية لجميع العمليات الـ44 المسجلة في `nova.numeric.NUM_OPS` (القيم العددية `f64` والمقارنات والمصفوفات والرتب وسبيرمان واختبارات التبديل وحجم الأثر وفترات bootstrap وتصحيح قيم p والمسح والتأكيد والتقسيم). ويفشل اختبار التغطية إذا أضيفت عملية عددية مسجلة بلا قانون خاصية مرتبط بها. هذه عينات عشوائية محدودة وفحوص جبرية، وليست براهين رسمية أو تحققًا شاملًا.
 
 تُشغَّل الاختبارات بالأمر `python -m unittest discover -s tests`. وتغطي المدقّق والمفسّر والـbackend والإيصالات والعقود والأعداد العلمية، إضافة إلى مجموعة المطابقة. يمكن أيضًا تشغيل مرجعي الجذر التربيعي والحساب الكسري الدقيق مقابل تنفيذ JavaScript بالأمرين أعلاه (يتطلبان Python 3.10+ وNode.js 22). كما يمكن تشغيل مجموعات الطفرات الحتمية ذات البذور الثابتة وأداة نظافة المستودع واختبار الدخان لقياس الأداء مباشرة بالأوامر أعلاه.
 
