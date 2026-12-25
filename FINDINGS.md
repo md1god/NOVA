@@ -429,3 +429,21 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **دليل الانحدار:** يفحص `tests/test_browser_prototype_keys.py` إيصال V0.1 صحيحًا ومزورًا يكون اسم مخرجه `__proto__`، وإيصال V0.2 صحيحًا ومزورًا تكون فيه هوية عقدة ensure هي `__proto__`. يعيد كل إيصال مزور حساب البصمة ذات الصلة؛ ويجب أن يرفضه Python وأن يعيد JavaScript الحالة `failed`.
 
 </div>
+
+## Browser verifier omitted the module-wide node ceiling · غياب الحد الإجمالي لعقد الوحدة في متحقق المتصفح
+
+**Finding:** Python's default Limits enforce three distinct structural ceilings: 64 graphs, 100,000 nodes per graph, and 250,000 nodes total across the module. The browser verifier matched the graph-count and per-graph ceilings but had no aggregate node counter. An untrusted receipt could therefore contain multiple individually valid large graphs whose combined node count exceeded Python's limit; the browser would proceed to validate/replay a larger module than the Python verifier accepts.
+
+**Correction:** the browser verifier now sums node-array lengths across all module graphs and rejects totals above 250,000 before validating individual graph bodies. Malformed graph containers still fall through to the detailed graph validator; the aggregate scan counts only actual arrays.
+
+**Regression evidence:** tests/test_browser_verifier.py::BrowserTotalModuleNodeLimitTests::test_total_nodes_across_graphs_cannot_exceed_python_default_limit constructs three graphs, each with 83,334 nodes (below 100,000 individually) and an aggregate above 250,000. The browser verifier must return failed with the aggregate-limit diagnostic. Python's default constant is Limits.max_total_nodes = 250_000; existing test_limits.py separately checks aggregate enforcement with a tight custom limit. CI is pending for this branch.
+
+<div dir="rtl" lang="ar">
+
+**الخلل:** تفرض حدود Python الافتراضية ثلاثة أسقف بنيوية منفصلة: 64 رسمًا، و100,000 عقدة لكل رسم، و250,000 عقدة إجمالًا في الوحدة. كان متحقق المتصفح يطابق حد عدد الرسوم والحد لكل رسم، لكنه لا يحسب المجموع الكلي. لذلك كان يمكن لإيصال غير موثوق أن يحتوي على عدة رسوم كبيرة، كل منها ضمن الحد الفردي، بينما يتجاوز مجموع عقدها حد Python؛ وكان المتصفح سيواصل التحقق أو إعادة التنفيذ على وحدة أكبر مما يقبله متحقق Python.
+
+**الإصلاح:** يجمع متحقق المتصفح الآن أطوال مصفوفات العقد عبر جميع رسوم الوحدة ويرفض أي مجموع يتجاوز 250,000 قبل التحقق التفصيلي لأجسام الرسوم. تظل الحاويات المشوهة خاضعة لفحوص الرسم التفصيلية؛ فالمسح الإجمالي يحتسب المصفوفات الفعلية فقط.
+
+**دليل الانحدار:** ينشئ الاختبار tests/test_browser_verifier.py::BrowserTotalModuleNodeLimitTests::test_total_nodes_across_graphs_cannot_exceed_python_default_limit ثلاثة رسوم، في كل منها 83,334 عقدة (أقل من 100,000 لكل رسم) ومجموع يتجاوز 250,000. يجب أن يعيد متحقق المتصفح failed مع تشخيص تجاوز الحد الإجمالي. الثابت الافتراضي في Python هو Limits.max_total_nodes = 250_000؛ كما يفحص test_limits.py فرض المجموع الكلي باستخدام حد مخصص صغير. CI لم يكتمل لهذا الفرع بعد.
+
+</div>
