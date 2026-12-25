@@ -14,6 +14,7 @@ const ENSURE_PREFIX = "ensure:";
 const I32_MIN = -(2n ** 31n);
 const I32_MAX = 2n ** 31n - 1n;
 const MAX_NODES = 100000;
+const MAX_TOTAL_NODES = 250000;
 const MAX_GRAPHS = 64;
 const MAX_ID = 256;
 const I64_MIN = -(2n ** 63n);
@@ -876,6 +877,11 @@ export async function verifyReceipt(receipt) {
     onlyKnown(receipt, RECEIPT_KEYS, "receipt");
     if (!Array.isArray(mod.graphs) || !mod.graphs.length) fail("Module must contain a non-empty graphs array.");
     if (mod.graphs.length > MAX_GRAPHS) fail("Too many graphs.");
+    const totalNodes = mod.graphs.reduce(
+      (total, graph) => total + (isObj(graph) && Array.isArray(graph.nodes) ? graph.nodes.length : 0), 0
+    );
+    if (totalNodes > MAX_TOTAL_NODES)
+      fail(`Module has more than ${MAX_TOTAL_NODES} nodes in total.`);
     const infos = new Map();
     for (const g of mod.graphs) {
       const info = validateGraph(g);
