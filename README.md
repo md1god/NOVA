@@ -471,6 +471,12 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-25: S0-2 error-contract correction: `docs/ERROR-TAXONOMY.md` defines accepted-experimental machine-readable `code`, `category`, and `payload`; messages are non-normative. Migration is incomplete (legacy sites may use the default validation code), Python interpreter/compiled backend share structured codes for overlapping cases, and Browser/WASM retain separate error surfaces. S0-2 remains partial and the taxonomy is not frozen.
+- 2026-12-25: Receipt documentation cleanup: fixed literal TAB/BEL control characters in the `receipt.py` v0.3 docstring and added a regression check; receipt semantics are unchanged.
+- 2026-12-25: تصحيح توثيق أخطاء S0-2: يحدد `docs/ERROR-TAXONOMY.md` حقول `code` و`category` و`payload` القابلة للقراءة آليًا ضمن عقد تجريبي غير مجمّد؛ الرسائل النصية تشخيصية وليست جزءًا ثابتًا من العقد. لم يكتمل ترحيل جميع مواضع الأخطاء، وتتشارك واجهتا Python والمفسّر المترجم الرموز في الحالات المشتركة، بينما يحتفظ المتصفح وWASM بواجهات أخطاء منفصلة. تظل S0-2 جزئية.
+- 2026-12-25: تنظيف توثيق الإيصالات: أُصلحت محارف TAB/BEL التحكمية داخل توثيق v0.3 في `receipt.py` وأُضيف اختبار يمنع عودتها؛ لم يتغير سلوك الإيصالات.
+
+
 
 - 2026-12-25: S2-3 partial (implementation PR #167; independent oracle #171; docs/conformance PR #174): `core.stats.fisher_exact` uses exact two-sided probability<=observed arithmetic and fails closed on positive-p underflow; `core.stats.chi_square` is Pearson 2x2 df=1 with a portable Decimal upper-tail calculation and no libm transcendental calls; `core.stats.bootstrap_ci.median` uses deterministic SplitMix64 resampling and an overflow-safe midpoint. Independent stdlib-only Fraction/Decimal/SplitMix64 oracle: 44 tests. Interpreter/Python conformance: 138/138 each; Browser/WASM remain unsupported and fail closed. S2-3 remains partial; these operations do not complete the full statistical roadmap item. · 2026-12-25: تحديث S2-3 بعد الدمج (#167) والمرجع المستقل (#171): نُفذت عمليات فيشر وكاي-تربيع وbootstrap للوسيط على المفسّر وPython فقط؛ المتصفح وWASM غير مدعومين. بقيت عناصر أخرى من المسار الإحصائي، لذلك لا تُعد المرحلة مكتملة.
 - 2026-12-25: The local NOVA task orchestrator now treats `in_progress` task paths as reservations and will not schedule a conflicting `ready`/`partial` task; selected tasks also cannot overlap each other. It does not spawn agents or modify task state.
