@@ -422,6 +422,29 @@ class BrowserPythonWhitespaceParityTests(unittest.TestCase):
         self.assertEqual(verify_receipt(receipt), [])
         self.assertEqual(run_js({"bom_names": receipt}), {"bom_names": "verified"})
 
+        region_module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "condition", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    {"id": "selected", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "condition.value"}, "outputs": {"value": "i32"},
+                     "attributes": {"then": bom, "else": bom}},
+                ],
+                "outputs": {"answer": "selected.value"},
+            }, {
+                "name": bom,
+                "nodes": [{"id": "v", "op": "core.const", "version": 1, "inputs": {},
+                           "outputs": {"value": "i32"}, "attributes": {"value": 7}}],
+                "outputs": {"value": "v.value"},
+            }],
+        }
+        region_receipt = make_receipt(region_module, "main")
+        self.assertEqual(verify_receipt(region_receipt), [])
+        self.assertEqual(run_js({"bom_region": region_receipt}), {"bom_region": "verified"})
+
     def test_python_strip_controls_are_rejected_by_both_verifiers(self):
         control = "\x1c"
         base = self._simple_receipt()
