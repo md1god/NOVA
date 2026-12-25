@@ -59,6 +59,10 @@ graph main {
         limits = type(DEFAULT_LIMITS)(max_permutations=1000, max_permutation_work=100)
         with self.assertRaises(NovaError):
             mde_two_proportion(0.2, 0.8, 12, 120, 17, 0.05, "budget", limits)
+        exact_24 = 24 * 120 * 12 * 3
+        limits = type(DEFAULT_LIMITS)(max_permutations=1000, max_permutation_work=exact_24)
+        with self.assertRaises(NovaError):
+            mde_two_proportion(0.2, 0.8, 12, 120, 17, 0.05, "reserved-budget", limits)
 
     def test_unattainable_mde_is_not_reported_as_a_number(self):
         with self.assertRaises(NovaError):
