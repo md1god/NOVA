@@ -588,7 +588,15 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
 
     observed = prob(a)
     p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
-    return float(p)
+    result = float(p)
+    # Fail closed on numeric underflow: Fisher exact p-value is mathematically > 0
+    # for any valid table (includes the observed table). A binary64 zero means the
+    # exact rational p-value underflowed in float conversion (false zero).
+    if result == 0.0 and p > 0:
+        raise NovaError(
+            f"{where}: Fisher exact p-value underflows to 0.0 in binary64 "
+            f"(exact rational is positive but not representable without underflow).")
+    return result
 
 
 
