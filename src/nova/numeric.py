@@ -922,7 +922,11 @@ def matrix_matmul(
                 _finite(left[left_offset + k] * right[k * columns + column], where)
                 for k in range(inner)
             )
-            result.append(_finite(math.fsum(products), where))
+            try:
+                total = math.fsum(products)
+            except OverflowError:
+                raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+            result.append(_finite(total, where))
     if len(result) != output_cells:
         raise NovaError(f"{where}: internal matrix result length mismatch.")
     return tuple(result)
