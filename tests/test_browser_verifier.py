@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from nova.core import NovaError, execute_module
-from nova.receipt import digest, make_receipt
+from nova.receipt import digest, make_receipt, verify_receipt
 from nova.text import parse_text
 
 from test_pybackend import _random_graph
