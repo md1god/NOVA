@@ -51,6 +51,10 @@ graph main {
         with self.assertRaises(NovaError):
             power_two_proportion(-0.1, 0.5, 12, 120, 17, 0.05, "bad", DEFAULT_LIMITS)
         with self.assertRaises(NovaError):
+            power_two_proportion(True, 0.5, 12, 120, 17, 0.05, "bad-bool", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
+            power_two_proportion(0.2, 0.5, 12, 120, 2**31, 0.05, "bad-seed", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
             power_two_proportion(0.2, 0.5, 1, 120, 17, 0.05, "bad", DEFAULT_LIMITS)
         with self.assertRaises(NovaError):
             power_two_proportion(0.2, 0.5, 12, 0, 17, 0.05, "bad", DEFAULT_LIMITS)
