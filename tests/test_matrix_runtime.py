@@ -2,6 +2,7 @@ import unittest
 
 from nova.core import Limits, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
+from nova.numeric import matrix_matmul
 from nova.text import parse_text
 
 
@@ -106,6 +107,11 @@ class MatrixRuntimeTests(unittest.TestCase):
         for backend in (execute_module, execute_module_compiled):
             with self.assertRaises(NovaError):
                 run(scalar_body, {"left": [1e308, 1e308], "right": [1.0, 1.0]}, backend)
+
+    def test_direct_matmul_sum_overflow_is_a_nova_error(self):
+        with self.assertRaises(NovaError):
+            matrix_matmul([1e308, 1e308], [1.0, 1.0], 1, 2, 1,
+                          "direct matrix test", Limits())
 
     def test_nonfinite_product_fails_closed_even_if_sum_could_cancel(self):
         body = """  input left: f64[]
