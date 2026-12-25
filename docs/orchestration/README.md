@@ -47,13 +47,14 @@ Prints JSON summary counts (`done`, `partial`, `blocked`, `ready`, `in_progress`
 
 Selects tasks that are eligible to pick up now:
 
-- status is not `done` and not `blocked`
+- status is `ready` or `partial` (an `in_progress` task is treated as an existing path reservation, not reassigned)
 - every `depends_on` ID exists and is `done`
 
 The command is resource-aware: `--max-agents N` returns at most `N` selected tasks.
-Selection is deterministic (lexical task ID order after eligibility filtering) and never
-selects two tasks whose declared path prefixes overlap. Such candidates remain visible in
-`ready` and are listed under `blocked_by_resources` with the conflicting selected task/path.
+Selection is deterministic (lexical task ID order after eligibility filtering). Paths owned by
+existing `in_progress` tasks are reserved, and selected tasks never overlap each other.
+Conflicting candidates remain visible in `ready` and are listed under `blocked_by_resources`
+with the conflicting active/selected task and path.
 
 ### `validate`
 
