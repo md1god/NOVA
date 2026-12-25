@@ -226,3 +226,6 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 - [ ] Optional signatures for authorship (receipts alone do not prove who made them).
 
 **Exit criteria:** a third party can verify an example finding from the receipt alone, on a runtime that shares no code with the one that produced it.
+
+
+X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
