@@ -839,7 +839,7 @@ export async function verifyReceipt(receipt) {
     const expectedDigestKeys = ["module", "inputs", "result", ...(v2 ? ["contracts"] : [])];
     if (!sameKeys(d, expectedDigestKeys)) fail("'digests' must contain exactly the fields required by the receipt version.");
     for (const k of expectedDigestKeys)
-      if (d[k] !== (await digest(receipt[k]))) problems.push(\`Digest mismatch for \${k}.\`);
+      if (d[k] !== (await digest(receipt[k]))) problems.push("Digest mismatch for " + k + ".");
     const mod = receipt.module;
     if (!isObj(mod) || mod.format !== "nova.graph/0.1") fail("Unsupported or missing module format.");
     onlyKnown(mod, MODULE_KEYS, "module");
