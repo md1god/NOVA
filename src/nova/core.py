@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import int64, loops, numeric, regions, uint64
+from . import bytes as bytes_mod, int64, loops, numeric, regions, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
 
 
@@ -86,13 +86,14 @@ OPS = {
 OPS.update(numeric.NUM_OPS)
 OPS.update(int64.I64_OPS)
 OPS.update(uint64.U64_OPS)
+OPS.update(bytes_mod.BYTES_OPS)
 # Effect contract per operation: declared effects and the authority a capability must carry.
 # Operations absent from this table are pure and accept no capability.
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
 }
-INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]", "str"}
-VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str"}
+INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]", "str", "bytes"}
+VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str", "bytes"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -138,7 +139,7 @@ class Capability:
     authority: str
     handler: Callable[[Any], None] | None = None
     revoked: bool = False
-CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64", "f64[]", "str"}
+CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64", "f64[]", "str", "bytes"}
 INTEGER_RANGES = {
     "i32": (-(2**31), 2**31 - 1),
     "i64": (-(2**63), 2**63 - 1),
@@ -237,6 +238,9 @@ def _constant(value: Any, value_type: str, where: str, limits: Limits | None = N
     if value_type == "f64[]":
         _require(isinstance(value, list), f"{where}: expected an array constant.")
         numeric.to_array(value, where, (limits or DEFAULT_LIMITS).max_array_length)
+    elif value_type == "bytes":
+        _require(isinstance(value, list), f"{where}: expected a bytes constant (array of integers 0..255).")
+        bytes_mod.to_bytes(value, where, (limits or DEFAULT_LIMITS).max_array_length)
     elif value_type == "f64":
         _require(type(value) in {int, float}, f"{where}: expected a finite numeric constant.")
         numeric.to_f64(value, where)
@@ -562,9 +566,11 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
 
 
 def check_input_value(value: Any, value_type: str, where: str, limits: Limits | None = None) -> Any:
-    """Validate an input and return its normalized form (f64 -> float, f64[] -> tuple)."""
+    """Validate an input and return its normalized form (f64 -> float, f64[]/bytes -> tuple)."""
     if value_type in ("f64", "f64[]"):
         return numeric.normalize(value, value_type, where, (limits or DEFAULT_LIMITS).max_array_length)
+    if value_type == "bytes":
+        return bytes_mod.to_bytes(value, where, (limits or DEFAULT_LIMITS).max_array_length)
     if value_type == "bool":
         ok = type(value) is bool
     elif value_type == "str":
@@ -740,8 +746,11 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                     payload={"where": f"Node {node_id}", "limit": budget.max_work, "kind": "work"},
                 )
         if op == "core.const":
-            result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
-                                       limits.max_array_length)
+            if graph_types[node_id] == "bytes":
+                result = bytes_mod.to_bytes(attrs["value"], f"Node {node_id}", limits.max_array_length)
+            else:
+                result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
+                                           limits.max_array_length)
         elif op == "core.input":
             result = bound[node_id]
         elif op == loops.LOOP_OP:
@@ -860,6 +869,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 result = args[0] == args[1]
             elif op == "core.str.normalize_arabic.arabic_1":
                 result = normalize_arabic(args[0], ARABIC_NORMALIZATION_FORM)
+            elif op in bytes_mod.BYTES_OPS:
+                result = bytes_mod.evaluate(op, args, f"Node {node_id}", limits.max_array_length)
             elif op in int64.I64_OPS:
                 result = int64.evaluate(op, args, f"Node {node_id}")
             elif op in uint64.U64_OPS:
