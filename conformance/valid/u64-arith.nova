@@ -1,0 +1,11 @@
+module t
+graph main {
+  a: u64 = const 18446744073709551615
+  b: u64 = const 1
+  c: u64 = core.u64.sub.checked(left: a, right: b)
+  d: u64 = const 2
+  e: u64 = core.u64.mul.checked(left: d, right: b)
+  ok: bool = core.u64.gt(left: a, right: c)
+  out c = c
+  out ok = ok
+}
