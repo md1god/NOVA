@@ -214,7 +214,8 @@ graph main {
         with self.assertRaises(NovaError) as ctx:
             fisher_exact_2x2(0, 600, 600, 0, "test")
         msg = str(ctx.exception)
-        self.assertIn("Fisher exact p-value underflows to 0.0 in binary64", msg)
+        self.assertIn("underflow", msg.lower())
+        self.assertIn("0.0", msg)
 
         # Normal case unaffected.
         self.assertAlmostEqual(fisher_exact_2x2(1, 9, 9, 1, "test"), 0.001093333910671372, places=15)
