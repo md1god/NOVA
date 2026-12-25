@@ -229,3 +229,5 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 
 
 X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
+
+S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` v1 are implemented over explicit row-major `f64[]` in the interpreter, compiled Python backend, and browser verifier. Python and browser use exact binary64-unit accumulators with one final rounding; work and output cells are bounded. WASM and full cross-backend conformance remain outstanding. No first-class matrix type is introduced.
