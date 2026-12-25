@@ -12,9 +12,9 @@ class S14CollectionsTextContractDocTests(unittest.TestCase):
         text = DOC.read_text(encoding="utf-8")
         self.assertIn("# S1-4 Contract Spec: Lists, Strings, Bytes (Deterministic Text)", text)
         self.assertIn("contract/spec-first only", text.lower())
-        self.assertIn("No implementation in this change.", text)
+        self.assertIn("No bytes/list implementation in this change.", text)
 
-    def test_builds_on_existing_decisions(self):
+    def test_builds_on_existing_decisions_and_records_str_baseline(self):
         text = DOC.read_text(encoding="utf-8")
         for marker in (
             "NOVA-ADR-0016",
@@ -22,17 +22,19 @@ class S14CollectionsTextContractDocTests(unittest.TestCase):
             "C3",
             "C8",
             "versioned Arabic normalization",
-            "str.normalize.arabic_1",
+            "core.str.normalize_arabic.arabic_1",
+            "core.str.eq",
+            "ARABIC_NORMALIZATION_FORM='arabic_1'",
         ):
             self.assertIn(marker, text)
 
     def test_covers_str_bytes_lists_and_determinism(self):
         text = DOC.read_text(encoding="utf-8")
         for marker in (
-            "## 4. Strings (`str`) — already-minimal contract (C3)",
-            "## 5. Bytes (`bytes`) — minimal deterministic contract",
-            "## 6. Lists (`list<T>`) — minimal deterministic contract",
-            "Deterministic text rules".lower() if False else "## 3. Cross-cutting deterministic contract",
+            "## 4. Strings (`str`) - implemented minimal baseline (C3/S1-2)",
+            "## 5. Bytes (`bytes`) - proposed minimal deterministic contract",
+            "## 6. Lists (`list<T>`) - proposed minimal deterministic contract",
+            "## 3. Cross-cutting deterministic contract",
             "immutable",
             "No silent coercion",
             "Fail closed",
@@ -44,29 +46,30 @@ class S14CollectionsTextContractDocTests(unittest.TestCase):
         for marker in (
             "## 4.4 Fail-closed rules (strings)",
             "## 5.4 Fail-closed rules (bytes)",
-            "## 6.3 Fail-closed rules (lists)",
-            "Out-of-bounds index/range out of bounds: fail closed." if False else "Index/range out of bounds: fail closed.",
-            "Length/cell/work budget exceeded: fail closed.",
+            "## 6.4 Fail-closed rules (lists)",
+            "Index/range out of bounds: fail closed.",
+            "Length/cell budget exceeded: fail closed.",
             "Unknown normalization op/version",
         ):
             self.assertIn(marker, text)
 
     def test_blocked_items_marked(self):
         text = DOC.read_text(encoding="utf-8")
-        self.assertIn("## 9. BLOCKED / needs decision", text)
-        # C3/C8 blocked areas must be explicit
+        self.assertIn("## 7. BLOCKED decisions (must not be guessed)", text)
         for marker in (
-            "Canonical `str` type name/ID in Core registry | C3, C11",
-            "Any effectful byte source/sink (file/network/process) | C8",
-            "Unicode normalization fixture set and independent oracle selection | C3",
-            "Operation names/versions for bytes/list/str.eq | C11",
+            "Operation names/versions for bytes/list candidate ops",
+            "Any effectful byte source/sink (`File.Read`/`Audio.Read` payload as bytes)",
+            "`list<T>` generic parameter syntax and type-checking rules",
+            "C11 registry naming/compatibility decision",
         ):
             self.assertIn(marker, text)
 
-    def test_no_implementation_claim(self):
+    def test_no_runtime_implementation_claim_for_bytes_list(self):
         text = DOC.read_text(encoding="utf-8")
-        self.assertIn("This slice does **not** claim those types are implemented.", text)
-        self.assertIn("No implementation in this change.", text)
+        self.assertIn("does **not** claim `bytes`/`list<T>` or broader string operations are implemented.", text)
+        self.assertIn("No bytes/list implementation in this change.", text)
+        self.assertIn("No bytes op names are registered in runtime.", text)
+        self.assertIn("No list op names are registered in runtime.", text)
 
 
 if __name__ == "__main__":

@@ -1,22 +1,23 @@
 # S1-4 Contract Spec: Lists, Strings, Bytes (Deterministic Text)
 
-**Slice:** S1-4 (collections/strings/bytes, deterministic text) — contract/spec-first only.  
-**Status:** PROPOSED (spec slice). No implementation in this change.  
+**Slice:** S1-4 (collections/strings/bytes, deterministic text) - contract/spec-first only.  
+**Status:** PROPOSED (spec slice). No bytes/list implementation in this change.  
 **Date:** 2026-12-25  
 **Builds on:** NOVA-ADR-0016 (C3, ACCEPTED-EXPERIMENTAL), NOVA-ADR-0020 (C7), NOVA-ADR-0021 (C8), NOVA-ADR-0022 (C9), NOVA-ADR-0023 (C10), NOVA-ADR-0024 (C11).
 
 ## 1. Purpose
 
-Define the minimal deterministic contract for the first collections/text value families: `str` (Unicode strings), `bytes`, and `list<T>`. This document is a spec-first slice: it constrains future implementation and conformance fixtures but does not add runtime types, ops, or syntax.
+Define the minimal deterministic contract for the first collections/text value families: `str` (Unicode strings, already minimally implemented), `bytes` (proposed), and `list<T>` (proposed). This document is a spec-first slice: it records the shipped `str` baseline and constrains future bytes/list implementation and conformance fixtures. It does not add runtime types, ops, or syntax.
 
 ## 2. Current baseline (origin/main, factual)
 
-- Core value/input/constant types in the reference runtime are limited to `bool`, `i32`, `i64`, `u32/u64` (constants), `f32/f64` (constants), `f64`, and `f64[]` (`INPUT_TYPES`/`VALUE_TYPES`/`CONSTANT_TYPES` in `src/nova/core.py`).
+- Core value/input/constant types in the reference runtime currently include `bool`, `i32`, `i64`, `u64`, `f64`, `f64[]`, and `str` (`INPUT_TYPES`/`VALUE_TYPES` in `src/nova/core.py` on main after S1-2/S1-3 slices).
 - `f64[]` is a typed numeric array, not a general list type.
-- There is no `str` type, no `bytes` type, no general `list<T>`, and no string/bytes literal surface in NOVA Text.
+- `str` is already implemented as a minimal Unicode string type (S1-2, merged PR #144): `core.str.eq` and versioned `core.str.normalize_arabic.arabic_1` (`ARABIC_NORMALIZATION_FORM='arabic_1'`), with fail-closed WASM/browser-verifier unsupported behavior for str execution.
+- There is still no `bytes` type, no general `list<T>`, and no bytes/list literal surface in NOVA Text.
 - ADR-0016 (C3) direction: staged type expansion plus Unicode strings, with an exported versioned Arabic normalization operation and fixtures; units/uncertainty remain a library layer.
 
-This slice does **not** claim those types are implemented.
+This slice records the existing `str` baseline and defines proposed/blocked contract for `bytes`/`list<T>` (and only genuinely undecided string extensions). It does **not** claim `bytes`/`list<T>` or broader string operations are implemented.
 
 ## 3. Cross-cutting deterministic contract
 
@@ -29,23 +30,23 @@ These rules apply to all types in this slice.
 5. **Explicit limits.** Construction and operations are bounded by validation/execution limits and budgets (C9). Any limit breach fails closed.
 6. **Versioned semantics.** Any operation whose result depends on an external standard/versioned mapping (notably Unicode normalization) must name the version in the operation contract and have pinned fixtures/oracles.
 
-## 4. Strings (`str`) — already-minimal contract (C3)
+## 4. Strings (`str`) - implemented minimal baseline (C3/S1-2)
 
-### 4.1 Semantic model
+### 4.1 Semantic model (implemented)
 
 - `str` is a Unicode string value.
 - The semantic model is an immutable sequence of Unicode scalar values (code points). It is not a byte buffer and not a UTF-16 code-unit sequence.
 - Internal representation is an implementation detail; observable behavior is defined by this contract.
 
-### 4.2 Minimal allowed core surface
+### 4.2 Implemented minimal core surface
 
-The minimal C3-aligned string surface is:
+The minimal C3-aligned string surface already implemented on main is:
 
-- **Type identity:** `str` (name subject to C3 naming confirmation; see BLOCKED).
-- **Exact equality:** `str.eq` (name illustrative; registry name/version BLOCKED on C11) compares code-point sequences exactly. Equal only when same length and same code-point sequence.
-- **Versioned Arabic normalization:** exported pure operation identified in planning as `str.normalize.arabic_1` (spelling/name MUST be confirmed by C3 decision record before implementation). The operation accepts a `str` and returns a `str`. Its mapping is fixed by a versioned fixture set and an independent Unicode/oracle review process.
+- **Type identity:** `str`.
+- **Exact equality:** `core.str.eq` compares code-point sequences exactly. Equal only when same length and same code-point sequence.
+- **Versioned Arabic normalization:** `core.str.normalize_arabic.arabic_1` (form `ARABIC_NORMALIZATION_FORM='arabic_1'`) accepts a `str` and returns a `str`. Its mapping is fixed by code/tests/fixtures for that version.
 
-This is intentionally minimal. "Already-minimal" means no additional string operations are required for S1-4 acceptance beyond the type contract, exact equality, and the versioned Arabic normalization operation named by C3.
+This is intentionally minimal. No additional string operations are required by this slice beyond the shipped type contract, exact equality, and the versioned Arabic normalization operation.
 
 ### 4.3 Explicit non-semantics (not implied)
 
@@ -61,7 +62,7 @@ This is intentionally minimal. "Already-minimal" means no additional string oper
 - Any normalization input not representable as valid `str`: fail closed.
 - Missing/ambiguous fixture-oracle mapping for a pinned normalization version blocks implementation (cannot guess).
 
-## 5. Bytes (`bytes`) — minimal deterministic contract
+## 5. Bytes (`bytes`) - proposed minimal deterministic contract
 
 ### 5.1 Semantic model
 
@@ -69,7 +70,7 @@ This is intentionally minimal. "Already-minimal" means no additional string oper
 - Each element is an unsigned integer in `0..255`.
 - `bytes` is not `str`; text meaning requires an explicit, versioned conversion contract.
 
-### 5.2 Minimal candidate operations (spec-only)
+### 5.2 Minimal candidate operations (spec-only, illustrative/non-normative names)
 
 The minimal deterministic operation set for a future implementation slice is:
 
@@ -81,7 +82,7 @@ The minimal deterministic operation set for a future implementation slice is:
 | `bytes.slice` | pure | Returns a new bytes value for an explicit half-open range; bounds checked. |
 | `bytes.concat` | pure | Returns a new bytes value; result length limit checked. |
 
-Operation names, IDs, versions, and result types are **BLOCKED** pending C11 registry decision and C3 type decisions.
+Operation names, IDs, versions, and result types are **BLOCKED** pending C11 registry decision and C3 type decisions. No bytes op names are registered in runtime.
 
 ### 5.3 Construction and conversion
 
@@ -98,7 +99,7 @@ Operation names, IDs, versions, and result types are **BLOCKED** pending C11 reg
 - Invalid byte sequence for a strict decode operation: fail closed (no replacement unless an explicit, versioned, lossy conversion op is separately decided).
 - No implicit truncation or wraparound.
 
-## 6. Lists (`list<T>`) — minimal deterministic contract
+## 6. Lists (`list<T>`) - proposed minimal deterministic contract
 
 ### 6.1 Semantic model
 
@@ -106,7 +107,7 @@ Operation names, IDs, versions, and result types are **BLOCKED** pending C11 reg
 - For the minimal v1 contract, lists are homogeneous. Heterogeneous tuples/records/unions are separate C3 concerns.
 - `list<T>` is distinct from `f64[]`; `f64[]` remains a specialized numeric array unless/until C3 explicitly unifies them.
 
-### 6.2 Minimal candidate operations (spec-only)
+### 6.2 Minimal candidate operations (spec-only, illustrative/non-normative names)
 
 | Candidate op (illustrative name) | Determinism | Contract |
 |---|---|---|
@@ -117,57 +118,50 @@ Operation names, IDs, versions, and result types are **BLOCKED** pending C11 reg
 | `list.slice` | pure | Returns a new list for an explicit half-open range; bounds checked. |
 | `list.concat` | pure | Returns a new list; result length limit checked. |
 
-Operation names, IDs, versions, generic/type-parameter syntax, and result types are **BLOCKED** pending C3/C11 decisions.
+Operation names, IDs, versions, generic/type-parameter syntax, and result types are **BLOCKED** pending C3/C11 decisions. No list op names are registered in runtime.
 
-### 6.3 Fail-closed rules (lists)
+### 6.3 Limits and budgets
+
+- List length and per-element cost count toward explicit limits/cell budgets (C9). Exact accounting is BLOCKED pending C9/C3 decision.
+- Nested lists (if allowed) count total cells/nodes, not only top-level length.
+- Exceeding any limit fails closed before returning a partial oversized value.
+
+### 6.4 Fail-closed rules (lists)
 
 - Element type mismatch: fail closed.
 - Index/range out of bounds: fail closed.
-- Negative index is invalid unless a future C3 decision explicitly defines it; default is fail closed.
-- Length/cell/work budget exceeded: fail closed.
-- Equality on unsupported element type: fail closed.
-- No implicit flattening, broadcasting, or coercion.
+- Unknown `T`, unknown equality for `T`, or unsupported generic form: fail closed.
+- Length/cell budget exceeded: fail closed.
+- No implicit element coercion.
 
-## 7. Limits and resource rules
+## 7. BLOCKED decisions (must not be guessed)
 
-- All sizes are explicit and bounded. Candidate limits must align with existing limit/budget model (`Limits`, `Budget`) and C9.
-- `bytes` length and `list` length count toward memory/cell accounting in the same spirit as array cells (`Budget.max_cells`); exact accounting rule is BLOCKED pending implementation decision but must be deterministic and fail closed.
-- Validation-time limits (max literal size, max constant size, max node/text expansion) must reject oversized values before expensive work where feasible.
-- Execution-time budget exhaustion fails closed with an error; it is never reported as a successful result.
-
-## 8. Conformance / fixture requirements (for future implementation)
-
-Before implementation is accepted:
-
-1. Golden fixtures for `str` equality and `str.normalize.arabic_1` (versioned, including negative fixtures) reviewed against an independent Unicode oracle.
-2. Boundary fixtures for empty string/bytes/list, max-size limit, out-of-bounds, invalid element/byte, and unknown version/op.
-3. Cross-implementation agreement vectors (C13) for all pure operations.
-4. No-silent-coercion negative fixtures (`str` vs `bytes`, `list<T>` vs `f64[]`, element type mismatch).
-5. Determinism/reproducibility evidence for pure ops (C10).
-
-## 9. BLOCKED / needs decision
-
-| Item | Blocked by | Notes |
+| Topic | Why blocked | Needed before implementation |
 |---|---|---|
-| Canonical `str` type name/ID in Core registry | C3, C11 | ADR-0016 accepts Unicode strings direction; concrete Core type name/registry entry not yet implemented. |
-| `str.normalize.arabic_1` canonical spelling/name/version binding | C3 | Planning context uses `str/aribic_1`; canonical identifier must be confirmed by decision record before implementation. |
-| Unicode normalization fixture set and independent oracle selection | C3 | Required by ADR-0016 validation. |
-| String indexing/slicing/grapheme model | C3 | Code point vs grapheme vs byte is a semantic decision; no default implied. |
-| String literal syntax and escaping in NOVA Text / canonical JSON encoding | C3, C1 | No string literal exists in current text parser. |
-| `bytes` type name/ID and literal/constructor surface | C3, C11 | Spec-only here. |
-| `list<T>` generic/type-parameter syntax and registry encoding | C3, C11 | Spec-only here. |
-| Operation names/versions for bytes/list/str.eq | C11 | Illustrative names in this doc are non-normative until registered. |
-| Length/index integer type (`i32`/`u64`/other) | C3 | Must be consistent with Core numeric model. |
-| Max length / max cell accounting details for bytes/list/str | C9, C3 | Must align with Budget/Limits and fail closed. |
-| Pure UTF-8 encode/decode contract (if added) | C3 | Needs encoding/error-policy/versioned fixtures. |
-| Any effectful byte source/sink (file/network/process) | C8 | Requires capability/authority lifecycle; out of this pure slice. |
-| Binary canonical serialization impact | C1 | Deferred by ADR-0014; affects bytes/string canonical encoding decisions. |
+| Canonical bytes/list type names/IDs (`bytes` vs `u8[]`/`byte[]`; generic list spelling) | C3 type-universe naming is experimental, not frozen | C3 decision recorded as frozen/reviewed naming contract |
+| Operation names/versions for bytes/list candidate ops | C11 requires versioned registration/stability | C11 registry naming/compatibility decision |
+| `str` indexing model (code point vs grapheme vs byte; if ever added) | C3 leaves representation/indexing details open | C3 decision + conformance fixtures |
+| `str` literal/text syntax and canonical JSON representation rules for any new forms | Core Text/JSON/IR surfaces need explicit encoding rules | C1/C3 syntax decision + parser/validator tests |
+| Explicit string<->bytes encoding/decoding operations (UTF-8, error policy) | Pure conversion is plausible but not specified | C3/C10 decision, exact error policy, fixtures |
+| `list<T>` generic parameter syntax and type-checking rules | No generic type syntax in Core v0.1 | C3/C11 type-system decision |
+| `list`/`bytes` max length and cell-budget accounting | C9 budgets are experimental; limits not frozen | C9 limit decision + tests |
+| Any effectful byte source/sink (`File.Read`/`Audio.Read` payload as bytes) | Requires capability/authority lifecycle and resource bounds | C8/C9 + S3-2 contract/implementation |
 
-## 10. Out of scope
+## 8. Acceptance / evidence for this spec slice
 
-- Implementing str/bytes/list in `src/nova/*`.
-- NOVA Text syntax changes.
-- Maps/sets, iterators, regex, formatting, locale/collation, grapheme APIs.
-- Mutable collections, references, borrowing.
-- Effectful IO for text/bytes.
-- Units/uncertainty primitives (explicitly library layer per ADR-0016).
+This slice is acceptable only as a contract draft when:
+
+- The doc states deterministic/fail-closed rules for `str`, `bytes`, and `list<T>`.
+- The doc records the shipped `str` baseline and marks bytes/list/undecided extensions as blocked/proposed.
+- The doc does not claim runtime implementation for bytes/list.
+- Tests assert the spec exists and contains the required contract markers.
+
+Implementation acceptance (future, separate slices) requires: versioned type/op registration, parser/validator/runtime support, conformance fixtures (valid/invalid), differential/property tests where applicable, support-matrix/docs updates, and no weakening of existing tests.
+
+## 9. Out of scope
+
+- Runtime implementation of `bytes`/`list<T>`.
+- Any broader string stdlib beyond already-shipped `core.str.eq` and `core.str.normalize_arabic.arabic_1`.
+- Mutable collections, iterators, borrowing/ownership changes.
+- Filesystem/audio effects (S3-2) except as blocked dependency notes.
+- OBS/MDM1.org contract changes.
