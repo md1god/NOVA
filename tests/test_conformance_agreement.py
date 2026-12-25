@@ -12,6 +12,7 @@ from nova import NovaError
 from nova.conformance import load_cases
 from nova.core import load_module
 from nova.receipt import digest, make_receipt, verify_receipt
+from nova.text import parse_text
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NODE = shutil.which("node")
@@ -48,6 +49,23 @@ class CorpusAgreement(unittest.TestCase):
         wrong = {k: v["problems"] for k, v in results.items() if v["status"] == "failed"}
         self.assertEqual(wrong, {})
         self.assertGreater(sum(v["status"] == "verified" for v in results.values()), 0)
+
+    def test_s2_5_power_operation_is_explicitly_unsupported_in_browser(self):
+        module = parse_text("""module power_browser
+ graph main {
+  control: f64 = const 0.2
+  treatment: f64 = const 0.5
+  n: i32 = const 12
+  simulations: i32 = const 120
+  seed: i32 = const 17
+  alpha: f64 = const 0.05
+  result: f64 = core.stats.power.two_proportion(control_probability: control, treatment_probability: treatment, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  out result = result
+}
+""")
+        receipt = make_receipt(module, "main", {})
+        verdict = run_js({"power": receipt})["power"]
+        self.assertEqual(verdict["status"], "unsupported", verdict["problems"])
 
     def test_invalid_cases_are_never_accepted(self):
         receipts = {}

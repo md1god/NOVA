@@ -229,3 +229,6 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 
 
 X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
+
+
+S2-5 partial runtime note: two-proportion seeded Monte Carlo power and positive-increase MDE operations are implemented in the Python interpreter/compiled backend using a two-sided Fisher exact test; independent exact-Fisher oracle and bounded-work tests are included. Browser/WASM support and cross-backend conformance remain open.

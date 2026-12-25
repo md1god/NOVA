@@ -1508,3 +1508,16 @@ The deterministic local task-registry helper is documented in [docs/orchestratio
 توثّق [docs/orchestration/README.md](docs/orchestration/README.md) أداة محلية حتمية لقراءة سجل المهام وعرض حالتها واختيار المهام الجاهزة بعد استيفاء الاعتماديات والتحقق من بنية السجل وتعارض مسارات الملكية. لا تشغّل وكلاء ولا تتصل بالشبكة ولا تثبت اكتمال أي مهمة؛ يجب أن تستند الحالات إلى أدلة فعلية من المستودع.
 
 </div>
+
+
+## S2-5 partial: two-proportion power and MDE
+
+The Python interpreter and compiled Python backend provide `core.stats.power.two_proportion` and `core.stats.mde.two_proportion`. They simulate equal-sized independent Bernoulli groups and evaluate each simulated 2×2 table with the two-sided probability-ordering Fisher exact test. SplitMix64 and a 53-bit Bernoulli threshold make the simulation reproducible. MDE searches for a positive increase over the baseline using a fixed-seed 24-step bisection. Both operations enforce simulation/work limits. The returned power is a Monte Carlo rejection fraction, not a confidence interval or a guarantee; see [docs/statistical-power-contract.md](docs/statistical-power-contract.md). Browser and WASM support are not implemented.
+
+<div dir="rtl" lang="ar">
+
+## تنفيذ جزئي لـS2-5: قدرة اختبار نسبتين والحد الأدنى للأثر
+
+يوفر المفسّر وواجهة Python المترجمة العمليتين `core.stats.power.two_proportion` و`core.stats.mde.two_proportion`. تحاكيان مجموعتين مستقلتين متساويتين في الحجم من نتائج برنولي، وتقيّمان كل جدول 2×2 باختبار Fisher الدقيق ثنائي الطرف وفق ترتيب الاحتمالات. يضمن SplitMix64 وعتبة برنولي ذات 53 بت قابلية إعادة التجربة بالبذرة نفسها. يبحث MDE عن أصغر زيادة موجبة فوق نسبة الأساس باستخدام بحث ثنائي حتمي من 24 خطوة وبأرقام عشوائية مشتركة. توجد حدود صريحة للمحاكاة والعمل. القدرة المعادة نسبة رفض تجريبية وليست مجال ثقة أو ضمانًا لنتيجة دراسة مستقبلية. راجع [docs/statistical-power-contract.md](docs/statistical-power-contract.md). دعم المتصفح وWASM غير منفذ.
+
+</div>

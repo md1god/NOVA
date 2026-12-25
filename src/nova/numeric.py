@@ -84,6 +84,12 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.fisher_exact": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
     "core.stats.chi_square": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
+    "core.stats.power.two_proportion": (
+        ("control_probability", "treatment_probability", "sample_size", "simulations", "seed", "alpha"),
+        ("f64", "f64", "i32", "i32", "i32", "f64"), "f64"),
+    "core.stats.mde.two_proportion": (
+        ("control_probability", "target_power", "sample_size", "simulations", "seed", "alpha"),
+        ("f64", "f64", "i32", "i32", "i32", "f64"), "f64"),
     "core.stats.bootstrap_ci.median": (
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
@@ -572,12 +578,8 @@ def _check_contingency_2x2(a: int, b: int, c: int, d: int, where: str) -> tuple[
     return row1, row2, col1, col2
 
 
-def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
-    """Two-sided Fisher exact test for a 2x2 table [[a,b],[c,d]].
-
-    Uses the probability<=observed-probability convention over all tables with the same margins.
-    Computation is exact integer arithmetic (math.comb/Fraction) converted once to float.
-    """
+def _fisher_exact_probability(a: int, b: int, c: int, d: int, where: str) -> Fraction:
+    """Return the exact probability-ordering two-sided Fisher p-value."""
     row1, row2, col1, _col2 = _check_contingency_2x2(a, b, c, d, where)
     n = row1 + row2
     lo = max(0, col1 - row2)
@@ -587,7 +589,12 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
         return Fraction(math.comb(row1, x) * math.comb(row2, col1 - x), math.comb(n, col1))
 
     observed = prob(a)
-    p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
+    return sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
+
+
+def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
+    """Two-sided Fisher exact test; exact probability is rounded once to binary64."""
+    p = _fisher_exact_probability(a, b, c, d, where)
     p_float = float(p)
     if p > 0 and p_float == 0.0:
         raise NovaError(
@@ -847,6 +854,102 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
     return _percentile_interval(values, b, alpha)
 
 
+def _check_power_inputs(control_probability: float, treatment_probability: float,
+                         sample_size: int, simulations: int, alpha: float,
+                         seed: int, where: str, lim: Any, work_multiplier: int = 1) -> None:
+    for name, value in (("control_probability", control_probability),
+                        ("treatment_probability", treatment_probability)):
+        if type(value) not in (int, float) or not math.isfinite(value) or not 0.0 <= value <= 1.0:
+            raise NovaError(f"{where}: {name} must be a finite number in [0, 1], got {value!r}.")
+    if type(seed) is not int or not -(2**31) <= seed <= 2**31 - 1:
+        raise NovaError(f"{where}: seed must be a signed i32.")
+    if type(sample_size) is not int or not 2 <= sample_size <= 1000:
+        raise NovaError(f"{where}: sample_size must be an integer in [2, 1000].")
+    if type(simulations) is not int or not 1 <= simulations <= lim.max_permutations:
+        raise NovaError(f"{where}: simulations must be between 1 and {lim.max_permutations}.")
+    if type(alpha) not in (int, float) or not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be finite and strictly between 0 and 1.")
+    work = work_multiplier * simulations * sample_size * 3
+    if work > lim.max_permutation_work:
+        raise NovaError(f"{where}: power simulation work {work} exceeds the limit of {lim.max_permutation_work}.")
+
+
+def _power_two_proportion(control_probability: float, treatment_probability: float,
+                          sample_size: int, simulations: int, seed: int,
+                          alpha: float, where: str, lim: Any,
+                          work_multiplier: int = 1) -> float:
+    """Monte Carlo power for the two-sided Fisher exact test, equal group sizes.
+
+    Bernoulli draws use the upper 53 bits of SplitMix64 words; this fixes the
+    discrete uniform stream and makes the simulation reproducible cross-platform.
+    The returned value is rejections / simulations, not a confidence bound.
+    """
+    _check_power_inputs(control_probability, treatment_probability, sample_size,
+                        simulations, alpha, seed, where, lim, work_multiplier)
+    control_cut = int(control_probability * (1 << 53))
+    treatment_cut = int(treatment_probability * (1 << 53))
+    rng = SplitMix64(seed)
+    alpha_exact = Fraction.from_float(float(alpha))
+    rejected = 0
+    for _ in range(simulations):
+        control_success = treatment_success = 0
+        for _ in range(sample_size):
+            control_success += (rng.next_u64() >> 11) < control_cut
+        for _ in range(sample_size):
+            treatment_success += (rng.next_u64() >> 11) < treatment_cut
+        treatment_failure = sample_size - treatment_success
+        control_failure = sample_size - control_success
+        # Degenerate margins have no evidence against the null; the exact test is p=1.
+        if (treatment_success + control_success == 0 or
+                treatment_failure + control_failure == 0):
+            p = 1.0
+        else:
+            p = _fisher_exact_probability(treatment_success, treatment_failure,
+                                           control_success, control_failure, where)
+        if p <= alpha_exact:
+            rejected += 1
+    return rejected / simulations
+
+
+def power_two_proportion(control_probability: float, treatment_probability: float,
+                         sample_size: int, simulations: int, seed: int,
+                         alpha: float, where: str, lim: Any) -> float:
+    """Seeded Monte Carlo power of the two-sided Fisher exact test for two proportions."""
+    return _power_two_proportion(control_probability, treatment_probability,
+                                 sample_size, simulations, seed, alpha, where, lim)
+
+
+def mde_two_proportion(control_probability: float, target_power: float,
+                       sample_size: int, simulations: int, seed: int,
+                       alpha: float, where: str, lim: Any) -> float:
+    """Bisection estimate of the positive increase over baseline reaching target power.
+
+    A fixed SplitMix64 seed supplies common random numbers across the deterministic
+    24-step bisection. The returned MDE has resolution (1-p0)/2**24.
+    """
+    if type(control_probability) not in (int, float) or not math.isfinite(control_probability) or not 0.0 <= control_probability < 1.0:
+        raise NovaError(f"{where}: control_probability must be finite and in [0, 1).")
+    if type(target_power) not in (int, float) or not math.isfinite(target_power) or not 0.0 < target_power < 1.0:
+        raise NovaError(f"{where}: target_power must be finite and strictly between 0 and 1.")
+    _check_power_inputs(control_probability, control_probability, sample_size,
+                        simulations, alpha, seed, where, lim, 25)
+    low, high = 0.0, 1.0 - control_probability
+    if _power_two_proportion(control_probability, 1.0, sample_size, simulations,
+                             seed, alpha, where, lim, 25) < target_power:
+        raise NovaError(f"{where}: target power is not reached even at treatment probability 1.")
+    for _ in range(24):
+        middle = (low + high) / 2.0
+        estimated = _power_two_proportion(control_probability,
+                                          control_probability + middle,
+                                          sample_size, simulations, seed, alpha,
+                                          where, lim, 25)
+        if estimated >= target_power:
+            high = middle
+        else:
+            low = middle
+    return high
+
+
 def _check_p_values(p: Sequence[float], where: str) -> None:
     _need(p, 1, "p-value adjustment", where)
     for i, value in enumerate(p):
@@ -960,6 +1063,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.chi_square":
         return chi_square_2x2(args[0], args[1], args[2], args[3], where)
+    if op == "core.stats.power.two_proportion":
+        return power_two_proportion(*args, where, lim)
+    if op == "core.stats.mde.two_proportion":
+        return mde_two_proportion(*args, where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.f64a.rank":
