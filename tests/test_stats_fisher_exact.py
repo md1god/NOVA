@@ -179,6 +179,10 @@ class FisherExactTests(unittest.TestCase):
         self.assertIn("underflow", msg.lower())
         self.assertIn("0.0", msg)
 
+        # Normal case unaffected: small table still returns a finite non-zero p.
+        small = run_both(SRC, {"a": 1, "b": 9, "c": 9, "d": 1})["p"]
+        self.assertAlmostEqual(small, 0.001093333910671372, places=15)
+
 
 if __name__ == "__main__":
     unittest.main()

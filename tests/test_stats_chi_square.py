@@ -206,20 +206,6 @@ graph main {
         self.assertEqual(chi_square_2x2(5, 5, 5, 5, "test"), 1.0)
         self.assertEqual(chi_square_2x2(1, 9, 9, 1, "test"), 0.00034661935113466697)
 
-    def test_fisher_exact_underflow_fail_closed(self):
-        # Similar false-zero risk: exact rational Fisher p-value can be > 0 but
-        # underflow to 0.0 in binary64 for extreme valid tables.
-        from nova.numeric import fisher_exact_2x2
-
-        with self.assertRaises(NovaError) as ctx:
-            fisher_exact_2x2(0, 600, 600, 0, "test")
-        msg = str(ctx.exception)
-        self.assertIn("underflow", msg.lower())
-        self.assertIn("0.0", msg)
-
-        # Normal case unaffected.
-        self.assertAlmostEqual(fisher_exact_2x2(1, 9, 9, 1, "test"), 0.001093333910671372, places=15)
-
     def test_matches_high_precision_decimal_reference(self):
         # Independent high-precision reference using Decimal + mpmath-free formula.
         # Computes Q(1/2, chi2/2) via a separate Decimal implementation (same math,
