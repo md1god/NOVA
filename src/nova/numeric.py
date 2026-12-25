@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import sys
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from typing import Any, Sequence
 
@@ -82,6 +83,7 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
                                    ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
     "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.fisher_exact": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
+    "core.stats.chi_square": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
     "core.stats.bootstrap_ci.median": (
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
@@ -574,7 +576,7 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
     """Two-sided Fisher exact test for a 2x2 table [[a,b],[c,d]].
 
     Uses the probability<=observed-probability convention over all tables with the same margins.
-    Computation is exact integer arithmetic (math.comb) converted once to float.
+    Computation is exact integer arithmetic (math.comb/Fraction) converted once to float.
     """
     row1, row2, col1, _col2 = _check_contingency_2x2(a, b, c, d, where)
     n = row1 + row2
@@ -586,8 +588,198 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
 
     observed = prob(a)
     p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
-    return float(p)
+    p_float = float(p)
+    if p > 0 and p_float == 0.0:
+        raise NovaError(
+            f"{where}: exact p-value {p} is positive but underflows to 0.0 in float64; "
+            "refusing to return a misleading zero (use a smaller table or exact arithmetic)."
+        )
+    return p_float
 
+
+
+# --- chi-square (df=1) p-value -----------------------------------------------------------
+# Portable, deterministic, pure-Python algorithm (no math.erf/erfc/exp/log or other libm
+# transcendentals). All arithmetic is stdlib Decimal/Fraction/integer + - * / sqrt.
+#
+# Statistic: Pearson chi-square for 2x2 table [[a,b],[c,d]], no continuity correction:
+#   chi2 = n * (a*d - b*c)^2 / (r1*r2*c1*c2),  n=a+b+c+d, df=1.
+#
+# P-value: upper tail P(chi2(1) >= chi2_stat) = Q(1/2, x), x = chi2_stat/2,
+# where Q is the regularized upper incomplete gamma Q(a,x) = Gamma(a,x)/Gamma(a).
+#
+# Algorithm (Numerical Recipes gser/gcf split, computed in Decimal):
+#   - if x == 0: p = 1
+#   - if x < a+1: series for P(a,x), return 1-P
+#       P(a,x) = exp(-x) * x^a / Gamma(a) * sum_{n>=0} x^n / Π_{k=0}^{n}(a+k)
+#   - else: modified Lentz continued fraction for Q(a,x)
+#       Q(a,x) = exp(-x) * x^a / Gamma(a) * cf
+#       cf = 1/(b0+ a1/(b1+ a2/(b2+ ...))),  b0=x+1-a, b_i=b0+2i, a_i = -i*(i-a)
+#
+# exp(-x) is computed by a pure-Decimal Taylor series with range reduction
+# (exp(-x) = exp(-x/2^k)^(2^k)), no math.exp. sqrt uses the Decimal sqrt primitive
+# (correctly-rounded primitive). Gamma(1/2)=sqrt(pi) with a fixed high-precision
+# pi constant. Fixed Decimal precision (120 digits) and rounding make the result
+# deterministic and identical across platforms; result is rounded once to binary64.
+_CHI2_DECIMAL_PREC = 120
+_PI_120 = Decimal("3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647")
+
+
+def _decimal_exp_neg(x: Decimal) -> Decimal:
+    """exp(-x) for x >= 0 using pure Decimal arithmetic (no math.exp).
+
+    Range reduction: write x = m*ln2 + r is NOT used (ln2 would be transcendental).
+    Instead use exp(-x) = (exp(-x/2^k))^(2^k) with k chosen so t=-x/2^k is small,
+    then Taylor series exp(t)=sum t^n/n!. This uses only +-*/ on Decimal.
+    """
+    if x == 0:
+        return Decimal(1)
+    # choose k so that |x/2^k| < 1
+    k = 0
+    y = x
+    while y > 1:
+        y = y / 2
+        k += 1
+    t = -x / (Decimal(2) ** k)  # -y, in (-1, 0]
+    # Taylor series for exp(t)
+    term = Decimal(1)
+    total = Decimal(1)
+    n = 1
+    while True:
+        term = term * t / Decimal(n)
+        new_total = total + term
+        if new_total == total:
+            break
+        total = new_total
+        n += 1
+        if n > 5000:  # hard stop; unreachable at this precision
+            break
+    # square k times
+    for _ in range(k):
+        total = total * total
+    return total
+
+
+def _regularized_gamma_q_half(x: Decimal) -> Decimal:
+    """Q(1/2, x) = P(chi2(1) >= 2x) for x >= 0, computed in Decimal.
+
+    Pure-Decimal series / modified Lentz continued fraction. No libm transcendentals.
+    """
+    if x == 0:
+        return Decimal(1)
+    a = Decimal("0.5")
+    sqrt_pi = _PI_120.sqrt()
+    # factor = exp(-x) * x^a / Gamma(a) = exp(-x) * sqrt(x/pi)
+    exp_neg_x = _decimal_exp_neg(x)
+    sqrt_x = x.sqrt()
+    factor = exp_neg_x * sqrt_x / sqrt_pi
+    if factor == 0:
+        # underflow in Decimal at this precision => p is effectively 0
+        return Decimal(0)
+    if x < a + 1:
+        # Series for P(a,x), then Q = 1-P
+        ap = a
+        term = Decimal(1) / ap
+        total = term
+        n = 1
+        while True:
+            ap = ap + 1
+            term = term * x / ap
+            new_total = total + term
+            if new_total == total:
+                break
+            total = new_total
+            n += 1
+            if n > 10000:
+                break
+        p_lower = factor * total
+        q = Decimal(1) - p_lower
+        if q < 0:
+            q = Decimal(0)
+        if q > 1:
+            q = Decimal(1)
+        return q
+    # Modified Lentz continued fraction for Q(a,x)
+    b = x + Decimal(1) - a  # x + 0.5
+    tiny = Decimal("1e-60")
+    c = Decimal("1e60")
+    d = Decimal(1) / b
+    h = d
+    i = 1
+    while True:
+        an = Decimal(-i) * (Decimal(i) - a)
+        b = b + 2
+        d = an * d + b
+        if d.copy_abs() < tiny:
+            d = tiny
+        c = b + an / c
+        if c.copy_abs() < tiny:
+            c = tiny
+        d = Decimal(1) / d
+        delta = d * c
+        h = h * delta
+        if (delta - Decimal(1)).copy_abs() <= Decimal("1e-" + str(_CHI2_DECIMAL_PREC - 10)):
+            break
+        i += 1
+        if i > 20000:
+            break
+    q = factor * h
+    if q < 0:
+        q = Decimal(0)
+    if q > 1:
+        q = Decimal(1)
+    return q
+
+
+def chi_square_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
+    """Pearson chi-square p-value for a 2x2 table [[a,b],[c,d]], df=1.
+
+    No continuity correction (Yates). Returns the upper-tail p-value
+    P(chi2(1) >= statistic).
+
+    The statistic is chi2 = n * (a*d - b*c)^2 / (r1*r2*c1*c2) where
+    n=a+b+c+d and r1,r2,c1,c2 are row/column totals.
+
+    The p-value is computed as Q(1/2, chi2/2) via a pure-Python Decimal
+    series/modified-Lentz continued-fraction algorithm for the regularized
+    upper incomplete gamma (no math.erf/erfc/exp/log or any libm
+    transcendental). See _regularized_gamma_q_half / _decimal_exp_neg.
+    Fixed 120-digit Decimal precision makes the result deterministic and
+    identical across platforms; the final value is rounded once to binary64.
+
+    Raises NovaError on invalid tables (negative/non-i32 counts, zero row or
+    column total, or non-finite result).
+    """
+    for name, value in zip(("a", "b", "c", "d"), (a, b, c, d)):
+        if type(value) is not int or not (0 <= value <= 2**31 - 1):
+            raise NovaError(f"{where}: {name} must be a non-negative i32 count, got {value!r}.")
+    row1, row2, col1, col2 = a + b, c + d, a + c, b + d
+    n = row1 + row2
+    if row1 == 0 or row2 == 0 or col1 == 0 or col2 == 0:
+        raise NovaError(f"{where}: every row and column total must be non-zero.")
+    # chi2 statistic as exact rational then float for the statistic value;
+    # p-value computed from that deterministic statistic via Decimal.
+    denom = row1 * row2 * col1 * col2
+    numer = n * (a * d - b * c) * (a * d - b * c)
+    # stat is a non-negative rational; convert deterministically.
+    stat = float(Fraction(numer, denom))
+    stat = _finite(stat, where)
+    if stat == 0.0:
+        return 1.0
+    with localcontext() as ctx:
+        ctx.prec = _CHI2_DECIMAL_PREC
+        x = Decimal(numer) / (Decimal(2) * Decimal(denom))  # chi2/2, exact rational as Decimal
+        q = _regularized_gamma_q_half(x)
+    result = float(q)
+    # Fail closed on numeric underflow: for any finite chi2 statistic > 0 the true
+    # upper-tail p-value is mathematically > 0. A binary64 zero here means the
+    # Decimal reference was positive but underflowed to 0.0 in float conversion (or
+    # the Decimal computation underflowed), which would be a false zero.
+    if result == 0.0:
+        raise NovaError(
+            f"{where}: chi-square p-value underflows to 0.0 in binary64 "
+            f"(Decimal reference={q!s}); result is not representable without underflow.")
+    return _finite(result, where)
 
 
 def bootstrap_ci_corr(x, y, b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
@@ -621,6 +813,22 @@ def bootstrap_ci_mean_diff(x, y, b: int, seed: int, alpha: float, where: str, li
     return _percentile_interval(values, b, alpha)
 
 
+def _median_midpoint(a: float, b: float) -> float:
+    """Overflow-safe midpoint of two finite floats, preserving signed zero."""
+    if a == 0.0 and b == 0.0:
+        # +0.0 unless both are -0.0
+        if math.copysign(1.0, a) < 0.0 and math.copysign(1.0, b) < 0.0:
+            return -0.0
+        return 0.0
+    if a == b:
+        return a
+    # Mixed signs: sum cannot overflow.
+    if (a < 0.0) != (b < 0.0):
+        return (a + b) / 2.0
+    # Same sign: avoid overflow by halving the difference.
+    return a + (b - a) / 2.0
+
+
 def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
     """Percentile bootstrap interval for the median. Each resample draws n indices with below(n)."""
     _need(x, 1, "bootstrap median", where)
@@ -635,7 +843,7 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
         if n % 2 == 1:
             values.append(sample[mid])
         else:
-            values.append(_finite((sample[mid - 1] + sample[mid]) / 2.0, where))
+            values.append(_finite(_median_midpoint(sample[mid - 1], sample[mid]), where))
     return _percentile_interval(values, b, alpha)
 
 
@@ -750,6 +958,8 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_median(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.fisher_exact":
         return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
+    if op == "core.stats.chi_square":
+        return chi_square_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.f64a.rank":

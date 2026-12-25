@@ -514,6 +514,28 @@ class StatisticalOperationLaws(unittest.TestCase):
             assert_close(self, lo2, scale * lo + shift)
             assert_close(self, hi2, scale * hi + shift)
 
+    def test_chi_square_laws(self):
+        rng = random.Random(0xC0FFEE)
+        # Known: perfectly independent table -> statistic 0 -> p = 1.
+        self.assertEqual(call_op("core.stats.chi_square", 5, 5, 5, 5), 1.0)
+        for _ in range(80):
+            a = rng.randint(1, 20)
+            b = rng.randint(1, 20)
+            c = rng.randint(1, 20)
+            d = rng.randint(1, 20)
+            p = call_op("core.stats.chi_square", a, b, c, d)
+            self.assertGreaterEqual(p, 0.0)
+            self.assertLessEqual(p, 1.0)
+            # Invariance group of the df=1 statistic: transpose, column swap, 180-degree rotation.
+            self.assertAlmostEqual(p, call_op("core.stats.chi_square", b, a, d, c), places=15)
+            self.assertAlmostEqual(p, call_op("core.stats.chi_square", a, c, b, d), places=15)
+            self.assertAlmostEqual(p, call_op("core.stats.chi_square", d, c, b, a), places=15)
+            # Independence (ad == bc) gives statistic 0 -> p = 1.
+            if a * d == b * c:
+                self.assertEqual(p, 1.0)
+            # Determinism: same inputs give the same p.
+            self.assertEqual(p, call_op("core.stats.chi_square", a, b, c, d))
+
 
 COVERED_BY = {
     "core.i32.to_f64": "test_i32_to_f64_is_exact_and_monotone",
@@ -559,6 +581,7 @@ COVERED_BY = {
     "core.stats.scan.spearman.r": "test_spearman_permutation_and_scan_laws",
     "core.stats.fisher_exact": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.bootstrap_ci.median": "test_fisher_exact_and_bootstrap_median_laws",
+    "core.stats.chi_square": "test_chi_square_laws",
     "core.stats.confirm.bh": "test_confirm_bh_laws",
     "core.stats.split.discovery": "test_split_partition_laws",
     "core.stats.split.holdout": "test_split_partition_laws",
