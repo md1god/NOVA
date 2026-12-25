@@ -177,6 +177,35 @@ graph main {
                 self.assertTrue(math.isclose(got, float(expected), rel_tol=0, abs_tol=1e-12),
                                 msg=f"scipy={expected} nova={got}")
 
+    def test_underflow_fail_closed_and_normal_not_affected(self):
+        # For finite chi2 > 0 the true p-value is mathematically > 0. If Decimal
+        # reference is > 0 but float conversion underflows to 0.0, fail closed.
+        from decimal import Decimal, localcontext
+
+        # This table gives chi2=1600, x=800, p ~ 7.3e-350 (positive but below binary64).
+        with self.assertRaises(NovaError) as ctx:
+            chi_square_2x2(800, 0, 0, 800, "test")
+        msg = str(ctx.exception)
+        self.assertIn("underflows to 0.0 in binary64", msg)
+        self.assertIn("Decimal reference=", msg)
+
+        # Sanity: Decimal reference is indeed positive for that case.
+        with localcontext() as dctx:
+            dctx.prec = 120
+            # x = chi2/2 = 800
+            # Q(1/2, 800) is tiny but > 0
+            from nova.numeric import _regularized_gamma_q_half
+            q = _regularized_gamma_q_half(Decimal(800))
+        self.assertGreater(q, Decimal(0))
+        self.assertEqual(float(q), 0.0)  # confirms the underflow condition
+
+        # Normal non-underflow cases are unaffected (return finite non-zero/valid p).
+        normal = chi_square_2x2(400, 0, 0, 400, "test")  # p ~ 5.4e-176, representable
+        self.assertGreater(normal, 0.0)
+        self.assertTrue(math.isfinite(normal))
+        self.assertEqual(chi_square_2x2(5, 5, 5, 5, "test"), 1.0)
+        self.assertEqual(chi_square_2x2(1, 9, 9, 1, "test"), 0.00034661935113466697)
+
     def test_matches_high_precision_decimal_reference(self):
         # Independent high-precision reference using Decimal + mpmath-free formula.
         # Computes Q(1/2, chi2/2) via a separate Decimal implementation (same math,
