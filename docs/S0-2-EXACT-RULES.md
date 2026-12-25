@@ -171,8 +171,3 @@ Source: `obs.py`.
 7. **No general memory/ownership model.** Only interpreter cell-count budget and structural limits exist.
 8. **S0-2 success criterion is only partially satisfied by this slice.** This doc makes rules explicit and adds pinning tests, but it does not by itself create/freeze a complete normative cross-backend spec for all four areas; review/freeze is still needed.
 
-## 7. Suggested ROADMAP-PROGRESS update (for coordinator; not applied)
-
-Do **not** apply directly in shared registry from this agent. Suggested text:
-
-- `S0-2` -> `PARTIAL` (or keep `READY` pending review): "Normative as-implemented exact-rules doc added (`docs/S0-2-EXACT-RULES.md`) plus pinning tests (`tests/test_s0_2_exact_rules.py`) for control-flow/budget/error/canonical-receipt behaviors. Gaps remain: no cross-backend resource policy, loop semantics still body-first vs RFC pre-test candidate, error taxonomy accepted-experimental/not fully migrated, no canonical binary serialization, no ownership model, receipt docstring drift unresolved (code-owned)."
