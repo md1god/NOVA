@@ -57,6 +57,8 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.f64a.min": (("array",), ("f64[]",), "f64"),
     "core.f64a.max": (("array",), ("f64[]",), "f64"),
     "core.f64a.dot": (("left", "right"), ("f64[]", "f64[]"), "f64"),
+    "core.f64m.transpose": (("matrix", "rows", "columns"), ("f64[]", "i32", "i32"), "f64[]"),
+    "core.f64m.matmul": (("left", "right", "rows", "inner", "columns"), ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
     "core.f64a.corr.pearson": (("x", "y"), ("f64[]", "f64[]"), "f64"),
     "core.bool.assert": (("condition",), ("bool",), "bool"),
     "core.stats.permutation_test.corr": (
@@ -977,6 +979,72 @@ def p_adjust_bh(p: Sequence[float], where: str) -> tuple[float, ...]:
     return tuple(adjusted)
 
 
+def _matrix_cells(rows: int, columns: int, where: str, lim: Any) -> int:
+    if type(rows) is not int or type(columns) is not int or rows < 1 or columns < 1:
+        raise NovaError(f"{where}: matrix dimensions must be positive i32 integers.")
+    cells = rows * columns
+    if cells > lim.max_array_length:
+        raise NovaError(f"{where}: matrix cell count {cells} exceeds the array limit of {lim.max_array_length}.")
+    return cells
+
+
+def _exact_f64_sum(values: Sequence[float], where: str) -> float:
+    """Correctly round the exact sum of finite binary64 values using 2**-1074 units."""
+    total_units = 0
+    for value in values:
+        numerator, denominator = value.as_integer_ratio()
+        denominator_exponent = denominator.bit_length() - 1
+        total_units += numerator << (1074 - denominator_exponent)
+    try:
+        result = float(Fraction(total_units, 1 << 1074))
+    except OverflowError:
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+    return _finite(result, where)
+
+
+def matrix_transpose(matrix: Sequence[float], rows: int, columns: int, where: str, lim: Any) -> tuple[float, ...]:
+    """Transpose a row-major rows×columns matrix; each cell visit consumes one work unit."""
+    cells = _matrix_cells(rows, columns, where, lim)
+    if len(matrix) != cells:
+        raise NovaError(f"{where}: matrix has {len(matrix)} element(s); expected rows x columns = {rows} x {columns}.")
+    if cells > lim.max_matrix_work:
+        raise NovaError(f"{where}: transpose work {cells} exceeds the matrix-work limit of {lim.max_matrix_work}.")
+    result = [0.0] * cells
+    for row in range(rows):
+        for column in range(columns):
+            result[column * rows + row] = matrix[row * columns + column]
+    return tuple(result)
+
+
+def matrix_matmul(
+    left: Sequence[float], right: Sequence[float], rows: int, inner: int, columns: int,
+    where: str, lim: Any,
+) -> tuple[float, ...]:
+    """Multiply row-major matrices; products round to f64 and each cell sums exact binary64 units."""
+    left_cells = _matrix_cells(rows, inner, where, lim)
+    right_cells = _matrix_cells(inner, columns, where, lim)
+    output_cells = _matrix_cells(rows, columns, where, lim)
+    if len(left) != left_cells:
+        raise NovaError(f"{where}: left matrix has {len(left)} element(s); expected rows x inner = {rows} x {inner}.")
+    if len(right) != right_cells:
+        raise NovaError(f"{where}: right matrix has {len(right)} element(s); expected inner x columns = {inner} x {columns}.")
+    work = rows * inner * columns
+    if work > lim.max_matrix_work:
+        raise NovaError(f"{where}: matrix multiplication work {work} exceeds the limit of {lim.max_matrix_work}.")
+    result: list[float] = []
+    for row in range(rows):
+        left_offset = row * inner
+        for column in range(columns):
+            products = [
+                _finite(left[left_offset + k] * right[k * columns + column], where)
+                for k in range(inner)
+            ]
+            result.append(_exact_f64_sum(products, where))
+    if len(result) != output_cells:
+        raise NovaError(f"{where}: internal matrix result length mismatch.")
+    return tuple(result)
+
+
 # ---------------------------------------------------------------- dispatcher --------------
 
 def evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
@@ -1063,6 +1131,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.chi_square":
         return chi_square_2x2(args[0], args[1], args[2], args[3], where)
+    if op == "core.f64m.transpose":
+        return matrix_transpose(args[0], args[1], args[2], where, lim)
+    if op == "core.f64m.matmul":
+        return matrix_matmul(args[0], args[1], args[2], args[3], args[4], where, lim)
     if op == "core.stats.power.two_proportion":
         return power_two_proportion(*args, where, lim)
     if op == "core.stats.mde.two_proportion":
