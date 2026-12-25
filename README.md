@@ -1440,3 +1440,13 @@ The browser verifier now measures graph-name and node-id limits in Unicode code 
 أصبح متحقق المتصفح يقيس حد طول اسم الرسم ومعرّف العقدة بنقاط Unicode، بما يطابق طريقة Python في حساب طول النص. كان يستخدم سابقًا String.length في JavaScript، وهي تحسب وحدات UTF‑16؛ لذلك كان معرّف من 129 محرفًا خارج BMP يظهر بطول 258 وحدة ويرفضه المتصفح رغم قبول Python له ضمن حد 256 محرفًا. تغطي اختبارات الانحدار أسماء الرسوم ومعرّفات العقد التي تحتوي على 129 محرفًا خارج BMP.
 
 </div>
+
+## Python-compatible whitespace validation in browser receipts / مطابقة قواعد المسافات البيضاء في Python داخل متحقق المتصفح
+
+The browser verifier now uses Python's `str.strip()` whitespace set when checking whether graph names, node IDs, conditional-region graph references, output names, and the receipt graph name are non-empty. JavaScript `String.trim()` is not equivalent: it strips U+FEFF (which Python preserves) but does not strip U+001C–U+001F and U+0085 (which Python removes). Regression tests require both verifiers to accept a BOM-only valid name and reject Python whitespace controls across the corresponding fields.
+
+<div dir="rtl" lang="ar">
+
+أصبح متحقق المتصفح يستخدم مجموعة المسافات البيضاء الخاصة بـ`str.strip()` في Python عند التحقق من أن أسماء الرسوم ومعرّفات العقد ومراجع رسوم المناطق الشرطية وأسماء المخرجات واسم رسم الإيصال غير فارغة. دالة `String.trim()` في JavaScript ليست مكافئة: فهي تزيل U+FEFF الذي يحتفظ به Python، لكنها لا تزيل U+001C–U+001F وU+0085 التي يزيلها Python. تشترط اختبارات الانحدار أن يقبل المتحققان اسمًا صالحًا مكوّنًا من BOM فقط، وأن يرفضا محارف التحكم التي يعدها Python مسافات بيضاء في الحقول المقابلة.
+
+</div>
