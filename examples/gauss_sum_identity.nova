@@ -1,0 +1,31 @@
+# Finite check of Gauss's sum identity: 1 + 2 + ... + k = k(k + 1) / 2 for k = 1..10000.
+# k(k + 1) is always even, so checked integer division is exact for every iteration.
+# This checks the listed finite range only; it is not a proof for every k.
+module gauss_sum_identity
+graph step {
+  input k: i64
+  input total: i64
+  input ok: bool
+  one: i64 = const 1
+  two: i64 = const 2
+  limit: i64 = const 10000
+  next_total: i64 = core.i64.add.checked(left: total, right: k)
+  next_k: i64 = core.i64.add.checked(left: k, right: one)
+  product: i64 = core.i64.mul.checked(left: k, right: next_k)
+  expected: i64 = core.i64.div.checked(left: product, right: two)
+  same: bool = core.i64.eq(left: next_total, right: expected)
+  next_ok: bool = core.bool.and(left: ok, right: same)
+  go: bool = core.i64.le(left: k, right: limit)
+  out continue = go
+  out next_k = next_k
+  out next_total = next_total
+  out next_ok = next_ok
+}
+graph main {
+  first: i64 = const 1
+  zero: i64 = const 0
+  yes: bool = const true
+  holds: bool = core.loop.fold(k: first, total: zero, ok: yes, @body: step, @max_iters: 10000, @result: ok)
+  ensure holds
+  out holds = holds
+}

@@ -222,7 +222,7 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 - [x] Explicit casts and i64 arithmetic (2026-12-23; Python executors share one implementation, browser has an independent BigInt implementation with differential tests).
 - [x] Compile-time `repeat i in A..B { ... }` unrolling in NOVA Text (literal bounds, depth <= 4, <= 250,000 expanded lines). It is a macro, not a runtime loop: the IR and backends are unchanged. Bounded data-dependent loops (`core.loop.fold`) and `i64` are implemented in the Python executors; the browser independently verifies `i64` and bounded scalar loops up to 5,000,000 body-node evaluations. See examples/collatz_loop.nova and examples/collatz_claim.nova.
 - [x] Worked example: `examples/euler_primes.nova` (a 30-line source using `repeat`) finds the known counterexample n=40 to Euler's `n*n+n+41` primality claim; its receipt verifies on both backends. This re-derives a known fact; it demonstrates the pipeline, not a new discovery.
-- [ ] More worked examples (identity checks over a finite range) once loops exist; unrolled graphs grow quickly.
+- [x] More worked examples (identity checks over a finite range) once loops exist; unrolled graphs grow quickly. Added `examples/odd_square_identity.nova` and `examples/gauss_sum_identity.nova` (finite checks k=1..10000 via `core.loop.fold`, receipts replay, mutated relations refuted; `tests/test_finite_identity_examples.py`).
 - [ ] Optional signatures for authorship (receipts alone do not prove who made them).
 
 **Exit criteria:** a third party can verify an example finding from the receipt alone, on a runtime that shares no code with the one that produced it.
