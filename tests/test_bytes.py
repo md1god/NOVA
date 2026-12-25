@@ -1,4 +1,4 @@
-import unittest
+﻿import unittest
 
 from nova import core, pybackend, text, wasm
 from nova.errors import NovaError
@@ -172,8 +172,10 @@ graph main {
 
     def test_wasm_fails_closed_for_bytes(self):
         module = _bytes_module([1, 2, 3])
-        with self.assertRaises(NovaError):
+        with self.assertRaises(wasm.WasmUnsupported) as ctx:
             wasm.compile_graph(module)
+        self.assertIn("unsupported by the wasm backend", str(ctx.exception))
+        self.assertIn("bytes", str(ctx.exception))
 
     def test_wasm_fails_closed_for_bytes_op(self):
         src = '''
@@ -186,8 +188,33 @@ graph main {
 }
 '''
         module = text.parse_text(src)
-        with self.assertRaises(NovaError):
+        with self.assertRaises(wasm.WasmUnsupported) as ctx:
             wasm.compile_graph(module)
+        self.assertIn("unsupported by the wasm backend", str(ctx.exception))
+
+    def test_wasm_fails_closed_for_bytes_input(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "data", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "bytes"}, "attributes": {}},
+                ],
+                "outputs": {"data": "data.value"},
+            }],
+        }
+        with self.assertRaises(wasm.WasmUnsupported):
+            wasm.compile_graph(module)
+
+    def test_wasm_execute_fails_closed_for_bytes(self):
+        # Execution path must also fail closed (no silent miscompile/fallback).
+        module = _bytes_module([9, 8])
+        with self.assertRaises(wasm.WasmUnsupported):
+            wasm.execute_module_wasm(module)
+
+    def test_wasm_unsupported_attribute_on_bytes_boundary(self):
+        # The boundary is the bytes type/op itself (not a later accidental support claim).
+        self.assertTrue(getattr(wasm.WasmUnsupported, "unsupported_by_backend", False))
 
 
 if __name__ == "__main__":
