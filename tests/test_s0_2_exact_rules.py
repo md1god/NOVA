@@ -1,7 +1,7 @@
 ﻿import unittest
 
 from nova.core import Budget, default_graph_name, execute_module, load_module, validate_module
-from nova.errors import NovaError
+from nova.errors import ErrorCategory, ErrorCode, NovaError
 from nova.receipt import FORMAT, FORMAT_V2, FORMAT_V3, canonical, digest, make_receipt, verify_receipt
 from nova.text import parse_text
 
@@ -115,6 +115,21 @@ graph main {
 
 
 class BudgetErrorRulesTests(unittest.TestCase):
+    def test_step_budget_error_has_structured_machine_fields(self):
+        module = parse_text("""module m
+ graph main {
+  x: i32 = const 1
+  out x = x
+}
+""")
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module, budget=Budget(max_steps=0))
+        err = ctx.exception
+        self.assertEqual(err.code, ErrorCode.STEP_BUDGET_EXCEEDED)
+        self.assertEqual(err.category, ErrorCategory.RESOURCE)
+        self.assertEqual(err.to_dict()["code"], "nova.resource.step_budget_exceeded")
+        self.assertIsInstance(err.to_dict()["payload"], dict)
+
     def test_step_budget_fails_closed(self):
         module = parse_text("""module m
 graph main {
