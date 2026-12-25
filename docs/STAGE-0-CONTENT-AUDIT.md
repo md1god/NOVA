@@ -1,22 +1,22 @@
 # Stage 0 content audit — inventory and coverage ledger
 
 **Snapshot:** 2026-12-25  
-**Audited revision:** `c7aa8f9654a5472afd10a039817c2d80e99cf505` (main)  
+**Audited revision:** `733d940fd7a5a10b87a61af9c09e6328c57ef67d` (main)  
 **Audit type:** repository-tree inventory plus targeted source/specification review.  
 **Status:** Partial audit; Stage 0 is not complete.
 
 ## 1. Reproducible repository inventory
 
-The recursive Git tree API for the audited commit returned `truncated=false` and 352 tree entries:
+The recursive Git tree API for the audited commit returned `truncated=false` and 370 tree entries:
 
 | Measure | Count | Evidence / method |
 |---|---:|---|
-| Tracked file blobs | 330 | Recursive Git tree; entries with `type=blob` |
+| Tracked file blobs | 348 | Recursive Git tree; entries with `type=blob` |
 | Directories | 22 | Recursive Git tree; entries with `type=tree` |
 | Source files under `src/` | 15 | Path-prefix count |
-| Test files under `tests/` | 56 | Path-prefix count; includes fixtures and JS test assets |
-| Documentation files under `docs/` | 19 | Path-prefix count |
-| Total tree entries | 352 | Recursive Git tree; 330 blobs + 22 trees |
+| Test files under `tests/` | 57 | Path-prefix count; includes fixtures and JS test assets |
+| Documentation files under `docs/` | 34 | Path-prefix count |
+| Total tree entries | 370 | Recursive Git tree; 348 blobs + 22 trees |
 
 These are path/type counts, not a claim that all 330 files have been read or reviewed. The test count is a file count, not a test-case count.
 
