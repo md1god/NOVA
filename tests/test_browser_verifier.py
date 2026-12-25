@@ -247,7 +247,7 @@ graph main {
             "v1": make_receipt(parse_text("""module m
 graph main {
   input x: i32
-  out x = x
+  out value = x
 }
 """), inputs={"x": 5}),
             "v2": make_receipt(parse_text(self.V2_SOURCE), inputs={"n": 1}),
