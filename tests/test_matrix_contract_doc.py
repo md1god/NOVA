@@ -15,7 +15,7 @@ class MatrixContractDocTests(unittest.TestCase):
 
     def test_shape_and_resource_rules_are_explicit(self):
         text = DOC.read_text(encoding="utf-8")
-        for marker in ("row-major", "rows * columns", "rows×inner×columns",
+        for marker in ("row-major", "rows * columns", "rows × inner × columns",
                        "positive i32 dimensions", "fail closed", "immutable"):
             self.assertIn(marker, text)
 
