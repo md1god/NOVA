@@ -1,0 +1,30 @@
+# Finite check of the odd-number identity: 1 + 3 + ... + (2k - 1) = k^2 for k = 1..10000.
+# This checks the listed finite range only; it is not a proof for every k.
+module odd_square_identity
+graph step {
+  input k: i64
+  input odd_sum: i64
+  input ok: bool
+  one: i64 = const 1
+  limit: i64 = const 10000
+  two_k: i64 = core.i64.add.checked(left: k, right: k)
+  odd: i64 = core.i64.sub.checked(left: two_k, right: one)
+  next_sum: i64 = core.i64.add.checked(left: odd_sum, right: odd)
+  square: i64 = core.i64.mul.checked(left: k, right: k)
+  same: bool = core.i64.eq(left: next_sum, right: square)
+  next_ok: bool = core.bool.and(left: ok, right: same)
+  next_k: i64 = core.i64.add.checked(left: k, right: one)
+  go: bool = core.i64.le(left: k, right: limit)
+  out continue = go
+  out next_k = next_k
+  out next_odd_sum = next_sum
+  out next_ok = next_ok
+}
+graph main {
+  first: i64 = const 1
+  zero: i64 = const 0
+  yes: bool = const true
+  holds: bool = core.loop.fold(k: first, odd_sum: zero, ok: yes, @body: step, @max_iters: 10000, @result: ok)
+  ensure holds
+  out holds = holds
+}
