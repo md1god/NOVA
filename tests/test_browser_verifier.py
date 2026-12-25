@@ -314,6 +314,7 @@ graph main {
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+@unittest.skipUnless(NODE, "node is not installed")
 class BrowserTotalModuleNodeLimitTests(unittest.TestCase):
     def test_total_nodes_across_graphs_cannot_exceed_python_default_limit(self):
         # Each graph remains below the 100,000 per-graph limit. The aggregate
