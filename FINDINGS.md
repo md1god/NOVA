@@ -410,3 +410,22 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **Duplicate-key parser differential:** Python CLI already rejects duplicate JSON object keys recursively via `_unique_json_object`. The browser's `JSON.parse` previously accepted duplicates using the last value. The raw browser receipt reader now scans JSON string tokens, decodes each candidate key, and rejects a repeated key in its containing object before number tagging and replay. Tests cover a repeated top-level `format` key and a repeated nested `inputs.x` key in the browser, plus the nested-key case in Python CLI. This scanner does not replace JSON parsing; the native parser still validates JSON grammar.
 
 **اختلاف محلل المفاتيح المكررة:** كان Python CLI يرفض بالفعل مفاتيح كائن JSON المكررة بشكل تكراري عبر `_unique_json_object`، بينما كان `JSON.parse` في المتصفح يقبلها ويحتفظ بالقيمة الأخيرة. أصبح قارئ الإيصالات الخام في المتصفح يفحص مقاطع النصوص داخل JSON ويفك ترميز كل مفتاح محتمل، ثم يرفض تكراره داخل الكائن قبل وسم الأعداد وإعادة التنفيذ. تغطي الاختبارات تكرار مفتاح `format` في المستوى الأعلى وتكرار `inputs.x` داخل كائن متداخل في المتصفح، وكذلك المفتاح المتداخل في Python CLI. لا يحل هذا الفاحص محل محلل JSON؛ فما زال المحلل الأصلي يتحقق من قواعد JSON.
+
+
+## Browser receipt prototype-key loss · فقدان مفاتيح prototype في متحقق الإيصالات بالمتصفح
+
+**Finding:** the browser verifier built graph results and V0.2 contract-verdict maps with ordinary `{}` objects, then assigned names from the NOVA module as properties. NOVA's identifier grammar allows `__proto__`. Assigning that key to an ordinary object invokes the inherited prototype setter rather than creating the own data property Python's dict stores. For scalar outputs, the value can disappear; the V0.2 verdict map can likewise omit a legitimate ensure node. A forged receipt with a recomputed digest could therefore match the browser's truncated object while Python correctly rejects it.
+
+**Correction:** the verifier now uses `Object.create(null)` for both dynamic maps. Canonical serialization still enumerates their own keys, and ordinary receipt output shape is unchanged.
+
+**Regression evidence:** `tests/test_browser_prototype_keys.py` checks a valid and forged V0.1 receipt whose output name is `__proto__`, and a valid and forged V0.2 receipt whose ensure-node id is `__proto__`. Each forged receipt recomputes the affected digest; Python must reject it and JavaScript must return `failed`.
+
+<div dir="rtl" lang="ar">
+
+**الخلل:** كان متحقق المتصفح يبني نتائج الرسوم وخرائط أحكام العقود في V0.2 باستخدام كائنات عادية `{}`، ثم يعيّن أسماء من وحدة NOVA كخصائص لها. تسمح قواعد معرّفات NOVA بالاسم `__proto__`. يؤدي تعيين هذا المفتاح في كائن عادي إلى استدعاء setter الموروث الخاص بـprototype بدل إنشاء خاصية بيانات مملوكة مثل قاموس Python. لذلك قد تختفي قيمة مخرج عددي، وقد تُحذف عقدة ensure صحيحة من خريطة الأحكام. ويمكن لإيصال مزور ببصمة معاد حسابها أن يطابق الكائن المبتور في المتصفح بينما يرفضه Python بصورة صحيحة.
+
+**الإصلاح:** أصبح المتحقق يستخدم `Object.create(null)` لكلا الخريطتين الديناميكيتين. يظل التسلسل المعياري يحصي المفاتيح المملوكة، ولا يتغير شكل الإيصالات العادية.
+
+**دليل الانحدار:** يفحص `tests/test_browser_prototype_keys.py` إيصال V0.1 صحيحًا ومزورًا يكون اسم مخرجه `__proto__`، وإيصال V0.2 صحيحًا ومزورًا تكون فيه هوية عقدة ensure هي `__proto__`. يعيد كل إيصال مزور حساب البصمة ذات الصلة؛ ويجب أن يرفضه Python وأن يعيد JavaScript الحالة `failed`.
+
+</div>

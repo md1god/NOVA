@@ -1409,3 +1409,14 @@ Regression tests cover both receipt versions in Python and the browser verifier,
 تغطي اختبارات الانحدار الإصدارين في Python ومتحقق المتصفح، وتعيد حساب البصمات عند تعديل الحقول ذات الصلة، لكي يكون الرفض بسبب مخالفة المخطط لا بسبب بصمة قديمة فقط. ويشترط اختبار الاتفاق بين البيئتين رفض المتحققين للأشكال المشوهة نفسها. تظل الإيصالات دليلًا غير موقّع على قابلية إعادة الإنتاج، وليست إثباتًا لهوية المنشئ أو لصحة الادعاء.
 
 </div>
+
+
+## Prototype-safe browser receipt outputs / حماية مفاتيح مخرجات الإيصال في المتصفح
+
+The browser verifier now stores dynamically named graph outputs and contract verdicts in null-prototype objects. This preserves legal NOVA identifiers such as `__proto__` as ordinary own data keys instead of invoking JavaScript's inherited prototype setter. Regression tests cover both a V0.1 output named `__proto__` and a V0.2 `ensure` node with that identifier, including forged receipts whose digests are recomputed.
+
+<div dir="rtl" lang="ar">
+
+أصبح متحقق المتصفح يخزن مخرجات الرسوم وأحكام العقود ذات الأسماء الديناميكية في كائنات بلا prototype. يحافظ هذا على معرّفات NOVA القانونية مثل `__proto__` كمفاتيح بيانات عادية مملوكة للكائن، بدل استدعاء setter الموروث الخاص بـprototype في JavaScript. تغطي اختبارات الانحدار مخرج V0.1 باسم `__proto__` وعقدة `ensure` في V0.2 بهذا المعرّف، بما في ذلك إيصالات مزورة أُعيد حساب بصماتها.
+
+</div>

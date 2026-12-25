@@ -634,7 +634,7 @@ function execute(info, provided, infos) {
   run(info, val, infos, { work: 0 });
   // Ensures are checked after the graph; requires are checked immediately in priority order by run().
   for (const id of contracts.ensures) if (val.get(id) !== true) fail(`postcondition failed: ${id}.`);
-  const result = {};
+  const result = Object.create(null);
   for (const [oname, ref] of Object.entries(outs)) {
     const id = splitRef(ref, oname)[0], v = val.get(id);
     const t = types.get(id);
@@ -899,7 +899,7 @@ export async function verifyReceipt(receipt) {
         outs2[name] = `${id}.value`;
       }
       const got = execute({ ...info, outs: outs2, contracts: { requires: info.contracts.requires, ensures: [] } }, receipt.inputs, infos);
-      const verdicts = {};
+      const verdicts = Object.create(null);
       for (const id of declared) { verdicts[id] = got[ENSURE_PREFIX + id]; delete got[ENSURE_PREFIX + id]; }
       const holds = declared.every((id) => verdicts[id] === true);
       const block = { ensures: declared, verdicts, outcome: holds ? "holds" : "violated" };
