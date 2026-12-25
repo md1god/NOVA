@@ -771,6 +771,14 @@ def chi_square_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
         x = Decimal(numer) / (Decimal(2) * Decimal(denom))  # chi2/2, exact rational as Decimal
         q = _regularized_gamma_q_half(x)
     result = float(q)
+    # Fail closed on numeric underflow: for any finite chi2 statistic > 0 the true
+    # upper-tail p-value is mathematically > 0. A binary64 zero here means the
+    # Decimal reference was positive but underflowed to 0.0 in float conversion (or
+    # the Decimal computation underflowed), which would be a false zero.
+    if result == 0.0:
+        raise NovaError(
+            f"{where}: chi-square p-value underflows to 0.0 in binary64 "
+            f"(Decimal reference={q!s}); result is not representable without underflow.")
     return _finite(result, where)
 
 
