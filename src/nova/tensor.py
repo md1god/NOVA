@@ -61,7 +61,7 @@ def _validate_path(path: Any, where: str) -> list[str | int]:
         _fail(where, "must contain between 1 and 32 path tokens")
     out: list[str | int] = []
     for index, token in enumerate(path):
-        if isinstance(token, str) and _PATH_KEY.fullmatch(token):
+        if isinstance(token, str) and token not in {"__proto__", "prototype", "constructor"} and _PATH_KEY.fullmatch(token):
             out.append(token)
         elif type(token) is int and 0 <= token <= MAX_TENSOR_CELLS:
             out.append(token)
@@ -84,6 +84,8 @@ def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict
         _fail("descriptor.format", f"must be {TENSOR_FORMAT}")
     if desc["dtype"] != "f64":
         _fail("descriptor.dtype", "only f64 is supported")
+    if not isinstance(desc["shape"], list):
+        _fail("descriptor.shape", "must be a JSON array")
     shape = _shape(desc["shape"], max_cells, "descriptor.shape")
     data = desc["data"]
     if not isinstance(data, list) or len(data) > max_cells:
