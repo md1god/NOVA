@@ -98,6 +98,15 @@ const sameKeys = (obj, keys) => {
   return a.length === b.length && a.every((k, i) => k === b[i]);
 };
 const codePointLength = (value) => Array.from(value).length;
+const isPythonWhitespace = (codePoint) =>
+  (codePoint >= 0x0009 && codePoint <= 0x000d) ||
+  (codePoint >= 0x001c && codePoint <= 0x0020) ||
+  codePoint === 0x0085 || codePoint === 0x00a0 || codePoint === 0x1680 ||
+  (codePoint >= 0x2000 && codePoint <= 0x200a) ||
+  codePoint === 0x2028 || codePoint === 0x2029 || codePoint === 0x202f ||
+  codePoint === 0x205f || codePoint === 0x3000;
+const hasPythonNonWhitespace = (value) =>
+  Array.from(value).some((character) => !isPythonWhitespace(character.codePointAt(0)));
 
 // ---- canonical JSON (must equal Python: sort_keys, compact, ensure_ascii) -----------------
 function cmpCodePoints(a, b) {
@@ -306,7 +315,7 @@ function validateGraph(graph) {
   if (!isObj(graph)) fail("Each graph must be an object.");
   onlyKnown(graph, GRAPH_KEYS, "graph");
   const name = graph.name;
-  if (typeof name !== "string" || !name.trim()) fail("Each graph needs a non-empty name.");
+  if (typeof name !== "string" || !hasPythonNonWhitespace(name)) fail("Each graph needs a non-empty name.");
   if (codePointLength(name) > MAX_ID) fail("Graph name too long.");
   const caps = graph.capabilities ?? {};
   if (!isObj(caps)) fail(`Graph ${name}: capabilities must be an object.`);
@@ -327,7 +336,7 @@ function validateGraph(graph) {
     if (!isObj(node)) fail(`Graph ${name}: each node must be an object.`);
     onlyKnown(node, NODE_KEYS, "node");
     const id = node.id;
-    if (typeof id !== "string" || !id.trim()) fail(`Graph ${name}: every node needs a non-empty id.`);
+    if (typeof id !== "string" || !hasPythonNonWhitespace(id)) fail(`Graph ${name}: every node needs a non-empty id.`);
     if (codePointLength(id) > MAX_ID) fail(`Graph ${name}: node id too long.`);
     if (byId.has(id)) fail(`Graph ${name}: duplicate node id ${id}.`);
     byId.set(id, node);
@@ -380,7 +389,7 @@ function validateGraph(graph) {
     }
     if (op === REGION_IF_OP) {
       if (!sameKeys(attrs, ["then", "else"])) fail(`Node ${id}: a conditional needs exactly the attributes then and else.`);
-      if (typeof attrs.then !== "string" || typeof attrs.else !== "string" || !attrs.then.trim() || !attrs.else.trim())
+      if (typeof attrs.then !== "string" || typeof attrs.else !== "string" || !hasPythonNonWhitespace(attrs.then) || !hasPythonNonWhitespace(attrs.else))
         fail(`Node ${id}: then and else must be non-empty graph names.`);
       if (!Object.hasOwn(inputs, "condition")) fail(`Node ${id}: conditional requires a bool input named condition.`);
       if (!sameKeys(outputs, ["value"]) || !SCALAR_TYPES.has(outputs.value))
@@ -537,7 +546,7 @@ function validateGraph(graph) {
   const outs = graph.outputs ?? {};
   if (!isObj(outs)) fail(`Graph ${name}: outputs must be an object.`);
   for (const [oname, ref] of Object.entries(outs)) {
-    if (!oname.trim()) fail(`Graph ${name}: output names must be non-empty.`);
+    if (!hasPythonNonWhitespace(oname)) fail(`Graph ${name}: output names must be non-empty.`);
     const [p, o] = splitRef(ref, `graph output ${oname}`);
     if (o !== "value" || !types.has(p)) fail(`Graph ${name}: invalid graph output reference ${JSON.stringify(ref)}.`);
   }
@@ -929,7 +938,7 @@ function checkTrustedBase(value) {
       fail(`trustedBase.${field} must be an object with exactly name and version.`);
     for (const key of ["name", "version"]) {
       const item = entry[key];
-      if (typeof item !== "string" || !item.trim() || codePointLength(item) > 256)
+      if (typeof item !== "string" || !hasPythonNonWhitespace(item) || codePointLength(item) > 256)
         fail(`trustedBase.${field}.${key} must be a non-empty string of at most 256 characters.`);
     }
   }
@@ -941,7 +950,7 @@ function checkAssumptionsShape(value) {
     const item = value[i], where = `assumptions[${i}]`;
     if (!isObj(item) || !sameKeys(item, ["node", "op", "effects", "assumption"]))
       fail(`${where} must be an object with exactly node, op, effects, and assumption.`);
-    if (typeof item.node !== "string" || !item.node.trim() || codePointLength(item.node) > 256)
+    if (typeof item.node !== "string" || !hasPythonNonWhitespace(item.node) || codePointLength(item.node) > 256)
       fail(`${where}.node must be a non-empty string of at most 256 characters.`);
     if (item.op !== "core.i32.trace")
       fail(`${where}.op must be a supported effectful operation.`);
@@ -978,7 +987,7 @@ export async function verifyReceipt(receipt) {
     if (!Array.isArray(receipt.backends) || receipt.backends.length !== 2 ||
         receipt.backends[0] !== "interpreter" || receipt.backends[1] !== "python")
       return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python']."], contracts: "none" };
-    if (typeof receipt.graph !== "string" || !receipt.graph.trim()) fail("'graph' must be a non-empty string.");
+    if (typeof receipt.graph !== "string" || !hasPythonNonWhitespace(receipt.graph)) fail("'graph' must be a non-empty string.");
     if (!isObj(receipt.module)) fail("'module' must be an object.");
     if (!isObj(receipt.inputs)) fail("'inputs' must be an object.");
     if (!isObj(receipt.result)) fail("'result' must be an object.");
