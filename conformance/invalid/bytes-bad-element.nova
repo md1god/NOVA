@@ -1,0 +1,6 @@
+# expect-error: byte value
+module bytes_bad
+graph main {
+  a: bytes = const [1, 256]
+  out a = a
+}

@@ -1,0 +1,17 @@
+module bytes_basics
+graph main {
+  a: bytes = const [72, 101, 108, 108, 111]
+  b: bytes = const [33]
+  hi: bytes = core.bytes.concat(left: a, right: b)
+  n: i32 = core.bytes.len(value: hi)
+  i: i32 = const 1
+  v: i32 = core.bytes.get(value: hi, index: i)
+  s0: i32 = const 0
+  s1: i32 = const 5
+  hello: bytes = core.bytes.slice(value: hi, start: s0, end: s1)
+  same: bool = core.bytes.eq(left: a, right: hello)
+  out hi = hi
+  out n = n
+  out v = v
+  out same = same
+}

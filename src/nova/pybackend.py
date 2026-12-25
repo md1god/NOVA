@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import int64, loops, numeric, regions, uint64
+from . import bytes as bytes_mod, int64, loops, numeric, regions, uint64
 from .core import (
     ARABIC_NORMALIZATION_FORM, default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
@@ -80,6 +80,7 @@ class CompiledGraph:
             "_out": numeric.export, "_i64": int64.evaluate, "_u64": uint64.evaluate, "_fold": self._fold,
             "_branch": self._branch,
             "_str_norm_arabic": lambda value, where: normalize_arabic(value, ARABIC_NORMALIZATION_FORM),
+            "_bytes": lambda op, args, where: bytes_mod.evaluate(op, args, where, (self.limits or DEFAULT_LIMITS).max_array_length),
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -150,8 +151,12 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             contract(node_id, target)
             continue
         if op == "core.const":
-            value = numeric.normalize(node["attributes"]["value"], node["outputs"]["value"], where,
-                                      (limits or DEFAULT_LIMITS).max_array_length)
+            if node["outputs"]["value"] == "bytes":
+                value = bytes_mod.to_bytes(node["attributes"]["value"], where,
+                                           (limits or DEFAULT_LIMITS).max_array_length)
+            else:
+                value = numeric.normalize(node["attributes"]["value"], node["outputs"]["value"], where,
+                                          (limits or DEFAULT_LIMITS).max_array_length)
             lines.append(f"    {target} = {value!r}")
             contract(node_id, target)
             continue
@@ -210,6 +215,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    {target} = {args[0]} == {args[1]}")
         elif op == "core.str.normalize_arabic.arabic_1":
             lines.append(f"    {target} = _str_norm_arabic({args[0]}, {where!r})")
+        elif op in bytes_mod.BYTES_OPS:
+            lines.append(f"    {target} = _bytes({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in int64.I64_OPS:
             lines.append(f"    {target} = _i64({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in uint64.U64_OPS:

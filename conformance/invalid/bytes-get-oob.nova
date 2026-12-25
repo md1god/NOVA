@@ -1,0 +1,8 @@
+# expect-error: out of range
+module bytes_oob
+graph main {
+  a: bytes = const [1, 2]
+  i: i32 = const 5
+  v: i32 = core.bytes.get(value: a, index: i)
+  out v = v
+}
