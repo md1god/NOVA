@@ -28,10 +28,11 @@ class Limits:
     max_total_nodes: int = 250_000
     max_identifier_length: int = 256
     max_capabilities_per_graph: int = 64
-    # NOVA-Science limits (arrays and resampling tests are the only unbounded-cost operations).
+    # NOVA-Science limits (arrays, resampling, and matrix operations have explicit work bounds).
     max_array_length: int = 1_000_000
     max_permutations: int = 100_000
     max_permutation_work: int = 20_000_000  # permutations x sample size
+    max_matrix_work: int = 20_000_000  # transpose cells or matrix multiply scalar products
 
 
 DEFAULT_LIMITS = Limits()
