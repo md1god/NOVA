@@ -1,6 +1,6 @@
 import unittest
 
-from nova.core import DEFAULT_LIMITS, Limits, execute_module
+from nova.core import Budget, DEFAULT_LIMITS, Limits, execute_module
 from nova.errors import NovaError
 from nova.numeric import mde_two_proportion, power_two_proportion
 from nova.pybackend import execute_module_compiled
@@ -8,7 +8,7 @@ from nova.text import parse_text
 from tools.power_reference_oracle import mde as oracle_mde, power as oracle_power
 
 
-def run(op, inputs, backend=execute_module, limits=DEFAULT_LIMITS):
+def run(op, inputs, backend=execute_module, limits=DEFAULT_LIMITS, budget=None):
     source = """module power_test
 graph main {
  input n1: i32
@@ -22,7 +22,10 @@ graph main {
  out result = result
 }
 """.replace("OP", op)
-    return backend(parse_text(source), inputs=inputs, limits=limits)["result"]
+    kwargs = {"inputs": inputs, "limits": limits}
+    if budget is not None:
+        kwargs["budget"] = budget
+    return backend(parse_text(source), **kwargs)["result"]
 
 
 class PowerMDETests(unittest.TestCase):
@@ -49,6 +52,13 @@ class PowerMDETests(unittest.TestCase):
         expected = oracle_mde(*args)
         self.assertEqual(mde_two_proportion(*args, "mde", DEFAULT_LIMITS), expected)
         self.assertEqual(mde_two_proportion(*args, "mde", DEFAULT_LIMITS), expected)
+
+    def test_execution_budget_counts_power_simulation_work(self):
+        inputs = {"n1": 100, "n2": 100, "p1": 0.2, "p2": 0.45,
+                  "resamples": 100, "seed": 1, "alpha": 0.05}
+        call = "core.stats.power.two_proportion(n1: n1, n2: n2, p1: p1, p2: p2, resamples: resamples, seed: seed, alpha: alpha)"
+        with self.assertRaises(NovaError):
+            run(call, inputs, budget=Budget(max_work=1000))
 
     def test_mde_runtime_budget_includes_all_search_rounds(self):
         tight = Limits(max_power_work=1000)
