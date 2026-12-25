@@ -70,7 +70,7 @@ No new runtime defect was established by this module-level pass. The remaining s
 
 ## 4. Known audit gaps — work still required
 
-- No complete content review of all 330 tracked files has been performed.
+- No complete content review of all 348 tracked files has been performed.
 - No complete cross-check of every public README, example, fixture, workflow, schema, benchmark, and implementation claim has been completed.
 - No full symbol/reference/dead-code analysis has been performed.
 - No complete audit of CI path filters, branch protection, dependency/security configuration, and release automation has been performed in this pass.
@@ -79,9 +79,9 @@ No new runtime defect was established by this module-level pass. The remaining s
 
 ## 5. Next audit actions
 
-1. Review all 15 `src/nova/` files and map public functions/operation handlers to tests and conformance fixtures.
-2. Review all 56 `tests/` files and classify unit, property/fuzz, oracle, conformance, integration, and fixture coverage.
-3. Review all 19 `docs/` files plus root README/FINDINGS/specification; reconcile every support and maturity claim against source and tests.
+1. Cross-check public functions and operation handlers across all 15 `src/nova/` modules against tests and conformance fixtures; the module-level review is recorded above.
+2. Review all 57 `tests/` files and classify unit, property/fuzz, oracle, conformance, integration, and fixture coverage.
+3. Review all 34 `docs/` files plus root README/FINDINGS/specification; reconcile every support and maturity claim against source and tests.
 4. Review workflows, dependency manifests, schemas, examples, benchmarks, and Explorer integration.
 5. Publish a path-by-path coverage ledger with `not inspected / inspected / cross-checked / tested` states and named evidence.
 6. Convert verified discrepancies into focused issues/PRs; do not make speculative cleanup changes.
