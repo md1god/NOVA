@@ -5,7 +5,7 @@
     "repo": "md1god/NOVA",
     "baseline_branch": "main",
     "baseline_commit": "3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb",
-    "notes": "Snapshot refreshed on 2026-12-25 against main 3c6cc348. Merged implementation/documentation slices include #148, #149, #152, #153, #156, #158, #159, #166, #167, and #171. S2-3 remains partial: fisher_exact, chi_square, and bootstrap_ci.median are implemented and verified on interpreter/Python; browser/WASM remain unsupported; remaining statistical work is not declared complete. S0-1 remains blocked pending independent review/freeze. Open superseded work: #135 and #165 await closure after replacement coverage/docs; #160 is replaced by refresh PR #173."
+    "notes": "Snapshot refreshed on 2026-12-25 against main 3c6cc348. Merged implementation/documentation slices include #148, #149, #152, #153, #156, #158, #159, #166, #167, and #171. S2-3 remains partial: fisher_exact, chi_square, and bootstrap_ci.median are implemented and verified on interpreter/Python; browser/WASM remain unsupported; remaining statistical work is not declared complete. S0-1 remains blocked pending independent review/freeze. Open superseded work: #135 and #165 await closure after replacement coverage/docs; #160 is replaced by refresh PR #176."
   },
   "tasks": [
     {
@@ -99,8 +99,8 @@
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (S1-4 READY)",
         "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0016/ADR-0028 accepted-experimental)",
-        "Open PR #149 (S1-4 collections/text contract spec slice, review)",
-        "Open PR #158 (S1-4 bytes/list basics slice, review)"
+        "PR #149 merged (S1-4 collections/text contract spec slice; design/spec only).",
+        "PR #158 merged (bytes type and deterministic basics slice; does not complete all S1-4)."
       ]
     },
     {
@@ -230,7 +230,7 @@
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (S4-2 READY; depends on X-3 implementation)",
         "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0034 accepted-experimental)",
-        "Open PR #148 (S4-2 stream operator design, design-only, review)"
+        "PR #148 merged (stream operator design-only; X3 runtime implementation remains a prerequisite)."
       ]
     },
     {
@@ -285,7 +285,7 @@
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (S3-1 READY)",
         "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)",
-        "Open PR #153 (S3-1 FFT/filter n-gram contract, design-only, review)"
+        "PR #153 merged (FFT/filter/ngram contract, design-only; runtime operations remain unimplemented)."
       ]
     },
     {
@@ -422,7 +422,7 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "Replacement refresh PR #173 based on main 3c6cc348; old #160 branch retained unchanged pending supersession."
+        "Refresh PR #176 based on main 3c6cc348; original #160 and intermediate #173 retained closed as superseded."
       ]
     }
   ]
