@@ -7,6 +7,7 @@ and a path/shape binding for every graph input.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 import re
@@ -19,6 +20,7 @@ from .receipt import digest, make_receipt, verify_receipt
 _PATH_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _FORBIDDEN = {"__proto__", "prototype", "constructor"}
 MAX_BINDINGS = 256
+ARCHIVE_EXECUTION_FORMAT = "nova.archive-execution/0.1"
 
 
 def _read_archive(data: bytes) -> dict[str, Any]:
@@ -138,12 +140,22 @@ def execute_archive_graph(
     problems = verify_receipt(receipt)
     if problems:
         raise NovaError("Generated receipt did not verify: " + "; ".join(problems[:4]))
-    return receipt
+    source = {
+        "archiveSha256": hashlib.sha256(archive_bytes).hexdigest(),
+        "recordId": record_id,
+        "bindings": copy.deepcopy(bindings),
+    }
+    return {
+        "format": ARCHIVE_EXECUTION_FORMAT,
+        "receipt": receipt,
+        "source": source,
+        "digest": digest({"receipt": receipt, "source": source}),
+    }
 
 
 def receipt_to_archive(
     archive_bytes: bytes,
-    receipt: dict[str, Any],
+    execution: dict[str, Any],
     title: str,
     exported_at: str,
 ) -> bytes:
@@ -157,11 +169,33 @@ def receipt_to_archive(
         raise NovaError("title must be a non-empty string.")
     if not isinstance(exported_at, str) or not exported_at.strip():
         raise NovaError("exported_at must be a non-empty string.")
+    if not isinstance(execution, dict) or set(execution) != {"format", "receipt", "source", "digest"}:
+        raise NovaError("execution must be a closed nova.archive-execution/0.1 object.")
+    if execution["format"] != ARCHIVE_EXECUTION_FORMAT:
+        raise NovaError(f"execution.format must be {ARCHIVE_EXECUTION_FORMAT!r}.")
+    source = execution["source"]
+    if not isinstance(source, dict) or set(source) != {"archiveSha256", "recordId", "bindings"}:
+        raise NovaError("execution.source has an invalid shape.")
+    if (not isinstance(source["archiveSha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", source["archiveSha256"])):
+        raise NovaError("execution.source.archiveSha256 must be lowercase SHA-256 hex.")
+    if not isinstance(source["recordId"], str) or not source["recordId"]:
+        raise NovaError("execution.source.recordId must be non-empty.")
+    if not isinstance(source["bindings"], dict):
+        raise NovaError("execution.source.bindings must be an object.")
+    if source["archiveSha256"] != hashlib.sha256(archive_bytes).hexdigest():
+        raise NovaError("execution source archive digest does not match archive_bytes.")
+    if not any(record["id"] == source["recordId"] for record in archive["observations"]):
+        raise NovaError("execution source record is not present in archive_bytes.")
+    receipt = execution["receipt"]
     problems = verify_receipt(receipt)
     if problems:
         raise NovaError("Refusing to export an unverified receipt: " + "; ".join(problems[:4]))
+    execution_digest = digest({"receipt": receipt, "source": source})
+    if execution.get("digest") != execution_digest:
+        raise NovaError("execution digest does not match receipt and source metadata.")
     receipt_digest = digest(receipt)
-    record_id = "nova-execution-" + receipt_digest[:32]
+    record_id = "nova-execution-" + execution_digest[:32]
     if any(record["id"] == record_id for record in archive["observations"]):
         raise NovaError("This receipt is already present in the archive.")
     module_digest = receipt.get("digests", {}).get("module")
@@ -177,7 +211,7 @@ def receipt_to_archive(
         "raw": {},
         "measurements": {},
         "hypothesis": None,
-        "analysis": {"receipt": receipt},
+        "analysis": {"receipt": receipt, "archiveBinding": source},
         "references": [],
         "tags": ["nova-execution"],
         "limitations": [
@@ -185,6 +219,10 @@ def receipt_to_archive(
         ],
         "provenance": {
             "receiptDigest": receipt_digest,
+            "executionDigest": execution_digest,
+            "archiveSha256": source["archiveSha256"],
+            "sourceRecordId": source["recordId"],
+            "bindingDigest": digest(source["bindings"]),
             "moduleDigest": module_digest,
             "graph": receipt["graph"],
         },
