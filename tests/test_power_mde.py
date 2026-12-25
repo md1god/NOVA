@@ -5,7 +5,7 @@ from nova.errors import NovaError
 from nova.numeric import mde_two_proportion, power_two_proportion
 from nova.pybackend import execute_module_compiled
 from nova.text import parse_text
-from tools.power_reference_oracle import mde as oracle_mde, power as oracle_power
+from tools.power_mde_reference_oracle import mde as oracle_mde, power as oracle_power
 
 
 def run(op, inputs, backend=execute_module, limits=DEFAULT_LIMITS, budget=None):
