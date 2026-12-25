@@ -270,3 +270,24 @@ graph main {
                 missing = copy.deepcopy(receipt)
                 del missing["digests"]["inputs"]
                 self.assertIn("Missing digest field 'inputs'.", verify_receipt(missing))
+
+
+    def test_receipt_cli_rejects_duplicate_nested_json_keys(self):
+        import tempfile
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from pathlib import Path
+        from nova.receipt import main as receipt_main
+
+        raw = json.dumps(self.receipt, separators=(",", ":"))
+        token = '"inputs":{"x":40,"y":2}'
+        self.assertIn(token, raw)
+        raw = raw.replace(token, '"inputs":{"x":40,"x":40,"y":2}', 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "duplicate-nested.receipt.json"
+            path.write_text(raw, encoding="utf-8")
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                status = receipt_main(["verify", str(path)])
+        self.assertEqual(status, 2)
+        self.assertIn("Duplicate JSON object key 'x'.", stderr.getvalue())
