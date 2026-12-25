@@ -866,7 +866,7 @@ def _check_power_inputs(control_probability: float, treatment_probability: float
         raise NovaError(f"{where}: simulations must be between 1 and {lim.max_permutations}.")
     if not 0.0 < alpha < 1.0:
         raise NovaError(f"{where}: alpha must be strictly between 0 and 1.")
-    work = work_multiplier * simulations * sample_size * 2
+    work = work_multiplier * simulations * sample_size * 3
     if work > lim.max_permutation_work:
         raise NovaError(f"{where}: power simulation work {work} exceeds the limit of {lim.max_permutation_work}.")
 
