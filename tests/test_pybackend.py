@@ -123,7 +123,7 @@ class GeneratedSourceTests(unittest.TestCase):
         module = parse_text("graph g {\n  a: i32 = const 1\n  b: i32 = core.i32.add.checked(left: a, right: a)\n  out r = b\n}")
         source = compile_graph(module).source
         self.assertNotIn("left", source.replace("'left'", ""))
-        self.assertIn("def run(grants, inputs):", source)
+        self.assertIn("def run(grants, inputs, cancelled):", source)
 
     def test_hostile_node_ids_cannot_inject_code(self):
         hostile = "x'); __import__('os').system('echo pwned'); ('"

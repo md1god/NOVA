@@ -6,14 +6,14 @@ to straight-line Python in topological order, and executes it with no builtins. 
 contains only constants taken from validated literals; node ids appear solely inside string
 literals, never as identifiers or expressions.
 
-The executor ``execute_module_compiled`` preserves the graph, capability, input, and validation-limit
-arguments used by the reference interpreter. It does not implement the interpreter's optional
-node-trace or execution-budget arguments.
+The executor ``execute_module_compiled`` preserves graph, capability, input, validation-limit, and
+cancellation-check arguments. It does not implement the interpreter's optional node-trace or
+execution-budget arguments.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from . import bytes as bytes_mod, int64, loops, numeric, regions, uint64
 from .core import (
@@ -33,6 +33,16 @@ _COMPARE = {"core.i32.eq": "==", "core.i32.ne": "!=", "core.i32.lt": "<", "core.
             "core.i32.gt": ">", "core.i32.ge": ">="}
 _BOOLEAN = {"core.bool.and": "{0} and {1}", "core.bool.or": "{0} or {1}", "core.bool.not": "not {0}"}
 _DIVISION = {"core.i32.div.checked": "_div", "core.i32.rem.checked": "_rem"}
+
+
+def _check_cancelled(cancelled: Callable[[], bool] | None, where: str) -> None:
+    if cancelled is not None and cancelled():
+        raise NovaError(
+            f"{where}: execution cancelled.",
+            code=ErrorCode.CANCELLED,
+            category=ErrorCategory.CANCELLATION,
+            payload={"where": where},
+        )
 
 
 def _grant(grants: Mapping[str, Any], name: str, authority: str, where: str) -> Capability:
@@ -76,6 +86,7 @@ class CompiledGraph:
         namespace: dict[str, Any] = {
             "__builtins__": {}, "NovaError": NovaError, "ErrorCode": ErrorCode, "ErrorCategory": ErrorCategory, "_grant": _grant,
             "_bind": self._bind, "_wrap": wrap_i32, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
+            "_check_cancelled": _check_cancelled,
             "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
             "_out": numeric.export, "_i64": int64.evaluate, "_u64": uint64.evaluate, "_fold": self._fold,
             "_branch": self._branch,
@@ -85,14 +96,20 @@ class CompiledGraph:
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
 
-    def _fold(self, node_id: str, state: dict) -> Any:
+    def _fold(self, node_id: str, state: dict,
+              cancelled: Callable[[], bool] | None = None) -> Any:
         attrs, body = self.folds[node_id]
-        return loops.run(attrs, state, lambda st: body.run({}, st), lambda: None, f"Node {node_id}")
+        where = f"Node {node_id}"
+        return loops.run(
+            attrs, state, lambda st: body.run({}, st, cancelled=cancelled), lambda: None, where,
+            cancel_check=lambda: _check_cancelled(cancelled, where),
+        )
 
-    def _branch(self, node_id: str, condition: bool, inputs: Mapping[str, Any]) -> Any:
+    def _branch(self, node_id: str, condition: bool, inputs: Mapping[str, Any],
+                cancelled: Callable[[], bool] | None = None) -> Any:
         then_graph, else_graph = self.conditionals[node_id]
         selected = then_graph if condition else else_graph
-        return selected.run({}, inputs)["value"]
+        return selected.run({}, inputs, cancelled=cancelled)["value"]
 
     def _bind(self, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
         stub = {"name": self.name, "nodes": [
@@ -101,8 +118,9 @@ class CompiledGraph:
         return bind_inputs(stub, inputs, self.limits)
 
     def run(self, capabilities: Mapping[str, Capability] | None = None,
-            inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
-        return self._run(dict(capabilities or {}), inputs)
+            inputs: Mapping[str, Any] | None = None,
+            cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+        return self._run(dict(capabilities or {}), inputs, cancelled)
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None,
@@ -140,12 +158,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
 
     folds: dict[str, Any] = {}
     conditionals: dict[str, tuple[CompiledGraph, CompiledGraph]] = {}
-    lines = ["def run(grants, inputs):", "    bound = _bind(inputs)"]
+    lines = ["def run(grants, inputs, cancelled):", "    bound = _bind(inputs)"]
     for cap_name, authority in graph.get("capabilities", {}).items():
         lines.append(f"    _grant(grants, {cap_name!r}, {authority!r}, {('Graph ' + selected)!r})")
     for node_id in orders[selected]:
         node, target, where = nodes[node_id], var[node_id], f"Node {node_id}"
         op = node["op"]
+        lines.append(f"    _check_cancelled(cancelled, {where!r})")
         if op == "core.input":
             lines.append(f"    {target} = bound[{node_id!r}]")
             contract(node_id, target)
@@ -171,13 +190,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                 f"{key!r}: {ref(raw, node_id)}"
                 for key, raw in node["inputs"].items() if key != "condition"
             )
-            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}})")
+            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}}, cancelled)")
             contract(node_id, target)
             continue
         if op == loops.LOOP_OP:
             folds[node_id] = (node["attributes"], compile_graph(module, node["attributes"]["body"], limits))
             pairs = ", ".join(f"{key!r}: {ref(raw, node_id)}" for key, raw in node["inputs"].items())
-            lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}})")
+            lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}}, cancelled)")
             contract(node_id, target)
             continue
         args = [ref(node["inputs"][key], node_id) for key in OPS[op][0]]
@@ -250,6 +269,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
 def execute_module_compiled(module: dict[str, Any], graph_name: str | None = None,
                             capabilities: Mapping[str, Capability] | None = None,
                             inputs: Mapping[str, Any] | None = None,
-                            limits: Limits | None = None) -> dict[str, Any]:
-    """Lower the selected graph to Python and execute it."""
-    return compile_graph(module, graph_name, limits).run(capabilities, inputs)
+                            limits: Limits | None = None,
+                            cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+    """Lower the selected graph to Python and execute it with optional cancellation safe points."""
+    return compile_graph(module, graph_name, limits).run(capabilities, inputs, cancelled)
