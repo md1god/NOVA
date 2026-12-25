@@ -240,7 +240,8 @@ def receipt_to_archive(
         "references": [],
         "tags": ["nova-execution"],
         "limitations": [
-            "Receipt verification establishes reproducibility under the recorded NOVA executors, not truth or authorship."
+            "Receipt verification establishes reproducibility under the recorded NOVA executors, not truth or authorship.",
+            "The execution envelope digest is unkeyed integrity metadata, not a signature or proof of source authenticity."
         ],
         "provenance": {
             "receiptDigest": receipt_digest,
