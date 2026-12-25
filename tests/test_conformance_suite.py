@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -172,6 +174,95 @@ class ConformanceCliTests(unittest.TestCase):
         self.assertEqual(payload["backends"], ["interpreter", "python"])
         self.assertTrue(payload["ok"])
         self.assertEqual(len(payload["summary"]), 2)
+
+
+class ConformanceDifferenceDetectionTests(unittest.TestCase):
+    def _make_fixture_root(self, tmp: str) -> Path:
+        root = Path(tmp) / "conformance"
+        (root / "valid").mkdir(parents=True)
+        (root / "invalid").mkdir(parents=True)
+        # Copy one real valid case to keep the fixture realistic.
+        src = CONFORMANCE_ROOT / "valid" / "arith-add-sub-mul.nova"
+        expected = CONFORMANCE_ROOT / "valid" / "arith-add-sub-mul.expected.json"
+        shutil.copy2(src, root / "valid" / src.name)
+        shutil.copy2(expected, root / "valid" / expected.name)
+        return root
+
+    def test_matrix_surfaces_real_backend_result_mismatch(self):
+        """A backend that returns a wrong result must be reported as failed (not pass)."""
+        original = SUITE._resolve_backend
+
+        def fake_resolver(name):
+            if name == "broken":
+                def bad(_module, _graph, _caps, _inputs=None):
+                    return {"product": 999999}  # wrong on purpose
+                return "broken", bad, None
+            return original(name)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fixture_root(tmp)
+            old = SUITE._resolve_backend
+            SUITE._resolve_backend = fake_resolver
+            try:
+                report = SUITE.run_matrix(root, ["interpreter", "broken"])
+            finally:
+                SUITE._resolve_backend = old
+
+        self.assertFalse(report["ok"])
+        self.assertEqual([r["backend"] for r in report["summary"]], ["interpreter", "broken"])
+        interp, broken = report["summary"]
+        # Real backend passes the same case.
+        self.assertTrue(interp["available"])
+        self.assertEqual(interp["failed"], 0)
+        self.assertEqual(interp["passed"], 1)
+        self.assertEqual(interp["unsupported"], 0)
+        # Divergent backend is surfaced as failure with clear count.
+        self.assertTrue(broken["available"])
+        self.assertEqual(broken["passed"], 0)
+        self.assertEqual(broken["unsupported"], 0)
+        self.assertEqual(broken["failed"], 1)
+        self.assertFalse(broken["ok"])
+        # Per-case record makes the difference visible.
+        broken_cases = report["reports"][1]["cases"]
+        self.assertEqual(len(broken_cases), 1)
+        self.assertEqual(broken_cases[0]["status"], "failed")
+        self.assertIn("!=", broken_cases[0]["message"])
+
+    def test_matrix_surfaces_supported_subset_difference(self):
+        """A backend that declares unsupported is reported separately (not pass/fail)."""
+        from nova.core import NovaError
+
+        original = SUITE._resolve_backend
+
+        def fake_resolver(name):
+            if name == "limited":
+                def limited(_module, _graph, _caps, _inputs=None):
+                    err = NovaError("synthetic unsupported feature")
+                    err.unsupported_by_backend = True  # same contract as real backends (e.g. wasm subset)
+                    raise err
+                return "limited", limited, None
+            return original(name)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fixture_root(tmp)
+            old = SUITE._resolve_backend
+            SUITE._resolve_backend = fake_resolver
+            try:
+                report = SUITE.run_matrix(root, ["interpreter", "limited"])
+            finally:
+                SUITE._resolve_backend = old
+
+        # No case failures; difference is surfaced as unsupported vs passed.
+        self.assertTrue(report["ok"])
+        interp, limited = report["summary"]
+        self.assertEqual(interp["passed"], 1)
+        self.assertEqual(interp["unsupported"], 0)
+        self.assertEqual(limited["passed"], 0)
+        self.assertEqual(limited["unsupported"], 1)
+        self.assertEqual(limited["failed"], 0)
+        limited_cases = report["reports"][1]["cases"]
+        self.assertEqual(limited_cases[0]["status"], "unsupported")
+        self.assertIn("synthetic unsupported feature", limited_cases[0]["message"])
 
 
 if __name__ == "__main__":
