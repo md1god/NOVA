@@ -606,7 +606,7 @@ class Budget:
     ``max_steps`` bounds every executed graph node across the run, including nodes in
     selected nested conditional regions and loop bodies. ``max_work`` bounds estimated
     work units across the same run: 1 per node, plus the elements of every array argument,
-    plus permutations (or resamples) x sample size for resampling operations, and simulations x total sample size (x 32 for MDE). ``None``
+    plus permutations (or resamples) x sample size for resampling operations, and simulations x total sample size (x 33 for MDE: one feasibility check plus 32 bisection rounds). ``None``
     means unbounded. Exceeding a budget aborts the run with ``NovaError`` (fail closed);
     it is never reported as a result. ``max_cells`` bounds the memory held by node results:
     one cell per scalar and one per array element, summed over all results of the run (the
