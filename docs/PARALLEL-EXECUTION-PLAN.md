@@ -2,7 +2,7 @@
 
 **Status:** Execution framework established; workstreams opened for parallel discovery and implementation. This does not mark any roadmap stage complete.
 **Snapshot:** 2026-12-25
-**Baseline:** `main` at `c7aa8f9654a5472afd10a039817c2d80e99cf505` (experimental v0.1).
+**Baseline:** `main` at `733d940fd7a5a10b87a61af9c09e6328c57ef67d` (experimental v0.1).
 
 ## 1. Operating decision
 
