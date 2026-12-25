@@ -96,14 +96,20 @@ class CompiledGraph:
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
 
-    def _fold(self, node_id: str, state: dict) -> Any:
+    def _fold(self, node_id: str, state: dict,
+              cancelled: Callable[[], bool] | None = None) -> Any:
         attrs, body = self.folds[node_id]
-        return loops.run(attrs, state, lambda st: body.run({}, st), lambda: None, f"Node {node_id}")
+        where = f"Node {node_id}"
+        return loops.run(
+            attrs, state, lambda st: body.run({}, st, cancelled=cancelled), lambda: None, where,
+            cancel_check=lambda: _check_cancelled(cancelled, where),
+        )
 
-    def _branch(self, node_id: str, condition: bool, inputs: Mapping[str, Any]) -> Any:
+    def _branch(self, node_id: str, condition: bool, inputs: Mapping[str, Any],
+                cancelled: Callable[[], bool] | None = None) -> Any:
         then_graph, else_graph = self.conditionals[node_id]
         selected = then_graph if condition else else_graph
-        return selected.run({}, inputs)["value"]
+        return selected.run({}, inputs, cancelled=cancelled)["value"]
 
     def _bind(self, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
         stub = {"name": self.name, "nodes": [
@@ -112,8 +118,9 @@ class CompiledGraph:
         return bind_inputs(stub, inputs, self.limits)
 
     def run(self, capabilities: Mapping[str, Capability] | None = None,
-            inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
-        return self._run(dict(capabilities or {}), inputs)
+            inputs: Mapping[str, Any] | None = None,
+            cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+        return self._run(dict(capabilities or {}), inputs, cancelled)
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None,
