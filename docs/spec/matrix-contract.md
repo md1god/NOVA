@@ -41,7 +41,7 @@ Each product is rounded to binary64, then each output cell is accumulated as an 
 - Any non-finite intermediate or output fails closed; NaN/Infinity are never returned as matrix elements.
 - Shape arithmetic is checked before allocation or iteration. Output cell count is bounded by `Limits.max_array_length` (default 1,000,000).
 - A backend that lacks the operation reports Unsupported; it must not emulate it with an undocumented semantic change.
-- `core.f64m.transpose` work is `rows × columns`; `core.f64m.matmul` work is `rows × inner × columns`. Both are bounded by `Limits.max_matrix_work` (default 20,000,000) before iteration. The `rows × inner × columns` product is checked with overflow-safe integer arithmetic before any iteration or allocation.
+- `core.f64m.transpose` work is `rows × columns`; `core.f64m.matmul` work is `rows × inner × columns`. Both are bounded by `Limits.max_matrix_work` (default 20,000,000) before iteration; the `rows × inner × columns` product is checked with overflow-safe integer arithmetic before any iteration or allocation. The `rows × inner × columns` product is checked with overflow-safe integer arithmetic before any iteration or allocation.
 - `tools/matrix_reference_oracle.py` is a stdlib-only independent exact-rational oracle. `tests/test_matrix_oracle.py` compares golden vectors and 80 generated matrices against both Python execution paths. Browser/WASM parity remains outstanding.
 
 ## 5. Transcendental library policy (ADR-0028)
