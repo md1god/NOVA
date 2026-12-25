@@ -606,7 +606,7 @@ class Budget:
     ``max_steps`` bounds every executed graph node across the run, including nodes in
     selected nested conditional regions and loop bodies. ``max_work`` bounds estimated
     work units across the same run: 1 per node, plus the elements of every array argument,
-    plus permutations (or resamples) x sample size for resampling operations. ``None``
+    plus permutations (or resamples) x sample size for resampling operations, and simulations x total sample size (x 32 for MDE). ``None``
     means unbounded. Exceeding a budget aborts the run with ``NovaError`` (fail closed);
     it is never reported as a result. ``max_cells`` bounds the memory held by node results:
     one cell per scalar and one per array element, summed over all results of the run (the
@@ -634,6 +634,11 @@ _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutatio
 
 def _work_units(op: str, args: list[Any]) -> int:
     work = 1 + sum(len(a) for a in args if isinstance(a, (list, tuple)))
+    if op in {"core.stats.power.two_proportion", "core.stats.mde.two_proportion"}:
+        simulations = args[4]
+        multiplier = 32 if op == "core.stats.mde.two_proportion" else 1
+        if isinstance(simulations, int) and not isinstance(simulations, bool):
+            work += max(simulations, 0) * max(args[0] + args[1], 1) * multiplier
     index = _RESAMPLING.get(op)
     if index is not None and isinstance(args[index], int) and not isinstance(args[index], bool):
         columns = args[2] if op.startswith("core.stats.scan.") else 1
