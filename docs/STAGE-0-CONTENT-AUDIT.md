@@ -41,6 +41,23 @@ The following files were retrieved from the repository and examined for their de
 
 This is a targeted review, not a line-by-line review of these files or a complete review of every repository file. The table records the scope actually examined.
 
+## 2.1 Additional source-module review (follow-up pass)
+
+The following eight remaining source modules were retrieved from the audited revision and examined at module level. This extends the source inventory review to all 15 paths under `src/nova/`; it does **not** claim a complete line-by-line proof, exhaustive symbol/reference analysis, or independent security audit.
+
+| File | Review focus | Observed boundary / evidence |
+|---|---|---|
+| `src/nova/contracts.py` | Contract declaration report and CLI | Reports requires/ensures and flags literal ensures; it is an observability aid, not a judge of contract strength or correctness. |
+| `src/nova/int64.py` | i64 operations and casts | Checked arithmetic, truncation-toward-zero division, explicit widening/narrowing; Python executors share this helper, while the browser uses a separate BigInt implementation. |
+| `src/nova/obs.py` | Explorer archive reader | Strict archive/record schemas, duplicate and forbidden-key rejection, depth/size/count bounds; archive data is not executable Core IR. |
+| `src/nova/cli.py` | User-facing interpreter CLI | Exposes interpreter-only budget and trace controls and rejects those controls for the Python backend; input syntax is intentionally limited to bool, integer, float, and arrays. |
+| `src/nova/conformance.py` | Fixture loading and backend runner | Separates unsupported skips from passes; valid/invalid fixtures are run through an injected executor contract. |
+| `src/nova/pybackend.py` | Generated Python lowering and execution | Validates before lowering, emits generated variables and literal-safe names, executes with empty builtins; it does not implement interpreter node tracing or execution Budget. |
+| `src/nova/numeric.py` | Numeric/statistical operations | Includes finite f64 normalization, exact/scaled numeric fallbacks, SplitMix64 resampling, and explicit work checks for permutation/bootstrap/scan operations. |
+| `src/nova/__init__.py` | Public package exports | Exports the v0.1 reference API only; this is not a stable SDK/ABI declaration. |
+
+No new runtime defect was established by this module-level pass. The remaining source audit is cross-checking every public symbol, call path, operation registration, and test reference, followed by the broader test/docs/workflow review. Stage 0 remains partial.
+
 ## 3. Confirmed architectural boundaries to preserve during parallel work
 
 1. v0.1 remains the compatibility baseline; do not silently redefine existing operation behavior.
