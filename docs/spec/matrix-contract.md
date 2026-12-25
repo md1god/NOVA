@@ -37,7 +37,7 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 ## 4. Determinism and numerical safety
 
 - Matrix operations are pure and have no ambient effects.
-- The implementation must state whether accumulation is correctly rounded, reproducible within a specified tolerance, or bitwise identical. That classification is part of the operation passport.
+- Each scalar product is rounded to binary64; `math.fsum` accumulates the rounded products for one output cell. The resulting binary64 value is the correctly rounded sum of those products.
 - Any non-finite intermediate or output fails closed; NaN/Infinity are never returned as matrix elements.
 - Shape arithmetic is checked before allocation or iteration. Output cell count is bounded by `Limits.max_array_length` (default 1,000,000).
 - A backend that lacks the operation reports Unsupported; it must not emulate it with an undocumented semantic change.
@@ -50,11 +50,8 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 
 ## 6. Remaining implementation and conformance gaps
 
-- Final operation names, signatures, and semantic versions.
-- Correctly-rounded versus tolerance-based matrix accumulation, and the exact summation algorithm.
-- Default matrix cell and multiplication-work limits, including their relationship to host limits.
+- Browser and WASM implementations and cross-backend conformance.
 - Whether rank-2 matrices remain a view over `f64[]` or become a distinct value type in a later Core version.
-- Required backend support and conformance rollout order.
 
 ## 7. العربية
 
