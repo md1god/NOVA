@@ -470,6 +470,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-25: S2-2 parity follow-up: `execute_module_compiled(..., cancelled=...)` now checks cancellation before graph nodes, loop iterations/body nodes, and selected conditional subgraphs; structured error dictionaries match the reference interpreter.
+- 2026-12-25: استكمال تطابق S2-2: تقبل `execute_module_compiled(..., cancelled=...)` الآن فحص الإلغاء قبل عقد الرسم البياني وتكرارات الحلقات وعقد جسم الحلقة والفروع الشرطية المختارة، مع تطابق بيانات الخطأ المنظمة مع المفسّر المرجعي.
 
 - 2026-12-25: S1-3 partial WASM support: added scalar `u64` inputs/constants, checked arithmetic, unsigned comparisons/division/remainder, and checked i64↔u64 casts to the WASM backend. u64 is represented as an i64 bit pattern; host conversion preserves the full 64-bit range. Units/uncertainty types and u64 arrays remain unimplemented.
 - 2026-12-25: دعم جزئي لـS1-3 في WASM: أُضيفت قيم `u64` المفردة كمدخلات وثوابت، والعمليات الحسابية المتحققة والمقارنات والقسمة والباقي غير الموقعة، والتحويلات المتحققة بين `i64` و`u64`. يُمثّل `u64` كنمط بتّي `i64` مع تحويل يحافظ على المجال الكامل عند حدود التشغيل. لا تزال وحدات القياس وعدم اليقين ومصفوفات `u64` غير منفذة.
