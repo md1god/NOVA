@@ -204,6 +204,23 @@
       ]
     },
     {
+      "id": "ops.stats-fisher-bootstrap-median",
+      "status": "partial",
+      "scope": "PR #134 closeout (merged commit 8404918; pending CI/verification evidence confirmation): core.stats.fisher_exact (2x2 two-sided p-value, probability<=observed hypergeometric mass, exact integer arithmetic) and core.stats.bootstrap_ci.median (deterministic seeded percentile bootstrap, SplitMix64).",
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Documentation/status entry prepared pending explicit CI/verification evidence confirmation; do not treat as fully closed without green CI evidence.",
+        "fisher_exact: 2x2 only; a,b,c,d must be non-negative i32 with non-zero row/column totals; invalid/degenerate tables fail closed.",
+        "bootstrap_ci.median: non-empty finite f64[] input; resamples/seed/alpha validated fail-closed per existing bootstrap rules; deterministic for same inputs/seed; returns [lo,hi].",
+        "core.stats.chi_square is not implemented (BLOCKED): requires portable pure-Python p-value path without libm erfc and named cross-platform rounding/accuracy contract.",
+        "Browser verifier and WASM backend are unsupported for these ops and must fail closed/report unsupported."
+      ]
+    },
+    {
       "id": "contracts.requires-ensures",
       "status": "implemented",
       "scope": "Runtime precondition and postcondition checks over bool nodes; these are checks, not formal proofs.",
