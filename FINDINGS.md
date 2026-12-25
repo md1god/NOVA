@@ -465,3 +465,21 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **دليل الانحدار:** ينشئ `tests/test_browser_verifier.py::BrowserUnicodeIdentifierLengthTests` إيصال Python صالحًا باسم رسم من 129 محرفًا خارج BMP، وإيصالًا آخر بمعرّف عقدة بالطول نفسه. يجب أن يقبل متحقق Python والمتصفح الإيصالين. CI لم يكتمل لهذا الفرع بعد.
 
 </div>
+
+## Browser verifier used JavaScript trim instead of Python strip · اختلاف مجموعة المسافات البيضاء بين متحقق المتصفح وPython
+
+**Finding:** Python's `str.strip()` and JavaScript's `String.trim()` use different whitespace sets. Python preserves U+FEFF but strips U+001C–U+001F and U+0085; JavaScript strips U+FEFF but preserves those control separators. The browser verifier used `.trim()` for graph names, node IDs, conditional-region graph references, output names, and the receipt graph field. This created both false rejection (BOM-only names accepted by Python) and false acceptance (Python whitespace-only controls accepted by the browser) across receipt validation.
+
+**Correction:** `isPythonWhitespace` and `hasPythonNonWhitespace` now reproduce Python's `str.strip()` set using Unicode code points. Every previous `.trim()` check in `web/nova-verify.mjs` has been replaced at the five corresponding validation sites. The helper intentionally does not use JavaScript's built-in whitespace classification.
+
+**Regression evidence:** `tests/test_browser_verifier.py::BrowserPythonWhitespaceParityTests` checks that a Python receipt with U+FEFF graph/node/output names verifies in both runtimes, and that U+001C-only graph names, node IDs, output names, and conditional branch graph references are rejected by both. Digests are recomputed on mutated receipts so the tests isolate schema validation from checksum mismatch. CI is pending for this branch.
+
+<div dir="rtl" lang="ar">
+
+**الخلل:** تستخدم `str.strip()` في Python و`String.trim()` في JavaScript مجموعتين مختلفتين من المسافات البيضاء. يحتفظ Python بالمحرف U+FEFF لكنه يزيل U+001C–U+001F وU+0085؛ أما JavaScript فيزيل U+FEFF ويحتفظ بمحارف التحكم هذه. كان متحقق المتصفح يستخدم `.trim()` لأسماء الرسوم ومعرّفات العقد ومراجع رسوم المناطق الشرطية وأسماء المخرجات وحقل رسم الإيصال. أدى ذلك إلى رفض خاطئ لأسماء BOM يقبلها Python، وقبول خاطئ لأسماء مكوّنة من محارف يعدها Python مسافات بيضاء فقط.
+
+**الإصلاح:** أصبحت الدالتان `isPythonWhitespace` و`hasPythonNonWhitespace` تنفذان مجموعة `str.strip()` في Python باستخدام نقاط Unicode. واستُبدلت جميع فحوص `.trim()` السابقة في `web/nova-verify.mjs` في مواضع التحقق الخمسة. لا يستخدم الحل تصنيف المسافات البيضاء المدمج في JavaScript.
+
+**دليل الانحدار:** يفحص `tests/test_browser_verifier.py::BrowserPythonWhitespaceParityTests` قبول إيصال Python بأسماء رسم وعقدة ومخرج من U+FEFF في البيئتين، ورفض أسماء رسم ومعرّفات عقد ومخرجات ومراجع فروع شرطية مكوّنة من U+001C فقط في البيئتين. تُعاد حساب البصمات في الإيصالات المعدّلة لعزل التحقق البنيوي عن اختلاف checksum. CI لم يكتمل لهذا الفرع بعد.
+
+</div>
