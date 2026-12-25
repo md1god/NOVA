@@ -2,6 +2,8 @@ import copy
 import json
 import unittest
 
+import nova.receipt as receipt_module
+
 from nova.core import NovaError
 from nova.receipt import canonical, digest, make_receipt, verify_receipt
 from nova.text import parse_text
@@ -14,6 +16,14 @@ graph main {
   out sum = s
 }
 """
+
+
+class ReceiptModuleDocstringTests(unittest.TestCase):
+    def test_docstring_has_no_unintended_control_characters(self):
+        doc = receipt_module.__doc__ or ""
+        self.assertFalse(any(ord(char) < 32 and char not in "\n\r" for char in doc))
+        self.assertIn("`trustedBase`", doc)
+        self.assertIn("`assumptions`", doc)
 
 
 class ReceiptTests(unittest.TestCase):
