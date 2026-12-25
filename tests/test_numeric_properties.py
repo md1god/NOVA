@@ -624,7 +624,8 @@ class NumericPropertyCoverage(unittest.TestCase):
             with self.subTest(op=op):
                 self.assertTrue(callable(getattr(StatisticalOperationLaws, method_name, None)
                                         or getattr(ScalarNumericLaws, method_name, None)
-                                        or getattr(ArrayNumericLaws, method_name, None)))
+                                        or getattr(ArrayNumericLaws, method_name, None)
+                                        or getattr(MatrixNumericLaws, method_name, None)))
 
 
 if __name__ == "__main__":
