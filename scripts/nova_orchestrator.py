@@ -250,10 +250,25 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
             }
         )
 
-    # Deterministic order: ready/in_progress/partial first by priority hint? No implicit priority.
-    # Use stable lexical order by id.
+    # Deterministic order: no implicit priority; use lexical task ID order.
     ready.sort(key=lambda x: x["id"])
-    selected = ready[:max_agents]
+    selected: list[dict[str, Any]] = []
+    blocked_by_resources: list[dict[str, Any]] = []
+    selected_paths: list[tuple[str, str]] = []
+    for task in ready:
+        if len(selected) >= max_agents:
+            break
+        conflicts = [
+            {"task_id": owner_id, "path": owner_path, "conflicting_path": path}
+            for path in task["paths"]
+            for owner_id, owner_path in selected_paths
+            if _paths_overlap(path, owner_path)
+        ]
+        if conflicts:
+            blocked_by_resources.append({"id": task["id"], "conflicts_with": conflicts})
+            continue
+        selected.append(task)
+        selected_paths.extend((task["id"], path) for path in task["paths"])
     return {
         "command": "next",
         "max_agents": max_agents,
@@ -262,6 +277,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         "selected": selected,
         "ready": ready,
         "blocked_by_deps": blocked_by_deps,
+        "blocked_by_resources": blocked_by_resources,
         "structural_errors": structural,
     }
 
