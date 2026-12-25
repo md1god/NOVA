@@ -405,3 +405,8 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **أدلة الانحدار:** تغطي `StrictNestedReceiptSchemaTests` الإصدارين V0.1 وV0.2 في حالات الوحدة كنص JSON، والمدخلات كقائمة أزواج، واسم الرسم null، ومفاتيح البصمة الزائدة والمفقودة. ويختبر `BrowserVerifierStrictNestedReceiptSchemaTests` الأشكال المشوهة نفسها في JavaScript ويتأكد صراحةً من رفض متحقق Python لها أيضًا. تُعاد حساب البصمات عند الحاجة لكي تختبر الحالات فرض المخطط بصورة مستقلة عن اكتشاف بصمة قديمة غير متطابقة. CI لم يكتمل لهذا الفرع بعد.
 
 </div>
+
+
+**Duplicate-key parser differential:** Python CLI already rejects duplicate JSON object keys recursively via `_unique_json_object`. The browser's `JSON.parse` previously accepted duplicates using the last value. The raw browser receipt reader now scans JSON string tokens, decodes each candidate key, and rejects a repeated key in its containing object before number tagging and replay. Tests cover a repeated top-level `format` key and a repeated nested `inputs.x` key in the browser, plus the nested-key case in Python CLI. This scanner does not replace JSON parsing; the native parser still validates JSON grammar.
+
+**اختلاف محلل المفاتيح المكررة:** كان Python CLI يرفض بالفعل مفاتيح كائن JSON المكررة بشكل تكراري عبر `_unique_json_object`، بينما كان `JSON.parse` في المتصفح يقبلها ويحتفظ بالقيمة الأخيرة. أصبح قارئ الإيصالات الخام في المتصفح يفحص مقاطع النصوص داخل JSON ويفك ترميز كل مفتاح محتمل، ثم يرفض تكراره داخل الكائن قبل وسم الأعداد وإعادة التنفيذ. تغطي الاختبارات تكرار مفتاح `format` في المستوى الأعلى وتكرار `inputs.x` داخل كائن متداخل في المتصفح، وكذلك المفتاح المتداخل في Python CLI. لا يحل هذا الفاحص محل محلل JSON؛ فما زال المحلل الأصلي يتحقق من قواعد JSON.
