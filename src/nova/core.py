@@ -80,6 +80,8 @@ OPS = {
     "core.bool.not": (("value",), ("bool",), "bool"),
     "core.bool.select": (("condition", "if_true", "if_false"), ("bool", "same", "same"), "same"),
     "core.i32.trace": (("value",), ("i32",), "i32"),
+    "core.str.eq": (("left", "right"), ("str", "str"), "bool"),
+    "core.str.normalize_arabic.arabic_1": (("value",), ("str",), "str"),
 }
 OPS.update(numeric.NUM_OPS)
 OPS.update(int64.I64_OPS)
@@ -89,8 +91,8 @@ OPS.update(uint64.U64_OPS)
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
 }
-INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]"}
-VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]"}
+INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]", "str"}
+VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -136,13 +138,40 @@ class Capability:
     authority: str
     handler: Callable[[Any], None] | None = None
     revoked: bool = False
-CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64", "f64[]"}
+CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64", "f64[]", "str"}
 INTEGER_RANGES = {
     "i32": (-(2**31), 2**31 - 1),
     "i64": (-(2**63), 2**63 - 1),
     "u32": (0, 2**32 - 1),
     "u64": (0, 2**64 - 1),
 }
+
+# Arabic normalization form "arabic_1" (versioned, deterministic, pure).
+# The form name is part of the contract: future forms must use a new version name.
+ARABIC_NORMALIZATION_FORM = "arabic_1"
+_ARABIC_DIACRITICS = set(range(0x064B, 0x0660)) | {0x0670} | set(range(0x06D6, 0x06EE))
+_ARABIC_NORMALIZE_MAP = str.maketrans({
+    "\u0622": "\u0627",  # ALEF WITH MADDA ABOVE -> ALEF
+    "\u0623": "\u0627",  # ALEF WITH HAMZA ABOVE -> ALEF
+    "\u0625": "\u0627",  # ALEF WITH HAMZA BELOW -> ALEF
+    "\u0671": "\u0627",  # ALEF WASLA -> ALEF
+    "\u0629": "\u0647",  # TEH MARBUTA -> HEH
+    "\u0649": "\u064A",  # ALEF MAKSURA -> YEH
+    "\u0640": None,      # TATWEEL -> removed
+})
+
+
+def normalize_arabic(text: str, form: str = ARABIC_NORMALIZATION_FORM) -> str:
+    """Normalize Arabic text using a named, versioned form.
+
+    ``arabic-1`` (deterministic): removes tatweel and Arabic tashkeel/diacritics,
+    and normalizes common Alef/Teh Marbuta/Alef Maksura variants to canonical forms.
+    It does not perform locale-specific collation or semantic rewriting.
+    """
+    if form != ARABIC_NORMALIZATION_FORM:
+        raise NovaError(f"Unsupported Arabic normalization form {form!r}; expected {ARABIC_NORMALIZATION_FORM!r}.")
+    mapped = text.translate(_ARABIC_NORMALIZE_MAP)
+    return "".join(ch for ch in mapped if ord(ch) not in _ARABIC_DIACRITICS)
 
 
 def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
@@ -213,6 +242,8 @@ def _constant(value: Any, value_type: str, where: str, limits: Limits | None = N
         numeric.to_f64(value, where)
     elif value_type == "bool":
         _require(type(value) is bool, f"{where}: expected bool constant.")
+    elif value_type == "str":
+        _require(isinstance(value, str), f"{where}: expected a Unicode string constant.")
     elif value_type in INTEGER_RANGES:
         low, high = INTEGER_RANGES[value_type]
         _require(type(value) is int and low <= value <= high,
@@ -536,6 +567,8 @@ def check_input_value(value: Any, value_type: str, where: str, limits: Limits | 
         return numeric.normalize(value, value_type, where, (limits or DEFAULT_LIMITS).max_array_length)
     if value_type == "bool":
         ok = type(value) is bool
+    elif value_type == "str":
+        ok = isinstance(value, str)
     else:
         low, high = INTEGER_RANGES[value_type]
         ok = type(value) is int and low <= value <= high
@@ -823,6 +856,10 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 if grant.handler is not None:
                     grant.handler(args[0])
                 result = args[0]
+            elif op == "core.str.eq":
+                result = args[0] == args[1]
+            elif op == "core.str.normalize_arabic.arabic_1":
+                result = normalize_arabic(args[0], ARABIC_NORMALIZATION_FORM)
             elif op in int64.I64_OPS:
                 result = int64.evaluate(op, args, f"Node {node_id}")
             elif op in uint64.U64_OPS:

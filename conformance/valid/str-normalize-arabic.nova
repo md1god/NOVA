@@ -1,0 +1,9 @@
+module str_arabic
+graph main {
+  raw: str = const "أَهْلًا"
+  norm: str = core.str.normalize_arabic.arabic_1(value: raw)
+  expected: str = const "اهلا"
+  same: bool = core.str.eq(left: norm, right: expected)
+  out normalized = norm
+  out same = same
+}

@@ -17,9 +17,9 @@ from typing import Any, Mapping
 
 from . import int64, loops, numeric, regions, uint64
 from .core import (
-    default_graph_name,
+    ARABIC_NORMALIZATION_FORM, default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
-    i32_div, i32_rem, validate_module, wrap_i32,
+    i32_div, i32_rem, normalize_arabic, validate_module, wrap_i32,
 )
 from .errors import ErrorCategory, ErrorCode
 
@@ -79,6 +79,7 @@ class CompiledGraph:
             "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
             "_out": numeric.export, "_i64": int64.evaluate, "_u64": uint64.evaluate, "_fold": self._fold,
             "_branch": self._branch,
+            "_str_norm_arabic": lambda value, where: normalize_arabic(value, ARABIC_NORMALIZATION_FORM),
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -205,6 +206,10 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
             lines.append(f"    {target} = {args[0]}")
+        elif op == "core.str.eq":
+            lines.append(f"    {target} = {args[0]} == {args[1]}")
+        elif op == "core.str.normalize_arabic.arabic_1":
+            lines.append(f"    {target} = _str_norm_arabic({args[0]}, {where!r})")
         elif op in int64.I64_OPS:
             lines.append(f"    {target} = _i64({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in uint64.U64_OPS:

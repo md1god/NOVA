@@ -67,7 +67,7 @@ const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "
 const onlyKnown = (obj, allowed, what) => {
   for (const k of Object.keys(obj)) if (!allowed.has(k)) unsupported(`unknown ${what} field ${JSON.stringify(k).slice(0, 40)}`);
 };
-const OTHER_TYPES = new Set(["u32", "f32"]);
+const OTHER_TYPES = new Set(["u32", "f32", "str"]);
 const SCALAR_TYPES = new Set(["i32", "i64", "u64", "bool", "f64"]); // loop state stays scalar
 const VALUE_TYPES = new Set([...SCALAR_TYPES, "f64[]"]);
 const MAX_ARRAY = 1000000;

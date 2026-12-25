@@ -1,0 +1,6 @@
+# expect-error: expects inputs
+graph main {
+  a: i32 = const 1
+  b: str = core.str.normalize_arabic.arabic_1(value: a)
+  out b = b
+}
