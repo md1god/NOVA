@@ -57,6 +57,8 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.f64a.min": (("array",), ("f64[]",), "f64"),
     "core.f64a.max": (("array",), ("f64[]",), "f64"),
     "core.f64a.dot": (("left", "right"), ("f64[]", "f64[]"), "f64"),
+    "core.f64m.transpose": (("matrix", "rows", "columns"), ("f64[]", "i32", "i32"), "f64[]"),
+    "core.f64m.matmul": (("left", "right", "rows", "inner", "columns"), ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
     "core.f64a.corr.pearson": (("x", "y"), ("f64[]", "f64[]"), "f64"),
     "core.bool.assert": (("condition",), ("bool",), "bool"),
     "core.stats.permutation_test.corr": (
@@ -84,6 +86,12 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.fisher_exact": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
     "core.stats.chi_square": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
+    "core.stats.power.two_proportion": (
+        ("n1", "n2", "p1", "p2", "resamples", "seed", "alpha"),
+        ("i32", "i32", "f64", "f64", "i32", "i32", "f64"), "f64"),
+    "core.stats.mde.two_proportion": (
+        ("n1", "n2", "p1", "target_power", "resamples", "seed", "alpha"),
+        ("i32", "i32", "f64", "f64", "i32", "i32", "f64"), "f64"),
     "core.stats.bootstrap_ci.median": (
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
@@ -847,6 +855,149 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
     return _percentile_interval(values, b, alpha)
 
 
+
+def _matrix_cells(rows: int, columns: int, where: str, lim: Any) -> int:
+    if type(rows) is not int or type(columns) is not int or rows < 1 or columns < 1:
+        raise NovaError(f"{where}: matrix dimensions must be positive i32 integers.")
+    cells = rows * columns
+    if cells > lim.max_array_length:
+        raise NovaError(f"{where}: matrix cell count {cells} exceeds the array limit of {lim.max_array_length}.")
+    return cells
+
+
+def _exact_f64_sum(values: Sequence[float], where: str) -> float:
+    """Correctly round the exact sum of finite binary64 values using 2**-1074 units."""
+    total_units = 0
+    for value in values:
+        numerator, denominator = value.as_integer_ratio()
+        denominator_exponent = denominator.bit_length() - 1
+        total_units += numerator << (1074 - denominator_exponent)
+    try:
+        result = float(Fraction(total_units, 1 << 1074))
+    except OverflowError:
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+    return _finite(result, where)
+
+
+def matrix_transpose(matrix: Sequence[float], rows: int, columns: int, where: str, lim: Any) -> tuple[float, ...]:
+    """Transpose a row-major rows×columns matrix; each cell visit consumes one work unit."""
+    cells = _matrix_cells(rows, columns, where, lim)
+    if len(matrix) != cells:
+        raise NovaError(f"{where}: matrix has {len(matrix)} element(s); expected rows x columns = {rows} x {columns}.")
+    if cells > lim.max_matrix_work:
+        raise NovaError(f"{where}: transpose work {cells} exceeds the matrix-work limit of {lim.max_matrix_work}.")
+    result = [0.0] * cells
+    for row in range(rows):
+        for column in range(columns):
+            result[column * rows + row] = matrix[row * columns + column]
+    return tuple(result)
+
+
+def matrix_matmul(
+    left: Sequence[float], right: Sequence[float], rows: int, inner: int, columns: int,
+    where: str, lim: Any,
+) -> tuple[float, ...]:
+    """Multiply row-major matrices; products round to f64 and each cell sums exact binary64 units."""
+    left_cells = _matrix_cells(rows, inner, where, lim)
+    right_cells = _matrix_cells(inner, columns, where, lim)
+    output_cells = _matrix_cells(rows, columns, where, lim)
+    if len(left) != left_cells:
+        raise NovaError(f"{where}: left matrix has {len(left)} element(s); expected rows x inner = {rows} x {inner}.")
+    if len(right) != right_cells:
+        raise NovaError(f"{where}: right matrix has {len(right)} element(s); expected inner x columns = {inner} x {columns}.")
+    work = rows * inner * columns
+    if work > lim.max_matrix_work:
+        raise NovaError(f"{where}: matrix multiplication work {work} exceeds the limit of {lim.max_matrix_work}.")
+    result: list[float] = []
+    for row in range(rows):
+        left_offset = row * inner
+        for column in range(columns):
+            products = [
+                _finite(left[left_offset + k] * right[k * columns + column], where)
+                for k in range(inner)
+            ]
+            result.append(_exact_f64_sum(products, where))
+    if len(result) != output_cells:
+        raise NovaError(f"{where}: internal matrix result length mismatch.")
+    return tuple(result)
+
+
+# ---------------------------------------------------------------- power / MDE -------------
+_POWER_CRITICAL_Z = {
+    0.10: 1.6448536269514722,
+    0.05: 1.959963984540054,
+    0.01: 2.5758293035489004,
+}
+_POWER_UNIFORM_SCALE = 1 << 53
+_MDE_SEARCH_STEPS = 32
+
+
+def _power_parameters(n1: int, n2: int, p1: float, p2: float, b: int,
+                      alpha: float, where: str, lim: Any, work_multiplier: int = 1) -> None:
+    if type(n1) is not int or type(n2) is not int or n1 < 2 or n2 < 2:
+        raise NovaError(f"{where}: n1 and n2 must be integers >= 2.")
+    if any(type(value) not in (int, float) or not math.isfinite(value) or not 0.0 <= value <= 1.0
+           for value in (p1, p2)):
+        raise NovaError(f"{where}: probabilities must be finite numbers in [0, 1].")
+    if alpha not in _POWER_CRITICAL_Z:
+        raise NovaError(f"{where}: alpha must be exactly one of 0.10, 0.05, or 0.01.")
+    if type(b) is not int or not 1 <= b <= lim.max_permutations:
+        raise NovaError(f"{where}: resamples must be between 1 and {lim.max_permutations}.")
+    work = b * (n1 + n2) * work_multiplier
+    if work > lim.max_power_work:
+        raise NovaError(f"{where}: power simulation work {work} exceeds limit {lim.max_power_work}.")
+
+
+def _power_reject(x1: int, x2: int, n1: int, n2: int, critical_z: float) -> bool:
+    pooled = (x1 + x2) / (n1 + n2)
+    variance = pooled * (1.0 - pooled) * (1.0 / n1 + 1.0 / n2)
+    if variance <= 0.0:
+        return False
+    z = (x1 / n1 - x2 / n2) / math.sqrt(variance)
+    return abs(z) >= critical_z
+
+
+def _simulate_two_proportion_power(n1: int, n2: int, p1: float, p2: float,
+                                  resamples: int, seed: int, alpha: float,
+                                  where: str) -> float:
+    rng = SplitMix64(seed)
+    threshold1 = int(p1 * _POWER_UNIFORM_SCALE)
+    threshold2 = int(p2 * _POWER_UNIFORM_SCALE)
+    critical_z = _POWER_CRITICAL_Z[alpha]
+    rejected = 0
+    for _ in range(resamples):
+        x1 = sum(1 for _ in range(n1) if (rng.next_u64() >> 11) < threshold1)
+        x2 = sum(1 for _ in range(n2) if (rng.next_u64() >> 11) < threshold2)
+        rejected += _power_reject(x1, x2, n1, n2, critical_z)
+    return rejected / resamples
+
+
+def power_two_proportion(n1: int, n2: int, p1: float, p2: float, b: int,
+                         seed: int, alpha: float, where: str, lim: Any) -> float:
+    """Seeded Monte Carlo power for the two-sided pooled two-proportion z test."""
+    _power_parameters(n1, n2, p1, p2, b, alpha, where, lim)
+    return _simulate_two_proportion_power(n1, n2, p1, p2, b, seed, alpha, where)
+
+
+def mde_two_proportion(n1: int, n2: int, p1: float, target_power: float, b: int,
+                       seed: int, alpha: float, where: str, lim: Any) -> float:
+    """Seeded upward MDE risk difference using common random numbers and 32 bisection steps."""
+    if not 0.0 < target_power < 1.0:
+        raise NovaError(f"{where}: target_power must be strictly between 0 and 1.")
+    _power_parameters(n1, n2, p1, 1.0, b, alpha, where, lim, _MDE_SEARCH_STEPS + 1)
+    low, high = p1, 1.0
+    if _simulate_two_proportion_power(n1, n2, p1, high, b, seed, alpha, where) < target_power:
+        raise NovaError(f"{where}: target power is not reached for p2 <= 1.")
+    for _ in range(_MDE_SEARCH_STEPS):
+        mid = (low + high) / 2.0
+        estimate = _simulate_two_proportion_power(n1, n2, p1, mid, b, seed, alpha, where)
+        if estimate >= target_power:
+            high = mid
+        else:
+            low = mid
+    return _finite(high - p1, where)
+
+
 def _check_p_values(p: Sequence[float], where: str) -> None:
     _need(p, 1, "p-value adjustment", where)
     for i, value in enumerate(p):
@@ -940,6 +1091,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         if len(args[0]) != len(args[1]):
             raise NovaError(f"{where}: arrays must have equal length ({len(args[0])} vs {len(args[1])}).")
         return _finite(math.fsum(a * b for a, b in zip(*args)), where)
+    if op == "core.f64m.transpose":
+        return matrix_transpose(args[0], args[1], args[2], where, lim)
+    if op == "core.f64m.matmul":
+        return matrix_matmul(args[0], args[1], args[2], args[3], args[4], where, lim)
     if op == "core.f64a.corr.pearson":
         return corr_pearson(args[0], args[1], where)
     if op == "core.stats.permutation_test.corr":
@@ -960,6 +1115,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.chi_square":
         return chi_square_2x2(args[0], args[1], args[2], args[3], where)
+    if op == "core.stats.power.two_proportion":
+        return power_two_proportion(*args, where, lim)
+    if op == "core.stats.mde.two_proportion":
+        return mde_two_proportion(*args, where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.f64a.rank":
