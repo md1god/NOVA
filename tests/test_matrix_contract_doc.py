@@ -11,7 +11,7 @@ class MatrixContractDocTests(unittest.TestCase):
         self.assertIn("PARTIAL runtime slice", text)
         self.assertIn("NOVA-ADR-0016", text)
         self.assertIn("NOVA-ADR-0028", text)
-        self.assertIn("Browser/WASM remain unsupported", text)
+        self.assertIn("WASM remains unsupported", text)
 
     def test_shape_and_resource_rules_are_explicit(self):
         text = DOC.read_text(encoding="utf-8")
