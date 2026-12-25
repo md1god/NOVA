@@ -188,7 +188,7 @@ alpha, test or data after seeing results (a change creates a *new* experiment, l
 without the number of tests that were run.
 
 - [x] Experiment/Finding schema and validator. `src/nova/experiment.py` and `nova-experiment` validate strict `nova.experiment/0.1` / `nova.finding/0.1` JSON: hypothesis, explicit null model, preregistered alpha/test/permutations/seed, hashed data references, declared comparison family, canonical experiment-digest binding, recomputed correction values, and fail-closed status/evidence rules. Tests: `tests/test_experiment.py`. This is schema/consistency validation, not an experiment engine or replay.
-- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS.
+- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS. Partial explicit bridge: `src/nova/archive.py` binds validated `raw`/`measurements` paths to caller-supplied graph inputs and exports verified receipts as `analysis.receipt`; it does not infer graphs or implement S4-3 archive-only replay.
 - [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding.
 
 **Exit criteria:** an independent party can re-run a published experiment from its archive alone and get the identical result; attempts to p-hack are rejected by the validator, with tests.
