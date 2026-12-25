@@ -1,0 +1,266 @@
+{
+  "schema": "nova-orchestrator-task-registry/1",
+  "updated_at": "2026-12-25",
+  "source": {
+    "repo": "md1god/NOVA",
+    "baseline_branch": "main",
+    "baseline_commit": "736004d1381aeb8d0975e3c1f07244ee2a8b1ed8",
+    "notes": "Snapshot derived from docs/ROADMAP-PROGRESS.md and docs/PARALLEL-EXECUTION-STATUS.json on main (2026-12-25). Statuses are factual; no invented DONE."
+  },
+  "tasks": [
+    {
+      "id": "S0-1",
+      "title": "Review and freeze v0.1 core semantics",
+      "status": "blocked",
+      "owner": "maintainer+independent-review",
+      "depends_on": [],
+      "paths": [
+        "docs/CORE-V1-DECISION-QUEUE.md",
+        "docs/CORE-V1-SEMANTIC-DESIGN.md",
+        "docs/DECISION_REGISTER.md"
+      ],
+      "blocked_reason": "Core v1 decisions are ACCEPTED-EXPERIMENTAL only; no independent review/freeze and no second independent verifier/runtime.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md",
+        "docs/S0-1-EVIDENCE-PACKAGE.md",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md"
+      ]
+    },
+    {
+      "id": "S0-2",
+      "title": "Exact control-flow, memory, error, serialization rules (normative remainder)",
+      "status": "partial",
+      "owner": "docs/core-semantics",
+      "depends_on": [],
+      "paths": [
+        "docs/S0-2-EXACT-RULES.md",
+        "tests/test_s0_2_exact_rules.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #138",
+        "docs/S0-2-EXACT-RULES.md",
+        "tests/test_s0_2_exact_rules.py"
+      ]
+    },
+    {
+      "id": "S1-2",
+      "title": "Unicode strings with versioned Arabic normalization (minimal slice)",
+      "status": "done",
+      "owner": "runtime/core-types",
+      "depends_on": [],
+      "paths": [
+        "src/nova/str.py",
+        "src/nova/text.py",
+        "tests/test_str.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #144",
+        "commit f92361b",
+        "tests/test_str.py"
+      ]
+    },
+    {
+      "id": "S1-3",
+      "title": "u64 computable slice; units/uncertainty remainder",
+      "status": "partial",
+      "owner": "runtime/numeric",
+      "depends_on": [],
+      "paths": [
+        "src/nova/uint64.py",
+        "tests/test_u64.py",
+        "conformance/valid/u64-arith.json",
+        "conformance/invalid/u64-overflow.json"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #136",
+        "commit cc39467",
+        "tests/test_u64.py"
+      ]
+    },
+    {
+      "id": "S1-4",
+      "title": "Matrices and transcendental library policy implementation",
+      "status": "ready",
+      "owner": "runtime/numeric",
+      "depends_on": [
+        "S1-3"
+      ],
+      "paths": [
+        "src/nova/matrix.py",
+        "tests/test_matrix.py",
+        "docs/spec/matrix-contract.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S1-4 READY)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0016/ADR-0028 accepted-experimental)"
+      ]
+    },
+    {
+      "id": "S2-1",
+      "title": "Explicit value/resource lifetime management (runtime remainder)",
+      "status": "partial",
+      "owner": "runtime/memory",
+      "depends_on": [],
+      "paths": [
+        "docs/LIFETIME-AND-RESOURCE-CLEANUP.md",
+        "tests/test_lifetime.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #140",
+        "docs/LIFETIME-AND-RESOURCE-CLEANUP.md",
+        "tests/test_lifetime.py"
+      ]
+    },
+    {
+      "id": "S2-2",
+      "title": "Defined cancellation and richer error propagation",
+      "status": "done",
+      "owner": "runtime/errors",
+      "depends_on": [],
+      "paths": [
+        "src/nova/core.py",
+        "docs/ERROR-TAXONOMY.md",
+        "tests/test_error_taxonomy.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #141",
+        "commit aa9ade1",
+        "docs/ERROR-TAXONOMY.md",
+        "tests/test_error_taxonomy.py"
+      ]
+    },
+    {
+      "id": "S2-3",
+      "title": "Rank correlation, Fisher/chi-square tests, bootstrap for other statistics",
+      "status": "partial",
+      "owner": "runtime/stats",
+      "depends_on": [],
+      "paths": [
+        "src/nova/stats.py",
+        "tests/test_stats_categorical.py",
+        "tests/test_bootstrap.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #134",
+        "commit 8404918",
+        "tests/test_stats_categorical.py",
+        "tests/test_bootstrap.py"
+      ]
+    },
+    {
+      "id": "S2-4",
+      "title": "Explorer structural permutation test as NOVA conformance target",
+      "status": "blocked",
+      "owner": "interop/explorer",
+      "depends_on": [],
+      "paths": [
+        "docs/explorer-integration.md",
+        "conformance/valid/explorer-structural-permutation.json"
+      ],
+      "blocked_reason": "Requires MDM1.org owner approval and a separate reviewed PR; shared fixture contract needed.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S2-4 BLOCKED)",
+        "docs/explorer-integration.md"
+      ]
+    },
+    {
+      "id": "X3",
+      "title": "Typed stream/tensor operations for analysis (contract draft)",
+      "status": "partial",
+      "owner": "runtime/tensor",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/typed-stream-tensor-contract.md",
+        "docs/schemas/nova-tensor-descriptor-0.1.schema.json",
+        "tests/test_x3_tensor_contract.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #139",
+        "docs/spec/typed-stream-tensor-contract.md",
+        "tests/test_x3_tensor_contract.py"
+      ]
+    },
+    {
+      "id": "S4-2",
+      "title": "Executable archives: observations become runnable graphs and graphs export NOVA-OBS",
+      "status": "ready",
+      "owner": "runtime/archive",
+      "depends_on": [
+        "X3",
+        "S4-1"
+      ],
+      "paths": [
+        "src/nova/archive_exec.py",
+        "tests/test_archive_exec.py",
+        "docs/spec/executable-archive.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S4-2 READY; depends on X-3 implementation)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0034 accepted-experimental)"
+      ]
+    },
+    {
+      "id": "S4-1",
+      "title": "Experiment/Finding schema and validator",
+      "status": "done",
+      "owner": "runtime/experiment",
+      "depends_on": [],
+      "paths": [
+        "src/nova/experiment.py",
+        "tests/test_experiment.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S4-1 DONE)",
+        "src/nova/experiment.py",
+        "tests/test_experiment.py"
+      ]
+    },
+    {
+      "id": "S6-3",
+      "title": "Deterministic performance baseline harness (environment measurement slice)",
+      "status": "partial",
+      "owner": "tooling/perf",
+      "depends_on": [],
+      "paths": [
+        "scripts/perf_baseline.py",
+        "tests/test_perf_baseline.py",
+        "docs/S6-3-PERF-BASELINE.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S6-3 baseline slice merged)",
+        "scripts/perf_baseline.py",
+        "tests/test_perf_baseline.py"
+      ]
+    },
+    {
+      "id": "S3-1",
+      "title": "FFT/filter and n-gram/frequency operations",
+      "status": "ready",
+      "owner": "runtime/signal-text",
+      "depends_on": [
+        "S1-4"
+      ],
+      "paths": [
+        "src/nova/fft.py",
+        "src/nova/ngram.py",
+        "tests/test_fft.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S3-1 READY)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)"
+      ]
+    }
+  ]
+}
