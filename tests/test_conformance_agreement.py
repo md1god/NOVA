@@ -67,6 +67,27 @@ class CorpusAgreement(unittest.TestCase):
         verdict = run_js({"power": receipt})["power"]
         self.assertEqual(verdict["status"], "unsupported", verdict["problems"])
 
+    def test_matrix_operations_replay_in_browser(self):
+        module = parse_text("""module matrix_browser
+ graph main {
+  input matrix: f64[]
+  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 3
+  inner: i32 = const 3
+  transposed: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out transposed = transposed
+  out product = product
+ }
+""")
+        inputs = {"matrix": [1, 2, 3, 4, 5, 6], "left": [1e308, 1e308, -1e308, 4, 5, 6],
+                  "right": [1, 0, 0, 1, 0, 0, 1, 0, 0]}
+        receipt = make_receipt(module, "main", inputs)
+        verdict = run_js({"matrix": receipt})["matrix"]
+        self.assertEqual(verdict["status"], "verified", verdict["problems"])
+
     def test_invalid_cases_are_never_accepted(self):
         receipts = {}
         for case in load_cases(ROOT / "conformance"):
