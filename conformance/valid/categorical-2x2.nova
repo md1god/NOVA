@@ -5,7 +5,5 @@ graph main {
   c: i32 = const 9
   d: i32 = const 1
   fisher: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
-  chi2: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
   out fisher = fisher
-  out chi2 = chi2
 }

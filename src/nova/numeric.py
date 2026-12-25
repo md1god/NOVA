@@ -2,11 +2,8 @@
 
 Everything here is *specified*, not incidental, so that two independent implementations can agree:
 
-* ``f64`` is IEEE-754 binary64. The core arithmetic/statistics subset uses correctly rounded primitives
-  (+ - * / sqrt) and no transcendental functions, so those results are bit-identical on every conforming
-  platform. ``core.stats.chi_square`` (2x2 Pearson p-value, df=1) uses ``math.erfc``/``sqrt`` for the
-  tail probability: its integer-count statistic is algebraic, but the p-value depends on libm ``erfc``
-  (not guaranteed correctly rounded across platforms) and is therefore documented as a portability caveat.
+* ``f64`` is IEEE-754 binary64. Only correctly rounded primitives are used (+ - * / sqrt) and no
+  transcendental functions, so results are bit-identical on every conforming platform.
 * Any non-finite result (overflow, 0/0, x/0, sqrt of a negative) is an error, never NaN/Inf.
 * Sums use ``math.fsum`` (exactly rounded, independent of order). Means keep their ordinary path
   when safe, then use an exact rational fallback if an intermediate sum overflows. Variance and
@@ -16,8 +13,8 @@ Everything here is *specified*, not incidental, so that two independent implemen
   and Fisher-Yates shuffling; the stream is part of the language contract.
 * Resampling tests return the add-one p-value (1 + count) / (B + 1), two-sided, with a fixed
   relative tie tolerance that errs on the conservative side.
-* Exact 2x2 tests: Fisher exact uses the probability<=observed-probability two-sided convention with
-  exact integer arithmetic; chi-square uses Pearson's statistic with no continuity correction.
+* Fisher exact 2x2 uses the probability<=observed-probability two-sided convention with exact integer
+  arithmetic (no transcendental functions).
 """
 from __future__ import annotations
 
@@ -85,7 +82,6 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
                                    ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
     "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.fisher_exact": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
-    "core.stats.chi_square": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
     "core.stats.bootstrap_ci.median": (
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
@@ -593,21 +589,6 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
     return float(p)
 
 
-def chi_square_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
-    """Pearson chi-square p-value for a 2x2 table [[a,b],[c,d]] with no continuity correction.
-
-    Statistic is algebraic: n*(ad-bc)^2 / ((a+b)(c+d)(a+c)(b+d)), df=1.
-    p-value uses erfc(sqrt(stat/2)) (stdlib libm transcendental). It is deterministic for the
-    same Python/libm platform but is outside the core's correctly-rounded-only arithmetic subset;
-    the statistic itself is fully determined by the integer inputs.
-    """
-    row1, row2, col1, col2 = _check_contingency_2x2(a, b, c, d, where)
-    n = row1 + row2
-    stat = Fraction(n * (a * d - b * c) * (a * d - b * c), row1 * row2 * col1 * col2)
-    stat_f = float(stat)
-    p = math.erfc(math.sqrt(stat_f / 2.0))
-    return _finite(p, where)
-
 
 def bootstrap_ci_corr(x, y, b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
     """Percentile bootstrap interval for Pearson r, resampling (x, y) pairs: each resample draws n pair
@@ -769,8 +750,6 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_median(args[0], args[1], args[2], args[3], where, lim)
     if op == "core.stats.fisher_exact":
         return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
-    if op == "core.stats.chi_square":
-        return chi_square_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.f64a.rank":

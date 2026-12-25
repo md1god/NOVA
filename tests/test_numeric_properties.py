@@ -476,7 +476,7 @@ class StatisticalOperationLaws(unittest.TestCase):
                 assert_close(self, left, 2.0 * right + 3.0)
 
 
-    def test_fisher_chi_square_and_bootstrap_median_laws(self):
+    def test_fisher_exact_and_bootstrap_median_laws(self):
         rng = random.Random(0xF15E2)
         # Fisher exact 2x2: known symmetric table and probability-sum convention.
         p = call_op("core.stats.fisher_exact", 1, 9, 9, 1)
@@ -495,23 +495,6 @@ class StatisticalOperationLaws(unittest.TestCase):
             self.assertLessEqual(got, 1.0)
             self.assertAlmostEqual(got, call_op("core.stats.fisher_exact", a, c, b, d), places=15)
             self.assertAlmostEqual(got, call_op("core.stats.fisher_exact", d, c, b, a), places=15)
-
-        # Chi-square 2x2 (Pearson, no continuity correction): statistic-derived p-value.
-        chi_p = call_op("core.stats.chi_square", 1, 9, 9, 1)
-        self.assertAlmostEqual(chi_p, 0.00034661935113466686, places=15)
-        self.assertAlmostEqual(call_op("core.stats.chi_square", 9, 1, 1, 9), chi_p, places=15)
-        self.assertAlmostEqual(call_op("core.stats.chi_square", 5, 5, 5, 5), 1.0, places=15)
-        for _ in range(80):
-            a = rng.randint(0, 25)
-            b = rng.randint(0, 25)
-            c = rng.randint(0, 25)
-            d = rng.randint(0, 25)
-            if 0 in (a + b, c + d, a + c, b + d):
-                continue
-            got = call_op("core.stats.chi_square", a, b, c, d)
-            self.assertGreaterEqual(got, 0.0)
-            self.assertLessEqual(got, 1.0)
-            self.assertAlmostEqual(got, call_op("core.stats.chi_square", a, c, b, d), places=15)
 
         # Bootstrap median: deterministic, within sample range, scale-location invariant.
         for _ in range(60):
@@ -574,9 +557,8 @@ COVERED_BY = {
     "core.stats.permutation_test.spearman": "test_spearman_permutation_and_scan_laws",
     "core.stats.scan.spearman.p": "test_spearman_permutation_and_scan_laws",
     "core.stats.scan.spearman.r": "test_spearman_permutation_and_scan_laws",
-    "core.stats.fisher_exact": "test_fisher_chi_square_and_bootstrap_median_laws",
-    "core.stats.chi_square": "test_fisher_chi_square_and_bootstrap_median_laws",
-    "core.stats.bootstrap_ci.median": "test_fisher_chi_square_and_bootstrap_median_laws",
+    "core.stats.fisher_exact": "test_fisher_exact_and_bootstrap_median_laws",
+    "core.stats.bootstrap_ci.median": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.confirm.bh": "test_confirm_bh_laws",
     "core.stats.split.discovery": "test_split_partition_laws",
     "core.stats.split.holdout": "test_split_partition_laws",

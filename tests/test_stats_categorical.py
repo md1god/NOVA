@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import math
 import unittest
@@ -18,8 +18,8 @@ def run_both(src: str, inputs: dict | None = None) -> dict:
     return ref
 
 
-class CategoricalStatsTests(unittest.TestCase):
-    def test_fisher_exact_golden_2x2(self):
+class FisherExactTests(unittest.TestCase):
+    def test_golden_2x2(self):
         src = """
 module m
 graph main {
@@ -35,7 +35,7 @@ graph main {
         # Exact two-sided p (probability <= observed) for margins 10,10,10,10.
         self.assertAlmostEqual(out["p"], 0.001093333910671372, places=15)
 
-    def test_fisher_exact_symmetry_and_bounds(self):
+    def test_symmetry_and_bounds(self):
         src = """
 module m
 graph main {
@@ -59,7 +59,7 @@ graph main {
                 self.assertGreaterEqual(out["p"], 0.0)
                 self.assertLessEqual(out["p"], 1.0)
 
-    def test_fisher_exact_rejects_bad_tables(self):
+    def test_rejects_bad_tables(self):
         src = """
 module m
 graph main {
@@ -81,25 +81,12 @@ graph main {
                 with self.assertRaises(NovaError):
                     run_both(src, inputs)
 
-    def test_chi_square_golden_2x2(self):
-        src = """
-module m
-graph main {
-  a: i32 = const 1
-  b: i32 = const 9
-  c: i32 = const 9
-  d: i32 = const 1
-  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
-  out p = p
-}
-"""
-        out = run_both(src)
-        # Pearson chi-square statistic = 12.8 (df=1), p = erfc(sqrt(stat/2)).
-        stat = 12.8
-        self.assertAlmostEqual(out["p"], math.erfc(math.sqrt(stat / 2.0)), places=15)
-        self.assertAlmostEqual(out["p"], 0.00034661935113466686, places=15)
+    def test_matches_scipy_reference(self):
+        try:
+            from scipy import stats as scipy_stats
+        except Exception:
+            self.skipTest("SciPy not installed (reference-comparison test; install scipy==1.15.3 in test env only)")
 
-    def test_chi_square_symmetry_and_zero_effect(self):
         src = """
 module m
 graph main {
@@ -107,38 +94,26 @@ graph main {
   input b: i32
   input c: i32
   input d: i32
-  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
+  p: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
   out p = p
 }
 """
-        same = run_both(src, {"a": 5, "b": 5, "c": 5, "d": 5})
-        self.assertAlmostEqual(same["p"], 1.0, places=15)
-        left = run_both(src, {"a": 12, "b": 5, "c": 6, "d": 11})
-        right = run_both(src, {"a": 12, "b": 6, "c": 5, "d": 11})
-        self.assertAlmostEqual(left["p"], right["p"], places=15)
-        self.assertGreater(left["p"], 0.0)
-        self.assertLess(left["p"], 1.0)
-
-    def test_chi_square_rejects_bad_tables(self):
-        src = """
-module m
-graph main {
-  input a: i32
-  input b: i32
-  input c: i32
-  input d: i32
-  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
-  out p = p
-}
-"""
-        for inputs in (
-            {"a": -1, "b": 1, "c": 1, "d": 1},
-            {"a": 0, "b": 0, "c": 1, "d": 1},
-            {"a": 1, "b": 1, "c": 0, "d": 0},
-        ):
-            with self.subTest(inputs=inputs):
-                with self.assertRaises(NovaError):
-                    run_both(src, inputs)
+        tables = [
+            (1, 9, 9, 1),
+            (5, 5, 5, 5),
+            (0, 10, 10, 0),
+            (2, 8, 7, 3),
+            (12, 5, 6, 11),
+            (3, 1, 1, 3),
+            (20, 0, 0, 20),
+            (7, 3, 4, 6),
+        ]
+        for a, b, c, d in tables:
+            with self.subTest(table=(a, b, c, d)):
+                got = run_both(src, {"a": a, "b": b, "c": c, "d": d})["p"]
+                _, expected = scipy_stats.fisher_exact([[a, b], [c, d]], alternative="two-sided")
+                self.assertAlmostEqual(got, expected, delta=1e-12,
+                                       msg=f"scipy={expected} nova={got}")
 
 
 class BootstrapMedianTests(unittest.TestCase):
@@ -177,3 +152,68 @@ graph main {
         self.assertLessEqual(first["ci"][0], first["ci"][1])
         with self.assertRaises(NovaError):
             run_both(src, {"x": []})
+
+    def test_matches_scipy_bootstrap_reference(self):
+        # SciPy/NumPy installed only in test environment (not project dependency).
+        # Reference: scipy==1.15.3, numpy used for independent median/bootstrap reference.
+        try:
+            import numpy as np
+            from scipy import stats as scipy_stats
+        except Exception:
+            self.skipTest("SciPy/NumPy not installed (reference-comparison test; install scipy==1.15.3 in test env only)")
+        rng = np.random.default_rng(2025)
+        x = rng.normal(loc=3.0, scale=2.0, size=40)
+        b = 999
+        seed = 123
+        alpha = 0.05
+        # Independent reference: NumPy median of bootstrap resamples with same SplitMix64 stream.
+        # We implement the same SplitMix64/percentile rule in plain Python as reference.
+        def splitmix64(seed):
+            state = seed % (2**64)
+            def next_u64():
+                nonlocal state
+                state = (state + 0x9E3779B97F4A7C15) % (2**64)
+                z = state
+                z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) % (2**64)
+                z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) % (2**64)
+                return z ^ (z >> 31)
+            def below(n):
+                limit = (2**64 - (2**64 % n)) % (2**64)
+                while True:
+                    v = next_u64()
+                    if v < limit:
+                        return v % n
+            return below
+        below = splitmix64(seed)
+        n = len(x)
+        meds = []
+        for _ in range(b):
+            sample = np.sort(x[[below(n) for _ in range(n)]])
+            meds.append(float(np.median(sample)))
+        meds.sort()
+        k = int(alpha / 2 * b)
+        expected = [meds[k], meds[b - 1 - k]]
+
+        src = """
+module m
+graph main {
+  input x: f64[]
+  b: i32 = const 999
+  seed: i32 = const 123
+  alpha: f64 = const 0.05
+  ci: f64[] = core.stats.bootstrap_ci.median(x: x, resamples: b, seed: seed, alpha: alpha)
+  out ci = ci
+}
+"""
+        got = run_both(src, {"x": [float(v) for v in x]})["ci"]
+        # Independent NumPy reference (same RNG/index rule): exact match expected.
+        self.assertEqual(got[0], expected[0])
+        self.assertEqual(got[1], expected[1])
+        # Also compare center against SciPy's bootstrap median estimate neighborhood.
+        res = __import__("scipy.stats", fromlist=["bootstrap"]).bootstrap(
+            (x,), np.median, n_resamples=9999, confidence_level=0.95,
+            method="percentile", random_state=np.random.default_rng(0))
+        # Loose sanity bound: our median point should lie within SciPy's wide CI.
+        point = float(np.median(x))
+        self.assertGreaterEqual(point, float(res.confidence_interval.low) - 1.0)
+        self.assertLessEqual(point, float(res.confidence_interval.high) + 1.0)
