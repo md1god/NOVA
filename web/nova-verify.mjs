@@ -815,7 +815,7 @@ function rejectDuplicateObjectKeys(text) {
       if (text[next] === ":" && objects.length) {
         const key = JSON.parse(token);
         const keys = objects[objects.length - 1];
-        if (keys.has(key)) fail(\`Duplicate JSON object key \${JSON.stringify(key)}.\`);
+        if (keys.has(key)) fail("Duplicate JSON object key " + JSON.stringify(key) + ".");
         keys.add(key);
       }
       continue;
