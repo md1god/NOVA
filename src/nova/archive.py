@@ -39,7 +39,7 @@ def _path_tokens(path: Any, where: str) -> list[str | int]:
         else:
             raise NovaError(f"{where}[{index}]: unsafe path token.")
     if result[0] not in {"raw", "measurements"}:
-        raise NovaError(f"{where}: archive graph bindings are restricted to raw/measurements.");
+        raise NovaError(f"{where}: archive graph bindings are restricted to raw/measurements.")
     return result
 
 
@@ -152,7 +152,7 @@ def receipt_to_archive(
     The receipt is stored as data under analysis; the archive compatibility flag remains
     false. A receipt proves reproducibility, not truth, authorship, or hypothesis validity.
     """
-    archive = obs.read_archive(archive_bytes)
+    archive = _read_archive(archive_bytes)
     if not isinstance(title, str) or not title.strip():
         raise NovaError("title must be a non-empty string.")
     if not isinstance(exported_at, str) or not exported_at.strip():
