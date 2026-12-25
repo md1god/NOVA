@@ -84,6 +84,12 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
     "core.stats.fisher_exact": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
     "core.stats.chi_square": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
+    "core.stats.power.two_proportion": (
+        ("control_probability", "treatment_probability", "sample_size", "simulations", "seed", "alpha"),
+        ("f64", "f64", "i32", "i32", "i32", "f64"), "f64"),
+    "core.stats.mde.two_proportion": (
+        ("control_probability", "target_power", "sample_size", "simulations", "seed", "alpha"),
+        ("f64", "f64", "i32", "i32", "i32", "f64"), "f64"),
     "core.stats.bootstrap_ci.median": (
         ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
@@ -847,6 +853,92 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
     return _percentile_interval(values, b, alpha)
 
 
+def _check_power_inputs(control_probability: float, treatment_probability: float,
+                         sample_size: int, simulations: int, alpha: float,
+                         where: str, lim: Any, work_multiplier: int = 1) -> None:
+    for name, value in (("control_probability", control_probability),
+                        ("treatment_probability", treatment_probability)):
+        if not 0.0 <= value <= 1.0:
+            raise NovaError(f"{where}: {name} must be in [0, 1], got {value}.")
+    if type(sample_size) is not int or not 2 <= sample_size <= 10000:
+        raise NovaError(f"{where}: sample_size must be an integer in [2, 10000].")
+    if type(simulations) is not int or not 1 <= simulations <= lim.max_permutations:
+        raise NovaError(f"{where}: simulations must be between 1 and {lim.max_permutations}.")
+    if not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be strictly between 0 and 1.")
+    work = work_multiplier * simulations * sample_size * 2
+    if work > lim.max_permutation_work:
+        raise NovaError(f"{where}: power simulation work {work} exceeds the limit of {lim.max_permutation_work}.")
+
+
+def _power_two_proportion(control_probability: float, treatment_probability: float,
+                          sample_size: int, simulations: int, seed: int,
+                          alpha: float, where: str, lim: Any,
+                          work_multiplier: int = 1) -> float:
+    """Monte Carlo power for the two-sided Fisher exact test, equal group sizes.
+
+    Bernoulli draws use the upper 53 bits of SplitMix64 words; this fixes the
+    discrete uniform stream and makes the simulation reproducible cross-platform.
+    The returned value is rejections / simulations, not a confidence bound.
+    """
+    _check_power_inputs(control_probability, treatment_probability, sample_size,
+                        simulations, alpha, where, lim, work_multiplier)
+    control_cut = int(control_probability * (1 << 53))
+    treatment_cut = int(treatment_probability * (1 << 53))
+    rng = SplitMix64(seed)
+    rejected = 0
+    for _ in range(simulations):
+        control_success = treatment_success = 0
+        for _ in range(sample_size):
+            control_success += (rng.next_u64() >> 11) < control_cut
+        for _ in range(sample_size):
+            treatment_success += (rng.next_u64() >> 11) < treatment_cut
+        p = fisher_exact_2x2(treatment_success, sample_size - treatment_success,
+                             control_success, sample_size - control_success, where)
+        if p <= alpha:
+            rejected += 1
+    return rejected / simulations
+
+
+def power_two_proportion(control_probability: float, treatment_probability: float,
+                         sample_size: int, simulations: int, seed: int,
+                         alpha: float, where: str, lim: Any) -> float:
+    """Seeded Monte Carlo power of the two-sided Fisher exact test for two proportions."""
+    return _power_two_proportion(control_probability, treatment_probability,
+                                 sample_size, simulations, seed, alpha, where, lim)
+
+
+def mde_two_proportion(control_probability: float, target_power: float,
+                       sample_size: int, simulations: int, seed: int,
+                       alpha: float, where: str, lim: Any) -> float:
+    """Smallest estimated positive absolute increase over baseline reaching target power.
+
+    A fixed SplitMix64 seed supplies common random numbers across the deterministic
+    24-step bisection. The returned MDE has resolution (1-p0)/2**24.
+    """
+    if not 0.0 <= control_probability < 1.0:
+        raise NovaError(f"{where}: control_probability must be in [0, 1).")
+    if not 0.0 < target_power < 1.0:
+        raise NovaError(f"{where}: target_power must be strictly between 0 and 1.")
+    _check_power_inputs(control_probability, control_probability, sample_size,
+                        simulations, alpha, where, lim, 24)
+    low, high = 0.0, 1.0 - control_probability
+    if _power_two_proportion(control_probability, 1.0, sample_size, simulations,
+                             seed, alpha, where, lim, 24) < target_power:
+        raise NovaError(f"{where}: target power is not reached even at treatment probability 1.")
+    for _ in range(24):
+        middle = (low + high) / 2.0
+        estimated = _power_two_proportion(control_probability,
+                                          control_probability + middle,
+                                          sample_size, simulations, seed, alpha,
+                                          where, lim, 24)
+        if estimated >= target_power:
+            high = middle
+        else:
+            low = middle
+    return high
+
+
 def _check_p_values(p: Sequence[float], where: str) -> None:
     _need(p, 1, "p-value adjustment", where)
     for i, value in enumerate(p):
@@ -960,6 +1052,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.chi_square":
         return chi_square_2x2(args[0], args[1], args[2], args[3], where)
+    if op == "core.stats.power.two_proportion":
+        return power_two_proportion(*args, where, lim)
+    if op == "core.stats.mde.two_proportion":
+        return mde_two_proportion(*args, where, lim)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.f64a.rank":
