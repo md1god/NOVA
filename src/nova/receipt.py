@@ -13,15 +13,70 @@ import argparse
 import copy
 import hashlib
 import json
+import platform
 import sys
 from typing import Any
 
-from .core import NovaError, _unique_json_object, default_graph_name, execute_module, load_module, validate_module
+from .core import (
+    Capability,
+    NovaError,
+    OP_EFFECTS,
+    _unique_json_object,
+    default_graph_name,
+    execute_module,
+    load_module,
+    validate_module,
+)
 from .pybackend import execute_module_compiled
 
 FORMAT = "nova.receipt/0.1"
 FORMAT_V2 = "nova.receipt/0.2"
+FORMAT_V3 = "nova.receipt/0.3"
 ENSURE_PREFIX = "ensure:"
+TRUSTED_BASE_FIELDS = ("validator", "numericKernel", "runtime")
+TRUSTED_BASE_ENTRY_FIELDS = ("name", "version")
+ASSUMPTION_FIELDS = ("node", "op", "effects", "assumption")
+EFFECT_ASSUMPTION = (
+    "host grants the declared capability and executes the effect; "
+    "external effect output is outside this receipt"
+)
+
+
+def trusted_base() -> dict[str, dict[str, str]]:
+    """Identities of the validator, numeric kernel, and runtime that produced a v0.3 receipt."""
+    return {
+        "validator": {"name": "nova.reference.validator", "version": "0.1.0"},
+        "numericKernel": {"name": "nova.numeric", "version": "0.1.0"},
+        "runtime": {
+            "name": platform.python_implementation().lower(),
+            "version": platform.python_version(),
+        },
+    }
+
+
+def _effect_nodes(module: dict, graph: str) -> list[dict[str, Any]]:
+    g = next(item for item in module["graphs"] if item["name"] == graph)
+    steps = []
+    for node in g.get("nodes", []):
+        spec = OP_EFFECTS.get(node.get("op"))
+        if spec:
+            steps.append({
+                "node": node["id"],
+                "op": node["op"],
+                "effects": list(spec["effects"]),
+                "assumption": EFFECT_ASSUMPTION,
+            })
+    steps.sort(key=lambda item: item["node"])
+    return steps
+
+
+def _noop_grants(module: dict, graph: str) -> dict[str, Capability]:
+    """Authorities declared by the graph, never actually handed to a host effect handler."""
+    g = next(item for item in module["graphs"] if item["name"] == graph)
+    return {
+        name: Capability(authority)
+        for name, authority in g.get("capabilities", {}).items()
+    }
 
 
 def canonical(value: Any) -> str:
@@ -57,7 +112,8 @@ def _resolve_graph(module: dict, graph: str | None) -> str:
     return graph
 
 
-def _verdict_run(module: dict, graph: str, inputs: dict, run) -> tuple[dict, dict]:
+def _verdict_run(module: dict, graph: str, inputs: dict, run,
+                 capabilities: dict[str, Capability] | None = None) -> tuple[dict, dict]:
     """Run ``graph`` with its ``ensures`` turned into recorded verdicts instead of aborting.
 
     ``requires`` still abort (a violated precondition means the inputs are outside the program's domain,
@@ -74,7 +130,10 @@ def _verdict_run(module: dict, graph: str, inputs: dict, run) -> tuple[dict, dic
         if name in outputs:
             raise NovaError(f"Output name {name!r} is reserved for contract verdicts.")
         outputs[name] = f"{node_id}.value"
-    got = run(view, graph, {}, dict(inputs))
+    if capabilities is not None:
+        got = run(view, graph, dict(capabilities), dict(inputs))
+    else:
+        got = run(view, graph, {}, dict(inputs))
     verdicts = {node_id: got.pop(ENSURE_PREFIX + node_id) for node_id in ensures}
     return got, verdicts
 
@@ -86,7 +145,7 @@ def _contracts_block(ensures: list, verdicts: dict) -> dict:
 
 def contract_outcome(receipt: dict) -> str:
     """'none' (no contracts were checked: unchecked), 'holds' or 'violated'. Meaningful only after verify."""
-    if isinstance(receipt, dict) and receipt.get("format") == FORMAT_V2:
+    if isinstance(receipt, dict) and receipt.get("format") in (FORMAT_V2, FORMAT_V3) and "contracts" in receipt:
         return str(receipt["contracts"]["outcome"])
     return "none"
 
@@ -96,10 +155,41 @@ def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -
     orders = validate_module(module)
     graph = _resolve_graph(module, graph)
     inputs = dict(inputs or {})
-    ensures = next(g for g in module["graphs"] if g["name"] == graph).get("ensures", [])
+    selected_graph = next(g for g in module["graphs"] if g["name"] == graph)
+    ensures = selected_graph.get("ensures", [])
+    has_effects = bool(selected_graph.get("capabilities"))
+    if has_effects:
+        grants = _noop_grants(module, graph)
+        assumptions = _effect_nodes(module, graph)
+        base = trusted_base()
+
+        def run_v3(view, selected, caps, supplied):
+            return execute_module(view, selected, caps, supplied, _orders=orders)
+
+        if ensures:
+            result, verdicts = _verdict_run(module, graph, inputs, run_v3, grants)
+            block = _contracts_block(list(ensures), verdicts)
+            receipt = {
+                "format": FORMAT_V3, "graph": graph, "module": module, "inputs": inputs,
+                "result": result, "contracts": block, "trustedBase": base, "assumptions": assumptions,
+                "digests": {},
+                "backends": ["interpreter", "python"],
+            }
+            keys = ("module", "inputs", "result", "contracts", "trustedBase", "assumptions")
+        else:
+            result = execute_module(copy.deepcopy(module), graph, grants, inputs, _orders=orders)
+            receipt = {
+                "format": FORMAT_V3, "graph": graph, "module": module, "inputs": inputs,
+                "result": result, "trustedBase": base, "assumptions": assumptions,
+                "digests": {},
+                "backends": ["interpreter", "python"],
+            }
+            keys = ("module", "inputs", "result", "trustedBase", "assumptions")
+        receipt["digests"] = {key: digest(receipt[key]) for key in keys}
+        return receipt
     if ensures:
-        def run_validated(view, selected, grants, supplied):
-            return execute_module(view, selected, grants, supplied, _orders=orders)
+        def run_validated(view, selected, caps, supplied):
+            return execute_module(view, selected, {}, supplied, _orders=orders)
 
         result, verdicts = _verdict_run(module, graph, inputs, run_validated)
         block = _contracts_block(list(ensures), verdicts)
@@ -122,18 +212,68 @@ def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -
     }
 
 
+def _identity_problems(label: str, value: Any) -> list[str]:
+    if not isinstance(value, dict) or set(value) != set(TRUSTED_BASE_ENTRY_FIELDS):
+        return [f"trustedBase.{label} must be an object with exactly name and version."]
+    problems = []
+    for field in TRUSTED_BASE_ENTRY_FIELDS:
+        item = value[field]
+        if not isinstance(item, str) or not item.strip() or len(item) > 256:
+            problems.append(f"trustedBase.{label}.{field} must be a non-empty string of at most 256 characters.")
+    return problems
+
+
+def _trusted_base_problems(value: Any) -> list[str]:
+    if not isinstance(value, dict) or set(value) != set(TRUSTED_BASE_FIELDS):
+        return ["'trustedBase' must be an object with exactly validator, numericKernel, and runtime."]
+    problems: list[str] = []
+    for field in TRUSTED_BASE_FIELDS:
+        problems.extend(_identity_problems(field, value[field]))
+    return problems
+
+
+def _assumption_problems(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return ["'assumptions' must be an array."]
+    problems: list[str] = []
+    for index, item in enumerate(value):
+        where = f"assumptions[{index}]"
+        if not isinstance(item, dict) or set(item) != set(ASSUMPTION_FIELDS):
+            problems.append(f"{where} must be an object with exactly node, op, effects, and assumption.")
+            continue
+        if not isinstance(item["node"], str) or not item["node"].strip() or len(item["node"]) > 256:
+            problems.append(f"{where}.node must be a non-empty string of at most 256 characters.")
+        if not isinstance(item["op"], str) or item["op"] not in OP_EFFECTS:
+            problems.append(f"{where}.op must be a known effectful operation.")
+        effects = item["effects"]
+        if (not isinstance(effects, list) or not all(isinstance(effect, str) for effect in effects)
+                or effects != list(OP_EFFECTS.get(item["op"], {}).get("effects", ()))):
+            problems.append(f"{where}.effects must match the operation's declared effects.")
+        if item["assumption"] != EFFECT_ASSUMPTION:
+            problems.append(f"{where}.assumption must be the documented host-effect assumption.")
+    return problems
+
+
 def verify_receipt(receipt: Any) -> list[str]:
     """Return a list of problems; an empty list means the receipt reproduces."""
     problems: list[str] = []
     try:
-        v2 = isinstance(receipt, dict) and receipt.get("format") == FORMAT_V2
-        if not isinstance(receipt, dict) or receipt.get("format") not in (FORMAT, FORMAT_V2):
-            return [f"Not a {FORMAT} or {FORMAT_V2} receipt."]
+        fmt = receipt.get("format") if isinstance(receipt, dict) else None
+        v1, v2, v3 = fmt == FORMAT, fmt == FORMAT_V2, fmt == FORMAT_V3
+        if not (v1 or v2 or v3):
+            return [f"Not a {FORMAT}, {FORMAT_V2}, or {FORMAT_V3} receipt."]
         allowed = {"format", "graph", "module", "inputs", "result", "digests", "backends", "contracts"}
+        if v3:
+            allowed |= {"trustedBase", "assumptions"}
         unknown = sorted(k for k in receipt if k not in allowed)
         if unknown:
             return [f"Unknown receipt field {k!r}." for k in unknown]
-        for key in ("graph", "module", "inputs", "result", "digests", "backends") + (("contracts",) if v2 else ()):
+        required = ["graph", "module", "inputs", "result", "digests", "backends"]
+        if v2:
+            required.append("contracts")
+        if v3:
+            required.extend(("trustedBase", "assumptions"))
+        for key in required:
             if key not in receipt:
                 return [f"Missing field {key!r}."]
         if receipt["backends"] != ["interpreter", "python"]:
@@ -146,14 +286,25 @@ def verify_receipt(receipt: Any) -> list[str]:
             return ["'inputs' must be an object."]
         if not isinstance(receipt["result"], dict):
             return ["'result' must be an object."]
-        if not v2 and "contracts" in receipt:
+        if v1 and "contracts" in receipt:
             return ["A 0.1 receipt cannot carry contract verdicts."]
-        if v2 and not isinstance(receipt["contracts"], dict):
+        if not v1 and not v3 and not isinstance(receipt["contracts"], dict):
             return ["'contracts' must be an object."]
+        if v3 and "contracts" in receipt and not isinstance(receipt["contracts"], dict):
+            return ["'contracts' must be an object."]
+        if v3:
+            schema_problems = _trusted_base_problems(receipt["trustedBase"])
+            schema_problems.extend(_assumption_problems(receipt["assumptions"]))
+            if schema_problems:
+                return schema_problems
         d = receipt["digests"]
         if not isinstance(d, dict):
             return ["'digests' must be an object."]
-        expected_digest_keys = {"module", "inputs", "result"} | ({"contracts"} if v2 else set())
+        expected_digest_keys = {"module", "inputs", "result"}
+        if "contracts" in receipt:
+            expected_digest_keys.add("contracts")
+        if v3:
+            expected_digest_keys |= {"trustedBase", "assumptions"}
         missing_digests = expected_digest_keys - d.keys()
         unknown_digests = d.keys() - expected_digest_keys
         if missing_digests or unknown_digests:
@@ -171,10 +322,28 @@ def verify_receipt(receipt: Any) -> list[str]:
         if v2 and not declared:
             problems.append("A 0.2 receipt requires a graph with ensures.")
             return problems
-        if not v2 and declared:
+        if v1 and declared:
             problems.append("The graph has ensures; its receipt must be nova.receipt/0.2.")
+        if v3:
+            if declared and "contracts" not in receipt:
+                problems.append("A 0.3 receipt for a graph with ensures must carry contracts.")
+                return problems
+            if not declared and "contracts" in receipt:
+                problems.append("A 0.3 receipt may carry contracts only for a graph with ensures.")
+                return problems
+            expected_assumptions = _effect_nodes(module, graph)
+            if canonical(receipt["assumptions"]) != canonical(expected_assumptions):
+                problems.append("Trusted assumptions do not match the effectful steps of the graph.")
+        grants = _noop_grants(module, graph) if v3 else None
         for backend, run in (("interpreter", execute_module), ("python", execute_module_compiled)):
-            if v2:
+            if v3:
+                if "contracts" in receipt:
+                    got, verdicts = _verdict_run(module, graph, receipt["inputs"], run, grants)
+                    if digest(_contracts_block(list(declared), verdicts)) != digest(receipt["contracts"]):
+                        problems.append(f"Contract verdicts do not reproduce on the {backend} backend.")
+                else:
+                    got = run(copy.deepcopy(module), graph, grants, receipt["inputs"])
+            elif v2:
                 got, verdicts = _verdict_run(module, graph, receipt["inputs"], run)
                 if digest(_contracts_block(list(declared), verdicts)) != digest(receipt["contracts"]):
                     problems.append(f"Contract verdicts do not reproduce on the {backend} backend.")

@@ -209,14 +209,16 @@
     {
       "id": "effects.capabilities",
       "status": "partial",
-      "scope": "Initial trace effect with declared capability and fail-closed runtime grant checks.",
+      "scope": "Initial trace effect with declared capability and fail-closed runtime grant checks; v0.3 receipts record trusted-base identities and per-step effect assumptions.",
       "executors": [
         "validator",
         "reference-interpreter",
-        "python-backend"
+        "python-backend",
+        "browser-verifier"
       ],
       "limits": [
-        "Browser verifier does not support effects/capabilities; no complete capability lifecycle, delegation, or production sandbox."
+        "Browser verifier supports only declared Trace.Write capabilities with core.i32.trace in v0.3 receipts, replayed as identity under the checked trusted assumption; the effect itself is not performed and other authorities/effects are unsupported.",
+        "Effect assumptions record explicit trust, not proof of host honesty or effect correctness; no complete capability lifecycle, delegation, or production sandbox."
       ]
     },
     {
@@ -268,10 +270,11 @@
     {
       "id": "receipts",
       "status": "partial",
-      "scope": "Execution receipts with content hashes and supported-subset verification; closed top-level schema.",
+      "scope": "Execution receipts with content hashes and supported-subset verification; closed top-level schema; optional nova.receipt/0.3 trusted-base identities and explicit effect assumptions.",
       "limits": [
         "A hash/receipt is not proof of authorship, host honesty, scientific truth, or formal correctness.",
-        "Only format, graph, module, inputs, result, digests, backends, and (for nova.receipt/0.2) contracts are allowed; unknown top-level fields are rejected with one Unknown receipt field 'x'. message per unknown field, sorted; a 0.1 receipt cannot carry contracts."
+        "Only format, graph, module, inputs, result, digests, backends, and version-specific fields are allowed: contracts for 0.2; trustedBase, assumptions, and conditional contracts for 0.3. Unknown top-level fields are rejected with one Unknown receipt field 'x'. message per unknown field, sorted; a 0.1 receipt cannot carry contracts.",
+        "0.3 trustedBase and assumptions are self-declared digest-covered metadata; marking an effectful trace step records trust in the host grant and does not verify that the external effect occurred or was honest."
       ]
     },
     {
