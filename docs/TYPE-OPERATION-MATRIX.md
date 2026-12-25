@@ -71,3 +71,13 @@ The unsigned 64-bit operations (checked add/sub/mul/div/rem, six comparisons, an
 | `core.stats.mde.two_proportion` | Supported | Supported | Unsupported | Unsupported |
 
 The operations use a seeded Monte Carlo two-sided Fisher exact test; they return an empirical power estimate or positive-increase MDE estimate, not a confidence interval.
+
+
+### Matrix operations (partial S1-4)
+
+| Operation | Python interpreter | Compiled Python | Browser verifier | WASM |
+|---|---|---|---|---|
+| `core.f64m.transpose` | Supported | Supported | Supported | Unsupported |
+| `core.f64m.matmul` | Supported | Supported | Supported | Unsupported |
+
+The operations consume/return flat row-major `f64[]` with explicit dimensions; no first-class matrix type is implied. Products round to binary64, then each cell is accumulated exactly in integer multiples of 2^-1074 and rounded once.

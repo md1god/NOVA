@@ -32,6 +32,7 @@ class Limits:
     max_array_length: int = 1_000_000
     max_permutations: int = 100_000
     max_permutation_work: int = 20_000_000  # permutations x sample size
+    max_matrix_work: int = 20_000_000  # transpose cells or matrix multiply scalar products
 
 
 DEFAULT_LIMITS = Limits()

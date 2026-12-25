@@ -505,6 +505,17 @@ graph main {
 }
 """)
 
+    def test_matrix_operations_remain_unsupported(self):
+        self.check("""module m
+graph main {
+ input matrix: f64[]
+ rows: i32 = const 2
+ columns: i32 = const 2
+ result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+ out result = result
+}
+""", matrix=[1.0, 2.0, 3.0, 4.0])
+
     def test_f64_array(self):
         self.check("module m\ngraph main {\n  input x: f64[]\n  out x = x\n}\n", x=[1.0])
 
