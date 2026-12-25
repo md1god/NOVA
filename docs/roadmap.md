@@ -229,3 +229,5 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 
 
 X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
+
+S2-5 partial runtime note: `core.stats.power.two_proportion` and `core.stats.mde.two_proportion` implement seeded Monte Carlo estimation for a two-sided pooled two-proportion z test. Fixed alpha values and an explicit work budget bound the implementation; independent oracle/calibration tests are included. Browser/WASM support and broader statistical calibration remain open.
