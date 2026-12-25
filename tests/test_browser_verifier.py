@@ -244,8 +244,12 @@ graph main {
 
     def test_python_and_browser_reject_the_same_noncanonical_receipt_shapes(self):
         valid = {
-            "v1": make_receipt(parse_text("module m\\ngraph main {\\n  input x: i32\\n  out x = x\\n}\\n"),
-                               inputs={"x": 5}),
+            "v1": make_receipt(parse_text("""module m
+graph main {
+  input x: i32
+  out x = x
+}
+"""), inputs={"x": 5}),
             "v2": make_receipt(parse_text(self.V2_SOURCE), inputs={"n": 1}),
         }
         cases = {}
