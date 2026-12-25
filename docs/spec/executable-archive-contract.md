@@ -24,7 +24,7 @@
 - This bridge requires a caller-supplied NOVA graph and explicit per-input path bindings; it does not infer a graph from an observation.
 - Paths cannot read hypothesis, analysis, references, or provenance as graph inputs.
 - `f64[]` is the only supported array binding; `bytes` and arbitrary nested objects are unsupported.
-- Receipts establish reproducibility under the declared NOVA executors, not truth, authorship, or hypothesis validity.
+- Receipts establish reproducibility under the declared NOVA executors, not truth, authorship, or hypothesis validity. The envelope digest is unkeyed integrity metadata, not a signature; a party can recompute it and no source authenticity is proven.
 - This does not implement S4-3 independent replay from archive alone, Explorer UI integration, or automatic graph generation.
 
 ## العربية
@@ -35,4 +35,4 @@
 
 تتحقق `execute_archive_graph` من الإيصال وتعيد غلاف `nova.archive-execution/0.1` يربط الإيصال ببصمة SHA-256 للأرشيف الأصلي ومعرّف السجل ومسارات الربط. وتتحقق `receipt_to_archive` من الإيصال وتعيد حل المسارات على الأرشيف نفسه قبل إضافته كسجل `NOVA-OBS/0.1` جديد تحت `analysis.receipt`، مع بصمات الإيصال والتنفيذ والأرشيف والسجل ومسارات الربط والرسم. يظل `compatibility.novaCoreGraph` مساويًا لـfalse؛ فالأرشيف لا يتحول إلى وحدة تنفيذية.
 
-لا تنفذ هذه الشريحة توليد الرسم تلقائيًا، أو إعادة التشغيل المستقلة S4-3 من الأرشيف وحده، أو واجهة Explorer. قابلية إعادة الإنتاج لا تثبت الحقيقة أو هوية المؤلف أو صحة الفرضية.
+لا تنفذ هذه الشريحة توليد الرسم تلقائيًا، أو إعادة التشغيل المستقلة S4-3 من الأرشيف وحده، أو واجهة Explorer. بصمة الغلاف غير موقعة؛ فهي تكشف التعديل العرضي فقط ولا تثبت أصالة المصدر. وقابلية إعادة الإنتاج لا تثبت الحقيقة أو هوية المؤلف أو صحة الفرضية.
