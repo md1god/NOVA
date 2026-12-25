@@ -385,6 +385,103 @@ graph main {
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+@unittest.skipUnless(NODE, "node is not installed")
+class U64WasmTests(unittest.TestCase):
+    def run_both(self, source, inputs):
+        module = parse_text(source)
+        expected = execute_module(module, inputs=inputs)
+        actual = wasm.execute_module_wasm(module, None, None, inputs)
+        self.assertEqual(actual, expected)
+
+    def test_u64_high_bit_inputs_constants_and_unsigned_comparisons(self):
+        self.run_both("""module u64_wasm
+graph main {
+ input a: u64
+ input b: u64
+ high: u64 = const 18446744073709551615
+ added: u64 = core.u64.add.checked(left: a, right: b)
+ subtracted: u64 = core.u64.sub.checked(left: a, right: b)
+ quotient: u64 = core.u64.div.checked(left: a, right: b)
+ remainder: u64 = core.u64.rem.checked(left: a, right: b)
+ less: bool = core.u64.lt(left: a, right: high)
+ greater: bool = core.u64.gt(left: high, right: a)
+ out high = high
+ out added = added
+ out subtracted = subtracted
+ out quotient = quotient
+ out remainder = remainder
+ out less = less
+ out greater = greater
+}
+""", {"a": 2**63 + 5, "b": 7})
+
+    def test_u64_checked_overflow_underflow_and_division_by_zero(self):
+        cases = [
+            ("core.u64.add.checked", 2**64 - 1, 1),
+            ("core.u64.sub.checked", 0, 1),
+            ("core.u64.mul.checked", 2**64 - 1, 2),
+            ("core.u64.div.checked", 7, 0),
+            ("core.u64.rem.checked", 7, 0),
+        ]
+        for op, left, right in cases:
+            source = f"""module u64_error
+graph main {{
+ input left: u64
+ input right: u64
+ result: u64 = {op}(left: left, right: right)
+ out result = result
+}}
+"""
+            module = parse_text(source)
+            expected = outcome(lambda: execute_module(module, inputs={"left": left, "right": right}))
+            actual = outcome(lambda: wasm.execute_module_wasm(module, None, None,
+                                                               {"left": left, "right": right}))
+            self.assertEqual(actual, expected, op)
+
+    def test_u64_multiply_and_unsigned_cast_boundaries(self):
+        self.run_both("""module u64_mul
+graph main {
+ input a: u64
+ input b: u64
+ result: u64 = core.u64.mul.checked(left: a, right: b)
+ out result = result
+}
+""", {"a": 2**32, "b": 2**32 - 1})
+        self.run_both("""module u64_cast
+graph main {
+ input signed: i64
+ converted: u64 = core.i64.to_u64.checked(value: signed)
+ back: i64 = core.u64.to_i64.checked(value: converted)
+ out back = back
+}
+""", {"signed": 2**63 - 1})
+        source = """module u64_cast_error
+graph main {
+ input value: u64
+ result: i64 = core.u64.to_i64.checked(value: value)
+ out result = result
+}
+"""
+        module = parse_text(source)
+        for value in (2**63, 2**64 - 1):
+            expected = outcome(lambda: execute_module(module, inputs={"value": value}))
+            actual = outcome(lambda: wasm.execute_module_wasm(module, None, None, {"value": value}))
+            self.assertEqual(actual, expected)
+
+    def test_i64_to_u64_rejects_negative(self):
+        source = """module i64_u64_error
+graph main {
+ input value: i64
+ result: u64 = core.i64.to_u64.checked(value: value)
+ out result = result
+}
+"""
+        module = parse_text(source)
+        expected = outcome(lambda: execute_module(module, inputs={"value": -1}))
+        actual = outcome(lambda: wasm.execute_module_wasm(module, None, None, {"value": -1}))
+        self.assertEqual(actual, expected)
+
+
 class UnsupportedTests(unittest.TestCase):
     def check(self, src, **inputs):
         with self.assertRaises(wasm.WasmUnsupported) as ctx:
