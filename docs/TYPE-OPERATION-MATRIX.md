@@ -61,3 +61,13 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 ### u64 execution support
 
 The unsigned 64-bit operations (checked add/sub/mul/div/rem, six comparisons, and explicit checked casts to/from i64) are supported by the validator, interpreter, compiled Python backend, browser verifier, and experimental WASM backend. WASM represents u64 as the i64 bit pattern and uses unsigned comparison/division/remainder opcodes; inputs and outputs are converted at the host boundary. This does not add u64 array support or units/uncertainty types.
+
+
+### S2-5 two-proportion power (partial)
+
+| Operation | Python interpreter | Compiled Python | Browser verifier | WASM |
+|---|---|---|---|---|
+| `core.stats.power.two_proportion` | Supported | Supported | Unsupported | Unsupported |
+| `core.stats.mde.two_proportion` | Supported | Supported | Unsupported | Unsupported |
+
+The operations use a seeded Monte Carlo two-sided Fisher exact test; they return an empirical power estimate or positive-increase MDE estimate, not a confidence interval.
