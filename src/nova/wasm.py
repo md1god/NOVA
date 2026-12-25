@@ -25,7 +25,7 @@ from . import core, loops, numeric, regions
 from .core import Capability, Limits, NovaError
 
 SUPPORTED_TYPES = {"bool", "i32", "i64", "u64"}
-# i32/i64/bool operations only: the numeric (f64, arrays, statistics, assert) ops and trace are excluded.
+# Integer/bool operations only: numeric f64/array/statistics operations and trace remain excluded.
 SUPPORTED_OPS = (set(core.OPS) - set(numeric.NUM_OPS) - {"core.i32.trace"})
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.str.")}
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.bytes.")}
