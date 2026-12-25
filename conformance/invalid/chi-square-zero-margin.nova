@@ -1,0 +1,10 @@
+# expect-error: every row and column total must be non-zero
+module chi_square_invalid
+ graph main {
+  a: i32 = const 0
+  b: i32 = const 0
+  c: i32 = const 1
+  d: i32 = const 1
+  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
+  out p = p
+}
