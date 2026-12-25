@@ -64,6 +64,29 @@ class S32FileAudioCapabilityContractDocTests(unittest.TestCase):
         ):
             self.assertIn(marker, text)
 
+    def test_review_fixups_ordering_c7_c3_metadata_delegation(self):
+        text = DOC.read_text(encoding="utf-8")
+        for marker in (
+            # Ordering criterion aligned with runtime effect-kind ordering.
+            "same declared effect kind within a graph",
+            "explicit dependency ordering edge/chain",
+            '"Same capability" or "same resource/scope" is not by itself the runtime conflict criterion today',
+            "C11 registration decisions (BLOCKED)",
+            # C7 grounding + concrete representation blocked.
+            "### 4.1 Grounding: C7 external-resource handle lifetime/cleanup (ADR-0020)",
+            "Use-after-close, use-after-revoke, or use-after-expiry is fail-closed.",
+            "Concrete handle/resource representation is BLOCKED/TBD",
+            # C3 path wording tightened.
+            "must not conflict with C3 string/Unicode rules; C3 does not define path canonicalization",
+            # Delegation/widening-prevention representation + audit fields.
+            "Delegation/widening-prevention representation and audit fields",
+            "grant source, delegated-by, scope/lifetime narrowing proof or constraint, revocation linkage",
+            # Result/effect metadata schema/versioning blocked.
+            "Result/effect metadata schema/versioning | BLOCKED / TBD",
+            "no normative metadata schema is implied by this spec",
+        ):
+            self.assertIn(marker, text)
+
     def test_no_overclaims(self):
         text = DOC.read_text(encoding="utf-8")
         for marker in (
