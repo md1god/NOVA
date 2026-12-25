@@ -860,8 +860,8 @@ def _check_power_inputs(control_probability: float, treatment_probability: float
                         ("treatment_probability", treatment_probability)):
         if not 0.0 <= value <= 1.0:
             raise NovaError(f"{where}: {name} must be in [0, 1], got {value}.")
-    if type(sample_size) is not int or not 2 <= sample_size <= 10000:
-        raise NovaError(f"{where}: sample_size must be an integer in [2, 10000].")
+    if type(sample_size) is not int or not 2 <= sample_size <= 1000:
+        raise NovaError(f"{where}: sample_size must be an integer in [2, 1000].")
     if type(simulations) is not int or not 1 <= simulations <= lim.max_permutations:
         raise NovaError(f"{where}: simulations must be between 1 and {lim.max_permutations}.")
     if not 0.0 < alpha < 1.0:
@@ -893,8 +893,15 @@ def _power_two_proportion(control_probability: float, treatment_probability: flo
             control_success += (rng.next_u64() >> 11) < control_cut
         for _ in range(sample_size):
             treatment_success += (rng.next_u64() >> 11) < treatment_cut
-        p = fisher_exact_2x2(treatment_success, sample_size - treatment_success,
-                             control_success, sample_size - control_success, where)
+        treatment_failure = sample_size - treatment_success
+        control_failure = sample_size - control_success
+        # Degenerate margins have no evidence against the null; the exact test is p=1.
+        if (treatment_success + control_success == 0 or
+                treatment_failure + control_failure == 0):
+            p = 1.0
+        else:
+            p = fisher_exact_2x2(treatment_success, treatment_failure,
+                                 control_success, control_failure, where)
         if p <= alpha:
             rejected += 1
     return rejected / simulations
