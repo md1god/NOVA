@@ -125,6 +125,47 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertEqual([t["id"] for t in result["ready"]], ["B", "E"])  # deterministic lexical order
         self.assertEqual([t["id"] for t in result["selected"]], ["B"])
 
+    def test_next_respects_paths_reserved_by_in_progress_tasks(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A",
+                    "title": "Already in progress",
+                    "status": "in_progress",
+                    "owner": "one",
+                    "depends_on": [],
+                    "paths": ["src/shared"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "B",
+                    "title": "Conflicts with active owner",
+                    "status": "ready",
+                    "owner": "two",
+                    "depends_on": [],
+                    "paths": ["src/shared/module.py"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "C",
+                    "title": "Independent work",
+                    "status": "ready",
+                    "owner": "three",
+                    "depends_on": [],
+                    "paths": ["src/other.py"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+            ],
+        }
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual([task["id"] for task in result["selected"]], ["C"])
+        self.assertEqual(result["blocked_by_resources"][0]["id"], "B")
+        self.assertEqual(result["blocked_by_resources"][0]["conflicts_with"][0]["task_id"], "A")
+
     def test_next_does_not_select_overlapping_owned_paths(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
