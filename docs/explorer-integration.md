@@ -85,3 +85,8 @@ This section is a **proposal for owner approval**. Nothing in `md1god/MDM1.org` 
 3. The UI keeps receipts and verifier output distinct from generated reports and never labels a reproduced receipt as proof of a scientific claim.
 
 **Approval needed:** owner sign-off to open a separate PR in MDM1.org and agreement on the fixture contract/endpoint boundary. Until then ADR-0033 authorizes only this preparation in NOVA.
+
+
+## S4-2 explicit runtime bridge (partial; 2026-12-25)
+
+`src/nova/archive.py` now provides `execute_archive_graph`: it validates an OBS archive, selects a record, binds explicit `raw`/`measurements` paths to every input of a caller-supplied NOVA graph, requires explicit shapes for `f64[]`, and returns a provenance envelope containing the verified receipt, exact archive SHA-256, record id, explicit bindings, and an integrity digest. Export re-resolves the bindings against the same source archive before appending the receipt. `receipt_to_archive` appends a verified receipt as data under `analysis.receipt` with provenance digests. This does not infer graph structure or semantics from observation contents, does not change `compatibility.novaCoreGraph=false`, and does not implement S4-3 replay from an archive alone. See [the S4-2 contract](spec/executable-archive-contract.md) and `tests/test_archive_bridge.py`.
