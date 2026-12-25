@@ -471,6 +471,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-25: S4-2 partial explicit bridge: `nova.archive.execute_archive_graph` binds validated OBS `raw`/`measurements` paths to a caller-supplied graph with exact scalar typing and explicit `f64[]` shapes; verified receipts can be appended as `analysis.receipt` records with provenance digests. No automatic graph inference or S4-3 archive-only replay.
+- 2026-12-25: جسر صريح جزئي لـS4-2: تربط `nova.archive.execute_archive_graph` مسارات `raw` و`measurements` من أرشيف OBS متحقق برسم NOVA يقدمه المستدعي، مع فحص الأنواع المفردة والشكل الصريح لـ`f64[]`؛ ويمكن إضافة الإيصالات المتحققة كسجلات `analysis.receipt` مع بصمات المصدر. لا يوجد استنتاج تلقائي للرسم أو إعادة تشغيل S4-3 من الأرشيف وحده.
 - 2026-12-25: S1-4 matrix contract proposal: added `docs/spec/matrix-contract.md` with a bounded row-major `f64[]` matrix model, provisional transpose/matmul contracts, resource/determinism requirements, and ADR-0028 transcendental policy. This is specification-only; no matrix runtime operations are claimed.
 - 2026-12-25: مقترح عقد المصفوفات S1-4: أُضيفت `docs/spec/matrix-contract.md` لنموذج مصفوفات محدود بترتيب الصفوف فوق `f64[]`، مع عقود مقترحة للنقل والضرب ومتطلبات الموارد والحتمية وسياسة ADR-0028. هذه مواصفة فقط ولا تعني تنفيذ عمليات المصفوفات.
 - 2026-12-25: X-3 partial runtime slice: `nova.tensor.validate_descriptor` validates strict finite-f64 descriptors, and `extract_numeric_path` extracts explicitly shaped values only from validated OBS `raw`/`measurements` paths with record/path provenance. No Core tensor opcodes, archive-to-graph conversion, unit inference, or replay are implemented.
