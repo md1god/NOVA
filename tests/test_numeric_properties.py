@@ -537,6 +537,16 @@ class StatisticalOperationLaws(unittest.TestCase):
             self.assertEqual(p, call_op("core.stats.chi_square", a, b, c, d))
 
 
+    def test_power_and_mde_laws(self):
+        power = call_op("core.stats.power.two_proportion", 100, 100, 0.2, 0.45, 1200, 77, 0.05)
+        self.assertTrue(0.0 <= power <= 1.0)
+        self.assertEqual(power, call_op("core.stats.power.two_proportion",
+                                        100, 100, 0.2, 0.45, 1200, 77, 0.05))
+        mde = call_op("core.stats.mde.two_proportion", 80, 80, 0.2, 0.8, 500, 77, 0.05)
+        self.assertGreater(mde, 0.0)
+        self.assertLess(mde, 0.8)
+
+
 COVERED_BY = {
     "core.i32.to_f64": "test_i32_to_f64_is_exact_and_monotone",
     "core.f64.add": "test_float_arithmetic_algebraic_laws",
@@ -582,6 +592,8 @@ COVERED_BY = {
     "core.stats.fisher_exact": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.bootstrap_ci.median": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.chi_square": "test_chi_square_laws",
+    "core.stats.power.two_proportion": "test_power_and_mde_laws",
+    "core.stats.mde.two_proportion": "test_power_and_mde_laws",
     "core.stats.confirm.bh": "test_confirm_bh_laws",
     "core.stats.split.discovery": "test_split_partition_laws",
     "core.stats.split.holdout": "test_split_partition_laws",
