@@ -190,13 +190,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                 f"{key!r}: {ref(raw, node_id)}"
                 for key, raw in node["inputs"].items() if key != "condition"
             )
-            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}})")
+            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}}, cancelled)")
             contract(node_id, target)
             continue
         if op == loops.LOOP_OP:
             folds[node_id] = (node["attributes"], compile_graph(module, node["attributes"]["body"], limits))
             pairs = ", ".join(f"{key!r}: {ref(raw, node_id)}" for key, raw in node["inputs"].items())
-            lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}})")
+            lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}}, cancelled)")
             contract(node_id, target)
             continue
         args = [ref(node["inputs"][key], node_id) for key in OPS[op][0]]
