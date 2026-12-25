@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
-from .errors import NovaError
+from .errors import ErrorCategory, ErrorCode, NovaError
 
 I64_MIN, I64_MAX = -(2**63), 2**63 - 1
 I32_MIN, I32_MAX = -(2**31), 2**31 - 1
@@ -33,7 +33,12 @@ def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
         return args[0]
     if op == "core.i64.to_i32.checked":
         if not I32_MIN <= args[0] <= I32_MAX:
-            raise NovaError(f"{where}: value does not fit in i32.")
+            raise NovaError(
+                f"{where}: value does not fit in i32.",
+                code=ErrorCode.OVERFLOW,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where, "op": op},
+            )
         return args[0]
     kind = op.rsplit(".", 2)[1] if op.endswith(".checked") else op.rsplit(".", 1)[1]
     if kind in _COMPARE:
@@ -41,12 +46,22 @@ def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
     a, b = args
     if kind in ("div", "rem"):
         if b == 0:
-            raise NovaError(f"{where}: division by zero.")
+            raise NovaError(
+                f"{where}: division by zero.",
+                code=ErrorCode.DIVIDE_BY_ZERO,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where, "op": op},
+            )
         q = abs(a) // abs(b)
         q = -q if (a < 0) != (b < 0) else q
         result = q if kind == "div" else a - q * b
     else:
         result = a + b if kind == "add" else a - b if kind == "sub" else a * b
     if not I64_MIN <= result <= I64_MAX:
-        raise NovaError(f"{where}: checked arithmetic overflow.")
+        raise NovaError(
+            f"{where}: checked arithmetic overflow.",
+            code=ErrorCode.OVERFLOW,
+            category=ErrorCategory.EXECUTION,
+            payload={"where": where, "op": op},
+        )
     return result
