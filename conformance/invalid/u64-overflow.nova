@@ -1,0 +1,8 @@
+# expect-error: checked arithmetic overflow
+module t
+graph main {
+  a: u64 = const 18446744073709551615
+  b: u64 = const 1
+  c: u64 = core.u64.add.checked(left: a, right: b)
+  out c = c
+}

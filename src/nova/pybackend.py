@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import int64, loops, numeric, regions
+from . import int64, loops, numeric, regions, uint64
 from .core import (
     ARABIC_NORMALIZATION_FORM, default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
@@ -61,7 +61,7 @@ class CompiledGraph:
             "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
             "_bind": self._bind, "_wrap": wrap_i32, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
             "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
-            "_out": numeric.export, "_i64": int64.evaluate, "_fold": self._fold,
+            "_out": numeric.export, "_i64": int64.evaluate, "_u64": uint64.evaluate, "_fold": self._fold,
             "_branch": self._branch,
             "_str_norm_arabic": lambda value, where: normalize_arabic(value, ARABIC_NORMALIZATION_FORM),
         }
@@ -184,6 +184,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    {target} = _str_norm_arabic({args[0]}, {where!r})")
         elif op in int64.I64_OPS:
             lines.append(f"    {target} = _i64({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
+        elif op in uint64.U64_OPS:
+            lines.append(f"    {target} = _u64({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in numeric.NUM_OPS:
             lines.append(f"    {target} = _num({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         else:  # unreachable: validate_module rejects unknown operations

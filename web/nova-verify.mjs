@@ -24,6 +24,8 @@ const MAX_GRAPHS = 64;
 const MAX_ID = 256;
 const I64_MIN = -(2n ** 63n);
 const I64_MAX = 2n ** 63n - 1n;
+const U64_MIN = 0n;
+const U64_MAX = 2n ** 64n - 1n;
 const LOOP_OP = "core.loop.fold";
 const REGION_IF_OP = "core.region.if";
 const MAX_ITERS_LIMIT = 1000000000;
@@ -65,8 +67,8 @@ const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "
 const onlyKnown = (obj, allowed, what) => {
   for (const k of Object.keys(obj)) if (!allowed.has(k)) unsupported(`unknown ${what} field ${JSON.stringify(k).slice(0, 40)}`);
 };
-const OTHER_TYPES = new Set(["u32", "u64", "f32", "str"]);
-const SCALAR_TYPES = new Set(["i32", "i64", "bool", "f64"]); // loop state stays scalar
+const OTHER_TYPES = new Set(["u32", "f32", "str"]);
+const SCALAR_TYPES = new Set(["i32", "i64", "u64", "bool", "f64"]); // loop state stays scalar
 const VALUE_TYPES = new Set([...SCALAR_TYPES, "f64[]"]);
 const MAX_ARRAY = 1000000;
 const MAX_EXACT_F64_INTEGER = 2n ** 53n;
@@ -77,6 +79,10 @@ for (const n of ["add", "sub", "mul", "div", "rem"]) OPS[`core.i64.${n}.checked`
 for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.i64.${n}`] = [["left", "right"], ["i64", "i64"], "bool"];
 OPS["core.i32.to_i64"] = [["value"], ["i32"], "i64"];
 OPS["core.i64.to_i32.checked"] = [["value"], ["i64"], "i32"];
+for (const n of ["add", "sub", "mul", "div", "rem"]) OPS[`core.u64.${n}.checked`] = [["left", "right"], ["u64", "u64"], "u64"];
+for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.u64.${n}`] = [["left", "right"], ["u64", "u64"], "bool"];
+OPS["core.i64.to_u64.checked"] = [["value"], ["i64"], "u64"];
+OPS["core.u64.to_i64.checked"] = [["value"], ["u64"], "i64"];
 OPS["core.i32.to_f64"] = [["value"], ["i32"], "f64"];
 OPS["core.i32.trace"] = [["value"], ["i32"], "i32"];
 for (const n of ["add", "sub", "mul", "div"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "f64"];
@@ -154,7 +160,7 @@ const digest = async (v) => sha256Hex(canonical(v));
 function asInt(v, type) {
   if (typeof v !== "bigint" && !(typeof v === "number" && Number.isSafeInteger(v))) return null;
   const n = BigInt(v);
-  const [low, high] = type === "i32" ? [I32_MIN, I32_MAX] : [I64_MIN, I64_MAX];
+  const [low, high] = type === "i32" ? [I32_MIN, I32_MAX] : type === "u64" ? [U64_MIN, U64_MAX] : [I64_MIN, I64_MAX];
   return n < low || n > high ? null : n;
 }
 // Python accepts wide integer inputs for f64 after converting them to binary64. The browser
@@ -359,7 +365,7 @@ function validateGraph(graph) {
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: const outputs value only.`);
       if (!sameKeys(attrs, ["value"])) fail(`Node ${id}: const requires exactly one value attribute.`);
       const t = outputs.value, v = attrs.value;
-      if (t === "i32" || t === "i64") {
+      if (t === "i32" || t === "i64" || t === "u64") {
         if (asInt(v, t) === null) fail(`Node ${id}: expected an ${t} constant.`);
       } else if (t === "f64") {
         if (asF64(v) === null) fail(`Node ${id}: expected a finite numeric constant.`);
@@ -560,10 +566,10 @@ function checkLoops([, info], infos) {
     if ([...inner.byId.values()].some((n) => n.op === LOOP_OP)) fail(`Node ${id}: loops cannot be nested.`);
     // Match Python loops.validate: every body node and every loop state value must be scalar.
     if ([...inner.types.values()].some((t) => !SCALAR_TYPES.has(t)))
-      fail(`Node ${id}: loop bodies may only use scalar values (bool, i32, i64 or f64).`);
+      fail(`Node ${id}: loop bodies may only use scalar values (bool, i32, i64, u64 or f64).`);
     const state = new Map(Object.entries(node.inputs).map(([k, ref]) => [k, info.types.get(splitRef(ref, id)[0])]));
     if ([...state.values()].some((t) => !SCALAR_TYPES.has(t)))
-      fail(`Node ${id}: loop state must be bool, i32, i64 or f64 values.`);
+      fail(`Node ${id}: loop state must be bool, i32, i64, u64 or f64 values.`);
     const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([k]) => k);
     if (declared.length !== state.size || declared.some((k) => state.get(k) !== inner.types.get(k)))
       fail(`Node ${id}: body inputs must match the loop's inputs by name and type.`);
@@ -595,7 +601,7 @@ function checkConditionalRegions([, info], infos) {
       argumentTypes.set(name, info.types.get(splitRef(ref, id)[0]));
     }
     if ([...argumentTypes.values()].some((t) => !SCALAR_TYPES.has(t)))
-      fail(`Node ${id}: conditional arguments must be scalar bool/i32/i64/f64 values.`);
+      fail(`Node ${id}: conditional arguments must be scalar bool/i32/i64/u64/f64 values.`);
     const resultTypes = [];
     for (const [key, branchName] of [["then", thenName], ["else", elseName]]) {
       if (!infos.has(branchName)) fail(`Node ${id}: unknown ${key} region ${JSON.stringify(branchName)}.`);
@@ -605,7 +611,7 @@ function checkConditionalRegions([, info], infos) {
       if ([...inner.byId.values()].some((n) => n.op === LOOP_OP))
         fail(`Node ${id}: nested loops are not supported inside conditional regions.`);
       if ([...inner.types.values()].some((t) => !SCALAR_TYPES.has(t)))
-        fail(`Node ${id}: conditional regions may only produce scalar bool/i32/i64/f64 values.`);
+        fail(`Node ${id}: conditional regions may only produce scalar bool/i32/i64/u64/f64 values.`);
       const declared = [...inner.byId].filter(([, n]) => n.op === "core.input").map(([name]) => name);
       if (declared.length !== argumentTypes.size ||
           declared.some((name) => argumentTypes.get(name) !== inner.types.get(name)))
@@ -717,6 +723,10 @@ function run(info, val, infos, meter) {
     if (r < I64_MIN || r > I64_MAX) fail(`Node ${id}: i64 overflow.`);
     return r;
   };
+  const checkedU64 = (r, id) => {
+    if (r < U64_MIN || r > U64_MAX) fail(`Node ${id}: u64 overflow.`);
+    return r;
+  };
   const finite = (r, id) => {
     if (!Number.isFinite(r)) fail(`Node ${id}: floating-point result is not finite.`);
     return r;
@@ -814,6 +824,27 @@ function run(info, val, infos, meter) {
       case "core.i64.le": r = a[0] <= a[1]; break;
       case "core.i64.gt": r = a[0] > a[1]; break;
       case "core.i64.ge": r = a[0] >= a[1]; break;
+      case "core.i64.to_u64.checked":
+        if (a[0] < 0n) fail(`Node ${id}: value does not fit in u64.`);
+        r = a[0]; break;
+      case "core.u64.to_i64.checked":
+        if (a[0] > I64_MAX) fail(`Node ${id}: value does not fit in i64.`);
+        r = a[0]; break;
+      case "core.u64.add.checked": r = checkedU64(a[0] + a[1], id); break;
+      case "core.u64.sub.checked": r = checkedU64(a[0] - a[1], id); break;
+      case "core.u64.mul.checked": r = checkedU64(a[0] * a[1], id); break;
+      case "core.u64.div.checked":
+        if (a[1] === 0n) fail(`Node ${id}: division by zero.`);
+        r = checkedU64(a[0] / a[1], id); break;
+      case "core.u64.rem.checked":
+        if (a[1] === 0n) fail(`Node ${id}: remainder by zero.`);
+        r = a[0] % a[1]; break;
+      case "core.u64.eq": r = a[0] === a[1]; break;
+      case "core.u64.ne": r = a[0] !== a[1]; break;
+      case "core.u64.lt": r = a[0] < a[1]; break;
+      case "core.u64.le": r = a[0] <= a[1]; break;
+      case "core.u64.gt": r = a[0] > a[1]; break;
+      case "core.u64.ge": r = a[0] >= a[1]; break;
       case "core.f64.add": r = finite(a[0] + a[1], id); break;
       case "core.f64.sub": r = finite(a[0] - a[1], id); break;
       case "core.f64.mul": r = finite(a[0] * a[1], id); break;
