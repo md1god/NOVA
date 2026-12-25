@@ -56,3 +56,12 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 3. Add explicit type/operator/backend capability declarations generated from one registry.
 4. Require each supported type to have tests for constants, inputs, operation operands/results, serialization, receipts, and every claimed backend.
 5. Keep specification proposals visibly separate from implemented support.
+
+### Power and MDE operations (partial S2-5)
+
+| Operation | Python interpreter | Compiled Python | Browser verifier | WASM |
+|---|---|---|---|---|
+| `core.stats.power.two_proportion` | Supported | Supported | Unsupported | Unsupported |
+| `core.stats.mde.two_proportion` | Supported | Supported | Unsupported | Unsupported |
+
+These are seeded Monte Carlo estimates for a two-sided pooled two-proportion z test, not exact tests. Alpha is restricted to 0.10, 0.05, or 0.01. MDE is an upward risk-difference estimate using 32 bisection rounds.
