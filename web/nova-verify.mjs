@@ -797,8 +797,38 @@ function run(info, val, infos, meter) {
 }
 
 // ---- public API -----------------------------------------------------------------------------
+function rejectDuplicateObjectKeys(text) {
+  const objects = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      const start = i++;
+      while (i < text.length) {
+        if (text[i] === "\\") { i += 2; continue; }
+        if (text[i] === '"') { i++; break; }
+        i++;
+      }
+      const token = text.slice(start, i);
+      let next = i;
+      while (next < text.length && /\s/.test(text[next])) next++;
+      if (text[next] === ":" && objects.length) {
+        const key = JSON.parse(token);
+        const keys = objects[objects.length - 1];
+        if (keys.has(key)) fail(\`Duplicate JSON object key \${JSON.stringify(key)}.\`);
+        keys.add(key);
+      }
+      continue;
+    }
+    if (ch === "{") objects.push(new Set());
+    else if (ch === "}") objects.pop();
+    i++;
+  }
+}
+
 function parseReceipt(text) {
   JSON.parse(text); // reject invalid JSON before rewriting any number
+  rejectDuplicateObjectKeys(text);
   // JSON.parse cannot tell 1 from 1.0, so each float literal is tagged with an unguessable key first.
   const tag = globalThis.crypto.randomUUID();
   const marked = text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (t) => {
@@ -896,6 +926,7 @@ export async function verifyReceiptText(text) {
     receipt = parseReceipt(text);
   } catch (e) {
     if (e instanceof Unsupported) return { status: "unsupported", problems: [e.message], contracts: "none" };
+    if (e instanceof Failed) return { status: "failed", problems: [e.message], contracts: "none" };
     return { status: "failed", problems: ["Receipt is not valid JSON."], contracts: "none" };
   }
   return verifyReceipt(receipt);
