@@ -471,6 +471,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-25: S1-4 partial runtime: registered `core.f64m.transpose` and `core.f64m.matmul` over explicit row-major `f64[]` shapes in the interpreter and compiled Python backend. Products round to f64; each output cell uses `math.fsum`; matrix work is bounded by `Limits.max_matrix_work`. Browser/WASM remain unsupported; S1-4 is not complete.
+- 2026-12-25: تنفيذ جزئي لـS1-4: سُجلت العمليتان `core.f64m.transpose` و`core.f64m.matmul` فوق مصفوفات `f64[]` بترتيب الصفوف وأبعاد صريحة في المفسّر وواجهة Python المترجمة. تُقرب نواتج الضرب إلى f64 وتُجمع عناصر كل خلية باستخدام `math.fsum`، مع حد مستقل للعمل عبر `Limits.max_matrix_work`. لا يدعم المتصفح وWASM العمليتين بعد، لذلك لم تكتمل S1-4.
 - 2026-12-25: S1-4 matrix contract proposal: added `docs/spec/matrix-contract.md` with a bounded row-major `f64[]` matrix model, provisional transpose/matmul contracts, resource/determinism requirements, and ADR-0028 transcendental policy. This is specification-only; no matrix runtime operations are claimed.
 - 2026-12-25: مقترح عقد المصفوفات S1-4: أُضيفت `docs/spec/matrix-contract.md` لنموذج مصفوفات محدود بترتيب الصفوف فوق `f64[]`، مع عقود مقترحة للنقل والضرب ومتطلبات الموارد والحتمية وسياسة ADR-0028. هذه مواصفة فقط ولا تعني تنفيذ عمليات المصفوفات.
 - 2026-12-25: X-3 partial runtime slice: `nova.tensor.validate_descriptor` validates strict finite-f64 descriptors, and `extract_numeric_path` extracts explicitly shaped values only from validated OBS `raw`/`measurements` paths with record/path provenance. No Core tensor opcodes, archive-to-graph conversion, unit inference, or replay are implemented.
