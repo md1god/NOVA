@@ -21,6 +21,8 @@ class IndependentMatrixOracleTests(unittest.TestCase):
                          (58.0, 64.0, 139.0, 154.0))
         self.assertEqual(matmul_reference([1e16, 1.0, -1e16],
                                           [1.0, 1.0, 1.0], 1, 3, 1), (1.0,))
+        self.assertEqual(matmul_reference([1e308, 1e308, -1e308],
+                                          [1.0, 1.0, 1.0], 1, 3, 1), (1e308,))
 
     def test_interpreter_and_compiled_backend_match_exact_oracle(self):
         transpose_module = """module matrix_oracle
