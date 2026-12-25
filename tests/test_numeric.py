@@ -499,3 +499,99 @@ class RegisteredNumericOperationCoverageTests(unittest.TestCase):
                 self.assertTrue(math.isfinite(result[name][0]))
                 self.assertTrue(math.isfinite(result[name][1]))
                 self.assertLessEqual(result[name][0], result[name][1])
+
+
+
+class MatrixOperations(unittest.TestCase):
+    def test_rectangular_transpose_and_matmul_match_both_python_backends(self):
+        self.assertEqual(
+            both("""  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 3
+  out_matrix: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out out_matrix = out_matrix
+""", {"matrix": [1, 2, 3, 4, 5, 6]}),
+            {"out_matrix": [1.0, 4.0, 2.0, 5.0, 3.0, 6.0]},
+        )
+        self.assertEqual(
+            both("""  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  inner: i32 = const 3
+  columns: i32 = const 2
+  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out product = product
+""", {"left": [1, 2, 3, 4, 5, 6], "right": [7, 8, 9, 10, 11, 12]}),
+            {"product": [58.0, 64.0, 139.0, 154.0]},
+        )
+
+    def test_identity_zero_and_exact_fsum_accumulation(self):
+        self.assertEqual(
+            both("""  input matrix: f64[]
+  identity: f64[] = const [1, 0, 0, 1]
+  rows: i32 = const 2
+  inner: i32 = const 2
+  product: f64[] = core.f64m.matmul(left: matrix, right: identity, rows: rows, inner: inner, columns: inner)
+  out product = product
+""", {"matrix": [1e16, 1.0, -1e16, 2.0]}),
+            {"product": [1e16, 1.0, -1e16, 2.0]},
+        )
+        self.assertEqual(
+            both("""  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  inner: i32 = const 2
+  columns: i32 = const 2
+  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out product = product
+""", {"left": [0, 0, 0, 0], "right": [1, 2, 3, 4]}),
+            {"product": [0.0, 0.0, 0.0, 0.0]},
+        )
+
+    def test_matrix_shape_dimensions_and_work_fail_closed(self):
+        cases = [
+            ("""  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+""", {"matrix": [1, 2, 3]}, "expected rows x columns"),
+            ("""  input matrix: f64[]
+  rows: i32 = const 0
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+""", {"matrix": []}, "positive i32"),
+            ("""  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  inner: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out result = result
+""", {"left": [1, 2, 3], "right": [1, 2, 3, 4]}, "expected rows x inner"),
+        ]
+        for body, inputs, message in cases:
+            with self.subTest(message=message):
+                fails(self, body, inputs, needle=message)
+        body = """  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+"""
+        with self.assertRaises(NovaError) as ctx:
+            run(body, {"matrix": [1, 2, 3, 4]}, execute_module,
+                limits=Limits(max_matrix_work=3))
+        self.assertIn("matrix-work limit", str(ctx.exception))
+
+    def test_matrix_nonfinite_intermediate_fails_closed(self):
+        body = """  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 1
+  inner: i32 = const 2
+  columns: i32 = const 1
+  result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out result = result
+"""
+        fails(self, body, {"left": [1e308, 1e308], "right": [10.0, -10.0]}, needle="not finite")
