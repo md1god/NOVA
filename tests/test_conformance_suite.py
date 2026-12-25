@@ -175,6 +175,28 @@ class ConformanceCliTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertEqual(len(payload["summary"]), 2)
 
+    def test_diff_cli_json_reports_case_level_comparison(self):
+        proc = self._run(
+            "diff", "--left", "interpreter", "--right", "python", "--root", "conformance", "--json"
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["schema"], "nova.conformance-report/0.1")
+        self.assertEqual(payload["mode"], "diff")
+        self.assertEqual(payload["left"], "interpreter")
+        self.assertEqual(payload["right"], "python")
+        self.assertTrue(payload["available"])
+        self.assertIn("differences", payload)
+        self.assertIn("status_pairs", payload)
+        self.assertEqual(payload["counts"]["total"], 135)
+        self.assertEqual(
+            payload["counts"]["same"] + payload["counts"]["different"],
+            payload["counts"]["total"],
+        )
+        # On the current corpus interpreter and python both pass every case.
+        self.assertEqual(payload["counts"]["different"], 0)
+        self.assertEqual(payload["differences"], [])
+
 
 class ConformanceDifferenceDetectionTests(unittest.TestCase):
     def _make_fixture_root(self, tmp: str) -> Path:
@@ -263,6 +285,74 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
         limited_cases = report["reports"][1]["cases"]
         self.assertEqual(limited_cases[0]["status"], "unsupported")
         self.assertIn("synthetic unsupported feature", limited_cases[0]["message"])
+
+    def test_diff_reports_real_backend_mismatch_case_by_case(self):
+        """Diff command reports actual per-case differences as machine-readable data."""
+        original = SUITE._resolve_backend
+
+        def fake_resolver(name):
+            if name == "broken":
+                def bad(_module, _graph, _caps, _inputs=None):
+                    return {"product": 999999}  # wrong on purpose
+                return "broken", bad, None
+            return original(name)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fixture_root(tmp)
+            old = SUITE._resolve_backend
+            SUITE._resolve_backend = fake_resolver
+            try:
+                report = SUITE.compare_backends(root, "interpreter", "broken")
+            finally:
+                SUITE._resolve_backend = old
+
+        self.assertEqual(report["mode"], "diff")
+        self.assertTrue(report["available"])
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["counts"]["total"], 1)
+        self.assertEqual(report["counts"]["different"], 1)
+        self.assertEqual(report["counts"]["same"], 0)
+        self.assertEqual(report["status_pairs"], {"passed->failed": 1})
+        self.assertEqual(len(report["differences"]), 1)
+        diff = report["differences"][0]
+        self.assertEqual((diff["kind"], diff["name"]), ("valid", "arith-add-sub-mul"))
+        self.assertTrue(diff["different"])
+        self.assertEqual(diff["difference_kind"], "status")
+        self.assertEqual(diff["left"]["status"], "passed")
+        self.assertEqual(diff["right"]["status"], "failed")
+        self.assertIn("!=", diff["right"]["message"])
+
+    def test_diff_reports_supported_subset_difference(self):
+        """Diff surfaces pass-vs-unsupported as a real difference (not a pass)."""
+        from nova.core import NovaError
+
+        original = SUITE._resolve_backend
+
+        def fake_resolver(name):
+            if name == "limited":
+                def limited(_module, _graph, _caps, _inputs=None):
+                    err = NovaError("synthetic unsupported feature")
+                    err.unsupported_by_backend = True
+                    raise err
+                return "limited", limited, None
+            return original(name)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_fixture_root(tmp)
+            old = SUITE._resolve_backend
+            SUITE._resolve_backend = fake_resolver
+            try:
+                report = SUITE.compare_backends(root, "interpreter", "limited")
+            finally:
+                SUITE._resolve_backend = old
+
+        self.assertTrue(report["available"])
+        self.assertEqual(report["counts"]["different"], 1)
+        self.assertEqual(report["status_pairs"], {"passed->unsupported": 1})
+        diff = report["differences"][0]
+        self.assertEqual(diff["left"]["status"], "passed")
+        self.assertEqual(diff["right"]["status"], "unsupported")
+        self.assertEqual(diff["difference_kind"], "status")
 
 
 if __name__ == "__main__":

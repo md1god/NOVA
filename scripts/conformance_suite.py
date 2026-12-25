@@ -172,6 +172,76 @@ def run_matrix(root: Path | str, backends: list[str] | tuple[str, ...], *, verbo
     }
 
 
+def compare_backends(root: Path | str, left: str, right: str) -> dict[str, Any]:
+    """Case-by-case comparison of two backends on the same conformance corpus."""
+    root = Path(root)
+    left_report = run_backend(root, left)
+    right_report = run_backend(root, right)
+    # Index by (kind, name) for deterministic, case-level alignment.
+    left_cases = {(c["kind"], c["name"]): c for c in left_report["cases"]}
+    right_cases = {(c["kind"], c["name"]): c for c in right_report["cases"]}
+    all_keys = sorted(set(left_cases) | set(right_cases))
+
+    comparisons: list[dict[str, Any]] = []
+    differences: list[dict[str, Any]] = []
+    status_pairs: dict[str, int] = {}
+
+    if left_report["available"] and right_report["available"]:
+        for kind, name in all_keys:
+            l = left_cases.get((kind, name))
+            r = right_cases.get((kind, name))
+            l_status = l["status"] if l else "missing"
+            r_status = r["status"] if r else "missing"
+            entry: dict[str, Any] = {
+                "name": name,
+                "kind": kind,
+                "left": {"backend": left_report["backend"], "status": l_status},
+                "right": {"backend": right_report["backend"], "status": r_status},
+            }
+            if l and "message" in l:
+                entry["left"]["message"] = l["message"]
+            if r and "message" in r:
+                entry["right"]["message"] = r["message"]
+
+            different = l_status != r_status
+            # If both failed, surface message difference as informational but do not hide status equality.
+            if not different and l_status == "failed":
+                different = (l or {}).get("message") != (r or {}).get("message")
+                if different:
+                    entry["difference_kind"] = "failure_message"
+            elif different:
+                entry["difference_kind"] = "status"
+
+            entry["different"] = different
+            comparisons.append(entry)
+            pair_key = f"{l_status}->{r_status}"
+            status_pairs[pair_key] = status_pairs.get(pair_key, 0) + 1
+            if different:
+                differences.append(entry)
+
+    available = left_report["available"] and right_report["available"]
+    return {
+        "schema": SCHEMA,
+        "mode": "diff",
+        "root": root.as_posix(),
+        "left": left_report["backend"],
+        "right": right_report["backend"],
+        "ok": available and left_report["counts"]["failed"] == 0 and right_report["counts"]["failed"] == 0,
+        "available": available,
+        "counts": {
+            "total": len(comparisons),
+            "same": len(comparisons) - len(differences),
+            "different": len(differences),
+            "left": left_report["counts"],
+            "right": right_report["counts"],
+        },
+        "status_pairs": dict(sorted(status_pairs.items())),
+        "differences": differences,
+        "cases": comparisons,
+        "reports": [left_report, right_report],
+    }
+
+
 def _format_counts(counts: dict[str, int]) -> str:
     return (
         f"total={counts['total']} passed={counts['passed']} "
@@ -252,6 +322,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Fail if any selected backend is unavailable (default: fail only on case failures)",
     )
 
+    p_diff = sub.add_parser("diff", help="Case-by-case comparison of two backends (machine-readable JSON).")
+    p_diff.add_argument("--root", default="conformance", help="Fixture root (default: conformance)")
+    p_diff.add_argument("--left", choices=DEFAULT_BACKENDS, default="interpreter", help="Left/backend A")
+    p_diff.add_argument("--right", choices=DEFAULT_BACKENDS, default="python", help="Right/backend B")
+    p_diff.add_argument("--json", action="store_true", help="Emit machine-readable JSON report (default output is JSON)")
+    p_diff.add_argument("--output", type=Path, help="Optional path to write JSON report")
+    p_diff.add_argument(
+        "--fail-on-diff",
+        action="store_true",
+        help="Exit 1 when any case-level difference is found",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "manifest":
@@ -295,6 +377,22 @@ def main(argv: list[str] | None = None) -> int:
         else:
             _print_matrix_report(report)
         return 0 if ok else 1
+
+    if args.command == "diff":
+        report = compare_backends(args.root, args.left, args.right)
+        text = json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(text + "\n", encoding="utf-8")
+        print(text)
+        if not report["available"]:
+            return 2
+        has_failures = bool(report["counts"]["left"]["failed"] or report["counts"]["right"]["failed"])
+        if has_failures:
+            return 1
+        if args.fail_on_diff and report["counts"]["different"] > 0:
+            return 1
+        return 0
 
     parser.error(f"unknown command: {args.command}")
     return 2
