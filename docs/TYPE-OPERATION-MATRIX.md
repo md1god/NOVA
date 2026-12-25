@@ -13,7 +13,7 @@
 | `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements); its mean mirrors Python's exact-ratio fallback on fsum intermediate overflow |
 | `i64` | yes | yes | yes | Supported by Python executors and the browser verifier (BigInt-based checked arithmetic, comparisons, and explicit casts); browser differential tests cover arithmetic/overflow, all six comparisons, and both casts |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
-| `u64` | yes | no | no | Constant-only; not a general executable value type |
+| `u64` | yes | yes | yes | Scalar operations supported by Python/browser/WASM; WASM uses unsigned i64 opcodes. Loop/region state and arrays remain unsupported. |
 | `f32` | yes | no | no | Constant-only; binary32 rounding/serialization semantics are not established |
 | `bytes[N]` | no | no | no | Specification-level proposal only |
 | `tensor<T, shape>` | no | no | no | Specification-level proposal only |
@@ -56,3 +56,8 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 3. Add explicit type/operator/backend capability declarations generated from one registry.
 4. Require each supported type to have tests for constants, inputs, operation operands/results, serialization, receipts, and every claimed backend.
 5. Keep specification proposals visibly separate from implemented support.
+
+
+### u64 execution support
+
+The unsigned 64-bit operations (checked add/sub/mul/div/rem, six comparisons, and explicit checked casts to/from i64) are supported by the validator, interpreter, compiled Python backend, browser verifier, and experimental WASM backend. WASM represents u64 as the i64 bit pattern and uses unsigned comparison/division/remainder opcodes; inputs and outputs are converted at the host boundary. This does not add u64 array support or units/uncertainty types.

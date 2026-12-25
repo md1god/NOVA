@@ -1,7 +1,7 @@
 """Experimental WebAssembly backend with an explicitly bounded Core Graph subset.
 
 Lowers validated NOVA graphs to a ``.wasm`` binary using a hand-written encoder and runs them in Node.
-Supported values are ``bool``, ``i32``, and ``i64``; supported operations include the matching integer
+Supported values are ``bool``, ``i32``, ``i64``, and ``u64``; supported operations include the matching integer
 and boolean operations, casts, constants, inputs, graph outputs, contracts, and bounded
 ``core.loop.fold``. Pure ``core.region.if`` branches are also lowered lazily when both branches use
 only the supported scalar types, have the validated explicit signature, and obey the 16-level nesting
@@ -24,12 +24,13 @@ from typing import Any, Mapping
 from . import core, loops, numeric, regions
 from .core import Capability, Limits, NovaError
 
-SUPPORTED_TYPES = {"bool", "i32", "i64"}
-# i32/i64/bool operations only: the numeric (f64, arrays, statistics, assert) ops and trace are excluded.
+SUPPORTED_TYPES = {"bool", "i32", "i64", "u64"}
+# Integer/bool operations only: numeric f64/array/statistics operations and trace remain excluded.
 SUPPORTED_OPS = (set(core.OPS) - set(numeric.NUM_OPS) - {"core.i32.trace"})
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.str.")}
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.bytes.")}
-I64_MIN = -(2**63)
+I64_MIN, I64_MAX = -(2**63), 2**63 - 1
+U64_MAX = 2**64 - 1
 I32_MIN, I32_MAX = -(2**31), 2**31 - 1
 
 
@@ -80,17 +81,17 @@ def _name(text: str) -> bytes:
     return _uleb(len(raw)) + raw
 
 
-VT = {"bool": 0x7F, "i32": 0x7F, "i64": 0x7E}
+VT = {"bool": 0x7F, "i32": 0x7F, "i64": 0x7E, "u64": 0x7E}
 I32, I64 = 0x7F, 0x7E
 
 # opcodes
 OP = dict(block=0x02, loop=0x03, if_=0x04, else_=0x05, end=0x0B, br=0x0C, ret=0x0F, call=0x10, select=0x1B,
           lget=0x20, lset=0x21, ltee=0x22, gset=0x24, i32c=0x41, i64c=0x42,
           i32_eqz=0x45, i32_eq=0x46, i32_ne=0x47, i32_lt=0x48, i32_gt=0x4A, i32_le=0x4C, i32_ge=0x4E,
-          i64_eqz=0x50, i64_eq=0x51, i64_ne=0x52, i64_lt=0x53, i64_gt=0x55, i64_le=0x57, i64_ge=0x59,
+          i64_eqz=0x50, i64_eq=0x51, i64_ne=0x52, i64_lt=0x53, i64_lt_u=0x54, i64_gt=0x55, i64_gt_u=0x56, i64_le=0x57, i64_le_u=0x58, i64_ge=0x59, i64_ge_u=0x5A,
           i32_add=0x6A, i32_sub=0x6B, i32_mul=0x6C, i32_div=0x6D, i32_rem=0x6F, i32_and=0x71, i32_or=0x72,
           i32_xor=0x73, i32_wrap=0xA7,
-          i64_add=0x7C, i64_sub=0x7D, i64_mul=0x7E, i64_div=0x7F, i64_rem=0x81, i64_xor=0x85, i64_ext=0xAC)
+          i64_add=0x7C, i64_sub=0x7D, i64_mul=0x7E, i64_div=0x7F, i64_div_u=0x80, i64_rem=0x81, i64_rem_u=0x82, i64_xor=0x85, i64_ext=0xAC)
 EMPTY = 0x40
 
 
@@ -236,6 +237,8 @@ class _Lowering:
                     c.c32(1 if v else 0)
                 elif vt == "i32":
                     c.c32(v)
+                elif vt == "u64":
+                    c.c64(v if v <= I64_MAX else v - (1 << 64))
                 else:
                     c.c64(v)
                 c.set(dst)
@@ -270,6 +273,40 @@ class _Lowering:
             c.get(a[0]); c.op("i32_wrap"); c.op("i64_ext"); c.get(a[0]); c.op("i64_ne")
             c.if_(); c.fail(self.site(f"{where}: value does not fit in i32.")); c.end()
             c.get(a[0]); c.op("i32_wrap"); c.set(dst)
+        elif op == "core.i64.to_u64.checked":
+            c.get(a[0]); c.c64(0); c.op("i64_lt")
+            c.if_(); c.fail(self.site(f"{where}: value does not fit in u64.")); c.end()
+            c.get(a[0]); c.set(dst)
+        elif op == "core.u64.to_i64.checked":
+            c.get(a[0]); c.c64(I64_MAX); c.op("i64_gt_u")
+            c.if_(); c.fail(self.site(f"{where}: value does not fit in i64.")); c.end()
+            c.get(a[0]); c.set(dst)
+        elif parts[1] == "u64":
+            kind = parts[2]
+            if kind in ("eq", "ne", "lt", "le", "gt", "ge"):
+                c.get(a[0]); c.get(a[1])
+                c.op(f"i64_{kind}" if kind in ("eq", "ne") else f"i64_{kind}_u")
+                c.set(dst)
+            elif kind in ("div", "rem"):
+                c.get(a[1]); c.op("i64_eqz")
+                c.if_(); c.fail(divzero()); c.end()
+                c.get(a[0]); c.get(a[1]); c.op("i64_div_u" if kind == "div" else "i64_rem_u"); c.set(dst)
+            elif kind in ("add", "sub", "mul"):
+                c.get(a[0]); c.get(a[1]); c.op(f"i64_{kind}"); c.set(dst)
+                if kind == "add":
+                    c.get(dst); c.get(a[0]); c.op("i64_lt_u")
+                    c.if_(); c.fail(overflow()); c.end()
+                elif kind == "sub":
+                    c.get(a[0]); c.get(a[1]); c.op("i64_lt_u")
+                    c.if_(); c.fail(overflow()); c.end()
+                else:
+                    c.get(a[1]); c.op("i64_eqz"); c.op("i32_eqz")
+                    c.if_()
+                    c.get(dst); c.get(a[1]); c.op("i64_div_u"); c.get(a[0]); c.op("i64_ne")
+                    c.if_(); c.fail(overflow()); c.end()
+                    c.end()
+            else:
+                raise _unsupported(f"operation {op}")
         elif parts[1] in ("i32", "i64"):
             ty, kind = parts[1], parts[2]
             if kind in ("eq", "ne", "lt", "le", "gt", "ge"):
@@ -495,7 +532,7 @@ for (const job of jobs) {
   try {
     const mod = new WebAssembly.Module(Buffer.from(job.wasm, 'base64'));
     const inst = new WebAssembly.Instance(mod, {});
-    const args = job.args.map((v, i) => job.types[i] === 'i64' ? BigInt(v) : Number(v));
+    const args = job.args.map((v, i) => job.types[i] === 'u64' ? BigInt.asIntN(64, BigInt(v)) : job.types[i] === 'i64' ? BigInt(v) : Number(v));
     const status = inst.exports.run(...args);
     if (status !== 0) { out.push({status}); continue; }
     out.push({status, outs: job.outs.map((t, i) => String(inst.exports['out' + i].value))});
@@ -541,8 +578,12 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
             if raw["status"] != 0:
                 results[slot] = NovaError(prog.sites[raw["status"] - 1])
                 continue
-            results[slot] = {name: (raw["outs"][k] == "1" if t == "bool" else int(raw["outs"][k]))
-                             for k, (name, t) in enumerate(prog.outputs)}
+            results[slot] = {
+                name: (raw["outs"][k] == "1" if t == "bool"
+                       else (int(raw["outs"][k]) & U64_MAX) if t == "u64"
+                       else int(raw["outs"][k]))
+                for k, (name, t) in enumerate(prog.outputs)
+            }
     return results
 
 
