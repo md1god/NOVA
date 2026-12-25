@@ -71,6 +71,12 @@ graph main {
         with self.assertRaises(NovaError):
             receipt_to_archive(exported, receipt, "Duplicate", "2026-12-25T18:01:00Z")
 
+    def test_archive_api_requires_bytes(self):
+        with self.assertRaises(NovaError):
+            execute_archive_graph("not bytes", {}, NUMERIC_RECORD, {})
+        with self.assertRaises(NovaError):
+            receipt_to_archive("not bytes", {}, "title", "2026-12-25T18:00:00Z")
+
     def test_rejects_bad_paths_shapes_and_binding_sets(self):
         module = parse_text("""module archive_sum
 graph main {
