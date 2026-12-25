@@ -81,3 +81,8 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 ### S1-4 matrix runtime (partial)
 
 `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter, compiled Python backend, and browser verifier over explicit row-major `f64[]` shapes. WASM remains unsupported. Matrix work is bounded by `Limits.max_matrix_work`; output cells are bounded by `max_array_length`. This is not first-class matrix type support.
+
+
+### S4-2 archive execution bridge (partial)
+
+`nova.archive.execute_archive_graph` accepts a validated OBS archive, a caller-supplied NOVA graph, and explicit input-name-to-path bindings restricted to `raw`/`measurements`. `f64[]` bindings require an explicit shape and use the X-3 extractor; scalar bindings are exact-type checked. `receipt_to_archive` verifies a receipt before appending it under `analysis.receipt`. No automatic graph inference, archive-only replay, or Explorer UI is implemented.
