@@ -147,7 +147,7 @@ re-checkable evidence** now, and **formal verification of the language's own sem
 - [x] `core.bool.assert` contracts that fail closed.
 - [x] Interpreter, Python backend, NOVA Text (`f64[]`, array constants), CLI `--input` floats/arrays, conformance fixtures.
 - [ ] Unicode strings with a *versioned* Arabic normalization form (needed for text corpora such as Explorer's).
-- [ ] Integers wider than i32 (i64/u64) as computable types; units of measure and uncertainty as types.
+- [ ] Integers wider than i32 (i64/u64) as computable types; units of measure and uncertainty as types. Partial: `u64` computable type landed (constants/inputs, checked arithmetic, comparisons, explicit i64↔u64 checked casts; `tests/test_u64.py`, conformance `u64-arith`/`u64-overflow`). Units/uncertainty remain deferred as library-layer contract.
 - [ ] Matrices, a documented decision on transcendental functions (exp/log/sin) and how to keep them reproducible.
 
 **Exit criteria:** every operation has an exact contract and conformance fixtures; results are checked against
