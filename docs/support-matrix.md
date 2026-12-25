@@ -63,3 +63,8 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 **مخطط الإيصال وإعلان المنفّذات:** يشترط التنسيقان `nova.receipt/0.1` و`nova.receipt/0.2` وجود الحقل `backends` بالقائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`. ويضيف التنسيق `0.2` حقل `contracts`، بينما لا يسمح التنسيق `0.1` به. يتحقق Python من الإيصال بإعادة تشغيل المفسّر ومنفّذ Python، أما المتصفح فيعيد التشغيل داخل JavaScript فقط ويتحقق من صحة الإعلان؛ ولا يعد ذلك توقيعًا أو إثباتًا لهوية منشئ الإيصال.
 
 </div>
+
+
+### S4-2 archive execution bridge (partial)
+
+`nova.archive.execute_archive_graph` accepts a validated OBS archive, a caller-supplied NOVA graph, and explicit input-name-to-path bindings restricted to `raw`/`measurements`. `f64[]` bindings require an explicit shape and use the X-3 extractor; scalar bindings are exact-type checked. `receipt_to_archive` verifies a receipt before appending it under `analysis.receipt`. No automatic graph inference, archive-only replay, or Explorer UI is implemented.
