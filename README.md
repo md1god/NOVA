@@ -292,6 +292,22 @@ Validation establishes conformance to implemented rules. It does not prove that 
 
 </div>
 
+## Contract report and restricted static proofs
+
+`python -m nova.contracts FILE [FILE ...]` reports each graph's `requires`/`ensures`, flags constant-only ensures, and runs a small sound static analysis for a documented restricted subset. For pure scalar `bool`/`i32` graphs whose contract nodes use constants, inputs, interval-safe checked arithmetic, comparisons, and boolean `and`/`or`/`not`/`select`, the analysis derives input bounds from direct input-versus-constant preconditions (including `and`/`or`/`not` combinations) and reports each ensure as `proven`, `disproven`, `unproved`, or `vacuous` when the preconditions are contradictory. Anything outside that subset — including overflow uncertainty, arrays, `f64`, `i64`, loops, regions, and effects — is reported `unproved`, never assumed. This is an incomplete abstract interpreter for a small fragment, not a general theorem prover, SMT solver, or proof checker; run-time `require`/`ensure` checks are unchanged.
+
+~~~bash
+python -m nova.contracts examples/inputs.nova
+~~~
+
+<div dir="rtl" lang="ar">
+
+**تقرير العقود والبراهين الساكنة المحدودة**
+
+يعرض `python -m nova.contracts FILE [FILE ...]` عقود `requires`/`ensures` لكل رسم، ويشير إلى عقود `ensure` الثابتة فقط، ويشغّل تحليلًا ساكنًا سليمًا لمجموعة فرعية محدودة وموثقة. في الرسوم الخالصة ذات القيم `bool`/`i32` التي تستخدم فيها عقودها الثوابت والمدخلات والحساب المتحقق الآمن ضمن الفترات والمقارنات والعمليات المنطقية `and`/`or`/`not`/`select`، يستنتج التحليل حدود المدخلات من شروط مسبقة تقارن مدخلًا مباشرة بثابت (بما في ذلك تركيبات `and`/`or`/`not`)، ويصنّف كل `ensure` إلى `proven` أو `disproven` أو `unproved` أو `vacuous` عند تناقض الشروط المسبقة. كل ما يخرج عن هذه المجموعة — بما فيه احتمال تجاوز السعة أو المصفوفات أو `f64` أو `i64` أو الحلقات أو المناطق أو الآثار — يُصنّف `unproved` ولا يُفترض أبدًا. هذا مفسّر مجرّد غير مكتمل لجزء صغير، وليس مُثبتًا عامًا أو حلّال SMT أو مدقق براهين؛ وفحوص `require`/`ensure` أثناء التشغيل تبقى كما هي.
+
+</div>
+
 ## Untrusted-input fuzzing and repository hygiene
 
 `tests/test_fuzz_deterministic.py` turns the earlier ad-hoc hostile-input checks into fixed-seed, fixed-count mutation suites for NOVA Text parsing (350 mutations), JSON module loading (250), structural validation (220), receipt verification (180), and the observation archive reader (250). `tests/test_browser_verifier.py` adds 250 seeded receipt mutations for the JavaScript verifier. Every mutation must either return a valid value or raise `NovaError`; receipt verification must return a problem list rather than crash. The minimized regression cases from prior audits remain in `tests/test_core.py`, `tests/test_loops.py`, `tests/test_limits.py`, `tests/test_text.py`, `tests/test_obs.py`, `tests/test_receipt.py`, and `tests/test_browser_verifier.py`. These seeded runs are finite evidence, not exhaustive proof; any new host-language exception or acceptance disagreement found later should be minimized into a committed regression case.

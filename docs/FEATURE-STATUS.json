@@ -183,6 +183,18 @@
       ]
     },
     {
+      "id": "contracts.static-restricted-proof",
+      "status": "partial",
+      "scope": "Contract report plus sound, incomplete abstract interpretation of pure bool/i32 contracts: direct input-vs-constant preconditions (with and/or/not), interval arithmetic without overflow uncertainty, comparisons, and boolean select; statuses proven, disproven, unproved, and vacuous.",
+      "executors": [
+        "nova.contracts"
+      ],
+      "limits": [
+        "Not a general theorem prover, SMT solver, or proof checker; overflow uncertainty, arrays, f64, i64, loops, regions, effects, and non-constant relational preconditions are reported unproved.",
+        "Run-time require/ensure checks remain authoritative; a static proof covers only the restricted fragment."
+      ]
+    },
+    {
       "id": "experiments.schema-validation",
       "status": "implemented",
       "scope": "Standalone strict JSON validators for preregistered nova.experiment/0.1 documents and nova.finding/0.1 findings: hypothesis/null model, preregistration, hashed data references, comparison family, canonical digest binding, correction recomputation, and fail-closed finding status rules.",

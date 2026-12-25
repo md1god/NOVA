@@ -31,6 +31,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Seeded permutation tests, BH/Bonferroni, Cohen's d, bootstrap CI · اختبارات التبديل وتصحيح p وحجم الأثر وbootstrap | spec §14, §17, `tests/test_numeric.py`, `tests/test_bootstrap.py` |
 | Receipts (SHA-256) replayed on two backends; closed top-level receipt schema · إيصالات قابلة لإعادة التشغيل على تنفيذين؛ schema الإيصال العلوي المغلق | `src/nova/receipt.py`, `tests/` |
 | Run-time contracts `require`/`ensure` · العقود أثناء التشغيل | spec §16, `tests/test_contracts.py` |
+| Contract report and restricted static analysis · تقرير العقود والتحليل الساكن المحدود | `src/nova/contracts.py`, `tests/test_contract_report.py`; `tests/test_contract_proof.py` covers 11 cases across `proven`, `disproven`, `unproved`, and `vacuous` results. This is a sound but incomplete abstract interpreter for direct input-vs-constant `bool`/`i32` contracts, not a general theorem prover. |
 | Browser verifier (no server), including basic `f64[]` `len`/`get`/`sum`/`mean`/`min`/`max` · متحقق المتصفح بلا خادم، ويدعم عمليات المصفوفات الأساسية | `web/nova-verify.mjs`, `tests/test_browser_arrays.py` |
 
 ## Rattle research · أبحاث Rattle
@@ -73,7 +74,7 @@ Results below are what the pipeline found; most re-derive known facts.
 ## Not established · لم يثبت
 
 - A new, publishable scientific result. This needs an original question and original data. · نتيجة علمية جديدة تحتاج سؤالًا وبيانات أصلية.
-- A formal proof system, proof checker, proof-carrying compiler, or machine-code correctness guarantee. The proof-artifact RFC is design-only; runtime contracts, receipts, tests, and backend agreement are not formal proofs. · نظام إثبات رسمي أو مدقق براهين أو مترجم يحمل إثباتًا أو ضمان صحة للشيفرة الثنائية؛ وثيقة شهادات الإثبات ما زالت تصميمًا فقط، والعقود والإيصالات والاختبارات واتفاق المنفذات ليست براهين رسمية.
+- A formal proof system, proof checker, proof-carrying compiler, or machine-code correctness guarantee. The proof-artifact RFC is design-only; runtime contracts, receipts, tests, and backend agreement are not formal proofs. The restricted `nova.contracts` abstract interpreter proves only a small `bool`/`i32` fragment and leaves everything else `unproved`. · نظام إثبات رسمي أو مدقق براهين أو مترجم يحمل إثباتًا أو ضمان صحة للشيفرة الثنائية؛ وثيقة شهادات الإثبات ما زالت تصميمًا فقط، والعقود والإيصالات والاختبارات واتفاق المنفذات ليست براهين رسمية. والمفسّر المجرّد المحدود في `nova.contracts` يثبت جزءًا صغيرًا من `bool`/`i32` فقط ويترك ما عداه `unproved`.
 - Any speed or size advantage of NOVA. · أي أفضلية في السرعة أو الحجم.
 - That receipts prove a hypothesis: they prove only that a computation is reproducible. · أن الإيصالات تثبت فرضية؛ هي تثبت قابلية إعادة الإنتاج فقط.
 
