@@ -1,10 +1,10 @@
 # NOVA roadmap progress ledger
 
-**Scope:** every unchecked item in [docs/roadmap.md](roadmap.md) at baseline `main` `cbab4b8aa63b9581bd4ac806400822c000f333bf`.
-**Baseline snapshot:** 2026-12-25. **Last updated:** 2026-12-25 after S1-2/S1-3(partial)/S2-2/S0-2(partial)/X-3(contract)/S2-1(spec)/S4-1-noGIL-slice/S6-3-baseline-slice merges (PRs #136,#138,#139,#140,#141,#142,#143,#144,#145,#146).
+**Scope:** every unchecked item in [docs/roadmap.md](roadmap.md), reconciled against `main` at `7005426aabdb3cf48c8777429c7b10a866b2ae03`.
+**Snapshot:** 2026-12-25. **Last reconciled:** after PRs #189 (S2-5 partial runtime), #192 (S1-4 partial matrix runtime), #196 (S4-2 partial archive bridge), and #200 (compiled-Python cancellation parity). This ledger records partial implementation honestly; merge does not imply that a roadmap item is complete.
 **Status vocabulary:** `DONE` (success criterion met with linked evidence), `IN_PROGRESS` (focused work started), `READY` (human decision blocker recorded as experimental and no longer blocks; queued in the implementation order below, not yet done), `BLOCKED` (external approval, deferred decision, or other named dependency prevents completion; evidence linked).
 
-## Baseline verification
+## Historical baseline verification (before the latest merges)
 
 - Checkout: `C:\Users\DiDo\nova-agent` at `cbab4b8aa63b9581bd4ac806400822c000f333bf`.
 - Fresh venv installed with `python -m pip install -e .`; `nova.__file__` = `C:\Users\DiDo\nova-agent\src\nova\__init__.py`.
@@ -18,22 +18,24 @@ Maintainer accepted prototype directions recorded as `ACCEPTED-EXPERIMENTAL` in 
 
 ## Implementation order after the experimental decisions
 
-Completed from this queue (merged, evidence-linked): **S5-2** (receipt v0.3 assumptions), **S1-2** (minimal str + versioned `arabic_1` normalization), **S2-2** (structured error taxonomy + cancellation safe points, interpreter-first), **S1-3 partial** (u64 computable slice merged; units/uncertainty still missing), **X-3 contract draft** (spec/schema/tests only, no runtime ops), **S2-1 spec slice** (lifetime/resource cleanup spec/tests only), **S0-2 partial spec/tests** (as-implemented rules note; not frozen/complete), **S6-3 baseline slice** (deterministic runner/docs/tests, environment-measurement only), **S4-1 no-GIL validation slice** (GIL-enabled smoke checks; no free-threaded runtime locally).
+Completed or advanced since the original ledger baseline (all changes merged to `main`):
+- **S2-5:** seeded two-proportion power/MDE Monte Carlo implementation and independent stdlib oracle merged in #189; still partial because Browser/WASM parity and broader calibration/coverage are outstanding.
+- **S1-4:** bounded row-major matrix transpose/matmul merged in #192 for the interpreter, compiled Python backend, and browser verifier, with an exact-rational oracle; WASM parity and cross-backend conformance remain outstanding.
+- **S4-2:** explicit OBS-to-graph input binding and verified receipt export merged in #196; this is a partial bridge, not automatic graph inference or archive-only replay.
+- **S2-2:** compiled-Python cancellation parity merged in #200; Browser/WASM error surfaces and a frozen cross-backend cancellation contract remain separate gaps.
 
-Remaining order / next executable focus (S2-3 partially implemented; Fisher exact, portable chi-square, and median bootstrap are merged for interpreter/Python):
+### Next executable work, with independent streams kept separate
 
-1. **S2-5** - power and minimum-detectable-effect simulation (ADR-0030) - proposal required before implementation (user approval pending).
-2. **S4-2** - executable archives/export (depends on X-3 implementation; X-3 contract exists but runtime ops are not implemented).
-3. **S4-3** - replay experiment from archive to identical Finding (depends on S4-2).
-4. **S6-1** - experiment-operation catalog and validated manual proposal workflow (ADR-0032; depends on S4-3).
-5. **S1-3 remainder** - units of measure and uncertainty library layer (ADR-0016) (u64 computable slice done; browser/WASM u64 execution still unsupported except browser verifier support added for u64).
-6. **S1-4** - matrices and transcendental library policy (ADR-0016/ADR-0028).
-7. **S3-1** - FFT/filter and n-gram/frequency operations (depends on S1-4/types/transcendental policy; S1-2 done).
-8. **S3-2** - capability-gated File.Read/Audio.Read (depends on S1-4 and C8/C9; S1-2 done).
-9. **S0-2 remainder** - close gaps to a fully normative cross-backend rule set (memory/cancellation/binary serialization/ownership) with review/freeze.
-10. **S2-1 remainder** - runtime ownership/cleanup contract implementation evidence (beyond spec).
+1. **S1-4 remainder — WASM matrix support and parity.** The current WASM backend is scalar integer/bool only and deliberately rejects `f64`/arrays; matrix support therefore needs a reviewed numeric/array ABI and memory bounds before lowering, not a superficial opcode patch.
+2. **S2-3 remainder — statistical parity.** Port selected statistical operations to Browser/WASM only where the numeric contract and resource bounds can be preserved; unsupported operations must continue to fail closed.
+3. **S2-5 remainder — power/MDE parity and calibration.** Extend independent calibration and backend support without changing the seeded Monte Carlo/Fisher-exact contract.
+4. **X-3 remainder — typed tensor/stream operations.** The descriptor and numeric extraction boundary exists; Core operations, provenance-preserving stream semantics, and cross-backend fixtures do not.
+5. **S4-3 — archive-only experiment replay.** Design a replayable archive envelope that preserves the original source bytes or a verifiable content-addressed reference; the current S4-2 export stores source digests and bindings but does not retain the original archive, so replay cannot be honestly claimed from the exported archive alone yet.
+6. **S1-3 remainder — units and uncertainty.** Keep these in the library layer as ADR-0016 specifies; define dimensional algebra, conversion, and uncertainty propagation before adding operations.
+7. **S0-2 and S2-1 remainder — normative runtime rules and cleanup.** Resolve ownership, cancellation cleanup, resource accounting, and serialization gaps with executable cross-backend tests; do not mark spec-only work complete.
+8. **S3-1 / S3-2 — signal/text and capability-gated I/O.** Continue after the required numeric/type contracts are ready; file/audio access must remain explicit host-granted effects with bounded resources.
 
-S0-1 remains blocked on independent review/freeze. S2-4 and S4-4 remain blocked on MDM1.org owner approval and a separate reviewed PR; S4-6 remains blocked because signatures are deferred; S5-5/S5-6 remain blocked because the proof assistant/SMT decision is deferred.
+S0-1 remains blocked on independent review and a genuine freeze gate. S2-4 and S4-4 remain blocked on MDM1.org owner approval. S4-6 remains deferred by ADR-0034; S5-5/S5-6 remain deferred by ADR-0035. Do not create duplicate branches or PRs for work already merged; stale branches must be compared file-by-file before any reuse.
 
 ## Item ledger
 
