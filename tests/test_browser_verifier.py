@@ -345,3 +345,37 @@ class BrowserTotalModuleNodeLimitTests(unittest.TestCase):
             "Module has more than 250000 nodes in total.",
             detail["problems"],
         )
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserUnicodeIdentifierLengthTests(unittest.TestCase):
+    def _receipt(self, graph_name="main", node_id="answer_node"):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [{
+                "name": graph_name,
+                "nodes": [{
+                    "id": node_id,
+                    "op": "core.const",
+                    "version": 1,
+                    "inputs": {},
+                    "outputs": {"value": "i32"},
+                    "attributes": {"value": 7},
+                }],
+                "outputs": {"answer": f"{node_id}.value"},
+            }],
+        }
+        return make_receipt(module, graph_name)
+
+    def test_non_bmp_graph_name_uses_unicode_code_point_length(self):
+        # Python len() counts these 129 supplementary-plane characters as 129;
+        # JavaScript String.length counts 258 UTF-16 code units.
+        receipt = self._receipt(graph_name="😀" * 129)
+        self.assertEqual(verify_receipt(receipt), [])
+        self.assertEqual(run_js({"unicode_graph": receipt}), {"unicode_graph": "verified"})
+
+    def test_non_bmp_node_id_uses_unicode_code_point_length(self):
+        node_id = "😀" * 129
+        receipt = self._receipt(node_id=node_id)
+        self.assertEqual(verify_receipt(receipt), [])
+        self.assertEqual(run_js({"unicode_node": receipt}), {"unicode_node": "verified"})
