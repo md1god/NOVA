@@ -51,7 +51,10 @@ def matmul_reference(
                 a = _finite(float(left[row * inner + k]))
                 b = _finite(float(right[k * columns + column]))
                 # Round each exact product to binary64 before accumulating.
-                product = _finite(float(Fraction.from_float(a) * Fraction.from_float(b)))
+                try:
+                    product = _finite(float(Fraction.from_float(a) * Fraction.from_float(b)))
+                except OverflowError:
+                    raise ValueError("non-finite binary64 product") from None
                 exact_sum += Fraction.from_float(product)
             out.append(_finite(float(exact_sum)))
     return tuple(out)
