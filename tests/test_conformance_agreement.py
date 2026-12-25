@@ -65,8 +65,8 @@ class CorpusAgreement(unittest.TestCase):
   out product = product
  }
 """)
-        inputs = {"matrix": [1, 2, 3, 4, 5, 6], "left": [1, 2, 3, 4, 5, 6],
-                  "right": [7, 8, 9, 10, 11, 12, 13, 14, 15]}
+        inputs = {"matrix": [1, 2, 3, 4, 5, 6], "left": [1e16, 1, -1e16, 4, 5, 6],
+                  "right": [1, 0, 0, 1, 0, 0, 1, 0, 0]}
         receipt = make_receipt(module, "main", inputs)
         verdict = run_js({"matrix": receipt})["matrix"]
         self.assertEqual(verdict["status"], "verified", verdict["problems"])
