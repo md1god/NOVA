@@ -66,3 +66,5 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 | `core.f64m.matmul` | Supported | Supported | Supported | Unsupported |
 
 The operations consume/return flat row-major `f64[]` with explicit dimensions; no first-class matrix type is implied.
+
+Matrix accumulation contract: each scalar product is rounded to binary64, then each output cell is accumulated exactly in integer multiples of 2^-1074 and rounded once. Python uses arbitrary-precision integers; the browser verifier uses BigInt. This deliberately avoids order-dependent intermediate overflow.
