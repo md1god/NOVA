@@ -1,10 +1,10 @@
 # Typed stream/tensor operation contract (X-3, draft)
 
-**Status:** Draft contract/spec slice. No stream/tensor operation is implemented in NOVA Core by this document.
+**Status:** Draft contract plus partial X-3 data-boundary implementation. `src/nova/tensor.py` now validates descriptor objects and extracts finite numeric arrays from validated OBS archives; no stream/tensor operation is implemented in NOVA Core.
 **Scope:** minimal typed contract for analysis-oriented tensor/stream values and operation names, grounded in ADR-0016 (C3 type universe, ACCEPTED-EXPERIMENTAL) and ADR-0024 (C11 operation registry/versioning, ACCEPTED-EXPERIMENTAL).
 **Depends on:** existing `f64[]` value/operation surface (`src/nova/numeric.py`, `spec/NOVA-IR-v0.1.md` section 14) and the read-only NOVA-OBS archive reader (`src/nova/obs.py`, `docs/explorer-integration.md`).
 
-This contract is a prerequisite for converting observation data into typed NOVA analysis graphs (roadmap S4-2). It does not convert archives, execute graphs, add opcodes, or change runtime behavior.
+This contract is a prerequisite for converting observation data into typed NOVA analysis graphs (roadmap S4-2). The current runtime slice implements descriptor validation and explicit numeric-path extraction only. It does not convert archives into executable graphs, execute graphs, or add Core opcodes.
 
 ## 1. Non-goals and safety boundaries
 
@@ -145,3 +145,20 @@ Budget interaction (future implementation): tensor/stream ops MUST account work 
 - Higher ranks / strides / views / broadcasting (explicitly deferred).
 - Dtypes beyond `f64` (ADR-0016 staged expansion).
 - Units/uncertainty metadata attachment (library-layer per ADR-0016).
+
+
+## 9. Implemented X-3 data-boundary slice
+
+`nova.tensor.validate_descriptor` enforces the descriptor's closed field set, f64 finite-only values, rank 1–4, exact shape/data cell count, optional row-major order, bounded semantics metadata, and source provenance shape. `nova.tensor.extract_numeric_path` accepts a validated OBS archive object, resolves a caller-supplied path only beneath `raw` or `measurements`, checks the expected shape, flattens row-major values, and returns a validated descriptor carrying the source record ID and path. It does not infer units, normalize values, or treat provenance as authenticity.
+
+The implementation is deliberately not a Core operation registry, archive-to-graph compiler, or replay engine. Those remain S4-2/S4-3 work. Unsupported execution semantics remain fail-closed.
+
+<div dir="rtl" lang="ar">
+
+## 9. شريحة حد البيانات المنفذة في X-3
+
+تفرض `nova.tensor.validate_descriptor` مجموعة الحقول المغلقة، وقيم f64 المنتهية فقط، ورتبة من 1 إلى 4، والتطابق الدقيق بين حاصل ضرب الأبعاد وعدد القيم، وترتيب الصفوف، وحدود البيانات الوصفية والمصدر. وتقبل `nova.tensor.extract_numeric_path` كائن أرشيف OBS تم التحقق منه، وتحل المسار الذي يحدده المستدعي داخل `raw` أو `measurements` فقط، وتتحقق من الأبعاد المتوقعة، ثم تفرد القيم بترتيب الصفوف وتعيد واصفًا يحمل معرّف السجل ومسار المصدر. لا تستنتج الوحدة ولا تطبّع القيم ولا تعتبر بيانات المصدر إثباتًا للأصالة.
+
+هذا التنفيذ ليس تسجيلًا لعمليات Core ولا مترجمًا للأرشيف إلى رسم قابل للتنفيذ ولا محرك إعادة تشغيل. تظل هذه أعمال S4-2 وS4-3. وتظل دلالات التنفيذ غير المدعومة مرفوضة بوضوح.
+
+</div>
