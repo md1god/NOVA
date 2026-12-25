@@ -311,3 +311,37 @@ graph main {
             run_js({"top": duplicate_top, "nested": duplicate_nested}),
             {"top": "failed", "nested": "failed"},
         )
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class BrowserTotalModuleNodeLimitTests(unittest.TestCase):
+    def test_total_nodes_across_graphs_cannot_exceed_python_default_limit(self):
+        # Each graph remains below the 100,000 per-graph limit. The aggregate
+        # crosses Python's 250,000 total-module-node limit.
+        nodes_per_graph = 83_334
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [
+                {"name": name, "nodes": [{} for _ in range(nodes_per_graph)], "outputs": {}}
+                for name in ("main", "aux1", "aux2")
+            ],
+        }
+        receipt = {
+            "format": "nova.receipt/0.1",
+            "graph": "main",
+            "module": module,
+            "inputs": {},
+            "result": {},
+            "digests": {
+                "module": digest(module),
+                "inputs": digest({}),
+                "result": digest({}),
+            },
+            "backends": ["interpreter", "python"],
+        }
+        detail = run_js({"over_total": receipt}, details=True)["over_total"]
+        self.assertEqual(detail["status"], "failed")
+        self.assertIn(
+            "Module has more than 250000 nodes in total.",
+            detail["problems"],
+        )
