@@ -590,7 +590,12 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
 
     observed = prob(a)
     p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
-    return float(p)
+    rounded = float(p)
+    if p > 0 and rounded == 0.0:
+        raise NovaError(
+            f"{where}: exact Fisher p-value underflows f64; refusing to report a non-zero probability as 0.0."
+        )
+    return rounded
 
 
 def chi_square_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
@@ -640,6 +645,18 @@ def bootstrap_ci_mean_diff(x, y, b: int, seed: int, alpha: float, where: str, li
     return _percentile_interval(values, b, alpha)
 
 
+def _safe_midpoint(a: float, b: float, where: str) -> float:
+    """Return the correctly rounded midpoint without overflowing the intermediate sum."""
+    maximum = sys.float_info.max
+    if a > 0.0 and b > 0.0 and b > maximum - a:
+        midpoint = a * 0.5 + b * 0.5
+    elif a < 0.0 and b < 0.0 and a < -maximum - b:
+        midpoint = a * 0.5 + b * 0.5
+    else:
+        midpoint = (a + b) * 0.5
+    return _finite(midpoint, where)
+
+
 def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
     """Percentile bootstrap interval for the median. Each resample draws n indices with below(n)."""
     _need(x, 1, "bootstrap median", where)
@@ -654,7 +671,7 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
         if n % 2 == 1:
             values.append(sample[mid])
         else:
-            values.append(_finite((sample[mid - 1] + sample[mid]) / 2.0, where))
+            values.append(_safe_midpoint(sample[mid - 1], sample[mid], where))
     return _percentile_interval(values, b, alpha)
 
 
