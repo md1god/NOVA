@@ -67,3 +67,21 @@ The archive contains `format`, `formatVersion`, `producer`, `project`, `exported
 `nova-obs ARCHIVE.json` (`src/nova/obs.py`) validates an export: exact fields, record count, unique ids, size and depth limits, finite numbers, no duplicate keys. It executes nothing, and a valid file is not evidence that its contents are true or authentic. The fixture `tests/fixtures/explorer-archive.json` is produced by Explorer's own exporter (`tools/make_obs_fixture.js`).
 
 Next step: only after a separate typed operation contract is specified should any observation be converted into a typed graph.
+
+## Proposed MDM1.org coordination contract (prepared 2026-12-25; not approved; no external edits made)
+
+This section is a **proposal for owner approval**. Nothing in `md1god/MDM1.org` was modified, and S2-4/S4-4 remain `BLOCKED` until the owner approves and a separate reviewed PR exists.
+
+**Shared fixture contract (for S2-4):**
+
+- A small committed fixture with explicit `dataset_id`, `data` (finite numbers only), `permutations`, `seed`, and `statistic` (`structural_permutation`), plus expected numeric `p_value` and `statistic_value`.
+- Explorer exports or computes the expected result with its own JavaScript implementation; NOVA computes it independently in a NOVA graph/test. Agreement is compared on the committed fixture and at least one boundary fixture; mismatches block closure.
+- No implied shared RNG or hidden state: the contract fixes seed interpretation, tie handling, and the exact statistic definition before comparison.
+
+**Planned Explorer bridge flow (for S4-4, separate PR in MDM1.org):**
+
+1. User selects a NOVA receipt JSON and submits it to the existing bridge UI.
+2. Explorer sends the receipt to a user-configured/local NOVA verifier endpoint or invokes the exported verifier; it displays `verified`, `failed`, or `unsupported` with the verifier's problems.
+3. The UI keeps receipts and verifier output distinct from generated reports and never labels a reproduced receipt as proof of a scientific claim.
+
+**Approval needed:** owner sign-off to open a separate PR in MDM1.org and agreement on the fixture contract/endpoint boundary. Until then ADR-0033 authorizes only this preparation in NOVA.
