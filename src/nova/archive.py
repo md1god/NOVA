@@ -57,6 +57,30 @@ def _resolve(record: dict[str, Any], path: list[str | int], where: str) -> Any:
     return current
 
 
+def _finite_f64(value: Any, where: str) -> float:
+    if type(value) not in (int, float):
+        raise NovaError(f"{where}: expected finite f64.")
+    try:
+        result = float(value)
+    except (OverflowError, ValueError):
+        raise NovaError(f"{where}: expected finite f64.") from None
+    if not math.isfinite(result):
+        raise NovaError(f"{where}: expected finite f64.")
+    if type(value) is int and int(result) != value:
+        raise NovaError(f"{where}: integer is not exactly representable as f64.")
+    return result
+
+
+def _check_f64_array_source(value: Any, where: str) -> None:
+    stack = [(value, where)]
+    while stack:
+        item, location = stack.pop()
+        if isinstance(item, list):
+            stack.extend((child, f"{location}[{index}]") for index, child in enumerate(item))
+        else:
+            _finite_f64(item, location)
+
+
 def _scalar(value: Any, value_type: str, where: str) -> Any:
     if value_type == "bool":
         if type(value) is not bool:
@@ -67,12 +91,7 @@ def _scalar(value: Any, value_type: str, where: str) -> Any:
             raise NovaError(f"{where}: expected str.")
         return value
     if value_type == "f64":
-        if type(value) not in (int, float):
-            raise NovaError(f"{where}: expected finite f64.")
-        result = float(value)
-        if not math.isfinite(result):
-            raise NovaError(f"{where}: expected finite f64.")
-        return result
+        return _finite_f64(value, where)
     bounds = {
         "i32": (-(1 << 31), (1 << 31) - 1),
         "i64": (-(1 << 63), (1 << 63) - 1),
@@ -106,6 +125,8 @@ def _bound_inputs(
         if value_type == "f64[]":
             if set(binding) != {"path", "shape"} or not isinstance(binding["shape"], list):
                 raise NovaError(f"binding {name!r}: f64[] requires an explicit JSON shape.")
+            source_value = _resolve(record, path, f"binding {name}")
+            _check_f64_array_source(source_value, f"binding {name}")
             descriptor = tensor.extract_numeric_path(
                 archive, record_id, path, binding["shape"], max_cells=tensor.MAX_TENSOR_CELLS
             )
