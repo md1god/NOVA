@@ -56,3 +56,13 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 3. Add explicit type/operator/backend capability declarations generated from one registry.
 4. Require each supported type to have tests for constants, inputs, operation operands/results, serialization, receipts, and every claimed backend.
 5. Keep specification proposals visibly separate from implemented support.
+
+
+### Matrix operations (partial S1-4)
+
+| Operation | Python interpreter | Compiled Python | Browser verifier | WASM |
+|---|---|---|---|---|
+| `core.f64m.transpose` | Supported | Supported | Unsupported | Unsupported |
+| `core.f64m.matmul` | Supported | Supported | Unsupported | Unsupported |
+
+The operations consume/return flat row-major `f64[]` with explicit dimensions; no first-class matrix type is implied.
