@@ -471,6 +471,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-25: S1-4 numerical verification: added a stdlib-only exact-rational matrix oracle in `tools/matrix_reference_oracle.py`; golden vectors and 80 generated matrices are compared against the interpreter and compiled Python backend. Browser/WASM parity remains outstanding.
+- 2026-12-25: التحقق العددي لـS1-4: أُضيف مرجع مستقل للمصفوفات باستخدام الكسور الدقيقة ومكتبات Python القياسية فقط في `tools/matrix_reference_oracle.py`؛ وتُقارن متجهات مرجعية و80 مصفوفة مولدة بالمفسّر وواجهة Python المترجمة. لا تزال مطابقة المتصفح وWASM غير منفذة.
 - 2026-12-25: S1-4 partial runtime: registered `core.f64m.transpose` and `core.f64m.matmul` over explicit row-major `f64[]` shapes in the interpreter and compiled Python backend. Products round to f64; each output cell uses `math.fsum`; matrix work is bounded by `Limits.max_matrix_work`. Browser/WASM remain unsupported; S1-4 is not complete.
 - 2026-12-25: تنفيذ جزئي لـS1-4: سُجلت العمليتان `core.f64m.transpose` و`core.f64m.matmul` فوق مصفوفات `f64[]` بترتيب الصفوف وأبعاد صريحة في المفسّر وواجهة Python المترجمة. تُقرب نواتج الضرب إلى f64 وتُجمع عناصر كل خلية باستخدام `math.fsum`، مع حد مستقل للعمل عبر `Limits.max_matrix_work`. لا يدعم المتصفح وWASM العمليتين بعد، لذلك لم تكتمل S1-4.
 - 2026-12-25: S1-4 matrix contract proposal: added `docs/spec/matrix-contract.md` with a bounded row-major `f64[]` matrix model, provisional transpose/matmul contracts, resource/determinism requirements, and ADR-0028 transcendental policy. This is specification-only; no matrix runtime operations are claimed.
