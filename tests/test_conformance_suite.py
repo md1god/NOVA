@@ -188,7 +188,8 @@ class ConformanceCliTests(unittest.TestCase):
         self.assertTrue(payload["available"])
         self.assertIn("differences", payload)
         self.assertIn("status_pairs", payload)
-        self.assertEqual(payload["counts"]["total"], 135)
+        expected_total = SUITE.build_manifest(CONFORMANCE_ROOT)["case_count"]
+        self.assertEqual(payload["counts"]["total"], expected_total)
         self.assertEqual(
             payload["counts"]["same"] + payload["counts"]["different"],
             payload["counts"]["total"],
