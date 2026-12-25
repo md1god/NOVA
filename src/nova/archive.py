@@ -125,7 +125,7 @@ def execute_archive_graph(
     bindings: dict[str, Any],
     graph_name: str | None = None,
 ) -> dict[str, Any]:
-    """Bind one validated observation to an explicit NOVA graph and return a receipt plus source archive/binding provenance.
+    """Bind one validated observation to a graph and return a source-provenance envelope.
 
     bindings maps each graph input name to {"path": [...]} for scalar inputs or
     {"path": [...], "shape": [...]} for f64[] inputs. Paths must begin at raw or
