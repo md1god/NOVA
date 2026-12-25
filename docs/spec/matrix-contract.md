@@ -1,6 +1,6 @@
 # S1-4 Matrix Contract (specification slice)
 
-**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser/WASM remain unsupported and fail closed.
+**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser supports both operations; WASM remains unsupported and fails closed.
 **Decision basis:** NOVA-ADR-0016 (C3, ACCEPTED-EXPERIMENTAL) and NOVA-ADR-0028 (transcendental functions outside the core, ACCEPTED-EXPERIMENTAL).
 **Scope:** a bounded, deterministic rank-2 matrix representation over existing `f64[]` values, plus the reproducibility policy for future transcendental library operations.
 
@@ -32,7 +32,7 @@ A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64
 
 The names and signatures below are registered as version 1. Matrix multiplication is defined mathematically by row-major indexing:
 `out[r,c] = sum(left[r,k] * right[k,c] for k in 0..inner)`.
-Each product is rounded to binary64, then each output cell is accumulated with `math.fsum`; non-finite products or sums fail closed. This contract is deterministic for the Python interpreter and compiled Python backend. Browser and WASM do not implement these operations and must reject them as unsupported.
+Each product is rounded to binary64, then each output cell is accumulated with `math.fsum`; non-finite products or sums fail closed. This contract is deterministic for the Python interpreter and compiled Python backend. The browser verifier implements these operations; WASM remains unsupported and must reject them as unsupported.
 
 ## 4. Determinism and numerical safety
 
@@ -55,12 +55,12 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 
 ## 7. العربية
 
-**الحالة:** تنفيذ جزئي؛ أُضيفت عمليتا `core.f64m.transpose` و`core.f64m.matmul` إلى المفسّر وواجهة Python المترجمة، ولا يدعمهما المتصفح أو WASM حاليًا.
+**الحالة:** تنفيذ جزئي؛ أُضيفت عمليتا `core.f64m.transpose` و`core.f64m.matmul` إلى المفسّر وواجهة Python المترجمة، يدعمهما متحقق المتصفح، بينما لا يدعمهما WASM حاليًا.
 
 تُمثَّل المصفوفة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
 
-تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية باستخدام `math.fsum`. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ويجب على المتصفح وWASM رفض العمليتين باعتبارهما غير مدعومتين بدل تغيير معناهما.
+تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية باستخدام `math.fsum`. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ينفذ المتصفح العمليتين بنفس عقد الحساب؛ ويجب على WASM رفضهما باعتبارهما غير مدعومتين بدل تغيير معناهما.
 
 وفق ADR-0028 تبقى الدوال `exp` و`log` و`sin` خارج مجموعة عمليات Core. وإذا أضيفت لاحقًا، فتكون ضمن مكتبة ذات إصدار وخوارزمية مسماة وحدود دقة وتقريب موثقة ومرجع عددي مستقل؛ ولا يكفي الاعتماد على اختلافات `libm` بين المنصات.
 
-**المتبقي قبل إكمال S1-4:** تنفيذ المتصفح وWASM ومجموعة توافق عابرة للواجهات، والبت لاحقًا في الحاجة إلى نوع مصفوفة مستقل.
+**المتبقي قبل إكمال S1-4:** تنفيذ WASM ومجموعة توافق عابرة للواجهات، والبت لاحقًا في الحاجة إلى نوع مصفوفة مستقل.
