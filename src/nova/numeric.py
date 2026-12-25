@@ -933,7 +933,7 @@ def mde_two_proportion(control_probability: float, target_power: float,
                         simulations, alpha, where, lim, 25)
     low, high = 0.0, 1.0 - control_probability
     if _power_two_proportion(control_probability, 1.0, sample_size, simulations,
-                             seed, alpha, where, lim, 24) < target_power:
+                             seed, alpha, where, lim, 25) < target_power:
         raise NovaError(f"{where}: target power is not reached even at treatment probability 1.")
     for _ in range(24):
         middle = (low + high) / 2.0
