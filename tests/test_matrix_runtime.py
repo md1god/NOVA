@@ -78,6 +78,9 @@ class MatrixRuntimeTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             run(body, {"matrix": [1, 2, 3, 4]}, execute_module,
                 limits=Limits(max_matrix_work=3))
+        with self.assertRaises(NovaError):
+            run(body, {"matrix": [1, 2, 3, 4]}, execute_module,
+                limits=Limits(max_array_length=3))
 
     def test_nonfinite_product_fails_closed_even_if_sum_could_cancel(self):
         body = """  input left: f64[]
