@@ -63,3 +63,8 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 **مخطط الإيصال وإعلان المنفّذات:** يشترط التنسيقان `nova.receipt/0.1` و`nova.receipt/0.2` وجود الحقل `backends` بالقائمة المرتبة المطابقة تمامًا `["interpreter", "python"]`. ويضيف التنسيق `0.2` حقل `contracts`، بينما لا يسمح التنسيق `0.1` به. يتحقق Python من الإيصال بإعادة تشغيل المفسّر ومنفّذ Python، أما المتصفح فيعيد التشغيل داخل JavaScript فقط ويتحقق من صحة الإعلان؛ ولا يعد ذلك توقيعًا أو إثباتًا لهوية منشئ الإيصال.
 
 </div>
+
+
+### S1-4 matrix runtime (partial)
+
+`core.f64m.transpose` and `core.f64m.matmul` are implemented only in the Python interpreter and compiled Python backend over explicit row-major `f64[]` shapes. Browser and WASM must report unsupported. Matrix work is bounded by `Limits.max_matrix_work`; output cells are bounded by `max_array_length`. This is not first-class matrix type support.
