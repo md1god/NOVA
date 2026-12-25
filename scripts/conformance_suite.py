@@ -1,0 +1,304 @@
+﻿#!/usr/bin/env python3
+"""Deterministic NOVA conformance suite runner and reporter (S6-4).
+
+Builds a deterministic manifest of conformance fixtures and runs them against
+one backend or a backend matrix with clear pass/unsupported/fail counts.
+
+This script layers reporting on top of ``nova.conformance``; it does not change
+conformance semantics. "Unsupported" means a backend explicitly reported the
+case outside its supported subset (NovaError.unsupported_by_backend).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from nova.conformance import Skipped, load_cases, run_case  # noqa: E402
+from nova.core import execute_module  # noqa: E402
+
+SCHEMA = "nova.conformance-report/0.1"
+MANIFEST_SCHEMA = "nova.conformance-manifest/0.1"
+DEFAULT_BACKENDS = ("interpreter", "python", "wasm")
+
+
+@dataclass(frozen=True)
+class ManifestEntry:
+    name: str
+    kind: str
+    path: str
+    expected_keys: tuple[str, ...]
+    expect_error: str | None = None
+
+    def to_json(self) -> dict[str, Any]:
+        data = asdict(self)
+        data["expected_keys"] = list(self.expected_keys)
+        return data
+
+
+def _relpath(path: Path, root: Path) -> str:
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def build_manifest(root: Path | str) -> dict[str, Any]:
+    root = Path(root)
+    cases = load_cases(root)
+    entries = []
+    for case in cases:
+        entries.append(
+            ManifestEntry(
+                name=case.name,
+                kind=case.kind,
+                path=_relpath(case.path, root),
+                expected_keys=tuple(sorted(case.expected.keys())),
+                expect_error=case.expected.get("error"),
+            )
+        )
+    # load_cases already yields deterministic order (valid sorted, then invalid sorted).
+    # Re-assert a stable sort key for manifest consumers.
+    entries_sorted = sorted(entries, key=lambda e: (e.kind, e.name))
+    return {
+        "schema": MANIFEST_SCHEMA,
+        "root": root.as_posix(),
+        "case_count": len(entries_sorted),
+        "kind_counts": {
+            "valid": sum(1 for e in entries_sorted if e.kind == "valid"),
+            "invalid": sum(1 for e in entries_sorted if e.kind == "invalid"),
+        },
+        "cases": [e.to_json() for e in entries_sorted],
+    }
+
+
+def _resolve_backend(name: str):
+    name = name.strip().lower()
+    if name in ("interpreter", "python-reference"):
+        return "interpreter", execute_module, None
+    if name == "python":
+        from nova.pybackend import execute_module_compiled
+
+        return "python", execute_module_compiled, None
+    if name == "wasm":
+        from nova import wasm
+
+        if wasm.node_path() is None:
+            return "wasm", None, "node is not installed (required for wasm backend)"
+        return "wasm", wasm.execute_module_wasm, None
+    raise ValueError(f"unknown backend: {name}")
+
+
+def run_backend(root: Path | str, backend: str, *, verbose: bool = False) -> dict[str, Any]:
+    root = Path(root)
+    canonical_name, execute, unavailable = _resolve_backend(backend)
+    report: dict[str, Any] = {
+        "schema": SCHEMA,
+        "root": root.as_posix(),
+        "backend": canonical_name,
+        "ok": False,
+        "available": unavailable is None,
+        "counts": {"total": 0, "passed": 0, "unsupported": 0, "failed": 0},
+        "cases": [],
+    }
+    if unavailable is not None:
+        report["error"] = unavailable
+        return report
+
+    cases = load_cases(root)
+    report["counts"]["total"] = len(cases)
+    failures: list[dict[str, str]] = []
+    for case in sorted(cases, key=lambda c: (c.kind, c.name)):
+        entry = {"name": case.name, "kind": case.kind, "status": "passed"}
+        try:
+            run_case(case, execute)
+        except Skipped as exc:
+            entry["status"] = "unsupported"
+            entry["message"] = str(exc)
+            report["counts"]["unsupported"] += 1
+        except AssertionError as exc:
+            entry["status"] = "failed"
+            entry["message"] = str(exc)
+            report["counts"]["failed"] += 1
+            failures.append({"name": case.name, "kind": case.kind, "message": str(exc)})
+        except Exception as exc:  # noqa: BLE001 - report unexpected backend errors clearly
+            entry["status"] = "failed"
+            entry["message"] = f"unexpected {type(exc).__name__}: {exc}"
+            report["counts"]["failed"] += 1
+            failures.append({"name": case.name, "kind": case.kind, "message": entry["message"]})
+        else:
+            report["counts"]["passed"] += 1
+        report["cases"].append(entry)
+    report["ok"] = report["available"] and report["counts"]["failed"] == 0
+    report["failures"] = failures
+    return report
+
+
+def run_matrix(root: Path | str, backends: list[str] | tuple[str, ...], *, verbose: bool = False) -> dict[str, Any]:
+    root = Path(root)
+    reports = [run_backend(root, b, verbose=verbose) for b in backends]
+    total_failures = sum(r["counts"]["failed"] for r in reports)
+    unavailable = [r["backend"] for r in reports if not r["available"]]
+    return {
+        "schema": SCHEMA,
+        "mode": "matrix",
+        "root": root.as_posix(),
+        "backends": [r["backend"] for r in reports],
+        "ok": total_failures == 0,
+        "all_available": len(unavailable) == 0,
+        "unavailable_backends": unavailable,
+        "summary": [
+            {
+                "backend": r["backend"],
+                "available": r["available"],
+                "total": r["counts"]["total"],
+                "passed": r["counts"]["passed"],
+                "unsupported": r["counts"]["unsupported"],
+                "failed": r["counts"]["failed"],
+                "ok": r["ok"],
+                **({"error": r["error"]} if "error" in r else {}),
+            }
+            for r in reports
+        ],
+        "reports": reports,
+    }
+
+
+def _format_counts(counts: dict[str, int]) -> str:
+    return (
+        f"total={counts['total']} passed={counts['passed']} "
+        f"unsupported={counts['unsupported']} failed={counts['failed']}"
+    )
+
+
+def _print_run_report(report: dict[str, Any], *, verbose: bool = False) -> None:
+    backend = report["backend"]
+    if not report["available"]:
+        print(f"backend={backend} unavailable: {report.get('error', 'unknown reason')}")
+        return
+    for case in report["cases"]:
+        status = case["status"]
+        if not verbose and status == "passed":
+            continue
+        label = {"passed": "ok  ", "unsupported": "skip", "failed": "FAIL"}.get(status, status)
+        line = f"{label} {case['kind']}/{case['name']}"
+        if "message" in case and status != "passed":
+            line += f": {case['message']}"
+        print(line)
+    print(f"backend={backend} {_format_counts(report['counts'])}")
+    if report["counts"]["unsupported"]:
+        print(f"note: {report['counts']['unsupported']} unsupported case(s) were reported by the backend and are not counted as passes.")
+
+
+def _print_matrix_report(report: dict[str, Any]) -> None:
+    print(f"conformance matrix root={report['root']}")
+    for row in report["summary"]:
+        state = "ok" if row["ok"] else ("unavailable" if not row["available"] else "FAIL")
+        line = (
+            f"- {row['backend']}: {state} "
+            f"(total={row['total']}, passed={row['passed']}, unsupported={row['unsupported']}, failed={row['failed']})"
+        )
+        if row.get("error"):
+            line += f" [{row['error']}]"
+        print(line)
+    if report["unavailable_backends"]:
+        print("unavailable backends: " + ", ".join(report["unavailable_backends"]))
+    if report["ok"]:
+        print("matrix: PASS")
+    else:
+        print("matrix: FAIL")
+
+
+def _emit_json(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="NOVA conformance manifest/report/matrix (deterministic).")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_manifest = sub.add_parser("manifest", help="Emit deterministic conformance fixture manifest (JSON).")
+    p_manifest.add_argument("--root", default="conformance", help="Fixture root (default: conformance)")
+    p_manifest.add_argument("--output", type=Path, help="Optional path to write manifest JSON")
+
+    p_run = sub.add_parser("run", help="Run conformance fixtures against one backend.")
+    p_run.add_argument("--root", default="conformance", help="Fixture root (default: conformance)")
+    p_run.add_argument("--backend", choices=DEFAULT_BACKENDS, default="interpreter")
+    p_run.add_argument("--json", action="store_true", help="Emit machine-readable JSON report")
+    p_run.add_argument("-v", "--verbose", action="store_true", help="Include passing cases in output")
+    p_run.add_argument("--output", type=Path, help="Optional path to write JSON report")
+
+    p_matrix = sub.add_parser("matrix", help="Run conformance fixtures across a backend matrix.")
+    p_matrix.add_argument("--root", default="conformance", help="Fixture root (default: conformance)")
+    p_matrix.add_argument(
+        "--backends",
+        default=",".join(DEFAULT_BACKENDS),
+        help="Comma-separated backends (default: interpreter,python,wasm)",
+    )
+    p_matrix.add_argument("--json", action="store_true", help="Emit machine-readable JSON report")
+    p_matrix.add_argument("-v", "--verbose", action="store_true", help="Include passing cases in per-backend reports")
+    p_matrix.add_argument("--output", type=Path, help="Optional path to write JSON report")
+    p_matrix.add_argument(
+        "--require-all",
+        action="store_true",
+        help="Fail if any selected backend is unavailable (default: fail only on case failures)",
+    )
+
+    args = parser.parse_args(argv)
+
+    if args.command == "manifest":
+        manifest = build_manifest(args.root)
+        text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True)
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(text + "\n", encoding="utf-8")
+        print(text)
+        return 0
+
+    if args.command == "run":
+        report = run_backend(args.root, args.backend, verbose=args.verbose)
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        if args.json:
+            _emit_json(report)
+        else:
+            _print_run_report(report, verbose=args.verbose)
+        if not report["available"]:
+            return 2
+        return 1 if report["counts"]["failed"] else 0
+
+    if args.command == "matrix":
+        backends = [b.strip() for b in args.backends.split(",") if b.strip()]
+        if not backends:
+            print("No backends selected")
+            return 2
+        report = run_matrix(args.root, backends, verbose=args.verbose)
+        # --require-all makes unavailable backends count as failure for exit code.
+        case_failures_ok = sum(r["counts"]["failed"] for r in report["reports"]) == 0
+        ok = (case_failures_ok and report["all_available"]) if args.require_all else case_failures_ok
+        report["ok"] = ok
+        report["require_all"] = args.require_all
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        if args.json:
+            _emit_json(report)
+        else:
+            _print_matrix_report(report)
+        return 0 if ok else 1
+
+    parser.error(f"unknown command: {args.command}")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
