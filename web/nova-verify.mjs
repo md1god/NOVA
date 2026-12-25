@@ -797,8 +797,38 @@ function run(info, val, infos, meter) {
 }
 
 // ---- public API -----------------------------------------------------------------------------
+function rejectDuplicateObjectKeys(text) {
+  const objects = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      const start = i++;
+      while (i < text.length) {
+        if (text[i] === "\\") { i += 2; continue; }
+        if (text[i] === '"') { i++; break; }
+        i++;
+      }
+      const token = text.slice(start, i);
+      let next = i;
+      while (next < text.length && /\s/.test(text[next])) next++;
+      if (text[next] === ":" && objects.length) {
+        const key = JSON.parse(token);
+        const keys = objects[objects.length - 1];
+        if (keys.has(key)) fail("Duplicate JSON object key " + JSON.stringify(key) + ".");
+        keys.add(key);
+      }
+      continue;
+    }
+    if (ch === "{") objects.push(new Set());
+    else if (ch === "}") objects.pop();
+    i++;
+  }
+}
+
 function parseReceipt(text) {
   JSON.parse(text); // reject invalid JSON before rewriting any number
+  rejectDuplicateObjectKeys(text);
   // JSON.parse cannot tell 1 from 1.0, so each float literal is tagged with an unguessable key first.
   const tag = globalThis.crypto.randomUUID();
   const marked = text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (t) => {
@@ -828,11 +858,18 @@ export async function verifyReceipt(receipt) {
     if (!Array.isArray(receipt.backends) || receipt.backends.length !== 2 ||
         receipt.backends[0] !== "interpreter" || receipt.backends[1] !== "python")
       return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python']."], contracts: "none" };
+    if (typeof receipt.graph !== "string" || !receipt.graph.trim()) fail("'graph' must be a non-empty string.");
+    if (!isObj(receipt.module)) fail("'module' must be an object.");
+    if (!isObj(receipt.inputs)) fail("'inputs' must be an object.");
+    if (!isObj(receipt.result)) fail("'result' must be an object.");
     if (!v2 && "contracts" in receipt) return { status: "failed", problems: ["A 0.1 receipt cannot carry contract verdicts."], contracts: "none" };
+    if (v2 && !isObj(receipt.contracts)) fail("'contracts' must be an object.");
     const d = receipt.digests;
     if (!isObj(d)) return { status: "failed", problems: ["'digests' must be an object."], contracts: "none" };
-    for (const k of ["module", "inputs", "result", ...(v2 ? ["contracts"] : [])])
-      if (d[k] !== (await digest(receipt[k]))) problems.push(`Digest mismatch for ${k}.`);
+    const expectedDigestKeys = ["module", "inputs", "result", ...(v2 ? ["contracts"] : [])];
+    if (!sameKeys(d, expectedDigestKeys)) fail("'digests' must contain exactly the fields required by the receipt version.");
+    for (const k of expectedDigestKeys)
+      if (d[k] !== (await digest(receipt[k]))) problems.push("Digest mismatch for " + k + ".");
     const mod = receipt.module;
     if (!isObj(mod) || mod.format !== "nova.graph/0.1") fail("Unsupported or missing module format.");
     onlyKnown(mod, MODULE_KEYS, "module");
@@ -889,6 +926,7 @@ export async function verifyReceiptText(text) {
     receipt = parseReceipt(text);
   } catch (e) {
     if (e instanceof Unsupported) return { status: "unsupported", problems: [e.message], contracts: "none" };
+    if (e instanceof Failed) return { status: "failed", problems: [e.message], contracts: "none" };
     return { status: "failed", problems: ["Receipt is not valid JSON."], contracts: "none" };
   }
   return verifyReceipt(receipt);

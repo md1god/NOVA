@@ -138,13 +138,32 @@ def verify_receipt(receipt: Any) -> list[str]:
                 return [f"Missing field {key!r}."]
         if receipt["backends"] != ["interpreter", "python"]:
             return ["'backends' must be exactly ['interpreter', 'python']."]
+        if not isinstance(receipt["graph"], str) or not receipt["graph"].strip():
+            return ["'graph' must be a non-empty string."]
+        if not isinstance(receipt["module"], dict):
+            return ["'module' must be an object."]
+        if not isinstance(receipt["inputs"], dict):
+            return ["'inputs' must be an object."]
+        if not isinstance(receipt["result"], dict):
+            return ["'result' must be an object."]
         if not v2 and "contracts" in receipt:
             return ["A 0.1 receipt cannot carry contract verdicts."]
+        if v2 and not isinstance(receipt["contracts"], dict):
+            return ["'contracts' must be an object."]
         d = receipt["digests"]
         if not isinstance(d, dict):
             return ["'digests' must be an object."]
-        for key in ("module", "inputs", "result") + (("contracts",) if v2 else ()):
-            if d.get(key) != digest(receipt[key]):
+        expected_digest_keys = {"module", "inputs", "result"} | ({"contracts"} if v2 else set())
+        missing_digests = expected_digest_keys - d.keys()
+        unknown_digests = d.keys() - expected_digest_keys
+        if missing_digests or unknown_digests:
+            schema_problems = [f"Missing digest field {key!r}." for key in sorted(missing_digests)]
+            schema_problems.extend(
+                f"Unknown digest field {key!r}." for key in sorted(unknown_digests, key=repr)
+            )
+            return schema_problems
+        for key in sorted(expected_digest_keys):
+            if d[key] != digest(receipt[key]):
                 problems.append(f"Digest mismatch for {key}.")
         module = load_module(copy.deepcopy(receipt["module"]))
         graph = _resolve_graph(module, receipt["graph"])
