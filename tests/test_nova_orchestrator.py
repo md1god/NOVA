@@ -1,0 +1,260 @@
+import importlib.util
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "nova_orchestrator.py"
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("nova_orchestrator", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+class NovaOrchestratorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = load_module()
+
+    def sample_registry(self):
+        return {
+            "schema": "nova-orchestrator-task-registry/1",
+            "updated_at": "2026-12-25",
+            "tasks": [
+                {
+                    "id": "A",
+                    "title": "Done base",
+                    "status": "done",
+                    "owner": "alice",
+                    "depends_on": [],
+                    "paths": ["src/a.py"],
+                    "blocked_reason": "",
+                    "evidence": ["commit aaa"],
+                },
+                {
+                    "id": "B",
+                    "title": "Ready after A",
+                    "status": "ready",
+                    "owner": "bob",
+                    "depends_on": ["A"],
+                    "paths": ["src/b.py"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "C",
+                    "title": "Blocked external",
+                    "status": "blocked",
+                    "owner": "carol",
+                    "depends_on": ["A"],
+                    "paths": ["src/c.py"],
+                    "blocked_reason": "external approval required",
+                    "evidence": [],
+                },
+                {
+                    "id": "D",
+                    "title": "Waiting on B",
+                    "status": "ready",
+                    "owner": "dave",
+                    "depends_on": ["B"],
+                    "paths": ["docs/d.md"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+            ],
+        }
+
+    def test_status_counts(self):
+        result = self.mod.compute_status(self.sample_registry())
+        self.assertEqual(result["command"], "status")
+        self.assertEqual(result["total"], 4)
+        self.assertEqual(result["counts"]["done"], 1)
+        self.assertEqual(result["counts"]["ready"], 2)
+        self.assertEqual(result["counts"]["blocked"], 1)
+        self.assertEqual(result["counts"]["partial"], 0)
+        self.assertEqual(result["counts"]["in_progress"], 0)
+
+    def test_next_returns_only_ready_with_deps_satisfied(self):
+        result = self.mod.compute_next(self.sample_registry(), max_agents=10)
+        self.assertEqual(result["command"], "next")
+        self.assertEqual([t["id"] for t in result["ready"]], ["B"])
+        self.assertEqual([t["id"] for t in result["selected"]], ["B"])
+        # D depends on B which is not done, so it is not ready.
+        blocked = {item["id"]: item for item in result["blocked_by_deps"]}
+        self.assertIn("D", blocked)
+        self.assertEqual(blocked["D"]["unmet_deps"], ["B"])
+
+    def test_next_respects_max_agents(self):
+        reg = self.sample_registry()
+        reg["tasks"].append(
+            {
+                "id": "E",
+                "title": "Also ready",
+                "status": "ready",
+                "owner": "erin",
+                "depends_on": ["A"],
+                "paths": ["src/e.py"],
+                "blocked_reason": "",
+                "evidence": [],
+            }
+        )
+        result = self.mod.compute_next(reg, max_agents=1)
+        self.assertEqual(result["ready_count"], 2)
+        self.assertEqual(result["selected_count"], 1)
+        self.assertEqual([t["id"] for t in result["ready"]], ["B", "E"])  # deterministic lexical order
+        self.assertEqual([t["id"] for t in result["selected"]], ["B"])
+
+    def test_validate_detects_missing_dep_duplicate_id_invalid_status(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "X",
+                    "title": "One",
+                    "status": "weird",
+                    "owner": "o",
+                    "depends_on": ["MISSING"],
+                    "paths": ["src/x.py"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "X",
+                    "title": "Duplicate",
+                    "status": "ready",
+                    "owner": "o",
+                    "depends_on": [],
+                    "paths": ["src/y.py"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+            ],
+        }
+        errors = self.mod.validate_registry(reg)
+        codes = {e["code"] for e in errors}
+        self.assertIn("invalid_status", codes)
+        self.assertIn("missing_dep", codes)
+        self.assertIn("duplicate_id", codes)
+
+    def test_validate_detects_ownership_conflicts_among_active_tasks(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "T1",
+                    "title": "Touches docs area",
+                    "status": "ready",
+                    "owner": "o1",
+                    "depends_on": [],
+                    "paths": ["docs/orchestration"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "T2",
+                    "title": "Touches overlapping docs file",
+                    "status": "in_progress",
+                    "owner": "o2",
+                    "depends_on": [],
+                    "paths": ["docs/orchestration/task-registry.json"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+                {
+                    "id": "T3",
+                    "title": "Done task can overlap",
+                    "status": "done",
+                    "owner": "o3",
+                    "depends_on": [],
+                    "paths": ["docs/orchestration"],
+                    "blocked_reason": "",
+                    "evidence": [],
+                },
+            ],
+        }
+        errors = self.mod.validate_registry(reg)
+        conflicts = [e for e in errors if e["code"] == "ownership_conflict"]
+        self.assertEqual(len(conflicts), 1)
+        self.assertIn("T1", conflicts[0]["message"])
+        self.assertIn("T2", conflicts[0]["message"])
+        self.assertNotIn("T3", conflicts[0]["message"])
+
+    def test_validate_requires_reason_for_blocked(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "B1",
+                    "title": "Blocked no reason",
+                    "status": "blocked",
+                    "owner": "o",
+                    "depends_on": [],
+                    "paths": ["src/x.py"],
+                    "blocked_reason": " ",
+                    "evidence": [],
+                }
+            ],
+        }
+        errors = self.mod.validate_registry(reg)
+        codes = {e["code"] for e in errors}
+        self.assertIn("blocked_missing_reason", codes)
+
+    def test_cli_validate_real_registry(self):
+        proc = run_cli("--registry", "docs/orchestration/task-registry.json", "validate")
+        self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["error_count"], 0)
+
+    def test_cli_status_and_next_json(self):
+        status_proc = run_cli("--registry", "docs/orchestration/task-registry.json", "status")
+        self.assertEqual(status_proc.returncode, 0, msg=status_proc.stdout + status_proc.stderr)
+        status = json.loads(status_proc.stdout)
+        self.assertEqual(status["command"], "status")
+        self.assertIn("counts", status)
+        self.assertGreater(status["total"], 0)
+
+        next_proc = run_cli(
+            "--registry",
+            "docs/orchestration/task-registry.json",
+            "next",
+            "--max-agents",
+            "2",
+        )
+        self.assertEqual(next_proc.returncode, 0, msg=next_proc.stdout + next_proc.stderr)
+        nxt = json.loads(next_proc.stdout)
+        self.assertEqual(nxt["command"], "next")
+        self.assertEqual(nxt["max_agents"], 2)
+        self.assertLessEqual(nxt["selected_count"], 2)
+        self.assertEqual(nxt["selected_count"], len(nxt["selected"]))
+
+    def test_cli_next_rejects_negative_max_agents(self):
+        proc = run_cli("--registry", "docs/orchestration/task-registry.json", "next", "--max-agents", "-1")
+        self.assertEqual(proc.returncode, 2)
+        payload = json.loads(proc.stdout)
+        self.assertFalse(payload["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()
