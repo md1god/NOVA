@@ -578,12 +578,8 @@ def _check_contingency_2x2(a: int, b: int, c: int, d: int, where: str) -> tuple[
     return row1, row2, col1, col2
 
 
-def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
-    """Two-sided Fisher exact test for a 2x2 table [[a,b],[c,d]].
-
-    Uses the probability<=observed-probability convention over all tables with the same margins.
-    Computation is exact integer arithmetic (math.comb/Fraction) converted once to float.
-    """
+def _fisher_exact_probability(a: int, b: int, c: int, d: int, where: str) -> Fraction:
+    """Return the exact probability-ordering two-sided Fisher p-value."""
     row1, row2, col1, _col2 = _check_contingency_2x2(a, b, c, d, where)
     n = row1 + row2
     lo = max(0, col1 - row2)
@@ -593,7 +589,12 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
         return Fraction(math.comb(row1, x) * math.comb(row2, col1 - x), math.comb(n, col1))
 
     observed = prob(a)
-    p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
+    return sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
+
+
+def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
+    """Two-sided Fisher exact test; exact probability is rounded once to binary64."""
+    p = _fisher_exact_probability(a, b, c, d, where)
     p_float = float(p)
     if p > 0 and p_float == 0.0:
         raise NovaError(
@@ -886,6 +887,7 @@ def _power_two_proportion(control_probability: float, treatment_probability: flo
     control_cut = int(control_probability * (1 << 53))
     treatment_cut = int(treatment_probability * (1 << 53))
     rng = SplitMix64(seed)
+    alpha_exact = Fraction.from_float(alpha)
     rejected = 0
     for _ in range(simulations):
         control_success = treatment_success = 0
@@ -900,9 +902,9 @@ def _power_two_proportion(control_probability: float, treatment_probability: flo
                 treatment_failure + control_failure == 0):
             p = 1.0
         else:
-            p = fisher_exact_2x2(treatment_success, treatment_failure,
-                                 control_success, control_failure, where)
-        if p <= alpha:
+            p = _fisher_exact_probability(treatment_success, treatment_failure,
+                                           control_success, control_failure, where)
+        if p <= alpha_exact:
             rejected += 1
     return rejected / simulations
 
