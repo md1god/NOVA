@@ -86,6 +86,38 @@ def _scalar(value: Any, value_type: str, where: str) -> Any:
     raise NovaError(f"{where}: archive binding type {value_type!r} is unsupported.")
 
 
+def _bound_inputs(
+    archive: dict[str, Any],
+    record_id: str,
+    record: dict[str, Any],
+    expected: dict[str, str],
+    bindings: Any,
+) -> dict[str, Any]:
+    if not isinstance(bindings, dict) or len(bindings) > MAX_BINDINGS:
+        raise NovaError(f"bindings must be an object with at most {MAX_BINDINGS} entries.")
+    if set(bindings) != set(expected):
+        raise NovaError("bindings must name every graph input exactly once.")
+    inputs: dict[str, Any] = {}
+    for name, value_type in expected.items():
+        binding = bindings[name]
+        if not isinstance(binding, dict) or binding.keys() - {"path", "shape"} or "path" not in binding:
+            raise NovaError(f"binding {name!r} must contain path and optional shape only.")
+        path = _path_tokens(binding["path"], f"binding {name}.path")
+        if value_type == "f64[]":
+            if set(binding) != {"path", "shape"} or not isinstance(binding["shape"], list):
+                raise NovaError(f"binding {name!r}: f64[] requires an explicit JSON shape.")
+            descriptor = tensor.extract_numeric_path(
+                archive, record_id, path, binding["shape"], max_cells=tensor.MAX_TENSOR_CELLS
+            )
+            inputs[name] = descriptor["data"]
+        else:
+            if "shape" in binding:
+                raise NovaError(f"binding {name!r}: shape is only valid for f64[] inputs.")
+            inputs[name] = _scalar(_resolve(record, path, f"binding {name}"), value_type,
+                                   f"binding {name}")
+    return inputs
+
+
 def execute_archive_graph(
     archive_bytes: bytes,
     module_source: Any,
@@ -114,28 +146,7 @@ def execute_archive_graph(
         raise NovaError(f"Unknown graph {selected!r}.")
     input_nodes = [node for node in graphs[0]["nodes"] if node["op"] == "core.input"]
     expected = {node["id"]: node["outputs"]["value"] for node in input_nodes}
-    if not isinstance(bindings, dict) or len(bindings) > MAX_BINDINGS:
-        raise NovaError(f"bindings must be an object with at most {MAX_BINDINGS} entries.")
-    if set(bindings) != set(expected):
-        raise NovaError("bindings must name every graph input exactly once.")
-    inputs: dict[str, Any] = {}
-    for name, value_type in expected.items():
-        binding = bindings[name]
-        if not isinstance(binding, dict) or binding.keys() - {"path", "shape"} or "path" not in binding:
-            raise NovaError(f"binding {name!r} must contain path and optional shape only.")
-        path = _path_tokens(binding["path"], f"binding {name}.path")
-        if value_type == "f64[]":
-            if set(binding) != {"path", "shape"} or not isinstance(binding["shape"], list):
-                raise NovaError(f"binding {name!r}: f64[] requires an explicit JSON shape.")
-            descriptor = tensor.extract_numeric_path(
-                archive, record_id, path, binding["shape"], max_cells=tensor.MAX_TENSOR_CELLS
-            )
-            inputs[name] = descriptor["data"]
-        else:
-            if "shape" in binding:
-                raise NovaError(f"binding {name!r}: shape is only valid for f64[] inputs.")
-            inputs[name] = _scalar(_resolve(records[0], path, f"binding {name}"), value_type,
-                                   f"binding {name}")
+    inputs = _bound_inputs(archive, record_id, records[0], expected, bindings)
     receipt = make_receipt(module, selected, inputs)
     problems = verify_receipt(receipt)
     if problems:
@@ -191,6 +202,20 @@ def receipt_to_archive(
     problems = verify_receipt(receipt)
     if problems:
         raise NovaError("Refusing to export an unverified receipt: " + "; ".join(problems[:4]))
+    module = load_module(receipt["module"])
+    validate_module(module)
+    selected = receipt["graph"]
+    graph = next((item for item in module["graphs"] if item["name"] == selected), None)
+    if graph is None:
+        raise NovaError("receipt graph is not present in its module.")
+    expected = {node["id"]: node["outputs"]["value"]
+                for node in graph["nodes"] if node["op"] == "core.input"}
+    source_records = [item for item in archive["observations"] if item["id"] == source["recordId"]]
+    if len(source_records) != 1:
+        raise NovaError("execution source record must identify exactly one observation.")
+    rebound = _bound_inputs(archive, source["recordId"], source_records[0], expected, source["bindings"])
+    if digest(rebound) != digest(receipt["inputs"]):
+        raise NovaError("execution bindings do not reproduce the receipt inputs from the source archive.")
     execution_digest = digest({"receipt": receipt, "source": source})
     if execution.get("digest") != execution_digest:
         raise NovaError("execution digest does not match receipt and source metadata.")
