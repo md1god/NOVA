@@ -32,7 +32,7 @@ class Limits:
     max_array_length: int = 1_000_000
     max_permutations: int = 100_000
     max_permutation_work: int = 20_000_000  # permutations x sample size
-    max_power_work: int = 20_000_000  # simulations x (n1+n2) x MDE search steps
+    max_power_work: int = 20_000_000  # simulations x (n1+n2) x 33 for MDE
 
 
 DEFAULT_LIMITS = Limits()
