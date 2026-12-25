@@ -21,6 +21,7 @@ Maintainer accepted prototype directions recorded as `ACCEPTED-EXPERIMENTAL` in 
 Completed or advanced since the original ledger baseline (all changes merged to `main`):
 - **S2-5:** seeded two-proportion power/MDE Monte Carlo implementation and independent stdlib oracle merged in #189; still partial because Browser/WASM parity and broader calibration/coverage are outstanding.
 - **S1-4:** bounded row-major matrix transpose/matmul merged in #192 for the interpreter, compiled Python backend, and browser verifier, with an exact-rational oracle; WASM parity and cross-backend conformance remain outstanding.
+- **S1-4 remainder (this slice):** add focused interpreter/compiled-Python matrix transpose, exact matmul, and structured shape/work-limit error tests; document `Limits.max_matrix_work`. WASM remains open and S1-4 stays `IN_PROGRESS`.
 - **S4-2:** explicit OBS-to-graph input binding and verified receipt export merged in #196; this is a partial bridge, not automatic graph inference or archive-only replay.
 - **S2-2:** compiled-Python cancellation parity merged in #200; Browser/WASM error surfaces and a frozen cross-backend cancellation contract remain separate gaps.
 
