@@ -67,4 +67,4 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 
 ### S1-4 matrix runtime (partial)
 
-`core.f64m.transpose` and `core.f64m.matmul` are implemented only in the Python interpreter and compiled Python backend over explicit row-major `f64[]` shapes. Browser and WASM must report unsupported. Matrix work is bounded by `Limits.max_matrix_work`; output cells are bounded by `max_array_length`. This is not first-class matrix type support.
+`core.f64m.transpose` and `core.f64m.matmul` are implemented only in the Python interpreter and compiled Python backend over explicit row-major `f64[]` shapes. Browser supports both operations with explicit row-major f64[] shapes and exact binary64 product/sum behavior; WASM remains unsupported. Matrix work is bounded by `Limits.max_matrix_work`; output cells are bounded by `max_array_length`. This is not first-class matrix type support.
