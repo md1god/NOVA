@@ -32,12 +32,12 @@ A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64
 
 The names and signatures below are registered as version 1. Matrix multiplication is defined mathematically by row-major indexing:
 `out[r,c] = sum(left[r,k] * right[k,c] for k in 0..inner)`.
-Each product is rounded to binary64, then each output cell is accumulated with `math.fsum`; non-finite products or sums fail closed. This contract is deterministic for the Python interpreter and compiled Python backend. The browser verifier implements these operations; WASM remains unsupported and must reject them as unsupported.
+Each product is rounded to binary64, then each output cell is accumulated as an exact integer count of 2^-1074 units and rounded once to binary64. Python uses an integer superaccumulator; the browser uses BigInt units. Non-finite products or final sums fail closed. This avoids intermediate-sum overflow and gives the Python and browser paths the same exact accumulation contract. The browser verifier implements these operations; WASM remains unsupported and must reject them as unsupported.
 
 ## 4. Determinism and numerical safety
 
 - Matrix operations are pure and have no ambient effects.
-- Each scalar product is rounded to binary64; `math.fsum` accumulates the rounded products for one output cell. The resulting binary64 value is the correctly rounded sum of those products.
+- Each scalar product is rounded to binary64; the exact sum of those rounded products is accumulated in integer 2^-1074 units and rounded once to binary64.
 - Any non-finite intermediate or output fails closed; NaN/Infinity are never returned as matrix elements.
 - Shape arithmetic is checked before allocation or iteration. Output cell count is bounded by `Limits.max_array_length` (default 1,000,000).
 - A backend that lacks the operation reports Unsupported; it must not emulate it with an undocumented semantic change.
@@ -59,7 +59,7 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 
 تُمثَّل المصفوفة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
 
-تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية باستخدام `math.fsum`. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ينفذ المتصفح العمليتين بنفس عقد الحساب؛ ويجب على WASM رفضهما باعتبارهما غير مدعومتين بدل تغيير معناهما.
+تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية بوحدات صحيحة من 2^-1074 مع تقريب نهائي واحد. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ينفذ المتصفح العمليتين بنفس عقد الحساب؛ ويجب على WASM رفضهما باعتبارهما غير مدعومتين بدل تغيير معناهما.
 
 وفق ADR-0028 تبقى الدوال `exp` و`log` و`sin` خارج مجموعة عمليات Core. وإذا أضيفت لاحقًا، فتكون ضمن مكتبة ذات إصدار وخوارزمية مسماة وحدود دقة وتقريب موثقة ومرجع عددي مستقل؛ ولا يكفي الاعتماد على اختلافات `libm` بين المنصات.
 
