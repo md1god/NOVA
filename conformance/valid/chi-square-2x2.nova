@@ -1,0 +1,9 @@
+module chi_square
+ graph main {
+  a: i32 = const 1
+  b: i32 = const 9
+  c: i32 = const 9
+  d: i32 = const 1
+  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
+  out p = p
+}
