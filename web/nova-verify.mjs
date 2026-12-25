@@ -71,9 +71,12 @@ const OTHER_TYPES = new Set(["u32", "f32", "str", "bytes"]);
 const SCALAR_TYPES = new Set(["i32", "i64", "u64", "bool", "f64"]); // loop state stays scalar
 const VALUE_TYPES = new Set([...SCALAR_TYPES, "f64[]"]);
 const MAX_ARRAY = 1000000;
+const MAX_MATRIX_WORK = 20000000;
 const MAX_EXACT_F64_INTEGER = 2n ** 53n;
 OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
 OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
+OPS["core.f64m.transpose"] = [["matrix", "rows", "columns"], ["f64[]", "i32", "i32"], "f64[]"];
+OPS["core.f64m.matmul"] = [["left", "right", "rows", "inner", "columns"], ["f64[]", "f64[]", "i32", "i32", "i32"], "f64[]"];
 for (const n of ["sum", "mean", "min", "max"]) OPS[`core.f64a.${n}`] = [["array"], ["f64[]"], "f64"];
 for (const n of ["add", "sub", "mul", "div", "rem"]) OPS[`core.i64.${n}.checked`] = [["left", "right"], ["i64", "i64"], "i64"];
 for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.i64.${n}`] = [["left", "right"], ["i64", "i64"], "bool"];
@@ -807,6 +810,31 @@ function run(info, val, infos, meter) {
       case "core.f64a.get":
         if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);
         r = a[0][Number(a[1])]; break;
+      case "core.f64m.transpose": {
+        const rows = Number(a[1]), columns = Number(a[2]);
+        if (!Number.isSafeInteger(rows) || !Number.isSafeInteger(columns) || rows < 1 || columns < 1 || rows * columns !== a[0].length)
+          fail(`Node ${id}: matrix shape does not match data.`);
+        const cells = rows * columns;
+        if (cells > MAX_ARRAY || cells > MAX_MATRIX_WORK) unsupported(`Node ${id}: matrix cell/work limit exceeded.`);
+        r = new Array(cells);
+        for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++)
+          r[column * rows + row] = finite(a[0][row * columns + column], id);
+        break;
+      }
+      case "core.f64m.matmul": {
+        const rows = Number(a[2]), inner = Number(a[3]), columns = Number(a[4]);
+        if (![rows, inner, columns].every(Number.isSafeInteger) || rows < 1 || inner < 1 || columns < 1 || rows * inner !== a[0].length || inner * columns !== a[1].length)
+          fail(`Node ${id}: matrix shape does not match data.`);
+        const cells = rows * columns, work = rows * inner * columns;
+        if (cells > MAX_ARRAY || work > MAX_MATRIX_WORK) unsupported(`Node ${id}: matrix cell/work limit exceeded.`);
+        r = new Array(cells);
+        for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+          const products = [];
+          for (let k = 0; k < inner; k++) products.push(finite(a[0][row * inner + k] * a[1][k * columns + column], id));
+          r[row * columns + column] = finite(exactSum(products, false), id);
+        }
+        break;
+      }
       case "core.f64a.sum": case "core.f64a.mean": case "core.f64a.min": case "core.f64a.max":
         if (op !== "core.f64a.sum" && !a[0].length) fail(`Node ${id}: needs at least 1 element.`);
         if (op === "core.f64a.sum") r = finite(exactSum(a[0]), id);
