@@ -930,7 +930,7 @@ def mde_two_proportion(control_probability: float, target_power: float,
     if not 0.0 < target_power < 1.0:
         raise NovaError(f"{where}: target_power must be strictly between 0 and 1.")
     _check_power_inputs(control_probability, control_probability, sample_size,
-                        simulations, alpha, where, lim, 24)
+                        simulations, alpha, where, lim, 25)
     low, high = 0.0, 1.0 - control_probability
     if _power_two_proportion(control_probability, 1.0, sample_size, simulations,
                              seed, alpha, where, lim, 24) < target_power:
