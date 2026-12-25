@@ -94,6 +94,7 @@ Source: `core.Budget`, `core.execute_module`.
 
 ### 3.1 Error type and propagation
 - `NovaError` (`src/nova/errors.py`) is the parse/validation/execution error type.
+- `NovaError` exposes stable machine-readable `code`, `category`, and JSON-safe `payload` fields through attributes and `to_dict()`; `message`/`str(error)` is diagnostic and non-normative. The accepted-experimental code list and current migration limits are defined in [`docs/ERROR-TAXONOMY.md`](ERROR-TAXONOMY.md). The taxonomy is not frozen: some legacy raise sites still use the default `nova.validation.error`; the Python interpreter and compiled backend share structured codes for cases both execute, while Browser/WASM retain separate error surfaces.
 - Validation and execution fail closed by raising `NovaError` with a diagnostic message. Messages are diagnostic text, not a stable machine taxonomy.
 - On node execution failure, dependent nodes do not execute on missing outputs because execution stops at the error (interpreter evaluates in topo order and raises).
 - Graph output references / input binding / capability checks fail with `NovaError`.
