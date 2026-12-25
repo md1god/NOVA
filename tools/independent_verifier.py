@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import sys
+from pathlib import Path
 from typing import Any
 
 SUPPORTED_FORMATS = {"nova.receipt/0.1", "nova.receipt/0.2", "nova.receipt/0.3"}
@@ -196,10 +197,28 @@ def _replay_graph(graph: dict[str, Any], inputs: dict[str, Any]) -> tuple[dict[s
                 if res < -(2**31) or res > 2**31 - 1:
                     return None, [f"i32 overflow in node {node_id!r}."], []
                 env[node_id] = {"value": res}
+            elif op == "core.i32.sub.checked":
+                left = _i32(_resolve_ref(inps.get("left"), env))
+                right = _i32(_resolve_ref(inps.get("right"), env))
+                res = left - right
+                if res < -(2**31) or res > 2**31 - 1:
+                    return None, [f"i32 overflow in node {node_id!r}."], []
+                env[node_id] = {"value": res}
+            elif op == "core.i32.mul.checked":
+                left = _i32(_resolve_ref(inps.get("left"), env))
+                right = _i32(_resolve_ref(inps.get("right"), env))
+                res = left * right
+                if res < -(2**31) or res > 2**31 - 1:
+                    return None, [f"i32 overflow in node {node_id!r}."], []
+                env[node_id] = {"value": res}
             elif op == "core.i32.gt":
                 left = _i32(_resolve_ref(inps.get("left"), env))
                 right = _i32(_resolve_ref(inps.get("right"), env))
                 env[node_id] = {"value": left > right}
+            elif op == "core.i32.eq":
+                left = _i32(_resolve_ref(inps.get("left"), env))
+                right = _i32(_resolve_ref(inps.get("right"), env))
+                env[node_id] = {"value": left == right}
             elif op == "core.i32.trace":
                 val = _i32(_resolve_ref(inps.get("value"), env))
                 env[node_id] = {"value": val}
@@ -282,10 +301,28 @@ def _compute_contracts(graph: dict[str, Any], env_result: dict[str, Any] | None,
                 if res < -(2**31) or res > 2**31 - 1:
                     return None, [f"i32 overflow in node {node_id!r}."]
                 env[node_id] = {"value": res}
+            elif op == "core.i32.sub.checked":
+                left = _i32(_resolve_ref(inps.get("left"), env))
+                right = _i32(_resolve_ref(inps.get("right"), env))
+                res = left - right
+                if res < -(2**31) or res > 2**31 - 1:
+                    return None, [f"i32 overflow in node {node_id!r}."]
+                env[node_id] = {"value": res}
+            elif op == "core.i32.mul.checked":
+                left = _i32(_resolve_ref(inps.get("left"), env))
+                right = _i32(_resolve_ref(inps.get("right"), env))
+                res = left * right
+                if res < -(2**31) or res > 2**31 - 1:
+                    return None, [f"i32 overflow in node {node_id!r}."]
+                env[node_id] = {"value": res}
             elif op == "core.i32.gt":
                 left = _i32(_resolve_ref(inps.get("left"), env))
                 right = _i32(_resolve_ref(inps.get("right"), env))
                 env[node_id] = {"value": left > right}
+            elif op == "core.i32.eq":
+                left = _i32(_resolve_ref(inps.get("left"), env))
+                right = _i32(_resolve_ref(inps.get("right"), env))
+                env[node_id] = {"value": left == right}
             elif op == "core.i32.trace":
                 val = _i32(_resolve_ref(inps.get("value"), env))
                 env[node_id] = {"value": val}
@@ -340,19 +377,16 @@ def _compute_contracts(graph: dict[str, Any], env_result: dict[str, Any] | None,
     return {"requires": req, "ensures": ens, "outcome": outcome}, []
 
 
-def verify_receipt(receipt: Any) -> list[str]:
-    """Verify a receipt. Returns a list of problems (empty = verified).
-
-    This verifier is intentionally minimal. It checks structure/digests and
-    replays only a tiny supported op subset.
-    """
+def _verify_receipt_impl(receipt: Any) -> tuple[list[str], list[str]]:
+    """Return (problems, notes). notes may include replay-skip info."""
     problems: list[str] = []
+    notes: list[str] = []
     if not _is_object(receipt):
-        return ["Receipt must be a JSON object."]
+        return ["Receipt must be a JSON object."], notes
 
     fmt = receipt.get("format")
     if fmt not in SUPPORTED_FORMATS:
-        return [f"Unsupported receipt format {fmt!r}."]
+        return [f"Unsupported receipt format {fmt!r}."], notes
 
     # Unknown top-level fields (sorted for determinism).
     allowed = ALLOWED_FIELDS[fmt]
@@ -360,29 +394,22 @@ def verify_receipt(receipt: Any) -> list[str]:
     for name in unknown:
         problems.append(f"Unknown receipt field {name!r}.")
     if problems:
-        # Keep going? The reference verifier returns unknown-field problems; it may also
-        # report others, but tests we saw expect exact lists in some cases. We'll be
-        # conservative: return early for unknown fields to avoid noisy extras.
-        return problems
+        return problems, notes
 
     # Required fields.
     required = ["format", "graph", "module", "inputs", "result", "digests", "backends"]
-    if fmt in ("nova.receipt/0.2", "nova.receipt/0.3"):
-        # contracts is conditional for 0.3; 0.2 may carry contracts? Probe shows 0.2 has contracts.
-        pass
     if fmt == "nova.receipt/0.3":
         required += ["trustedBase", "assumptions"]
     for name in required:
         if name not in receipt:
             problems.append(f"Missing field {name!r}.")
     if problems:
-        # Some tests expect specific single missing-field message.
-        return problems
+        return problems, notes
 
     # backends
     if receipt.get("backends") != EXPECTED_BACKENDS:
         problems.append("'backends' must be exactly ['interpreter', 'python'].")
-        return problems
+        return problems, notes
 
     # Basic types
     if not isinstance(receipt.get("graph"), str) or not receipt.get("graph"):
@@ -396,19 +423,18 @@ def verify_receipt(receipt: Any) -> list[str]:
     if not _is_object(receipt.get("digests")):
         problems.append("'digests' must be an object.")
     if problems:
-        return problems
+        return problems, notes
 
     # Format-specific contract field rules.
     has_contracts = "contracts" in receipt
     if fmt == "nova.receipt/0.1" and has_contracts:
-        return ["A 0.1 receipt cannot carry contract verdicts."]
+        return ["A 0.1 receipt cannot carry contract verdicts."], notes
 
     # Digest key checks.
     digests = receipt["digests"]
     if fmt == "nova.receipt/0.1":
         expected_keys = DIGEST_KEYS["nova.receipt/0.1"]
     elif fmt == "nova.receipt/0.2":
-        # 0.2 receipts in the wild carry contracts; require exact match.
         expected_keys = DIGEST_KEYS["nova.receipt/0.2"] if has_contracts else {"module", "inputs", "result"}
     else:  # 0.3
         expected_keys = DIGEST_KEYS["nova.receipt/0.3_contracts"] if has_contracts else DIGEST_KEYS["nova.receipt/0.3_base"]
@@ -418,7 +444,7 @@ def verify_receipt(receipt: Any) -> list[str]:
     for k in sorted(expected_keys - set(digests.keys())):
         problems.append(f"Missing digest field {k!r}.")
     if problems:
-        return problems
+        return problems, notes
 
     # Digest value checks.
     for k in sorted(expected_keys):
@@ -430,7 +456,7 @@ def verify_receipt(receipt: Any) -> list[str]:
         if digests.get(k) != actual:
             problems.append(f"Digest mismatch for {k}.")
     if problems:
-        return problems
+        return problems, notes
 
     # Trusted base schema (minimal, for 0.3).
     if fmt == "nova.receipt/0.3":
@@ -472,13 +498,13 @@ def verify_receipt(receipt: Any) -> list[str]:
                 if "assumption" in a and not isinstance(a["assumption"], str):
                     problems.append(f"assumptions[{i}].assumption must be a string.")
         if problems:
-            return problems
+            return problems, notes
 
     # Module/graph resolution.
     graph, gproblems = _get_graph(receipt.get("module"), receipt.get("graph"))
     problems.extend(gproblems)
     if problems or graph is None:
-        return problems
+        return problems, notes
 
     # Contract presence rules for 0.3 (based on graph having ensures).
     graph_has_ensures = isinstance(graph.get("ensures"), list) and len(graph.get("ensures", [])) > 0
@@ -486,14 +512,13 @@ def verify_receipt(receipt: Any) -> list[str]:
     graph_has_contracts = graph_has_ensures or graph_has_requires
     if fmt == "nova.receipt/0.3":
         if has_contracts and not graph_has_contracts:
-            return ["A 0.3 receipt may carry contracts only for a graph with ensures."]
+            return ["A 0.3 receipt may carry contracts only for a graph with ensures."], notes
         if graph_has_contracts and not has_contracts:
-            return ["A 0.3 receipt for a graph with ensures must carry contracts."]
+            return ["A 0.3 receipt for a graph with ensures must carry contracts."], notes
     if fmt == "nova.receipt/0.2":
-        # v0.2 in tests carries contracts when graph has them; be conservative.
         if graph_has_contracts and not has_contracts:
             problems.append("A 0.2 receipt for a graph with contracts must carry contracts.")
-            return problems
+            return problems, notes
 
     # Replay (tiny subset). If unsupported, we skip replay but keep digest/structure
     # verification result. This is an explicit limitation (documented): digest match
@@ -503,36 +528,34 @@ def verify_receipt(receipt: Any) -> list[str]:
         msg = replay_problems[0]
         if msg.startswith("Replay unsupported for op"):
             # Skip replay; digest+structure already verified.
-            return problems
+            return problems, [f"replay skipped: {msg}"]
         problems.append("Replay failed: " + msg)
-        return problems
+        return problems, []
 
     assert replay_result is not None
     if replay_result != receipt["result"]:
         problems.append("Replay result does not reproduce receipt result.")
-        return problems
+        return problems, []
 
     # Contracts consistency (minimal).
     if has_contracts:
         contracts = receipt.get("contracts")
         if not _is_object(contracts):
-            return ["'contracts' must be an object."]
+            return ["'contracts' must be an object."], []
         # For supported subset, recompute simple contracts and compare outcome/verdict shape where possible.
         recomputed, cproblems = _compute_contracts(graph, replay_result, receipt["inputs"])
         if cproblems:
-            problems.append("Contract replay unavailable: " + cproblems[0])
-            return problems
+            cmsg = cproblems[0]
+            if cmsg.startswith("Replay unsupported for op"):
+                return problems, [f"contract replay skipped: {cmsg}"]
+            problems.append("Contract replay unavailable: " + cmsg)
+            return problems, []
         # If recomputed exists, compare conservatively.
         if recomputed is not None:
             # Compare outcome if present.
             if "outcome" in contracts and recomputed.get("outcome") != contracts.get("outcome"):
                 problems.append("Replay contract outcome does not match receipt.")
-                return problems
-            # If receipt has ensures/verdicts in a different shape, we only enforce outcome.
-            # Also check ensures map if same shape.
-            if "ensures" in contracts and isinstance(contracts["ensures"], dict) and isinstance(recomputed.get("ensures"), dict):
-                # receipt may use different keying; only compare when keys overlap as node ids.
-                pass
+                return problems, []
 
     # Assumption consistency for 0.3: recomputed assumptions must match exactly.
     if fmt == "nova.receipt/0.3":
@@ -542,9 +565,35 @@ def verify_receipt(receipt: Any) -> list[str]:
             # This can also catch tampering that kept digest consistent? no, digest checked above.
             # But it catches semantic inconsistency.
             problems.append("Replay assumptions do not match receipt assumptions.")
-            return problems
+            return problems, []
 
+    return problems, []
+
+
+def verify_receipt(receipt: Any) -> list[str]:
+    """Verify a receipt. Returns a list of problems (empty = verified).
+
+    This verifier is intentionally minimal. It checks structure/digests and
+    replays only a tiny supported op subset.
+    """
+    problems, _notes = _verify_receipt_impl(receipt)
     return problems
+
+
+def verify_receipt_report(receipt: Any) -> dict[str, Any]:
+    """Return a structured report for CLI/check-dir use.
+
+    status:
+      - PASS: no problems (replay ran when supported)
+      - SKIP: digest+structure verified, but replay was skipped (unsupported op subset)
+      - FAIL: one or more problems
+    """
+    problems, notes = _verify_receipt_impl(receipt)
+    if problems:
+        return {"status": "FAIL", "problems": problems, "notes": notes}
+    if notes:
+        return {"status": "SKIP", "problems": [], "notes": notes}
+    return {"status": "PASS", "problems": [], "notes": []}
 
 
 def _cmd_verify(path: str) -> int:
@@ -558,24 +607,83 @@ def _cmd_verify(path: str) -> int:
     except Exception as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
         return 2
-    problems = verify_receipt(obj)
-    if not problems:
-        print(f"VERIFIED {path}")
+    report = verify_receipt_report(obj)
+    status = report["status"]
+    if status == "PASS":
+        print(f"PASS {path}")
         return 0
-    print(f"FAILED {path}")
-    for p in problems:
+    if status == "SKIP":
+        reason = "; ".join(report["notes"]) if report["notes"] else "unspecified"
+        print(f"SKIP {path} ({reason})")
+        return 0
+    print(f"FAIL {path}")
+    for p in report["problems"]:
         print(f"- {p}")
     return 1
 
 
+def _cmd_check_dir(dir_path: str) -> int:
+    root = Path(dir_path)
+    if not root.exists() or not root.is_dir():
+        print(f"error: not a directory: {dir_path}", file=sys.stderr)
+        return 2
+    paths = sorted(root.rglob("*.receipt.json"))
+    if not paths:
+        paths = sorted(root.rglob("*.json"))
+    if not paths:
+        print(f"No receipt JSON files found under {dir_path}")
+        return 0
+    any_fail = False
+    counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except Exception as e:
+            print(f"FAIL {path} (read error: {e})")
+            counts["FAIL"] += 1
+            any_fail = True
+            continue
+        try:
+            obj = _load_json_strict(text)
+        except Exception as e:
+            print(f"FAIL {path} (invalid JSON: {e})")
+            counts["FAIL"] += 1
+            any_fail = True
+            continue
+        report = verify_receipt_report(obj)
+        status = report["status"]
+        counts[status] = counts.get(status, 0) + 1
+        if status == "PASS":
+            print(f"PASS {path}")
+        elif status == "SKIP":
+            reason = "; ".join(report["notes"]) if report["notes"] else "unspecified"
+            print(f"SKIP {path} ({reason})")
+        else:
+            any_fail = True
+            print(f"FAIL {path}")
+            for p in report["problems"]:
+                print(f"- {p}")
+    print(f"Summary: PASS={counts['PASS']} FAIL={counts['FAIL']} SKIP={counts['SKIP']} TOTAL={sum(counts.values())}")
+    return 1 if any_fail else 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    # Convenience alias: --check-dir DIR
+    if len(raw) == 2 and raw[0] == "--check-dir":
+        return _cmd_check_dir(raw[1])
+
     parser = argparse.ArgumentParser(prog="independent_verifier.py")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_verify = sub.add_parser("verify", help="Verify a receipt JSON file")
     p_verify.add_argument("receipt")
-    args = parser.parse_args(argv)
+    p_check = sub.add_parser("check-dir", help="Scan a directory for *.json receipts and report PASS/FAIL/SKIP per file")
+    p_check.add_argument("directory")
+    args = parser.parse_args(raw)
     if args.cmd == "verify":
         return _cmd_verify(args.receipt)
+    if args.cmd == "check-dir":
+        return _cmd_check_dir(args.directory)
     parser.print_help()
     return 2
 

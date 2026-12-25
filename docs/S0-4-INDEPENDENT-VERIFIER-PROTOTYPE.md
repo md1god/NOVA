@@ -18,19 +18,25 @@ It reimplements only a tiny subset needed for a defensible prototype:
   backends exactness, digest-key presence, digest value recomputation, basic
   module/graph shape)
 - a narrow replay subset for supported ops only: `core.input`, `core.const`,
-  `core.i32.add.checked`, `core.i32.gt`, `core.i32.trace` (passthrough), plus
-  simple ensure/require contract evaluation over boolean node ids
+  `core.i32.add.checked`, `core.i32.sub.checked`, `core.i32.mul.checked`,
+  `core.i32.gt`, `core.i32.eq`, `core.i32.trace` (passthrough), plus simple
+  ensure/require contract evaluation over boolean node ids
+- a `check-dir` / `--check-dir` CLI that scans receipt JSON files and reports
+  per-file `PASS` / `FAIL` / `SKIP(reason)` with a summary count
 
 ## What it verifies (evidence)
 
-Tests (`tests/test_independent_verifier.py`, 14 passing) compare verifier
+Tests (`tests/test_independent_verifier.py`, 18 passing) compare verifier
 outcomes on selected cases:
 
-- **PASS (full replay + digest/structure):** a real-shaped v0.1 add receipt
-  (`core.input` + `core.i32.add.checked`, x=40,y=2 -> sum=42).
+- **PASS (full replay + digest/structure):** real-shaped v0.1 arithmetic receipts
+  (`core.i32.add/sub/mul.checked`, `core.i32.eq`), including the add case
+  (x=40,y=2 -> sum=42).
 - **PASS (full replay + digest/structure):** real-shaped v0.3 trace receipts
   (effect assumption + trace passthrough), including a trace+ensure contract
   case with `holds` and `violated` outcomes.
+- **SKIP (digest+structure only):** a receipt whose op is outside the supported
+  replay subset is reported as `SKIP` with reason (not a false PASS).
 - **PASS (digest+structure; replay skipped as unsupported):** all 6 saved
   repository v0.1 example receipts under `examples/**/**/*.receipt.json`
   (`iris`, `diabetes`, `muqattaat`, `pooled`, `stage1_discovery`,
@@ -67,6 +73,8 @@ This prototype is **not** C13 closure evidence.
 cd C:\Users\DiDo\nova-agent-s04v
 py -3 -m unittest tests.test_independent_verifier -v
 py -3 tools/independent_verifier.py verify examples/experiments/iris.receipt.json
+py -3 tools/independent_verifier.py check-dir examples/experiments
+# alias: py -3 tools/independent_verifier.py --check-dir examples/experiments
 ```
 
 ## Suggested follow-up (not done here)

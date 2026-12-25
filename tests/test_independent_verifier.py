@@ -241,6 +241,48 @@ def make_trace_contract_receipt_v03(x: int) -> dict:
     return receipt
 
 
+def make_i32_binop_receipt(op: str, left: int, right: int, out_name: str = "out") -> dict:
+    """Real-shaped v0.1 receipt for a simple i32 binary op (standalone-built)."""
+    if op == "core.i32.add.checked":
+        value = left + right
+    elif op == "core.i32.sub.checked":
+        value = left - right
+    elif op == "core.i32.mul.checked":
+        value = left * right
+    elif op == "core.i32.eq":
+        value = (left == right)
+    elif op == "core.i32.gt":
+        value = (left > right)
+    else:
+        raise ValueError(op)
+    module = {
+        "format": "nova.graph/0.1",
+        "graphs": [
+            {
+                "name": "main",
+                "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "y", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "r", "op": op, "version": 1, "inputs": {"left": "x.value", "right": "y.value"}, "outputs": {"value": "i32" if isinstance(value, int) else "bool"}, "attributes": {}},
+                ],
+                "outputs": {out_name: "r.value"},
+            }
+        ],
+        "module": "m",
+    }
+    inputs = {"x": left, "y": right}
+    result = {out_name: value}
+    return {
+        "format": "nova.receipt/0.1",
+        "graph": "main",
+        "module": module,
+        "inputs": inputs,
+        "result": result,
+        "digests": {"module": V.digest(module), "inputs": V.digest(inputs), "result": V.digest(result)},
+        "backends": ["interpreter", "python"],
+    }
+
+
 class IndependentVerifierTests(unittest.TestCase):
     def test_add_receipt_passes_full_replay(self):
         self.assertEqual(V.verify_receipt(copy.deepcopy(ADD_RECEIPT_V01)), [])
@@ -336,11 +378,79 @@ class IndependentVerifierTests(unittest.TestCase):
 
             ok = subprocess.run([sys.executable, str(VERIFIER), "verify", str(good)], capture_output=True, text=True)
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-            self.assertIn("VERIFIED", ok.stdout)
+            self.assertIn("PASS", ok.stdout)
 
             bad_run = subprocess.run([sys.executable, str(VERIFIER), "verify", str(bad)], capture_output=True, text=True)
             self.assertEqual(bad_run.returncode, 1, bad_run.stdout + bad_run.stderr)
-            self.assertIn("FAILED", bad_run.stdout)
+            self.assertIn("FAIL", bad_run.stdout)
+
+    def test_replay_supports_sub_mul_eq(self):
+        sub = make_i32_binop_receipt("core.i32.sub.checked", 7, 9)
+        self.assertEqual(sub["result"]["out"], -2)
+        self.assertEqual(V.verify_receipt(sub), [])
+
+        mul = make_i32_binop_receipt("core.i32.mul.checked", -6, 7)
+        self.assertEqual(mul["result"]["out"], -42)
+        self.assertEqual(V.verify_receipt(mul), [])
+
+        eq_true = make_i32_binop_receipt("core.i32.eq", 5, 5)
+        self.assertEqual(eq_true["result"]["out"], True)
+        self.assertEqual(V.verify_receipt(eq_true), [])
+
+        eq_false = make_i32_binop_receipt("core.i32.eq", 5, 6)
+        self.assertEqual(eq_false["result"]["out"], False)
+        self.assertEqual(V.verify_receipt(eq_false), [])
+
+    def test_replay_rejects_overflow_for_new_ops(self):
+        # mul overflow: recompute digest to make it a "claimed" result; replay must fail.
+        mul = make_i32_binop_receipt("core.i32.mul.checked", 2, 3)
+        mul["inputs"] = {"x": 2**30, "y": 2}
+        mul["result"] = {"out": 0}
+        mul["digests"] = {"module": V.digest(mul["module"]), "inputs": V.digest(mul["inputs"]), "result": V.digest(mul["result"])}
+        problems = V.verify_receipt(mul)
+        self.assertTrue(any("overflow" in p.lower() or "replay failed" in p.lower() for p in problems), problems)
+
+    def test_unsupported_op_is_reported_as_skip_not_pass(self):
+        # digest+structure are valid but op is outside supported subset
+        bad = make_i32_binop_receipt("core.i32.add.checked", 1, 2)
+        bad["module"]["graphs"][0]["nodes"][2]["op"] = "core.i32.div.checked"
+        bad["digests"]["module"] = V.digest(bad["module"])
+        report = V.verify_receipt_report(bad)
+        self.assertEqual(report["status"], "SKIP")
+        self.assertTrue(any("replay skipped" in n for n in report["notes"]))
+
+    def test_check_dir_reports_pass_fail_skip(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            good = root / "good.receipt.json"
+            good.write_text(json.dumps(ADD_RECEIPT_V01), encoding="utf-8")
+
+            bad = root / "bad.receipt.json"
+            tampered = copy.deepcopy(ADD_RECEIPT_V01)
+            tampered["result"]["sum"] = 99
+            bad.write_text(json.dumps(tampered), encoding="utf-8")
+
+            skip = root / "skip.receipt.json"
+            skip_obj = make_i32_binop_receipt("core.i32.add.checked", 1, 2)
+            skip_obj["module"]["graphs"][0]["nodes"][2]["op"] = "core.i32.div.checked"
+            skip_obj["digests"]["module"] = V.digest(skip_obj["module"])
+            skip.write_text(json.dumps(skip_obj), encoding="utf-8")
+
+            proc = subprocess.run([sys.executable, str(VERIFIER), "check-dir", str(root)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            out = proc.stdout
+            self.assertIn("PASS ", out)
+            self.assertIn("FAIL ", out)
+            self.assertIn("SKIP ", out)
+            self.assertIn("replay skipped", out)
+            self.assertIn("Summary: PASS=1 FAIL=1 SKIP=1 TOTAL=3", out)
+
+            # alias flag form
+            proc2 = subprocess.run([sys.executable, str(VERIFIER), "--check-dir", str(root)], capture_output=True, text=True)
+            self.assertEqual(proc2.returncode, 1, proc2.stdout + proc2.stderr)
+            self.assertIn("Summary: PASS=1 FAIL=1 SKIP=1 TOTAL=3", proc2.stdout)
 
 
 if __name__ == "__main__":
