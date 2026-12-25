@@ -348,7 +348,6 @@ class BrowserTotalModuleNodeLimitTests(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node is not installed")
-@unittest.skipUnless(NODE, "node is not installed")
 class BrowserUnicodeIdentifierLengthTests(unittest.TestCase):
     def _receipt(self, graph_name="main", node_id="answer_node"):
         module = {
