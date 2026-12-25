@@ -12,7 +12,7 @@
 4. Requires one explicit binding for every graph input and rejects missing/extra binding names.
 5. Restricts paths to the observation's `raw` or `measurements` fields. Path tokens are bounded and reject prototype-pollution keys.
 6. Requires an explicit JSON shape for each `f64[]` binding; X-3 extraction validates finite values and exact shape.
-7. Accepts scalar `bool`, `str`, `i32`, `i64`, `u64`, and `f64` only when the source value exactly matches the declared type/range. No coercion, unit conversion, reshape, or inference occurs.
+7. Accepts scalar `bool`, `str`, `i32`, `i64`, `u64`, and `f64` only when the source value exactly matches the declared type/range. Integer values bound to f64 must be exactly representable in binary64 or are rejected. No lossy coercion, unit conversion, reshape, or inference occurs.
 8. Creates a standard NOVA receipt and verifies it with the existing receipt verifier. The return value is a closed `nova.archive-execution/0.1` envelope containing the receipt, the exact source archive SHA-256, the selected record id, explicit bindings, and a digest over receipt plus source metadata.
 
 ## Graph receipt to archive
