@@ -280,3 +280,109 @@ class PythonBackendErrorCodeTests(unittest.TestCase):
         with self.assertRaises(NovaError) as ctx:
             execute_module_compiled(module)
         self.assertEqual(ctx.exception.code, ErrorCode.ITERATION_LIMIT_EXCEEDED)
+
+
+class CompiledBackendCancellationTests(unittest.TestCase):
+    def test_compiled_backend_matches_interpreter_cancellation_error(self):
+        module = _module([_const_i32("first", 1), _const_i32("second", 2)])
+        outcomes = []
+        for runner in (execute_module, execute_module_compiled):
+            calls = [0]
+
+            def cancelled():
+                calls[0] += 1
+                return calls[0] >= 2
+
+            with self.assertRaises(NovaError) as ctx:
+                runner(module, cancelled=cancelled)
+            outcomes.append(ctx.exception.to_dict())
+        self.assertEqual(outcomes[0], outcomes[1])
+        self.assertEqual(outcomes[0]["code"], ErrorCode.CANCELLED)
+        self.assertEqual(outcomes[0]["category"], ErrorCategory.CANCELLATION)
+        self.assertEqual(outcomes[0]["payload"], {"where": "Node second"})
+
+    def test_compiled_backend_checks_cancellation_inside_selected_region(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [
+                {"name": "then_region", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                ], "outputs": {"value": "x.value"}},
+                {"name": "else_region", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                ], "outputs": {"value": "x.value"}},
+                {"name": "main", "nodes": [
+                    {"id": "condition", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    _const_i32("value", 7),
+                    {"id": "choose", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "condition.value", "x": "value.value"},
+                     "outputs": {"value": "i32"}, "attributes": {
+                         "then": "then_region", "else": "else_region"}},
+                ], "outputs": {"out": "choose.value"}},
+            ],
+        }
+        outcomes = []
+        for runner in (execute_module, execute_module_compiled):
+            calls = [0]
+
+            def cancelled():
+                calls[0] += 1
+                return calls[0] >= 4
+
+            with self.assertRaises(NovaError) as ctx:
+                runner(module, cancelled=cancelled)
+            outcomes.append(ctx.exception.to_dict())
+        self.assertEqual(outcomes[0], outcomes[1])
+        self.assertEqual(outcomes[0]["code"], ErrorCode.CANCELLED)
+        self.assertEqual(outcomes[0]["payload"], {"where": "Node x"})
+
+    def test_compiled_backend_checks_cancellation_inside_loop_body(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [
+                {
+                    "name": "body",
+                    "nodes": [
+                        {"id": "i", "op": "core.input", "version": 1, "inputs": {},
+                         "outputs": {"value": "i32"}, "attributes": {}},
+                        {"id": "keep", "op": "core.const", "version": 1, "inputs": {},
+                         "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                        {"id": "one", "op": "core.const", "version": 1, "inputs": {},
+                         "outputs": {"value": "i32"}, "attributes": {"value": 1}},
+                        {"id": "next_i", "op": "core.i32.add.wrapping", "version": 1,
+                         "inputs": {"left": "i.value", "right": "one.value"},
+                         "outputs": {"value": "i32"}, "attributes": {}},
+                    ],
+                    "outputs": {"continue": "keep.value", "next_i": "next_i.value"},
+                },
+                {
+                    "name": "main",
+                    "nodes": [
+                        _const_i32("i0", 0),
+                        {"id": "loop", "op": "core.loop.fold", "version": 1,
+                         "inputs": {"i": "i0.value"}, "outputs": {"value": "i32"},
+                         "attributes": {"body": "body", "max_iters": 10, "result": "i"}},
+                    ],
+                    "outputs": {"out": "loop.value"},
+                },
+            ],
+        }
+        outcomes = []
+        for runner in (execute_module, execute_module_compiled):
+            calls = [0]
+
+            def cancelled():
+                calls[0] += 1
+                return calls[0] >= 4
+
+            with self.assertRaises(NovaError) as ctx:
+                runner(module, cancelled=cancelled)
+            outcomes.append(ctx.exception.to_dict())
+        self.assertEqual(outcomes[0], outcomes[1])
+        self.assertEqual(outcomes[0]["code"], ErrorCode.CANCELLED)
+        self.assertEqual(outcomes[0]["payload"], {"where": "Node i"})
+
+
