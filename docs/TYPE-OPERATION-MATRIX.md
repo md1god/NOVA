@@ -62,7 +62,7 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 
 | Operation | Python interpreter | Compiled Python | Browser verifier | WASM |
 |---|---|---|---|---|
-| `core.f64m.transpose` | Supported | Supported | Unsupported | Unsupported |
-| `core.f64m.matmul` | Supported | Supported | Unsupported | Unsupported |
+| `core.f64m.transpose` | Supported | Supported | Supported | Unsupported |
+| `core.f64m.matmul` | Supported | Supported | Supported | Unsupported |
 
 The operations consume/return flat row-major `f64[]` with explicit dimensions; no first-class matrix type is implied.
