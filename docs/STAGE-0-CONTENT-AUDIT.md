@@ -18,7 +18,7 @@ The recursive Git tree API for the audited commit returned `truncated=false` and
 | Documentation files under `docs/` | 34 | Path-prefix count |
 | Total tree entries | 370 | Recursive Git tree; 348 blobs + 22 trees |
 
-These are path/type counts, not a claim that all 330 files have been read or reviewed. The test count is a file count, not a test-case count.
+These are path/type counts, not a claim that all 348 files have been read or reviewed. The test count is a file count, not a test-case count.
 
 ## 2. Targeted content review performed in this pass
 
