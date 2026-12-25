@@ -532,7 +532,7 @@ for (const job of jobs) {
   try {
     const mod = new WebAssembly.Module(Buffer.from(job.wasm, 'base64'));
     const inst = new WebAssembly.Instance(mod, {});
-    const args = job.args.map((v, i) => (job.types[i] === 'i64' || job.types[i] === 'u64') ? BigInt(v) : Number(v));
+    const args = job.args.map((v, i) => job.types[i] === 'u64' ? BigInt.asIntN(64, BigInt(v)) : job.types[i] === 'i64' ? BigInt(v) : Number(v));
     const status = inst.exports.run(...args);
     if (status !== 0) { out.push({status}); continue; }
     out.push({status, outs: job.outs.map((t, i) => String(inst.exports['out' + i].value))});
