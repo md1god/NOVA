@@ -1,0 +1,434 @@
+{
+  "schema": "nova-orchestrator-task-registry/1",
+  "updated_at": "2026-12-25",
+  "source": {
+    "repo": "md1god/NOVA",
+    "baseline_branch": "main",
+    "baseline_commit": "da9dea9eb45ebc508276c35151c7f49352a9d3d9",
+    "notes": "Snapshot refreshed on 2026-12-25 against post-#174 main da9dea9. Merged implementation/documentation slices include #148, #149, #152, #153, #156, #158, #159, #166, #167, and #171; #174 adds the chi-square valid/invalid conformance fixtures and aligns support/docs. S2-3 remains partial: fisher_exact, chi_square, and bootstrap_ci.median are implemented and verified on interpreter/Python; browser/WASM remain unsupported; remaining statistical work is not declared complete. S0-1 remains blocked pending independent review/freeze. Superseded PRs #135 and #165 were closed after #174 merged; #160 is implemented by final PR #177 (pending merge at this snapshot)."
+  },
+  "tasks": [
+    {
+      "id": "S0-1",
+      "title": "Review and freeze v0.1 core semantics",
+      "status": "blocked",
+      "owner": "maintainer+independent-review",
+      "depends_on": [],
+      "paths": [
+        "docs/CORE-V1-DECISION-QUEUE.md",
+        "docs/CORE-V1-SEMANTIC-DESIGN.md",
+        "docs/DECISION_REGISTER.md"
+      ],
+      "blocked_reason": "Core v1 decisions are ACCEPTED-EXPERIMENTAL only; no independent review/freeze and no second independent verifier/runtime.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md",
+        "docs/S0-1-EVIDENCE-PACKAGE.md",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md"
+      ]
+    },
+    {
+      "id": "S0-2",
+      "title": "Exact control-flow, memory, error, serialization rules (normative remainder)",
+      "status": "partial",
+      "owner": "docs/core-semantics",
+      "depends_on": [],
+      "paths": [
+        "docs/S0-2-EXACT-RULES.md",
+        "tests/test_s0_2_exact_rules.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #138",
+        "docs/S0-2-EXACT-RULES.md",
+        "tests/test_s0_2_exact_rules.py",
+        "PR #150 merged (roadmap-sync context)",
+        "PR #157 merged 99a5eb5 (roadmap-progress maintenance context)"
+      ]
+    },
+    {
+      "id": "S1-2",
+      "title": "Unicode strings with versioned Arabic normalization (minimal slice)",
+      "status": "done",
+      "owner": "runtime/core-types",
+      "depends_on": [],
+      "paths": [
+        "src/nova/str.py",
+        "src/nova/text.py",
+        "tests/test_str.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #144",
+        "commit f92361b",
+        "tests/test_str.py"
+      ]
+    },
+    {
+      "id": "S1-3",
+      "title": "u64 computable slice; units/uncertainty remainder",
+      "status": "partial",
+      "owner": "runtime/numeric",
+      "depends_on": [],
+      "paths": [
+        "src/nova/uint64.py",
+        "tests/test_u64.py",
+        "conformance/valid/u64-arith.json",
+        "conformance/invalid/u64-overflow.json"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #136",
+        "commit cc39467",
+        "tests/test_u64.py"
+      ]
+    },
+    {
+      "id": "S1-4",
+      "title": "Matrices and transcendental library policy implementation",
+      "status": "ready",
+      "owner": "runtime/numeric",
+      "depends_on": [
+        "S1-3"
+      ],
+      "paths": [
+        "src/nova/matrix.py",
+        "tests/test_matrix.py",
+        "docs/spec/matrix-contract.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S1-4 READY)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0016/ADR-0028 accepted-experimental)",
+        "PR #149 merged (S1-4 collections/text contract spec slice; design/spec only).",
+        "PR #158 merged (bytes type and deterministic basics slice; does not complete all S1-4)."
+      ]
+    },
+    {
+      "id": "S2-1",
+      "title": "Explicit value/resource lifetime management (runtime remainder)",
+      "status": "partial",
+      "owner": "runtime/memory",
+      "depends_on": [],
+      "paths": [
+        "docs/LIFETIME-AND-RESOURCE-CLEANUP.md",
+        "tests/test_lifetime.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #140",
+        "docs/LIFETIME-AND-RESOURCE-CLEANUP.md",
+        "tests/test_lifetime.py"
+      ]
+    },
+    {
+      "id": "S2-2",
+      "title": "Defined cancellation and richer error propagation",
+      "status": "done",
+      "owner": "runtime/errors",
+      "depends_on": [],
+      "paths": [
+        "src/nova/core.py",
+        "docs/ERROR-TAXONOMY.md",
+        "tests/test_error_taxonomy.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #141",
+        "commit aa9ade1",
+        "docs/ERROR-TAXONOMY.md",
+        "tests/test_error_taxonomy.py"
+      ]
+    },
+    {
+      "id": "S2-3",
+      "title": "Rank correlation, Fisher/chi-square tests, bootstrap for other statistics",
+      "status": "partial",
+      "owner": "runtime/stats",
+      "depends_on": [],
+      "paths": [
+        "src/nova/numeric.py",
+        "tests/test_stats_fisher_exact.py",
+        "tests/test_stats_chi_square.py",
+        "tests/test_stats_median_bootstrap.py",
+        "tests/test_numeric_properties.py",
+        "tools/stats_reference_oracle.py",
+        "tests/test_stats_reference_oracle.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #167 merged at 3c6cc348: core.stats.fisher_exact, core.stats.chi_square, core.stats.bootstrap_ci.median",
+        "PR #171 merged at 3c6cc348: independent stdlib-only Fraction/Decimal/SplitMix64 oracle",
+        "tests/test_stats_fisher_exact.py",
+        "tests/test_stats_chi_square.py",
+        "tests/test_stats_median_bootstrap.py",
+        "tests/test_numeric_properties.py",
+        "Conformance 138/138 interpreter and Python backend; browser/WASM unsupported",
+        "Merged PR #174 at da9dea9: chi-square valid golden vector and zero-margin invalid conformance fixtures; support matrix and feature status corrected"
+      ]
+    },
+    {
+      "id": "S2-4",
+      "title": "Explorer structural permutation test as NOVA conformance target",
+      "status": "blocked",
+      "owner": "interop/explorer",
+      "depends_on": [],
+      "paths": [
+        "docs/explorer-integration.md",
+        "conformance/valid/explorer-structural-permutation.json"
+      ],
+      "blocked_reason": "Requires MDM1.org owner approval and a separate reviewed PR; shared fixture contract needed.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S2-4 BLOCKED)",
+        "docs/explorer-integration.md"
+      ]
+    },
+    {
+      "id": "X3",
+      "title": "Typed stream/tensor operations for analysis (contract draft)",
+      "status": "partial",
+      "owner": "runtime/tensor",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/typed-stream-tensor-contract.md",
+        "docs/schemas/nova-tensor-descriptor-0.1.schema.json",
+        "tests/test_x3_tensor_contract.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #139",
+        "docs/spec/typed-stream-tensor-contract.md",
+        "tests/test_x3_tensor_contract.py"
+      ]
+    },
+    {
+      "id": "S4-1",
+      "title": "Experiment/Finding schema and validator",
+      "status": "done",
+      "owner": "runtime/experiment",
+      "depends_on": [],
+      "paths": [
+        "src/nova/experiment.py",
+        "tests/test_experiment.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S4-1 DONE)",
+        "src/nova/experiment.py",
+        "tests/test_experiment.py"
+      ]
+    },
+    {
+      "id": "S4-2",
+      "title": "Executable archives: observations become runnable graphs and graphs export NOVA-OBS",
+      "status": "ready",
+      "owner": "runtime/archive",
+      "depends_on": [
+        "X3",
+        "S4-1"
+      ],
+      "paths": [
+        "src/nova/archive_exec.py",
+        "tests/test_archive_exec.py",
+        "docs/spec/executable-archive.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S4-2 READY; depends on X-3 implementation)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0034 accepted-experimental)",
+        "PR #148 merged (stream operator design-only; X3 runtime implementation remains a prerequisite)."
+      ]
+    },
+    {
+      "id": "S6-2",
+      "title": "Reproducible benchmark harness (S6-2 slice)",
+      "status": "done",
+      "owner": "tooling/perf",
+      "depends_on": [],
+      "paths": [
+        "scripts/bench_harness.py",
+        "tests/test_bench_harness.py",
+        "docs/S6-2-BENCH-HARNESS.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #155 merged 380536b13a09dd3cb5a2667c4a2f09de453038e2",
+        "commit 6330cd2 (feat: add S6-2 reproducible benchmark harness)"
+      ]
+    },
+    {
+      "id": "S6-3",
+      "title": "Deterministic performance baseline harness (environment measurement slice)",
+      "status": "partial",
+      "owner": "tooling/perf",
+      "depends_on": [],
+      "paths": [
+        "scripts/perf_baseline.py",
+        "tests/test_perf_baseline.py",
+        "docs/S6-3-PERF-BASELINE.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S6-3 baseline slice merged)",
+        "scripts/perf_baseline.py",
+        "tests/test_perf_baseline.py"
+      ]
+    },
+    {
+      "id": "S3-1",
+      "title": "FFT/filter and n-gram/frequency operations",
+      "status": "ready",
+      "owner": "runtime/signal-text",
+      "depends_on": [
+        "S1-4"
+      ],
+      "paths": [
+        "src/nova/fft.py",
+        "src/nova/ngram.py",
+        "tests/test_fft.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S3-1 READY)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)",
+        "PR #153 merged (FFT/filter/ngram contract, design-only; runtime operations remain unimplemented)."
+      ]
+    },
+    {
+      "id": "PR148-S4-2-DESIGN",
+      "title": "S4-2 stream operator design (design-only, PR #148)",
+      "status": "done",
+      "owner": "docs/design",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s4-2-stream-operator-design.md",
+        "tests/test_s4_2_design_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #148 (design-only stream operator proposal); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR149-S1-4-CONTRACT",
+      "title": "S1-4 collections/text contract spec slice (PR #149)",
+      "status": "done",
+      "owner": "docs/spec",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s1-4-collections-text-contract.md",
+        "tests/test_s1_4_contract_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #149 (contract/spec slice); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR152-S3-2-CONTRACT",
+      "title": "S3-2 File.Read/Audio.Read capability contract spec (PR #152)",
+      "status": "done",
+      "owner": "docs/spec",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s3-2-file-audio-capability-contract.md",
+        "tests/test_s3_2_contract_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #152 (capability contract/spec slice); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR153-S3-1-CONTRACT",
+      "title": "S3-1 FFT/filter n-gram contract (design-only, PR #153)",
+      "status": "done",
+      "owner": "docs/spec",
+      "depends_on": [],
+      "paths": [
+        "docs/spec/s3-1-fft-filter-ngram-contract.md",
+        "tests/test_s3_1_contract_doc.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #153 (FFT/filter/ngram design-only contract); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR156-S6-4-CONFORMANCE",
+      "title": "S6-4 conformance suite hardening/reporting (PR #156)",
+      "status": "done",
+      "owner": "tooling/conformance",
+      "depends_on": [],
+      "paths": [
+        "docs/S6-4-CONFORMANCE-SUITE.md",
+        "scripts/conformance_suite.py",
+        "tests/test_conformance_suite.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #156 (conformance suite reporting/manifest hardening).",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR158-S1-4-BYTES",
+      "title": "S1-4 bytes type and deterministic basics slice (PR #158)",
+      "status": "done",
+      "owner": "runtime/core-types",
+      "depends_on": [],
+      "paths": [
+        "conformance/invalid/bytes-bad-element.nova",
+        "conformance/invalid/bytes-get-oob.nova",
+        "conformance/valid/bytes-basics.expected.json",
+        "conformance/valid/bytes-basics.nova",
+        "src/nova/bytes.py",
+        "src/nova/core.py",
+        "src/nova/pybackend.py",
+        "src/nova/wasm.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #158 (bytes type and deterministic basics slice); this does not complete all of S1-4.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR159-S0-4-VERIFIER",
+      "title": "S0-4 standalone independent receipt verifier prototype (PR #159)",
+      "status": "done",
+      "owner": "tooling/verifier",
+      "depends_on": [],
+      "paths": [
+        "docs/S0-4-INDEPENDENT-VERIFIER-PROTOTYPE.md",
+        "tests/test_independent_verifier.py",
+        "tools/independent_verifier.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "Merged PR #159 (standalone independent receipt verifier prototype); this does not close S0-1.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
+      ]
+    },
+    {
+      "id": "PR160-ORCHESTRATOR",
+      "title": "Deterministic orchestrator task registry tooling (refresh against post-#174 main da9dea9)",
+      "status": "in_progress",
+      "owner": "tooling/orchestration",
+      "depends_on": [],
+      "paths": [
+        "docs/orchestration/README.md",
+        "docs/orchestration/task-registry.json",
+        "scripts/nova_orchestrator.py",
+        "tests/test_nova_orchestrator.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "PR #177 refreshes the registry against post-#174 main da9dea9; original #160 and intermediate #173/#175/#176 retained closed as superseded."
+      ]
+    }
+  ]
+}

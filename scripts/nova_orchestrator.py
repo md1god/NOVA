@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Deterministic NOVA orchestrator task-registry tooling.
+
+Reads a JSON task registry and provides:
+- status: summary counts
+- next: ready tasks with dependencies satisfied (resource-aware via --max-agents)
+- validate: structural and ownership conflict checks
+
+No network calls. No agent spawning. Deterministic output.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ALLOWED_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
+REQUIRED_FIELDS = (
+    "id",
+    "title",
+    "status",
+    "owner",
+    "depends_on",
+    "paths",
+    "blocked_reason",
+    "evidence",
+)
+
+
+def _err(errors: list[dict[str, str]], code: str, message: str, task_id: str | None = None) -> None:
+    item: dict[str, str] = {"code": code, "message": message}
+    if task_id is not None:
+        item["task_id"] = task_id
+    errors.append(item)
+
+
+def load_registry(path: Path) -> dict[str, Any]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise SystemExit(f"registry not found: {path}") from exc
+    except OSError as exc:
+        raise SystemExit(f"cannot read registry: {path}: {exc}") from exc
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"invalid JSON in {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise SystemExit("registry root must be a JSON object")
+    return data
+
+
+def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    errors: list[dict[str, str]] = []
+    tasks = data.get("tasks")
+    if not isinstance(tasks, list):
+        _err(errors, "bad_tasks", "top-level 'tasks' must be a list")
+        return [], errors
+    out: list[dict[str, Any]] = []
+    for i, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            _err(errors, "bad_task", f"tasks[{i}] must be an object")
+            continue
+        out.append(task)
+    return out, errors
+
+
+def _normalize_path(value: str) -> str:
+    # Normalize to repo-relative forward-slash form for deterministic prefix checks.
+    p = value.strip().replace("\\", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    while "//" in p:
+        p = p.replace("//", "/")
+    if p != "/" and p.endswith("/"):
+        p = p[:-1]
+    return p
+
+
+def _paths_overlap(a: str, b: str) -> bool:
+    aa = _normalize_path(a)
+    bb = _normalize_path(b)
+    if not aa or not bb:
+        return False
+    if aa == bb:
+        return True
+    # Boundary-aware prefix overlap in either direction.
+    return bb.startswith(aa + "/") or aa.startswith(bb + "/")
+
+
+def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
+    tasks, errors = _tasks(data)
+    seen: dict[str, int] = {}
+
+    for i, task in enumerate(tasks):
+        # Required fields / types
+        for field in REQUIRED_FIELDS:
+            if field not in task:
+                _err(errors, "missing_field", f"tasks[{i}] missing required field '{field}'")
+        tid = task.get("id")
+        if not isinstance(tid, str) or not tid.strip():
+            _err(errors, "bad_id", f"tasks[{i}] has missing/invalid id")
+            tid = None
+        else:
+            if tid in seen:
+                _err(errors, "duplicate_id", f"duplicate task id '{tid}'", task_id=tid)
+            else:
+                seen[tid] = i
+
+        status = task.get("status")
+        if not isinstance(status, str) or status not in ALLOWED_STATUSES:
+            _err(
+                errors,
+                "invalid_status",
+                f"task has invalid status {status!r} (allowed: {sorted(ALLOWED_STATUSES)})",
+                task_id=tid if isinstance(tid, str) else None,
+            )
+
+        for list_field in ("depends_on", "paths", "evidence"):
+            value = task.get(list_field)
+            if value is None:
+                continue
+            if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+                _err(
+                    errors,
+                    "bad_field_type",
+                    f"'{list_field}' must be a list of strings",
+                    task_id=tid if isinstance(tid, str) else None,
+                )
+
+        for str_field in ("title", "owner", "blocked_reason"):
+            value = task.get(str_field)
+            if value is None:
+                continue
+            if not isinstance(value, str):
+                _err(
+                    errors,
+                    "bad_field_type",
+                    f"'{str_field}' must be a string",
+                    task_id=tid if isinstance(tid, str) else None,
+                )
+
+        if status == "blocked":
+            reason = task.get("blocked_reason")
+            if not isinstance(reason, str) or not reason.strip():
+                _err(errors, "blocked_missing_reason", "blocked task must have blocked_reason", task_id=tid if isinstance(tid, str) else None)
+
+    # Missing deps (only when IDs are usable)
+    known_ids = {t.get("id") for t in tasks if isinstance(t.get("id"), str) and t.get("id")}
+    for task in tasks:
+        tid = task.get("id") if isinstance(task.get("id"), str) else None
+        deps = task.get("depends_on")
+        if not isinstance(deps, list):
+            continue
+        for dep in deps:
+            if not isinstance(dep, str):
+                continue
+            if dep not in known_ids:
+                _err(errors, "missing_dep", f"depends_on references missing task '{dep}'", task_id=tid)
+
+    # Ownership conflicts among non-DONE tasks.
+    active = []
+    for task in tasks:
+        tid = task.get("id")
+        status = task.get("status")
+        paths = task.get("paths")
+        if not isinstance(tid, str) or status == "done":
+            continue
+        if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+            continue
+        active.append((tid, paths))
+
+    for i in range(len(active)):
+        tid_a, paths_a = active[i]
+        for j in range(i + 1, len(active)):
+            tid_b, paths_b = active[j]
+            for pa in paths_a:
+                for pb in paths_b:
+                    if _paths_overlap(pa, pb):
+                        _err(
+                            errors,
+                            "ownership_conflict",
+                            f"non-done tasks '{tid_a}' and '{tid_b}' declare overlapping paths '{pa}' and '{pb}'",
+                            task_id=tid_a,
+                        )
+                        # report once per pair/path-pair? keep deterministic but avoid explosion
+                        break
+                else:
+                    continue
+                break
+
+    return errors
+
+
+def compute_status(data: dict[str, Any]) -> dict[str, Any]:
+    tasks, structural = _tasks(data)
+    counts: dict[str, int] = {s: 0 for s in sorted(ALLOWED_STATUSES)}
+    unknown = 0
+    for task in tasks:
+        status = task.get("status")
+        if isinstance(status, str) and status in counts:
+            counts[status] += 1
+        else:
+            unknown += 1
+    return {
+        "command": "status",
+        "total": len(tasks),
+        "counts": counts,
+        "unknown_status": unknown,
+        "structural_errors": structural,
+    }
+
+
+def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
+    tasks, structural = _tasks(data)
+    by_id: dict[str, dict[str, Any]] = {}
+    for task in tasks:
+        tid = task.get("id")
+        if isinstance(tid, str):
+            by_id[tid] = task
+
+    ready: list[dict[str, Any]] = []
+    blocked_by_deps: list[dict[str, Any]] = []
+    for task in tasks:
+        tid = task.get("id")
+        status = task.get("status")
+        deps = task.get("depends_on")
+        if not isinstance(tid, str) or not isinstance(status, str):
+            continue
+        if status in {"done", "blocked", "in_progress"}:
+            continue
+        if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
+            blocked_by_deps.append({"id": tid, "reason": "invalid depends_on"})
+            continue
+        missing = [d for d in deps if d not in by_id]
+        unmet = [d for d in deps if d in by_id and by_id[d].get("status") != "done"]
+        if missing or unmet:
+            blocked_by_deps.append({"id": tid, "missing_deps": missing, "unmet_deps": unmet})
+            continue
+        ready.append(
+            {
+                "id": tid,
+                "title": task.get("title"),
+                "status": status,
+                "owner": task.get("owner"),
+                "depends_on": deps,
+                "paths": task.get("paths", []),
+            }
+        )
+
+    # Deterministic order: no implicit priority; use lexical task ID order.
+    ready.sort(key=lambda x: x["id"])
+    selected: list[dict[str, Any]] = []
+    blocked_by_resources: list[dict[str, Any]] = []
+    reserved_paths = [
+        (task.get("id"), path)
+        for task in tasks
+        if task.get("status") == "in_progress" and isinstance(task.get("id"), str)
+        and isinstance(task.get("paths"), list)
+        for path in task["paths"]
+        if isinstance(path, str)
+    ]
+    selected_paths: list[tuple[str, str]] = []
+    for task in ready:
+        if len(selected) >= max_agents:
+            break
+        conflicts = [
+            {"task_id": owner_id, "path": owner_path, "conflicting_path": path}
+            for path in task["paths"]
+            for owner_id, owner_path in [*reserved_paths, *selected_paths]
+            if _paths_overlap(path, owner_path)
+        ]
+        if conflicts:
+            blocked_by_resources.append({"id": task["id"], "conflicts_with": conflicts})
+            continue
+        selected.append(task)
+        selected_paths.extend((task["id"], path) for path in task["paths"])
+    return {
+        "command": "next",
+        "max_agents": max_agents,
+        "ready_count": len(ready),
+        "selected_count": len(selected),
+        "selected": selected,
+        "ready": ready,
+        "blocked_by_deps": blocked_by_deps,
+        "blocked_by_resources": blocked_by_resources,
+        "structural_errors": structural,
+    }
+
+
+def cmd_validate(data: dict[str, Any]) -> dict[str, Any]:
+    errors = validate_registry(data)
+    return {
+        "command": "validate",
+        "ok": len(errors) == 0,
+        "error_count": len(errors),
+        "errors": errors,
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="nova_orchestrator.py", description="NOVA task registry orchestrator tooling")
+    p.add_argument(
+        "--registry",
+        default="docs/orchestration/task-registry.json",
+        help="Path to task registry JSON (default: docs/orchestration/task-registry.json)",
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("status", help="Show task summary counts")
+    next_p = sub.add_parser("next", help="Show ready tasks with dependencies satisfied")
+    next_p.add_argument("--max-agents", type=int, default=1, help="Maximum number of tasks to select (default: 1)")
+    sub.add_parser("validate", help="Validate registry structure, deps, and ownership conflicts")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "next" and args.max_agents < 0:
+        print(json.dumps({"command": "next", "ok": False, "error": "--max-agents must be >= 0"}, indent=2), flush=True)
+        return 2
+
+    data = load_registry(Path(args.registry))
+
+    if args.command == "status":
+        result = compute_status(data)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "next":
+        result = compute_next(data, args.max_agents)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "validate":
+        result = cmd_validate(data)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0 if result["ok"] else 1
+
+    parser.error(f"unknown command: {args.command}")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

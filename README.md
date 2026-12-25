@@ -471,7 +471,10 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
-- 2026-12-25: S2-3 partial (PR pending, not merged): added `core.stats.fisher_exact` (2x2, two-sided probability<=observed, exact integer arithmetic) and `core.stats.bootstrap_ci.median` (seeded percentile bootstrap). Independent reference checks in test env only: SciPy 1.15.3 `fisher_exact` (8 tables, delta<=1e-12) and independent NumPy/SplitMix64 median-bootstrap reference (exact match) plus SciPy bootstrap sanity bound. `core.stats.chi_square` removed from PR and recorded BLOCKED (p-value would require libm `erfc`, conflicting with ADR-0028 no-transcendental/portable-rounding contract).
+
+- 2026-12-25: S2-3 partial (implementation PR #167; independent oracle #171; docs/conformance PR #174): `core.stats.fisher_exact` uses exact two-sided probability<=observed arithmetic and fails closed on positive-p underflow; `core.stats.chi_square` is Pearson 2x2 df=1 with a portable Decimal upper-tail calculation and no libm transcendental calls; `core.stats.bootstrap_ci.median` uses deterministic SplitMix64 resampling and an overflow-safe midpoint. Independent stdlib-only Fraction/Decimal/SplitMix64 oracle: 44 tests. Interpreter/Python conformance: 138/138 each; Browser/WASM remain unsupported and fail closed. S2-3 remains partial; these operations do not complete the full statistical roadmap item. · 2026-12-25: تحديث S2-3 بعد الدمج (#167) والمرجع المستقل (#171): نُفذت عمليات فيشر وكاي-تربيع وbootstrap للوسيط على المفسّر وPython فقط؛ المتصفح وWASM غير مدعومين. بقيت عناصر أخرى من المسار الإحصائي، لذلك لا تُعد المرحلة مكتملة.
+- 2026-12-25: The local NOVA task orchestrator now treats `in_progress` task paths as reservations and will not schedule a conflicting `ready`/`partial` task; selected tasks also cannot overlap each other. It does not spawn agents or modify task state.
+- 2026-12-25: أداة تنظيم مهام NOVA المحلية تعتبر مسارات المهام الجاري تنفيذها حجوزات قائمة، فلا تختار مهمة `ready` أو `partial` تتعارض معها، كما تمنع تداخل مسارات المهام المختارة مع بعضها. الأداة لا تشغّل وكلاء ولا تعدّل حالة المهام.
 - 2026-12-25: Receipts v0.3 (S5-2): optional `nova.receipt/0.3` for graphs with capabilities records digest-covered `trustedBase` (validator/numeric-kernel/runtime identities) and exact per-step `assumptions` for `core.i32.trace` (`trace.write`; host grant assumed, external effect output outside the receipt), plus optional contracts; `0.1`/`0.2` unchanged. Python and browser verifiers enforce the schema and replay the trace subset under the declared assumption without performing effects (`tests/test_receipt.py`). Explicit trust/reproducibility metadata, not proof of host honesty.
 - 2026-12-25: Maintainer accepted experimental Core v1 directions C1–C14 (not frozen, no independent review; S0-1 remains blocked) plus library-only transcendental functions, statistical extension APIs, power/MDE simulation, additive receipt v0.3 trusted-base metadata, manual JSON model proposals, and an Explorer/MDM1.org coordination contract prepared inside NOVA with no external edits. Optional signatures and proof-assistant/SMT selection are deferred. See `docs/CORE-V1-EXPERIMENTAL-ADRS.md` and `docs/ROADMAP-PROGRESS.md` for the queued implementation order.
 - 2026-12-25: Worked finite-range identity examples: `examples/odd_square_identity.nova` (1+3+...+(2k-1)=k^2) and `examples/gauss_sum_identity.nova` (1+2+...+k=k(k+1)/2), each checked for k=1..10000 with `core.loop.fold` and `i64` under an `ensure` contract; receipts replay and mutated relations are refuted (`tests/test_finite_identity_examples.py`). Finite range only; these are not proofs for every k.
@@ -1477,5 +1480,18 @@ python -m nova.experiment finding.json --experiment experiment.json
 <div dir="rtl" lang="ar">
 
 يضيف `src/nova/experiment.py` مخططات JSON صارمة ومدققًا يرفض الفشل المغلق لمستندات `nova.experiment/0.1` المسجلة مسبقًا ونتائج `nova.finding/0.1`، ويتاح عبر `python -m nova.experiment` وأمر `nova-experiment`. تسجل التجربة فرضية غير فارغة ونموذجًا صفريًا صريحًا، ومستوى الدلالة والاختبار وعدد التبديلات والبذرة المسجلة مسبقًا، ومراجع بيانات مبصومة، وعائلة مقارنات معلنة مع تصحيح Bonferroni أو Benjamini-Hochberg. يجب أن ترتبط النتيجة ببصمة التجربة القانونية الدقيقة، وأن تغطي المقارنات المعلنة بالضبط، وأن تتضمن `testCount`، وأن تقدم قيم p مصححة تطابق التصحيح المعلن. تتطلب النتيجة `supported` قيمة p مصححة عند مستوى alpha المسجل أو أقل؛ ويجب ألا تحتوي النتيجة `refuted` على ذلك؛ وتتطلب أي نتيجة ليست `unreviewed` مستند التجربة للتحقق. إنشاء تجربة معدلة يستلزم مستندًا جديدًا مع رابط `supersedes` اختياري وسبب غير فارغ إلزامي. هذا مدقق لتبادل البيانات، وليس محرك تجارب أو نظام إعادة تشغيل أو إثباتًا للحقيقة العلمية.
+
+</div>
+
+
+## Local orchestration helper
+
+The deterministic local task-registry helper is documented in [docs/orchestration/README.md](docs/orchestration/README.md). It reports task status, selects dependency-ready work, and validates registry structure and declared path ownership. It does not spawn agents, access networks, or prove that a task is complete; statuses require repository evidence.
+
+<div dir="rtl" lang="ar">
+
+## أداة تنسيق العمل المحلية
+
+توثّق [docs/orchestration/README.md](docs/orchestration/README.md) أداة محلية حتمية لقراءة سجل المهام وعرض حالتها واختيار المهام الجاهزة بعد استيفاء الاعتماديات والتحقق من بنية السجل وتعارض مسارات الملكية. لا تشغّل وكلاء ولا تتصل بالشبكة ولا تثبت اكتمال أي مهمة؛ يجب أن تستند الحالات إلى أدلة فعلية من المستودع.
 
 </div>
