@@ -301,6 +301,44 @@ class CompiledBackendCancellationTests(unittest.TestCase):
         self.assertEqual(outcomes[0]["category"], ErrorCategory.CANCELLATION)
         self.assertEqual(outcomes[0]["payload"], {"where": "Node second"})
 
+    def test_compiled_backend_checks_cancellation_inside_selected_region(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "graphs": [
+                {"name": "then_region", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                ], "outputs": {"value": "x.value"}},
+                {"name": "else_region", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                ], "outputs": {"value": "x.value"}},
+                {"name": "main", "nodes": [
+                    {"id": "condition", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    _const_i32("value", 7),
+                    {"id": "choose", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "condition.value", "x": "value.value"},
+                     "outputs": {"value": "i32"}, "attributes": {
+                         "then": "then_region", "else": "else_region"}},
+                ], "outputs": {"out": "choose.value"}},
+            ],
+        }
+        outcomes = []
+        for runner in (execute_module, execute_module_compiled):
+            calls = [0]
+
+            def cancelled():
+                calls[0] += 1
+                return calls[0] >= 4
+
+            with self.assertRaises(NovaError) as ctx:
+                runner(module, cancelled=cancelled)
+            outcomes.append(ctx.exception.to_dict())
+        self.assertEqual(outcomes[0], outcomes[1])
+        self.assertEqual(outcomes[0]["code"], ErrorCode.CANCELLED)
+        self.assertEqual(outcomes[0]["payload"], {"where": "Node x"})
+
     def test_compiled_backend_checks_cancellation_inside_loop_body(self):
         module = {
             "format": "nova.graph/0.1",
