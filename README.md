@@ -1495,3 +1495,14 @@ The deterministic local task-registry helper is documented in [docs/orchestratio
 توثّق [docs/orchestration/README.md](docs/orchestration/README.md) أداة محلية حتمية لقراءة سجل المهام وعرض حالتها واختيار المهام الجاهزة بعد استيفاء الاعتماديات والتحقق من بنية السجل وتعارض مسارات الملكية. لا تشغّل وكلاء ولا تتصل بالشبكة ولا تثبت اكتمال أي مهمة؛ يجب أن تستند الحالات إلى أدلة فعلية من المستودع.
 
 </div>
+
+
+## X-3 tensor descriptor runtime slice / شريحة تشغيل واصف الموتر X-3
+
+The new `nova.tensor` module validates strict `nova.tensor-descriptor/0.1` values and extracts finite numeric arrays from validated NOVA-OBS archives through explicit paths restricted to `raw` and `measurements`. It preserves record/path provenance, checks shape and cell limits, rejects booleans/non-finite values, and performs no unit inference or normalization. This is an X-3 runtime data-boundary slice only: no tensor Core opcodes, executable archive conversion, or replay are claimed.
+
+<div dir="rtl" lang="ar">
+
+تضيف الوحدة `nova.tensor` تحققًا صارمًا من `nova.tensor-descriptor/0.1` واستخراجًا لقيم رقمية من أرشيف NOVA-OBS المتحقق منه عبر مسارات صريحة محصورة في `raw` و`measurements`. وتحافظ على مصدر السجل والمسار، وتتحقق من الأبعاد وحد الخلايا، وترفض القيم المنطقية وغير المنتهية، ولا تستنتج الوحدات أو تطبّع البيانات. هذه شريحة من حد البيانات في X-3 فقط؛ ولا تعني إضافة عمليات Tensor إلى Core أو تحويل الأرشيف إلى برنامج قابل للتنفيذ أو إعادة تشغيل التجارب.
+
+</div>
