@@ -13,6 +13,8 @@ Everything here is *specified*, not incidental, so that two independent implemen
   and Fisher-Yates shuffling; the stream is part of the language contract.
 * Resampling tests return the add-one p-value (1 + count) / (B + 1), two-sided, with a fixed
   relative tie tolerance that errs on the conservative side.
+* Fisher exact 2x2 uses the probability<=observed-probability two-sided convention with exact integer
+  arithmetic (no transcendental functions).
 """
 from __future__ import annotations
 
@@ -79,6 +81,9 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.scan.spearman.p": (("target", "matrix", "columns", "permutations", "seed"),
                                    ("f64[]", "f64[]", "i32", "i32", "i32"), "f64[]"),
     "core.stats.scan.spearman.r": (("target", "matrix", "columns"), ("f64[]", "f64[]", "i32"), "f64[]"),
+    "core.stats.fisher_exact": (("a", "b", "c", "d"), ("i32", "i32", "i32", "i32"), "f64"),
+    "core.stats.bootstrap_ci.median": (
+        ("x", "resamples", "seed", "alpha"), ("f64[]", "i32", "i32", "f64"), "f64[]"),
     "core.stats.confirm.bh": (("p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"),
                               ("f64[]", "f64[]", "f64[]", "f64[]", "f64"), "f64[]"),
     "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
@@ -551,6 +556,40 @@ def _percentile_interval(values: list[float], b: int, alpha: float) -> tuple[flo
     return (values[k], values[b - 1 - k])
 
 
+def _check_contingency_2x2(a: int, b: int, c: int, d: int, where: str) -> tuple[int, int, int, int]:
+    counts = (a, b, c, d)
+    for name, value in zip(("a", "b", "c", "d"), counts):
+        if type(value) is not int or not (0 <= value <= 2**31 - 1):
+            raise NovaError(f"{where}: {name} must be a non-negative i32 count, got {value!r}.")
+    row1, row2, col1, col2 = a + b, c + d, a + c, b + d
+    n = row1 + row2
+    if row1 == 0 or row2 == 0 or col1 == 0 or col2 == 0:
+        raise NovaError(f"{where}: every row and column total must be non-zero.")
+    if n > 10_000:
+        raise NovaError(f"{where}: total count {n} exceeds the 10000-cell limit for exact 2x2 tests.")
+    return row1, row2, col1, col2
+
+
+def fisher_exact_2x2(a: int, b: int, c: int, d: int, where: str) -> float:
+    """Two-sided Fisher exact test for a 2x2 table [[a,b],[c,d]].
+
+    Uses the probability<=observed-probability convention over all tables with the same margins.
+    Computation is exact integer arithmetic (math.comb) converted once to float.
+    """
+    row1, row2, col1, _col2 = _check_contingency_2x2(a, b, c, d, where)
+    n = row1 + row2
+    lo = max(0, col1 - row2)
+    hi = min(row1, col1)
+
+    def prob(x: int) -> Fraction:
+        return Fraction(math.comb(row1, x) * math.comb(row2, col1 - x), math.comb(n, col1))
+
+    observed = prob(a)
+    p = sum((prob(x) for x in range(lo, hi + 1) if prob(x) <= observed), Fraction(0, 1))
+    return float(p)
+
+
+
 def bootstrap_ci_corr(x, y, b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
     """Percentile bootstrap interval for Pearson r, resampling (x, y) pairs: each resample draws n pair
     indices with ``below(n)``. A resample with zero variance in either variable is an error (r undefined)."""
@@ -579,6 +618,24 @@ def bootstrap_ci_mean_diff(x, y, b: int, seed: int, alpha: float, where: str, li
         mx = mean([x[rng.below(nx)] for _ in range(nx)], where)
         my = mean([y[rng.below(ny)] for _ in range(ny)], where)
         values.append(_finite(mx - my, where))
+    return _percentile_interval(values, b, alpha)
+
+
+def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, where: str, lim: Any) -> tuple[float, float]:
+    """Percentile bootstrap interval for the median. Each resample draws n indices with below(n)."""
+    _need(x, 1, "bootstrap median", where)
+    if not 0.0 < alpha < 1.0:
+        raise NovaError(f"{where}: alpha must be strictly between 0 and 1, got {alpha}.")
+    _check_resampling(b, len(x), where, lim)
+    rng, n = SplitMix64(seed), len(x)
+    values = []
+    for _ in range(b):
+        sample = sorted(x[rng.below(n)] for _ in range(n))
+        mid = n // 2
+        if n % 2 == 1:
+            values.append(sample[mid])
+        else:
+            values.append(_finite((sample[mid - 1] + sample[mid]) / 2.0, where))
     return _percentile_interval(values, b, alpha)
 
 
@@ -689,6 +746,10 @@ def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
         return bootstrap_ci_mean_diff(*args, where, lim)
     if op == "core.stats.bootstrap_ci.mean":
         return bootstrap_ci_mean(args[0], args[1], args[2], args[3], where, lim)
+    if op == "core.stats.bootstrap_ci.median":
+        return bootstrap_ci_median(args[0], args[1], args[2], args[3], where, lim)
+    if op == "core.stats.fisher_exact":
+        return fisher_exact_2x2(args[0], args[1], args[2], args[3], where)
     if op == "core.stats.p_adjust.bonferroni":
         return p_adjust_bonferroni(args[0], where)
     if op == "core.f64a.rank":

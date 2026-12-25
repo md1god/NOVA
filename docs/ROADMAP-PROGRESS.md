@@ -20,22 +20,21 @@ Maintainer accepted prototype directions recorded as `ACCEPTED-EXPERIMENTAL` in 
 
 Completed from this queue: **S5-2** (receipts v0.3 trusted-base metadata and explicit effect assumptions).
 
-Remaining order:
+Remaining order (S2-3 partially landed; chi-square remains BLOCKED):
 
-1. **S2-3** — Fisher/chi-square and additional bootstrap statistics (ADR-0029).
-2. **S2-5** — power and minimum-detectable-effect simulation (ADR-0030).
-3. **X-3** — typed stream/tensor operation contract (ADR-0016/ADR-0024).
-4. **S4-2** — executable archives/export (depends on X-3).
-5. **S4-3** — replay experiment from archive to identical Finding (depends on S4-2).
-6. **S6-1** — experiment-operation catalog and validated manual proposal workflow (ADR-0032; depends on S4-3).
-7. **S1-2** — Unicode strings and versioned Arabic normalization (ADR-0016).
-8. **S1-3** — computable `u64` plus units/uncertainty library layer (ADR-0016).
-9. **S1-4** — matrices and transcendental library policy (ADR-0016/ADR-0028).
-10. **S3-1** — FFT/filter and n-gram/frequency operations (depends on S1-2/S1-4).
-11. **S3-2** — capability-gated `File.Read`/`Audio.Read` (depends on S1-2/S1-4 and C8/C9).
-12. **S2-2** — stable error taxonomy and cancellation safe points (ADR-0019/ADR-0022).
-13. **S2-1** — ownership/lifetime and deterministic cleanup rules/tests (ADR-0020).
-14. **S0-2** — exact control-flow, memory, error, serialization rules/tests (ADR-0014/ADR-0017/ADR-0019/ADR-0020).
+1. **S2-5** — power and minimum-detectable-effect simulation (ADR-0030) — proposal required before implementation (see user request).
+2. **X-3** — typed stream/tensor operation contract (ADR-0016/ADR-0024).
+3. **S4-2** — executable archives/export (depends on X-3).
+4. **S4-3** — replay experiment from archive to identical Finding (depends on S4-2).
+5. **S6-1** — experiment-operation catalog and validated manual proposal workflow (ADR-0032; depends on S4-3).
+6. **S1-2** — Unicode strings and versioned Arabic normalization (ADR-0016).
+7. **S1-3** — computable `u64` plus units/uncertainty library layer (ADR-0016).
+8. **S1-4** — matrices and transcendental library policy (ADR-0016/ADR-0028).
+9. **S3-1** — FFT/filter and n-gram/frequency operations (depends on S1-2/S1-4).
+10. **S3-2** — capability-gated `File.Read`/`Audio.Read` (depends on S1-2/S1-4 and C8/C9).
+11. **S2-2** — stable error taxonomy and cancellation safe points (ADR-0019/ADR-0022).
+12. **S2-1** — ownership/lifetime and deterministic cleanup rules/tests (ADR-0020).
+13. **S0-2** — exact control-flow, memory, error, serialization rules/tests (ADR-0014/ADR-0017/ADR-0019/ADR-0020).
 
 S0-1 remains blocked on independent review/freeze. S2-4 and S4-4 remain blocked on MDM1.org owner approval and a separate reviewed PR; S4-6 remains blocked because signatures are deferred; S5-5/S5-6 remain blocked because the proof assistant/SMT decision is deferred.
 
@@ -54,7 +53,7 @@ S0-1 remains blocked on independent review/freeze. S2-4 and S4-4 remain blocked 
 | S1-2 | Unicode strings with versioned Arabic normalization (S1) | READY | Versioned Unicode string type and Arabic normalization with fixtures | C1 canonical encoding, C3 type universe | C1/C3 accepted experimentally; C3 explicitly includes Unicode strings and exported Arabic normalization (ADR-0014/ADR-0016). Queued at implementation order 8. |
 | S1-3 | i64/u64 computable types; units of measure and uncertainty (S1) | BLOCKED | General u64 plus units/uncertainty types with arithmetic and conformance | Units/uncertainty type/library contract (ADR-0016 library layer) | Partial: `u64` computable type added (constants/inputs, checked add/sub/mul/div/rem, comparisons, explicit `core.i64.to_u64.checked`/`core.u64.to_i64.checked`) in `src/nova/uint64.py`, `src/nova/core.py`, `src/nova/pybackend.py`; tests `tests/test_u64.py`; conformance `u64-arith`/`u64-overflow`. Browser/WASM currently fail closed/unsupported for u64 (not implemented). Units of measure and uncertainty remain unimplemented library-layer design items. |
 | S1-4 | Matrices; documented transcendental decision (S1) | READY | Matrix type/operations and documented reproducible transcendental contract | C3 type universe; transcendental policy; independent numerical oracle | C3 accepted experimentally (ADR-0016) and transcendental policy accepted experimentally (ADR-0028: library-only, named algorithm/rounding with independent oracle). Matrices/transcendental operations not implemented yet. Queued at implementation order 10. |
-| S2-3 | Rank correlation, Fisher/chi-square tests, bootstrap for other statistics (S2) | READY | Fisher/chi-square and additional bootstrap statistics with independent oracle | Statistical operation specification and independent oracle | API/oracle direction accepted experimentally in ADR-0029; rank/Spearman present, Fisher/chi-square and extra bootstrap absent. Queued at implementation order 2. |
+| S2-3 | Rank correlation, Fisher/chi-square tests, bootstrap for other statistics (S2) | BLOCKED | Fisher/chi-square and additional bootstrap statistics with independent oracle | Portable chi-square p-value algorithm/rounding contract (ADR-0028/C3 transcendental boundary) | Partial: added `core.stats.fisher_exact` (2x2, two-sided probability<=observed, exact integer arithmetic; no transcendentals) and `core.stats.bootstrap_ci.median` (seeded percentile bootstrap). Independent reference checks: SciPy 1.15.3 `scipy.stats.fisher_exact(..., alternative='two-sided')` on 8 tables (delta<=1e-12) and an independent NumPy/SplitMix64 median-bootstrap reference (exact match) plus SciPy bootstrap sanity bound (`tests/test_stats_categorical.py`). `core.stats.chi_square` was removed from the PR because its p-value used `math.erfc` (libm transcendental), conflicting with the no-transcendental/correctly-rounded portability contract; re-add only with a named portable algorithm+rounding and cross-platform vectors. Rank/Spearman already present. |
 | S2-4 | Explorer structural permutation test as NOVA conformance target (S2) | BLOCKED | Explorer JavaScript and NOVA produce identical numbers for same data/seed | MDM1.org owner approval and separate reviewed PR; shared fixture contract | Contract/plan prepared in `docs/explorer-integration.md` (ADR-0033); no MDM1.org edit made. Needs owner approval before any cross-repo PR. |
 | S2-5 | Power and minimum-detectable-effect estimation (S2) | READY | Power/MDE operations with documented method and calibration oracle | Statistical contract; independent oracle | Seeded simulation + independent calibration accepted experimentally in ADR-0030; operations absent. Queued at implementation order 3. |
 | S3-1 | FFT and filters, n-gram/frequency statistics (S3) | READY | Reproducible FFT/filter and text/audio frequency operations with conformance | S1-2/S1-4 types and transcendental policy; C3/C11 | C3/C11 and transcendental policy accepted experimentally (ADR-0016/0024/0028). Blocked by prior implementation of S1-2/S1-4; queued at implementation order 11. |

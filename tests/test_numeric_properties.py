@@ -476,6 +476,45 @@ class StatisticalOperationLaws(unittest.TestCase):
                 assert_close(self, left, 2.0 * right + 3.0)
 
 
+    def test_fisher_exact_and_bootstrap_median_laws(self):
+        rng = random.Random(0xF15E2)
+        # Fisher exact 2x2: known symmetric table and probability-sum convention.
+        p = call_op("core.stats.fisher_exact", 1, 9, 9, 1)
+        self.assertAlmostEqual(p, 0.001093333910671372, places=15)
+        self.assertAlmostEqual(call_op("core.stats.fisher_exact", 9, 1, 1, 9), p, places=15)
+        self.assertAlmostEqual(call_op("core.stats.fisher_exact", 5, 5, 5, 5), 1.0, places=15)
+        for _ in range(80):
+            a = rng.randint(0, 20)
+            b = rng.randint(0, 20)
+            c = rng.randint(0, 20)
+            d = rng.randint(0, 20)
+            if 0 in (a + b, c + d, a + c, b + d):
+                continue
+            got = call_op("core.stats.fisher_exact", a, b, c, d)
+            self.assertGreaterEqual(got, 0.0)
+            self.assertLessEqual(got, 1.0)
+            self.assertAlmostEqual(got, call_op("core.stats.fisher_exact", a, c, b, d), places=15)
+            self.assertAlmostEqual(got, call_op("core.stats.fisher_exact", d, c, b, a), places=15)
+
+        # Bootstrap median: deterministic, within sample range, scale-location invariant.
+        for _ in range(60):
+            x = [rng.uniform(-30.0, 30.0) for _ in range(rng.randint(5, 25))]
+            bcount = rng.randint(50, 200)
+            seed = rng.randrange(0, 2**31)
+            alpha = 0.1
+            lo, hi = call_op("core.stats.bootstrap_ci.median", x, bcount, seed, alpha)
+            self.assertEqual([lo, hi], call_op("core.stats.bootstrap_ci.median", x, bcount, seed, alpha))
+            self.assertLessEqual(lo, hi)
+            self.assertGreaterEqual(lo, min(x))
+            self.assertLessEqual(hi, max(x))
+            scale = rng.uniform(0.5, 2.0)
+            shift = rng.uniform(-5.0, 5.0)
+            mapped = [scale * v + shift for v in x]
+            lo2, hi2 = call_op("core.stats.bootstrap_ci.median", mapped, bcount, seed, alpha)
+            assert_close(self, lo2, scale * lo + shift)
+            assert_close(self, hi2, scale * hi + shift)
+
+
 COVERED_BY = {
     "core.i32.to_f64": "test_i32_to_f64_is_exact_and_monotone",
     "core.f64.add": "test_float_arithmetic_algebraic_laws",
@@ -518,6 +557,8 @@ COVERED_BY = {
     "core.stats.permutation_test.spearman": "test_spearman_permutation_and_scan_laws",
     "core.stats.scan.spearman.p": "test_spearman_permutation_and_scan_laws",
     "core.stats.scan.spearman.r": "test_spearman_permutation_and_scan_laws",
+    "core.stats.fisher_exact": "test_fisher_exact_and_bootstrap_median_laws",
+    "core.stats.bootstrap_ci.median": "test_fisher_exact_and_bootstrap_median_laws",
     "core.stats.confirm.bh": "test_confirm_bh_laws",
     "core.stats.split.discovery": "test_split_partition_laws",
     "core.stats.split.holdout": "test_split_partition_laws",
