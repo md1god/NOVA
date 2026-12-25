@@ -13,7 +13,7 @@
 
 - Two independent groups have equal fixed sample size (n).
 - Outcomes are Bernoulli with control probability (p_0) and treatment probability (p_1).
-- Each simulated 2×2 table is evaluated with the probability-ordering two-sided Fisher exact test already defined by NOVA.
+- Each simulated 2×2 table is evaluated with the probability-ordering two-sided Fisher exact test already defined by NOVA. The exact rational p-value is compared directly with the exact rational value of the supplied binary64 alpha; it is not rounded to f64 for the rejection decision, so tiny positive p-values do not underflow into a false zero.
 - Estimated power is (	ext{rejections}/B), where (B) is the number of simulations and rejection means exact p-value (leq alpha).
 - Degenerate margins are assigned p=1 because they contain no evidence against the null.
 - This is a Monte Carlo estimate. It does not include a Monte Carlo confidence interval and does not guarantee the power of a future study.
@@ -43,7 +43,7 @@
 
 **الحالة:** تنفيذ جزئي في المفسّر وواجهة Python المترجمة؛ المتصفح وWASM لا يدعمان العمليتين.
 
-تعمل العمليتان على مجموعتين مستقلتين متساويتين في الحجم، ونتائج برنولي باحتمالي نجاح (p_0) و(p_1). تُقيّم كل محاكاة باختبار Fisher الدقيق ثنائي الطرف وفق ترتيب الاحتمالات. القدرة المقدرة هي عدد حالات الرفض مقسومًا على عدد المحاكاة؛ وليست مجال ثقة ولا ضمانًا لقوة دراسة مستقبلية.
+تعمل العمليتان على مجموعتين مستقلتين متساويتين في الحجم، ونتائج برنولي باحتمالي نجاح (p_0) و(p_1). تُقيّم كل محاكاة باختبار Fisher الدقيق ثنائي الطرف وفق ترتيب الاحتمالات، وتُقارن قيمة p الكسرية الدقيقة بقيمة alpha الثنائية الدقيقة دون تقريب وسيط إلى f64، لتجنب فقد القيم الصغيرة بسبب underflow. القدرة المقدرة هي عدد حالات الرفض مقسومًا على عدد المحاكاة؛ وليست مجال ثقة ولا ضمانًا لقوة دراسة مستقبلية.
 
 يستخدم التنفيذ SplitMix64 بالبذرة المحددة، ويحوّل كل احتمال إلى عتبة صحيحة (lfloor p,2^{53}floor) تقارن بأعلى 53 بت من الكلمة العشوائية. يبحث MDE عن زيادة موجبة فقط فوق نسبة الأساس عبر 24 خطوة بحث ثنائي مع إعادة استخدام تدفق البذرة نفسه. دقته ((1-p_0)/2^{24})، والنتيجة تقدير محاكاة وليست ضمانًا رياضيًا.
 
