@@ -51,7 +51,9 @@ Selects tasks that are eligible to pick up now:
 - every `depends_on` ID exists and is `done`
 
 The command is resource-aware: `--max-agents N` returns at most `N` selected tasks.
-Selection is deterministic (lexical task ID order after eligibility filtering).
+Selection is deterministic (lexical task ID order after eligibility filtering) and never
+selects two tasks whose declared path prefixes overlap. Such candidates remain visible in
+`ready` and are listed under `blocked_by_resources` with the conflicting selected task/path.
 
 ### `validate`
 
