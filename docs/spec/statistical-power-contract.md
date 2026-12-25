@@ -15,7 +15,7 @@ MDE uses common random numbers and 32 bisection rounds over [p1, 1]. It returns 
 
 ## Resource bound
 
-`Limits.max_power_work` defaults to 20,000,000. Power cost is resamples*(n1+n2); MDE cost is resamples*(n1+n2)*32. The implementation checks the full declared work before simulation.
+`Limits.max_power_work` defaults to 20,000,000. Power cost is resamples*(n1+n2); MDE cost is resamples*(n1+n2)*32. The implementation checks the full declared work before simulation. The interpreter's optional execution Budget also charges this estimate to max_work (with the 32-round multiplier for MDE).
 
 ## Verification and limits
 
