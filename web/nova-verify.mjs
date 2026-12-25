@@ -828,11 +828,18 @@ export async function verifyReceipt(receipt) {
     if (!Array.isArray(receipt.backends) || receipt.backends.length !== 2 ||
         receipt.backends[0] !== "interpreter" || receipt.backends[1] !== "python")
       return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python']."], contracts: "none" };
+    if (typeof receipt.graph !== "string" || !receipt.graph.trim()) fail("'graph' must be a non-empty string.");
+    if (!isObj(receipt.module)) fail("'module' must be an object.");
+    if (!isObj(receipt.inputs)) fail("'inputs' must be an object.");
+    if (!isObj(receipt.result)) fail("'result' must be an object.");
     if (!v2 && "contracts" in receipt) return { status: "failed", problems: ["A 0.1 receipt cannot carry contract verdicts."], contracts: "none" };
+    if (v2 && !isObj(receipt.contracts)) fail("'contracts' must be an object.");
     const d = receipt.digests;
     if (!isObj(d)) return { status: "failed", problems: ["'digests' must be an object."], contracts: "none" };
-    for (const k of ["module", "inputs", "result", ...(v2 ? ["contracts"] : [])])
-      if (d[k] !== (await digest(receipt[k]))) problems.push(`Digest mismatch for ${k}.`);
+    const expectedDigestKeys = ["module", "inputs", "result", ...(v2 ? ["contracts"] : [])];
+    if (!sameKeys(d, expectedDigestKeys)) fail("'digests' must contain exactly the fields required by the receipt version.");
+    for (const k of expectedDigestKeys)
+      if (d[k] !== (await digest(receipt[k]))) problems.push(\`Digest mismatch for \${k}.\`);
     const mod = receipt.module;
     if (!isObj(mod) || mod.format !== "nova.graph/0.1") fail("Unsupported or missing module format.");
     onlyKnown(mod, MODULE_KEYS, "module");
