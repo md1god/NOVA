@@ -56,3 +56,8 @@ See [support-matrix.md](support-matrix.md) for the current executor comparison a
 3. Add explicit type/operator/backend capability declarations generated from one registry.
 4. Require each supported type to have tests for constants, inputs, operation operands/results, serialization, receipts, and every claimed backend.
 5. Keep specification proposals visibly separate from implemented support.
+
+
+### u64 execution support
+
+The unsigned 64-bit operations (checked add/sub/mul/div/rem, six comparisons, and explicit checked casts to/from i64) are supported by the validator, interpreter, compiled Python backend, browser verifier, and experimental WASM backend. WASM represents u64 as the i64 bit pattern and uses unsigned comparison/division/remainder opcodes; inputs and outputs are converted at the host boundary. This does not add u64 array support or units/uncertainty types.
