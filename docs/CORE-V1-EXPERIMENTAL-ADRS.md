@@ -107,7 +107,8 @@
 **Status:** `ACCEPTED-EXPERIMENTAL`
 **Decision:** Prefer documented seeded simulation for power/MDE, calibrated against an independent statistical reference and constrained by explicit work limits; document approximation limits and avoid presenting a null result as proof of absence.
 **Alternatives not chosen now:** closed-form approximations only; external library calls inside Core.
-**Validation / reconsideration:** seeded reproducibility, calibration vectors, and invalid-input tests.
+**Version 1 implementation slice (S2-5):** `core.stats.power.two_proportion` estimates Monte Carlo power for a two-sided probability-ordering Fisher exact test with equal group sizes; `core.stats.mde.two_proportion` estimates the smallest positive increase over a baseline proportion that reaches a target simulated power. Both use SplitMix64, a 53-bit Bernoulli threshold, a fixed-seed common-random-number 24-step bisection for MDE, and explicit simulation/work bounds. The output is an empirical rejection fraction, not a confidence interval or a guarantee of future study power. Python interpreter and compiled-Python paths are implemented; Browser/WASM remain unsupported.
+**Validation / reconsideration:** seeded reproducibility, independent exact-Fisher calibration vectors, work-limit and invalid-input tests; cross-backend implementation remains outstanding.
 
 ## NOVA-ADR-0031 — Receipt trusted-base metadata and effect assumptions
 **Status:** `ACCEPTED-EXPERIMENTAL`
