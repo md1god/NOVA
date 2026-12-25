@@ -292,3 +292,136 @@ graph main {
                 status = receipt_main(["verify", str(path)])
         self.assertEqual(status, 2)
         self.assertIn("Duplicate JSON object key 'x'.", stderr.getvalue())
+
+
+TRACE_SOURCE = """module e
+graph main {
+  capability log: Trace.Write
+  input x: i32
+  t: i32 = core.i32.trace(value: x) using log
+  out v = t
+}
+"""
+
+TRACE_CONTRACT_SOURCE = """module ec
+graph main {
+  capability log: Trace.Write
+  input x: i32
+  t: i32 = core.i32.trace(value: x) using log
+  zero: i32 = const 0
+  positive: bool = core.i32.gt(left: t, right: zero)
+  ensure positive
+  out v = t
+}
+"""
+
+
+class TrustedBaseReceiptTests(unittest.TestCase):
+    def test_effectful_receipt_is_v03_with_metadata_and_assumption(self):
+        receipt = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        self.assertEqual(receipt["format"], "nova.receipt/0.3")
+        self.assertEqual(receipt["result"], {"v": 7})
+        self.assertEqual(
+            set(receipt["digests"]),
+            {"module", "inputs", "result", "trustedBase", "assumptions"},
+        )
+        self.assertEqual(set(receipt["trustedBase"]), {"validator", "numericKernel", "runtime"})
+        for identity in receipt["trustedBase"].values():
+            self.assertEqual(set(identity), {"name", "version"})
+            self.assertTrue(identity["name"].strip() and identity["version"].strip())
+        self.assertEqual(len(receipt["assumptions"]), 1)
+        step = receipt["assumptions"][0]
+        self.assertEqual(step["node"], "t")
+        self.assertEqual(step["op"], "core.i32.trace")
+        self.assertEqual(step["effects"], ["trace.write"])
+        self.assertIn("host grants", step["assumption"])
+        self.assertEqual(verify_receipt(receipt), [])
+        self.assertEqual(canonical(receipt["trustedBase"]), canonical(make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})["trustedBase"]))
+
+    def test_effectful_receipt_with_contracts(self):
+        holding = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
+        self.assertEqual(holding["format"], "nova.receipt/0.3")
+        self.assertEqual(holding["contracts"]["outcome"], "holds")
+        self.assertIn("contracts", holding["digests"])
+        self.assertEqual(verify_receipt(holding), [])
+        violated = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": -2})
+        self.assertEqual(violated["contracts"]["outcome"], "violated")
+        self.assertEqual(verify_receipt(violated), [])
+
+    def test_tampered_assumptions_rejected_even_with_recomputed_digest(self):
+        base = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        for mutate in (
+            lambda r: r["assumptions"][0].update(node="other"),
+            lambda r: r["assumptions"][0].update(op="core.f64.add"),
+            lambda r: r["assumptions"][0].update(effects=["trace.write", "network"]),
+            lambda r: r["assumptions"][0].update(assumption="trust me"),
+            lambda r: r["assumptions"].append(dict(r["assumptions"][0], node="extra")),
+            lambda r: r["assumptions"].clear(),
+        ):
+            bad = copy.deepcopy(base)
+            mutate(bad)
+            bad["digests"]["assumptions"] = digest(bad["assumptions"])
+            with self.subTest(assumptions=bad["assumptions"]):
+                self.assertTrue(verify_receipt(bad))
+
+    def test_tampered_trusted_base_rejected(self):
+        base = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        bad = copy.deepcopy(base)
+        bad["trustedBase"]["runtime"]["version"] = "tampered"
+        self.assertIn("Digest mismatch for trustedBase.", verify_receipt(bad))
+        bad["digests"]["trustedBase"] = digest(bad["trustedBase"])
+        self.assertEqual(verify_receipt(bad), [])
+        malformed = copy.deepcopy(base)
+        malformed["trustedBase"]["runtime"] = "cpython"
+        malformed["digests"]["trustedBase"] = digest(malformed["trustedBase"])
+        self.assertTrue(any("trustedBase.runtime" in p for p in verify_receipt(malformed)))
+        missing = copy.deepcopy(base)
+        del missing["trustedBase"]
+        self.assertEqual(verify_receipt(missing), ["Missing field 'trustedBase'."])
+
+    def test_v01_and_v02_cannot_carry_v03_metadata(self):
+        plain = make_receipt(parse_text(SRC), inputs={"x": 40, "y": 2})
+        for field, value in (
+            ("trustedBase", make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 1})["trustedBase"]),
+            ("assumptions", []),
+        ):
+            bad = copy.deepcopy(plain)
+            bad[field] = value
+            with self.subTest(field=field):
+                self.assertEqual(verify_receipt(bad), [f"Unknown receipt field {field!r}."])
+
+    def test_v03_contract_presence_matches_graph_contracts(self):
+        effect_receipt = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        with_contracts = copy.deepcopy(effect_receipt)
+        with_contracts["contracts"] = {"ensures": [], "verdicts": {}, "outcome": "holds"}
+        with_contracts["digests"]["contracts"] = digest(with_contracts["contracts"])
+        self.assertIn(
+            "A 0.3 receipt may carry contracts only for a graph with ensures.",
+            verify_receipt(with_contracts),
+        )
+        contract_receipt = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
+        without_contracts = copy.deepcopy(contract_receipt)
+        del without_contracts["contracts"]
+        del without_contracts["digests"]["contracts"]
+        self.assertIn(
+            "A 0.3 receipt for a graph with ensures must carry contracts.",
+            verify_receipt(without_contracts),
+        )
+
+    def test_browser_verifier_agrees_on_v03_trace_receipts(self):
+        try:
+            from test_conformance_agreement import NODE, run_js
+        except Exception:
+            self.skipTest("browser test helper unavailable")
+        if not NODE:
+            self.skipTest("node is not installed")
+        valid = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        contract = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
+        tampered = copy.deepcopy(valid)
+        tampered["assumptions"][0]["node"] = "other"
+        tampered["digests"]["assumptions"] = digest(tampered["assumptions"])
+        got = run_js({"valid": valid, "contract": contract, "tampered": tampered})
+        self.assertEqual(got["valid"]["status"], "verified")
+        self.assertEqual(got["contract"]["status"], "verified")
+        self.assertEqual(got["contract"]["contracts"], "holds")
+        self.assertEqual(got["tampered"]["status"], "failed")

@@ -18,21 +18,24 @@ Maintainer accepted prototype directions recorded as `ACCEPTED-EXPERIMENTAL` in 
 
 ## Implementation order after the experimental decisions
 
-1. **S5-2** — receipt trusted-base metadata/effect assumptions (ADR-0031; v0.3 additive).
-2. **S2-3** — Fisher/chi-square and additional bootstrap statistics (ADR-0029).
-3. **S2-5** — power and minimum-detectable-effect simulation (ADR-0030).
-4. **X-3** — typed stream/tensor operation contract (ADR-0016/ADR-0024).
-5. **S4-2** — executable archives/export (depends on X-3).
-6. **S4-3** — replay experiment from archive to identical Finding (depends on S4-2).
-7. **S6-1** — experiment-operation catalog and validated manual proposal workflow (ADR-0032; depends on S4-3).
-8. **S1-2** — Unicode strings and versioned Arabic normalization (ADR-0016).
-9. **S1-3** — computable `u64` plus units/uncertainty library layer (ADR-0016).
-10. **S1-4** — matrices and transcendental library policy (ADR-0016/ADR-0028).
-11. **S3-1** — FFT/filter and n-gram/frequency operations (depends on S1-2/S1-4).
-12. **S3-2** — capability-gated `File.Read`/`Audio.Read` (depends on S1-2/S1-4 and C8/C9).
-13. **S2-2** — stable error taxonomy and cancellation safe points (ADR-0019/ADR-0022).
-14. **S2-1** — ownership/lifetime and deterministic cleanup rules/tests (ADR-0020).
-15. **S0-2** — exact control-flow, memory, error, serialization rules/tests (ADR-0014/ADR-0017/ADR-0019/ADR-0020).
+Completed from this queue: **S5-2** (receipts v0.3 trusted-base metadata and explicit effect assumptions).
+
+Remaining order:
+
+1. **S2-3** — Fisher/chi-square and additional bootstrap statistics (ADR-0029).
+2. **S2-5** — power and minimum-detectable-effect simulation (ADR-0030).
+3. **X-3** — typed stream/tensor operation contract (ADR-0016/ADR-0024).
+4. **S4-2** — executable archives/export (depends on X-3).
+5. **S4-3** — replay experiment from archive to identical Finding (depends on S4-2).
+6. **S6-1** — experiment-operation catalog and validated manual proposal workflow (ADR-0032; depends on S4-3).
+7. **S1-2** — Unicode strings and versioned Arabic normalization (ADR-0016).
+8. **S1-3** — computable `u64` plus units/uncertainty library layer (ADR-0016).
+9. **S1-4** — matrices and transcendental library policy (ADR-0016/ADR-0028).
+10. **S3-1** — FFT/filter and n-gram/frequency operations (depends on S1-2/S1-4).
+11. **S3-2** — capability-gated `File.Read`/`Audio.Read` (depends on S1-2/S1-4 and C8/C9).
+12. **S2-2** — stable error taxonomy and cancellation safe points (ADR-0019/ADR-0022).
+13. **S2-1** — ownership/lifetime and deterministic cleanup rules/tests (ADR-0020).
+14. **S0-2** — exact control-flow, memory, error, serialization rules/tests (ADR-0014/ADR-0017/ADR-0019/ADR-0020).
 
 S0-1 remains blocked on independent review/freeze. S2-4 and S4-4 remain blocked on MDM1.org owner approval and a separate reviewed PR; S4-6 remains blocked because signatures are deferred; S5-5/S5-6 remain blocked because the proof assistant/SMT decision is deferred.
 
@@ -60,7 +63,7 @@ S0-1 remains blocked on independent review/freeze. S2-4 and S4-4 remain blocked 
 | S4-2 | Executable archives: observations become runnable graphs and graphs export NOVA-OBS (S4) | READY | Typed observation-to-graph and graph-to-archive conversion with tests | X-3 implementation; S4-1 done | Typed operation contract decision accepted experimentally (C3/C11); queued at implementation order 5, after X-3. Archive remains data interchange until implemented. |
 | S4-3 | Replay experiment from archive to identical Finding (S4) | READY | Independent replay from archive alone reproduces identical Finding | S4-2 implementation | Queued at implementation order 6, after S4-2; experiment archive format not yet defined in code. |
 | S5-1 | Report declared contracts and prove contracts statically for restricted cases (S5) | DONE | Contract report plus sound static prover for a documented restricted subset, with tests | none | `src/nova/contracts.py`; `tests/test_contract_report.py`; `tests/test_contract_proof.py` (11 tests); docs/README/FINDINGS/support-matrix/FEATURE-STATUS updated. Scope: sound incomplete abstract interpreter for pure `bool`/`i32` direct input-vs-constant preconditions; outside fragment `unproved`; not general theorem proving. |
-| S5-2 | Receipts record trusted base and mark effectful steps as trusted assumptions (S5) | READY | Receipt format records validator/numeric/runtime identities and effect assumptions, verified cross-runtime | Receipt schema experimental decision (ADR-0031); C10 determinism tier | v0.3 additive direction accepted experimentally (ADR-0031); current 0.1/0.2 schemas closed and no trusted-base fields exist yet. Queued at implementation order 1. |
+| S5-2 | Receipts record trusted base and mark effectful steps as trusted assumptions (S5) | DONE | Receipt format records validator/numeric/runtime identities and effect assumptions, verified cross-runtime | Receipt schema experimental decision (ADR-0031); C10 determinism tier | `src/nova/receipt.py`, `web/nova-verify.mjs`, `tests/test_receipt.py` (`TrustedBaseReceiptTests`). Optional `nova.receipt/0.3` is used for graphs with capabilities: records `trustedBase` (validator/numericKernel/runtime identities), exact per-step `assumptions` (`core.i32.trace` -> `trace.write`, host-granted capability; external effect output outside the receipt), and optional contracts; all fields are covered by digests. v0.1/v0.2 unchanged. Browser verifier replays trace as a no-op under the checked assumption. This is reproducibility metadata and explicit trust, not a proof of host honesty or effect correctness. |
 | S5-3 | Property-based tests for every numeric operation (S5) | DONE | Seeded property tests covering every numeric operation and algebraic/order invariance | none | `tests/test_numeric_properties.py` (22 tests) covers every `nova.numeric.NUM_OPS` entry (44 ops) and has a coverage guard; README/FINDINGS/roadmap updated. Finite sampled evidence, not formal proof. |
 | S5-4 | Differential testing against independent implementations (S5) | DONE | Independent oracle comparisons for numeric operations | none | Exact rational arithmetic oracle (`tests/test_f64_oracle.py`) and Decimal sqrt oracle (`tests/test_sqrt_oracle.py`) with generated JavaScript checks (`tests/js/test_f64_oracle.mjs`, `tests/js/test_sqrt_oracle.mjs`); independent Spearman/bootstrap reference tests in `tests/test_spearman.py` / `tests/test_bootstrap_effects.py`. Scope limits are recorded in `FINDINGS.md` (finite evidence, not exhaustive). |
 | S5-5 | Machine-checked semantics for stable core with SMT/proof assistant (S5) | BLOCKED | Machine-checked semantic model with stated trusted base | Proof assistant/solver selection; human formal-methods work | Per maintainer instruction 2026-12-25, proof assistant/SMT selection is DEFERRED (ADR-0035). No tool/kernel/checker selected. |

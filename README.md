@@ -471,6 +471,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ### Roadmap log
 
+- 2026-12-25: Receipts v0.3 (S5-2): optional `nova.receipt/0.3` for graphs with capabilities records digest-covered `trustedBase` (validator/numeric-kernel/runtime identities) and exact per-step `assumptions` for `core.i32.trace` (`trace.write`; host grant assumed, external effect output outside the receipt), plus optional contracts; `0.1`/`0.2` unchanged. Python and browser verifiers enforce the schema and replay the trace subset under the declared assumption without performing effects (`tests/test_receipt.py`). Explicit trust/reproducibility metadata, not proof of host honesty.
 - 2026-12-25: Maintainer accepted experimental Core v1 directions C1–C14 (not frozen, no independent review; S0-1 remains blocked) plus library-only transcendental functions, statistical extension APIs, power/MDE simulation, additive receipt v0.3 trusted-base metadata, manual JSON model proposals, and an Explorer/MDM1.org coordination contract prepared inside NOVA with no external edits. Optional signatures and proof-assistant/SMT selection are deferred. See `docs/CORE-V1-EXPERIMENTAL-ADRS.md` and `docs/ROADMAP-PROGRESS.md` for the queued implementation order.
 - 2026-12-25: Worked finite-range identity examples: `examples/odd_square_identity.nova` (1+3+...+(2k-1)=k^2) and `examples/gauss_sum_identity.nova` (1+2+...+k=k(k+1)/2), each checked for k=1..10000 with `core.loop.fold` and `i64` under an `ensure` contract; receipts replay and mutated relations are refuted (`tests/test_finite_identity_examples.py`). Finite range only; these are not proofs for every k.
 - 2026-12-23: Independent exact-rational `f64` oracle for scalar arithmetic, all six comparisons, negation, and absolute value: 169 unique input pairs (41 curated boundaries plus 128 seeded pairs), covering signed zeros, subnormals, overflow, underflow signs, and zero divisors; 2,028 JavaScript checks share the vectors with the Python entry paths. Runs alongside the 140-vector Decimal `sqrt` oracle per commit on Ubuntu x64/ARM64 (architecture checked) and in the separate scheduled/manual macOS workflow. Finite differential evidence, not a universal proof.
@@ -524,7 +525,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 ## Current limitations
 
 - The NOVA Text grammar is a draft. It has no imports, user-defined operations, or runtime control flow; `repeat` is compile-time unrolling only.
-- Receipts prove reproducibility only: no signatures, no effectful graphs, and the Explorer does not verify them yet.
+- Receipts prove reproducibility only: no signatures, and the Explorer does not verify them yet. Effectful receipts are limited to `nova.receipt/0.3` `core.i32.trace` steps recorded as explicit trusted assumptions (the external effect is not reproduced or verified).
 - No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
 - Effect and capability support is a first slice: one effect, no delegation, expiry, scoping, or resource model; capabilities are in-process Python objects, so the interpreter is still not a security boundary.
 - The operation catalog and v0.1 semantics are drafts.

@@ -1,16 +1,21 @@
 // NOVA receipt verifier for browsers and Node (no dependencies, no network, no server).
 //
-// It re-executes `nova.receipt/0.1` and `nova.receipt/0.2` receipts locally and checks every applicable SHA-256 digest.
+// It re-executes `nova.receipt/0.1`, `nova.receipt/0.2`, and `nova.receipt/0.3` receipts locally
+// and checks every applicable SHA-256 digest.
 // Scope: i32, i64, bool and scalar f64 programs, including bounded loops and pure lazy conditional
-// regions. f64[] arrays support len, get, sum, mean, min and max. Anything else (statistics, capabilities,
-// effects) is reported as "unsupported", never as "verified".
+// regions. f64[] arrays support len, get, sum, mean, min and max. Capability/effect graphs are
+// supported only when every effect is `core.i32.trace`; those effects are checked as explicit
+// trusted assumptions and are not performed by the browser verifier. Anything else is reported as
+// "unsupported", never as "verified".
 //
 // What "verified" means: the claimed result is reproducible from the embedded program and
 // inputs. It does not say who made the receipt or that the program tests the right claim.
 
 const FORMAT = "nova.receipt/0.1";
 const FORMAT_V2 = "nova.receipt/0.2";
+const FORMAT_V3 = "nova.receipt/0.3";
 const ENSURE_PREFIX = "ensure:";
+const EFFECT_ASSUMPTION = "host grants the declared capability and executes the effect; external effect output is outside this receipt";
 const I32_MIN = -(2n ** 31n);
 const I32_MAX = 2n ** 31n - 1n;
 const MAX_NODES = 100000;
@@ -56,7 +61,7 @@ const OPS = {
 const MODULE_KEYS = new Set(["format", "module", "graphs"]);
 const GRAPH_KEYS = new Set(["name", "nodes", "outputs", "capabilities", "requires", "ensures"]);
 const NODE_KEYS = new Set(["id", "op", "version", "inputs", "outputs", "attributes", "capability"]);
-const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "digests", "backends", "contracts"]);
+const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "digests", "backends", "contracts", "trustedBase", "assumptions"]);
 const onlyKnown = (obj, allowed, what) => {
   for (const k of Object.keys(obj)) if (!allowed.has(k)) unsupported(`unknown ${what} field ${JSON.stringify(k).slice(0, 40)}`);
 };
@@ -73,6 +78,7 @@ for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.i64.${n}`] = [["
 OPS["core.i32.to_i64"] = [["value"], ["i32"], "i64"];
 OPS["core.i64.to_i32.checked"] = [["value"], ["i64"], "i32"];
 OPS["core.i32.to_f64"] = [["value"], ["i32"], "f64"];
+OPS["core.i32.trace"] = [["value"], ["i32"], "i32"];
 for (const n of ["add", "sub", "mul", "div"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "f64"];
 for (const n of ["neg", "abs", "sqrt"]) OPS[`core.f64.${n}`] = [["value"], ["f64"], "f64"];
 for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "bool"];
@@ -298,7 +304,15 @@ function validateGraph(graph) {
   if (codePointLength(name) > MAX_ID) fail("Graph name too long.");
   const caps = graph.capabilities ?? {};
   if (!isObj(caps)) fail(`Graph ${name}: capabilities must be an object.`);
-  if (Object.keys(caps).length) unsupported("capabilities/effects are not supported by the browser verifier");
+  if (Object.keys(caps).length > 64) fail(`Graph ${name}: too many capabilities.`);
+  for (const [capName, authority] of Object.entries(caps)) {
+    if (typeof capName !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(capName))
+      fail(`Graph ${name}: invalid capability name.`);
+    if (typeof authority !== "string" || !/^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$/.test(authority))
+      fail(`Graph ${name}: capability ${capName} needs an authority like Domain.Access.`);
+    if (authority !== "Trace.Write")
+      unsupported(`capability authority ${authority} is not supported by the browser verifier`);
+  }
   const nodes = graph.nodes;
   if (!Array.isArray(nodes)) fail(`Graph ${name}: nodes must be an array.`);
   if (nodes.length > MAX_NODES) fail(`Graph ${name}: too many nodes.`);
@@ -320,7 +334,14 @@ function validateGraph(graph) {
     if (node.version !== 1) fail(`Node ${id}: unsupported operation version.`);
     const inputs = node.inputs ?? {}, outputs = node.outputs, attrs = node.attributes ?? {};
     if (!isObj(inputs) || !isObj(outputs) || !isObj(attrs)) fail(`Node ${id}: inputs/outputs/attributes must be objects.`);
-    if ("capability" in node) unsupported("capabilities/effects are not supported by the browser verifier");
+    if (op === "core.i32.trace") {
+      if (typeof node.capability !== "string" || !Object.hasOwn(caps, node.capability))
+        fail(`Node ${id}: ${op} requires a declared capability (Trace.Write).`);
+      if (caps[node.capability] !== "Trace.Write")
+        fail(`Node ${id}: capability authority must be Trace.Write.`);
+    } else if ("capability" in node) {
+      fail(`Node ${id}: ${op} is pure and does not accept a capability.`);
+    }
     deps.set(id, new Set());
     if (op === "core.input") {
       if (Object.keys(inputs).length || Object.keys(attrs).length) fail(`Node ${id}: input takes no inputs or attributes.`);
@@ -489,6 +510,24 @@ function validateGraph(graph) {
     }
   }
   if (order.length !== byId.size) fail("Graph " + name + ": dependency cycle detected.");
+  // Match the reference validator: a later effect must explicitly depend on the previous trace.
+  const maxTraceAncestor = new Map();
+  let traceIndex = -1;
+  for (const id of order) {
+    let best = -1;
+    for (const dep of deps.get(id)) {
+      const value = maxTraceAncestor.get(dep);
+      if (value !== undefined && value > best) best = value;
+    }
+    if (byId.get(id).op === "core.i32.trace") {
+      traceIndex += 1;
+      if (traceIndex > 0 && best !== traceIndex - 1)
+        fail(`Graph ${name}: nodes both perform trace.write without an explicit ordering dependency.`);
+      maxTraceAncestor.set(id, traceIndex);
+    } else {
+      maxTraceAncestor.set(id, best);
+    }
+  }
   const outs = graph.outputs ?? {};
   if (!isObj(outs)) fail(`Graph ${name}: outputs must be an object.`);
   for (const [oname, ref] of Object.entries(outs)) {
@@ -743,6 +782,7 @@ function run(info, val, infos, meter) {
       case "core.bool.or": r = a[0] || a[1]; break;
       case "core.bool.not": r = !a[0]; break;
       case "core.bool.select": r = a[0] ? a[1] : a[2]; break;
+      case "core.i32.trace": r = a[0]; break; // effect assumed; result is the observed value
       case "core.i32.to_f64": r = Number(a[0]); break;
       case "core.f64a.len": r = BigInt(a[0].length); break;
       case "core.f64a.get":
@@ -849,14 +889,61 @@ function parseReceipt(text) {
 /** Verify a parsed receipt. Returns {status: "verified"|"failed"|"unsupported", problems, contracts}.
  *  status "verified" means REPRODUCES. `contracts` is "none" (unchecked), "holds" or "violated"; a
  *  "violated" receipt reproducibly shows the program's own ensure failing, it is not a success. */
+function checkTrustedBase(value) {
+  if (!isObj(value) || !sameKeys(value, ["validator", "numericKernel", "runtime"]))
+    fail("'trustedBase' must be an object with exactly validator, numericKernel, and runtime.");
+  for (const field of ["validator", "numericKernel", "runtime"]) {
+    const entry = value[field];
+    if (!isObj(entry) || !sameKeys(entry, ["name", "version"]))
+      fail(`trustedBase.${field} must be an object with exactly name and version.`);
+    for (const key of ["name", "version"]) {
+      const item = entry[key];
+      if (typeof item !== "string" || !item.trim() || codePointLength(item) > 256)
+        fail(`trustedBase.${field}.${key} must be a non-empty string of at most 256 characters.`);
+    }
+  }
+}
+
+function checkAssumptionsShape(value) {
+  if (!Array.isArray(value)) fail("'assumptions' must be an array.");
+  for (let i = 0; i < value.length; i++) {
+    const item = value[i], where = `assumptions[${i}]`;
+    if (!isObj(item) || !sameKeys(item, ["node", "op", "effects", "assumption"]))
+      fail(`${where} must be an object with exactly node, op, effects, and assumption.`);
+    if (typeof item.node !== "string" || !item.node.trim() || codePointLength(item.node) > 256)
+      fail(`${where}.node must be a non-empty string of at most 256 characters.`);
+    if (item.op !== "core.i32.trace")
+      fail(`${where}.op must be a supported effectful operation.`);
+    if (!Array.isArray(item.effects) || item.effects.length !== 1 || item.effects[0] !== "trace.write")
+      fail(`${where}.effects must match the operation's declared effects.`);
+    if (item.assumption !== EFFECT_ASSUMPTION)
+      fail(`${where}.assumption must be the documented host-effect assumption.`);
+  }
+}
+
+function expectedAssumptions(info) {
+  const steps = [];
+  for (const [id, node] of info.byId)
+    if (node.op === "core.i32.trace")
+      steps.push({ node: id, op: node.op, effects: ["trace.write"], assumption: EFFECT_ASSUMPTION });
+  steps.sort((a, b) => cmpCodePoints(a.node, b.node));
+  return steps;
+}
+
 export async function verifyReceipt(receipt) {
   const problems = [];
   let outcome = "none";
   try {
     const v2 = isObj(receipt) && receipt.format === FORMAT_V2;
-    if (!isObj(receipt) || (receipt.format !== FORMAT && !v2)) return { status: "failed", problems: [`Not a ${FORMAT} or ${FORMAT_V2} receipt.`], contracts: "none" };
-    for (const k of ["graph", "module", "inputs", "result", "digests", "backends", ...(v2 ? ["contracts"] : [])])
+    const v3 = isObj(receipt) && receipt.format === FORMAT_V3;
+    if (!isObj(receipt) || (receipt.format !== FORMAT && !v2 && !v3))
+      return { status: "failed", problems: [`Not a ${FORMAT}, ${FORMAT_V2}, or ${FORMAT_V3} receipt.`], contracts: "none" };
+    const required = ["graph", "module", "inputs", "result", "digests", "backends",
+      ...(v2 ? ["contracts"] : []), ...(v3 ? ["trustedBase", "assumptions"] : [])];
+    for (const k of required)
       if (!(k in receipt)) return { status: "failed", problems: [`Missing field ${k}.`], contracts: "none" };
+    if (!v3 && ("trustedBase" in receipt || "assumptions" in receipt))
+      fail("Only a 0.3 receipt may carry trustedBase or assumptions.");
     if (!Array.isArray(receipt.backends) || receipt.backends.length !== 2 ||
         receipt.backends[0] !== "interpreter" || receipt.backends[1] !== "python")
       return { status: "failed", problems: ["'backends' must be exactly ['interpreter', 'python']."], contracts: "none" };
@@ -864,11 +951,16 @@ export async function verifyReceipt(receipt) {
     if (!isObj(receipt.module)) fail("'module' must be an object.");
     if (!isObj(receipt.inputs)) fail("'inputs' must be an object.");
     if (!isObj(receipt.result)) fail("'result' must be an object.");
-    if (!v2 && "contracts" in receipt) return { status: "failed", problems: ["A 0.1 receipt cannot carry contract verdicts."], contracts: "none" };
-    if (v2 && !isObj(receipt.contracts)) fail("'contracts' must be an object.");
+    if (!v2 && !v3 && "contracts" in receipt) return { status: "failed", problems: ["A 0.1 receipt cannot carry contract verdicts."], contracts: "none" };
+    if ((v2 || "contracts" in receipt) && !isObj(receipt.contracts)) fail("'contracts' must be an object.");
+    if (v3) {
+      checkTrustedBase(receipt.trustedBase);
+      checkAssumptionsShape(receipt.assumptions);
+    }
     const d = receipt.digests;
     if (!isObj(d)) return { status: "failed", problems: ["'digests' must be an object."], contracts: "none" };
-    const expectedDigestKeys = ["module", "inputs", "result", ...(v2 ? ["contracts"] : [])];
+    const expectedDigestKeys = ["module", "inputs", "result", ...("contracts" in receipt ? ["contracts"] : []),
+      ...(v3 ? ["trustedBase", "assumptions"] : [])];
     if (!sameKeys(d, expectedDigestKeys)) fail("'digests' must contain exactly the fields required by the receipt version.");
     for (const k of expectedDigestKeys)
       if (d[k] !== (await digest(receipt[k]))) problems.push("Digest mismatch for " + k + ".");
@@ -896,8 +988,16 @@ export async function verifyReceipt(receipt) {
     const [, info] = infos.get(receipt.graph);
     const declared = info.contracts.ensures;
     if (v2 && !declared.length) fail("A 0.2 receipt requires a graph with ensures.");
-    if (!v2 && declared.length) fail("The graph has ensures; its receipt must be nova.receipt/0.2.");
-    if (v2) {
+    if (!v2 && !v3 && declared.length) fail("The graph has ensures; its receipt must be nova.receipt/0.2.");
+    if (v3) {
+      if (declared.length && !("contracts" in receipt))
+        fail("A 0.3 receipt for a graph with ensures must carry contracts.");
+      if (!declared.length && "contracts" in receipt)
+        fail("A 0.3 receipt may carry contracts only for a graph with ensures.");
+      if (canonical(receipt.assumptions) !== canonical(expectedAssumptions(info)))
+        fail("Trusted assumptions do not match the effectful steps of the graph.");
+    }
+    if (v2 || (v3 && declared.length)) {
       // Same transformation as the Python side: ensures become recorded verdicts (requires still abort).
       const outs2 = { ...info.outs };
       for (const id of declared) {
