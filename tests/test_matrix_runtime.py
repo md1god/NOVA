@@ -162,7 +162,7 @@ class MatrixRuntimeTests(unittest.TestCase):
 """
         self.assertEqual(
             both(body, {"left": [1, 2, 3, 4], "right": [5, 6, 7, 8, 9, 10]}),
-            {"result": [19.0, 22.0, 25.0, 43.0, 50.0, 57.0]},
+            {"result": [21.0, 24.0, 27.0, 47.0, 54.0, 61.0]},
         )
 
     def test_invalid_matrix_shape_and_work_limit_have_structured_errors(self):
