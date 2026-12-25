@@ -27,6 +27,7 @@ from .core import Capability, Limits, NovaError
 SUPPORTED_TYPES = {"bool", "i32", "i64"}
 # i32/i64/bool operations only: the numeric (f64, arrays, statistics, assert) ops and trace are excluded.
 SUPPORTED_OPS = (set(core.OPS) - set(numeric.NUM_OPS) - {"core.i32.trace"})
+SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.str.")}
 I64_MIN = -(2**63)
 I32_MIN, I32_MAX = -(2**31), 2**31 - 1
 

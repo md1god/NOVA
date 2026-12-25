@@ -33,6 +33,7 @@ Unknown statements are syntax errors (``capability`` and ``using`` are supported
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -48,7 +49,7 @@ _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
 _ADJUSTED = re.compile(r"^adjusted_only$")
 _CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT})$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
-_CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(\S+|\[[^\[\]]*\])$")
+_CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(.+)$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
 _INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE})$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
@@ -71,6 +72,14 @@ def _literal(raw: str, line_no: int) -> Any:
     if raw.startswith("["):
         body = raw[1:-1].strip()
         return [_literal(part.strip(), line_no) for part in body.split(",")] if body else []
+    if raw.startswith('"'):
+        try:
+            value = json.loads(raw)
+        except Exception as exc:
+            raise _error(line_no, f"invalid string literal {raw!r}.") from exc
+        if not isinstance(value, str):
+            raise _error(line_no, f"invalid string literal {raw!r}.")
+        return value
     if raw == "true":
         return True
     if raw == "false":
