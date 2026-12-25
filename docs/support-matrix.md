@@ -8,7 +8,7 @@ What each executor accepts today (checked against the code; update with every ch
 | `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes |
 | Runtime inputs (`i32`, `i64`, `bool`, `f64`, `f64[]`) | yes | yes | yes | yes (basic `f64[]` subset; max 1,000,000 elements) | yes (bool/i32/i64 only) |
 | `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes |
-| `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | **unsupported** (fail-closed) | **unsupported** |
+| `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | yes | **unsupported** |
 | Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** |
 | `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `sum`, `mean`, `min`, `max` only; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported) | **unsupported** |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** | **unsupported** |

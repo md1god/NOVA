@@ -67,13 +67,12 @@ class U64Tests(unittest.TestCase):
             with self.assertRaises(NovaError):
                 run(parse_text(to_i), None, {}, {"x": 2**63})
 
-    def test_receipt_roundtrip_and_browser_unsupported(self):
+    def test_receipt_roundtrip_and_browser_verifies(self):
         r = make_receipt(parse_text(TEMPLATE.format(op="mul")), inputs={"a": 2**32, "b": 2**20})
         self.assertEqual(r["result"], {"r": 2**52})
         self.assertEqual(verify_receipt(r), [])
         if NODE:
-            # Browser verifier does not support u64 yet; it must fail closed as unsupported.
-            self.assertEqual(run_js({"big": r}), {"big": "unsupported"})
+            self.assertEqual(run_js({"big": r}), {"big": "verified"})
 
 
 if __name__ == "__main__":
