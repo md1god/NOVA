@@ -465,3 +465,17 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **دليل الانحدار:** ينشئ `tests/test_browser_verifier.py::BrowserUnicodeIdentifierLengthTests` إيصال Python صالحًا باسم رسم من 129 محرفًا خارج BMP، وإيصالًا آخر بمعرّف عقدة بالطول نفسه. يجب أن يقبل متحقق Python والمتصفح الإيصالين. CI لم يكتمل لهذا الفرع بعد.
 
 </div>
+
+## Experiment/Finding schema validator · مدقق مخطط التجربة والنتيجة
+
+**Implemented:** `src/nova/experiment.py` defines strict `nova.experiment/0.1` and `nova.finding/0.1` document validators (`read_experiment`, `read_finding`, `validate_experiment`, `validate_finding`) and the `nova-experiment` CLI. Experiments require a hypothesis, explicit null model, preregistered `alpha`, test, permutations and seed, hashed data references, and a comparison family with `bonferroni` or `benjamini-hochberg` correction. Findings bind the exact canonical experiment digest, require `testCount` matching the family and tests, recompute and require the declared corrected p-values, and enforce fail-closed status rules: `supported` needs a corrected p-value at or below alpha, `refuted` must not have one, and every reviewed status needs its experiment. Duplicate/forbidden JSON keys, non-finite numbers, unknown fields, deep nesting and oversized documents are rejected.
+
+**Boundary:** this is schema and consistency validation only. It does not run the experiment, prove the hypothesis, replace replay, or provide theorem proving. Evidence: `tests/test_experiment.py` (20 tests); command `python -m unittest discover -s tests -p test_experiment.py -v`.
+
+<div dir="rtl" lang="ar">
+
+**تم التنفيذ:** يعرّف `src/nova/experiment.py` مدققات صارمة لمستندات `nova.experiment/0.1` و`nova.finding/0.1` (`read_experiment` و`read_finding` و`validate_experiment` و`validate_finding`) وأمر `nova-experiment`. تتطلب التجربة فرضية ونموذجًا صفريًا صريحًا، وقيم `alpha` والاختبار والتبديلات والبذرة المسجلة مسبقًا، ومراجع بيانات مبصومة، وعائلة مقارنات بتصحيح `bonferroni` أو `benjamini-hochberg`. تربط النتيجة بصمة التجربة القانونية الدقيقة، وتتطلب `testCount` مطابقًا للعائلة والاختبارات، وتعيد حساب قيم p المصححة المعلنة وتشترطها، وتفرض قواعد حالة رافعة للفشل: تحتاج `supported` إلى قيمة p مصححة عند alpha أو أقل، ويجب ألا تحتوي `refuted` على واحدة، وكل حالة مراجعة تحتاج تجربتها. تُرفض مفاتيح JSON المكررة أو المحظورة والأعداد غير المنتهية والحقول غير المعروفة والتداخل العميق والمستندات المفرطة الحجم.
+
+**الحدود:** هذا تحقق من المخطط والاتساق فقط. لا يشغّل التجربة ولا يثبت الفرضية ولا يستبدل إعادة التشغيل ولا يقدم إثباتًا آليًا. الدليل: `tests/test_experiment.py` (20 اختبارًا)؛ الأمر `python -m unittest discover -s tests -p test_experiment.py -v`.
+
+</div>

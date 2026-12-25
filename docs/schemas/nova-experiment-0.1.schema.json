@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/md1god/NOVA/docs/schemas/nova-experiment-0.1.schema.json",
+  "title": "NOVA preregistered experiment 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "experimentId",
+    "hypothesis",
+    "nullModel",
+    "preregistration",
+    "data",
+    "family"
+  ],
+  "properties": {
+    "format": { "const": "nova.experiment/0.1" },
+    "experimentId": { "$ref": "#/$defs/text" },
+    "hypothesis": { "$ref": "#/$defs/text" },
+    "nullModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "description"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "preregistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alpha", "test", "permutations", "seed"],
+      "properties": {
+        "alpha": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+        "test": { "$ref": "#/$defs/text" },
+        "permutations": { "type": "integer", "minimum": 1, "maximum": 10000000 },
+        "seed": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }
+      }
+    },
+    "data": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1024,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "sha256", "reference"],
+        "properties": {
+          "id": { "$ref": "#/$defs/text" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "reference": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comparisons", "correction"],
+      "properties": {
+        "comparisons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description"],
+            "properties": {
+              "id": { "$ref": "#/$defs/text" },
+              "description": { "$ref": "#/$defs/text" }
+            }
+          }
+        },
+        "correction": { "enum": ["bonferroni", "benjamini-hochberg"] }
+      }
+    },
+    "supersedes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["experimentId", "reason"],
+      "properties": {
+        "experimentId": { "$ref": "#/$defs/text" },
+        "reason": { "$ref": "#/$defs/text" }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S" }
+  }
+}

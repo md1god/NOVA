@@ -187,7 +187,7 @@ Rules the language enforces (fail closed): no `supported` without a null model a
 alpha, test or data after seeing results (a change creates a *new* experiment, linked to the old one); no p-value
 without the number of tests that were run.
 
-- [ ] Experiment/Finding schema and validator.
+- [x] Experiment/Finding schema and validator. `src/nova/experiment.py` and `nova-experiment` validate strict `nova.experiment/0.1` / `nova.finding/0.1` JSON: hypothesis, explicit null model, preregistered alpha/test/permutations/seed, hashed data references, declared comparison family, canonical experiment-digest binding, recomputed correction values, and fail-closed status/evidence rules. Tests: `tests/test_experiment.py`. This is schema/consistency validation, not an experiment engine or replay.
 - [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS.
 - [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding.
 
