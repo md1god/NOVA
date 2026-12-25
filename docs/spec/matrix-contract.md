@@ -1,6 +1,6 @@
 # S1-4 Matrix Contract (specification slice)
 
-**Status:** PROPOSED, spec-first only. No matrix runtime type or operation is implemented by this document.
+**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser supports both operations; WASM remains unsupported and fails closed.
 **Decision basis:** NOVA-ADR-0016 (C3, ACCEPTED-EXPERIMENTAL) and NOVA-ADR-0028 (transcendental functions outside the core, ACCEPTED-EXPERIMENTAL).
 **Scope:** a bounded, deterministic rank-2 matrix representation over existing `f64[]` values, plus the reproducibility policy for future transcendental library operations.
 
@@ -8,10 +8,10 @@
 
 - NOVA currently has finite-only `f64` and `f64[]` values and deterministic scalar/array operations.
 - X-3 defines a draft row-major rank-2 tensor representation, but does not register matrix operations.
-- This document adds no type, opcode, parser syntax, runtime behavior, or backend support.
+- The implementation adds no first-class matrix value type or parser syntax; matrices remain explicit shapes over `f64[]`.
 - A flat `f64[]` is not a first-class matrix: shape must be carried explicitly and checked at every operation boundary.
 
-## 2. Proposed matrix value model
+## 2. Matrix value model
 
 A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64[]`.
 
@@ -23,47 +23,44 @@ A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64
 6. Matrix values are immutable. Operations return new values and never mutate inputs.
 7. The total cell count is bounded by the host's declared array/cell limit. Multiplication work must have a separate explicit bound; implementations must fail closed before starting work that exceeds it.
 
-## 3. Candidate pure operations (names are provisional)
+## 3. Implemented pure operations (version 1)
 
-| Candidate | Inputs | Result | Preconditions |
+| Operation | Inputs | Result | Preconditions |
 |---|---|---|---|
 | `core.f64m.transpose` | `matrix:f64[]`, `rows:i32`, `columns:i32` | `f64[]` | Positive dimensions; exact input cell count |
 | `core.f64m.matmul` | `left:f64[]`, `right:f64[]`, `rows:i32`, `inner:i32`, `columns:i32` | `f64[]` | Left has rows×inner cells; right has inner×columns cells; output/work limits pass |
 
-These names and signatures are proposals, not registered operations. Matrix multiplication is defined mathematically by row-major indexing:
+The names and signatures below are registered as version 1. Matrix multiplication is defined mathematically by row-major indexing:
 `out[r,c] = sum(left[r,k] * right[k,c] for k in 0..inner)`.
-The accumulation rule, rounding contract, overflow behavior, and exact resource accounting must be frozen before implementation. No backend may silently substitute a different reduction order while claiming bitwise parity.
+Each product is rounded to binary64, then each output cell is accumulated as an exact integer count of 2^-1074 units and rounded once to binary64. Python uses an integer superaccumulator; the browser uses BigInt units. Non-finite products or final sums fail closed. This avoids intermediate-sum overflow and gives the Python and browser paths the same exact accumulation contract. The browser verifier implements these operations; WASM remains unsupported and must reject them as unsupported.
 
 ## 4. Determinism and numerical safety
 
 - Matrix operations are pure and have no ambient effects.
-- The implementation must state whether accumulation is correctly rounded, reproducible within a specified tolerance, or bitwise identical. That classification is part of the operation passport.
+- Each scalar product is rounded to binary64; the exact sum of those rounded products is accumulated in integer 2^-1074 units and rounded once to binary64.
 - Any non-finite intermediate or output fails closed; NaN/Infinity are never returned as matrix elements.
-- Shape arithmetic must be checked before allocation or iteration, including overflow-safe calculation of rows×columns and rows×inner×columns.
+- Shape arithmetic is checked before allocation or iteration. Output cell count is bounded by `Limits.max_array_length` (default 1,000,000).
 - A backend that lacks the operation reports Unsupported; it must not emulate it with an undocumented semantic change.
-- Tests must include rectangular matrices, identity/zero cases, dimension mismatches, zero/negative dimensions, cell/work limit boundaries, overflow, and deterministic repeated execution.
-- An independent reference must use a separately written algorithm and cover golden vectors as well as generated small matrices.
+- `core.f64m.transpose` work is `rows × columns`; `core.f64m.matmul` work is `rows × inner × columns`. Both are bounded by `Limits.max_matrix_work` (default 20,000,000) before iteration; the `rows × inner × columns` product is checked with overflow-safe integer arithmetic before any iteration or allocation. The `rows × inner × columns` product is checked with overflow-safe integer arithmetic before any iteration or allocation.
+- `tools/matrix_reference_oracle.py` is a stdlib-only independent exact-rational oracle. `tests/test_matrix_oracle.py` compares golden vectors and 80 generated matrices against both Python execution paths. Browser/WASM parity remains outstanding.
 
 ## 5. Transcendental library policy (ADR-0028)
 
 `exp`, `log`, `sin`, and related functions remain outside the Core operation set. If introduced, each belongs to a versioned library operation with a named algorithm, documented accuracy and rounding behavior, finite-domain rules, and an independent numerical oracle. Platform `libm` behavior alone is not a portable NOVA contract. No transcendental operation is introduced by this specification.
 
-## 6. Open decisions before runtime implementation
+## 6. Remaining implementation and conformance gaps
 
-- Final operation names, signatures, and semantic versions.
-- Correctly-rounded versus tolerance-based matrix accumulation, and the exact summation algorithm.
-- Default matrix cell and multiplication-work limits, including their relationship to host limits.
+- Browser and WASM implementations and cross-backend conformance.
 - Whether rank-2 matrices remain a view over `f64[]` or become a distinct value type in a later Core version.
-- Required backend support and conformance rollout order.
 
 ## 7. العربية
 
-**الحالة:** مسودة مواصفة فقط؛ لا تضيف نوع مصفوفة أو عمليات تنفيذية إلى NOVA.
+**الحالة:** تنفيذ جزئي؛ أُضيفت عمليتا `core.f64m.transpose` و`core.f64m.matmul` إلى المفسّر وواجهة Python المترجمة، يدعمهما متحقق المتصفح، بينما لا يدعمهما WASM حاليًا.
 
-تُمثَّل المصفوفة المقترحة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
+تُمثَّل المصفوفة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
 
-تُقترح عمليتا النقل والضرب بأسماء وتواقيع مؤقتة فقط. يتطلب ضرب المصفوفات تطابق البعدين الداخليين، والتحقق من حدود الخلايا والعمل قبل بدء التنفيذ، وتحديد قاعدة جمع وتقريب قابلة للاختبار. يجب أن يفشل التنفيذ بوضوح عند اختلاف الأبعاد أو تجاوز الحدود أو ظهور قيمة غير منتهية. وعلى أي منفّذ لا يدعم العملية أن يعلن عدم الدعم بدل تغيير معناها بصمت.
+تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية بوحدات صحيحة من 2^-1074 مع تقريب نهائي واحد. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ينفذ المتصفح العمليتين بنفس عقد الحساب؛ ويجب على WASM رفضهما باعتبارهما غير مدعومتين بدل تغيير معناهما.
 
 وفق ADR-0028 تبقى الدوال `exp` و`log` و`sin` خارج مجموعة عمليات Core. وإذا أضيفت لاحقًا، فتكون ضمن مكتبة ذات إصدار وخوارزمية مسماة وحدود دقة وتقريب موثقة ومرجع عددي مستقل؛ ولا يكفي الاعتماد على اختلافات `libm` بين المنصات.
 
-**القرارات المفتوحة قبل التنفيذ:** أسماء العمليات وإصداراتها النهائية، خوارزمية الجمع ودقة النتائج، حدود الخلايا والعمل، وهل تظل المصفوفة تمثيلًا فوق `f64[]` أم تصبح نوعًا مستقلًا، وترتيب دعم المنفّذات. هذه المسودة لا تدّعي تنفيذ أي من ذلك.
+**المتبقي قبل إكمال S1-4:** تنفيذ WASM ومجموعة توافق عابرة للواجهات، والبت لاحقًا في الحاجة إلى نوع مصفوفة مستقل.
