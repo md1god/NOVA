@@ -1,6 +1,7 @@
 import unittest
 
 from nova.core import Limits, NovaError, execute_module
+from nova.errors import ErrorCategory, ErrorCode
 from nova.pybackend import execute_module_compiled
 from nova.numeric import matrix_matmul
 from nova.text import parse_text
@@ -133,6 +134,64 @@ class MatrixRuntimeTests(unittest.TestCase):
             with self.assertRaises(NovaError):
                 run(body, {"left": [1e308, 1e308], "right": [10.0, -10.0]}, backend)
 
+
+    def test_row_vector_transpose_is_column_and_is_involutive(self):
+        body = """  input matrix: f64[]
+  rows: i32 = const 1
+  columns: i32 = const 3
+  column: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  one: i32 = const 1
+  restored: f64[] = core.f64m.transpose(matrix: column, rows: columns, columns: one)
+  out column = column
+  out restored = restored
+"""
+        result = both(body, {"matrix": [2, -3, 5]})
+        self.assertEqual(result, {
+            "column": [2.0, -3.0, 5.0],
+            "restored": [2.0, -3.0, 5.0],
+        })
+
+    def test_matmul_exact_result_matches_interpreter_and_pybackend(self):
+        body = """  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  inner: i32 = const 2
+  columns: i32 = const 3
+  result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out result = result
+"""
+        self.assertEqual(
+            both(body, {"left": [1, 2, 3, 4], "right": [5, 6, 7, 8, 9, 10]}),
+            {"result": [19.0, 22.0, 25.0, 43.0, 50.0, 57.0]},
+        )
+
+    def test_invalid_matrix_shape_and_work_limit_have_structured_errors(self):
+        mismatch = """  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+"""
+        over_limit = """  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  inner: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out result = result
+"""
+        cases = (
+            (mismatch, {"matrix": [1, 2, 3]}, Limits()),
+            (over_limit, {"left": [1, 2, 3, 4], "right": [5, 6, 7, 8]},
+             Limits(max_matrix_work=7)),
+        )
+        for body, inputs, limits in cases:
+            for backend in (execute_module, execute_module_compiled):
+                with self.subTest(backend=backend.__name__, limits=limits):
+                    with self.assertRaises(NovaError) as caught:
+                        run(body, inputs, backend, limits=limits)
+                    self.assertEqual(caught.exception.code, ErrorCode.VALIDATION_ERROR)
+                    self.assertEqual(caught.exception.category, ErrorCategory.VALIDATION)
 
 if __name__ == "__main__":
     unittest.main()

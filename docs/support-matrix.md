@@ -11,7 +11,7 @@ What each executor accepts today (checked against the code; update with every ch
 | `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | yes | partial (all listed scalar u64 operations; loops/regions retain their separate limits) |
 | `str` inputs/constants and `core.str.normalize_arabic.arabic_1` (versioned Arabic normalization) | yes | yes | yes | **unsupported** | **unsupported** |
 | Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** |
-| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `sum`, `mean`, `min`, `max`, plus bounded `core.f64m.transpose`/`core.f64m.matmul`; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported) | **unsupported** |
+| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `sum`, `mean`, `min`, `max`, plus bounded `core.f64m.transpose`/`core.f64m.matmul`; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported) | **WASM: unsupported (no f64)** |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | **unsupported** | **unsupported** |
 | `require` / `ensure` contracts | yes | yes | yes | yes | yes |
 | Contract report and restricted static proof (`nova.contracts`) | n/a | n/a | partial (standalone `bool`/`i32` input-bound abstract interpreter; everything outside the subset is `unproved`) | not implemented | not implemented |
