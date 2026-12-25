@@ -232,3 +232,5 @@ X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and 
 
 
 S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` are registered over row-major `f64[]` with explicit dimensions in the interpreter and compiled Python backend. Browser/WASM and independent oracle/conformance remain outstanding.
+
+S1-4 independent oracle note: `tools/matrix_reference_oracle.py` uses exact rational products/sums independently of NOVA; `tests/test_matrix_oracle.py` covers golden vectors and generated cases on both Python execution paths. Browser/WASM remain unsupported.
