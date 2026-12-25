@@ -5,7 +5,7 @@
     "repo": "md1god/NOVA",
     "baseline_branch": "main",
     "baseline_commit": "3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb",
-    "notes": "Snapshot refreshed on 2026-12-25 against main 3c6cc348 after PRs #166 (browser/Python whitespace parity), #167 (fisher_exact, chi_square and bootstrap_ci.median integration), and #171 (independent stdlib-only statistics oracle) were merged. S2-3 remains partial: the three named operations are implemented and verified on interpreter/python; browser/WASM remain unsupported; rank correlation and additional statistical operations remain in scope. S0-1 remains blocked pending independent review/freeze. Other task states remain a ledger snapshot and must be refreshed from current roadmap evidence before dispatch."
+    "notes": "Snapshot refreshed on 2026-12-25 against main 3c6cc348. Merged implementation/documentation slices include #148, #149, #152, #153, #156, #158, #159, #166, #167, and #171. S2-3 remains partial: fisher_exact, chi_square, and bootstrap_ci.median are implemented and verified on interpreter/Python; browser/WASM remain unsupported; remaining statistical work is not declared complete. S0-1 remains blocked pending independent review/freeze. Open superseded work: #135 and #165 await closure after replacement coverage/docs; #160 is replaced by refresh PR #173."
   },
   "tasks": [
     {
@@ -291,7 +291,7 @@
     {
       "id": "PR148-S4-2-DESIGN",
       "title": "S4-2 stream operator design (design-only, PR #148)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "docs/design",
       "depends_on": [],
       "paths": [
@@ -300,14 +300,14 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #148 open (docs: add S4-2 stream operator design (design-only))",
-        "branch docs/s4-2-stream-operators-design-2026-12-25"
+        "Merged PR #148 (design-only stream operator proposal); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
       "id": "PR149-S1-4-CONTRACT",
       "title": "S1-4 collections/text contract spec slice (PR #149)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "docs/spec",
       "depends_on": [],
       "paths": [
@@ -316,14 +316,14 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #149 open (docs: add S1-4 collections/text contract spec slice)",
-        "branch docs/s1-4-collections-text-contract-2026-12-25"
+        "Merged PR #149 (contract/spec slice); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
       "id": "PR152-S3-2-CONTRACT",
       "title": "S3-2 File.Read/Audio.Read capability contract spec (PR #152)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "docs/spec",
       "depends_on": [],
       "paths": [
@@ -332,14 +332,14 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #152 open (docs: add S3-2 File.Read/Audio.Read capability contract spec)",
-        "branch docs/s3-2-file-audio-capability-contract-2026-12-25"
+        "Merged PR #152 (capability contract/spec slice); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
       "id": "PR153-S3-1-CONTRACT",
       "title": "S3-1 FFT/filter n-gram contract (design-only, PR #153)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "docs/spec",
       "depends_on": [],
       "paths": [
@@ -348,14 +348,14 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #153 open (docs: add S3-1 FFT/filter n-gram contract (design-only))",
-        "branch docs/s3-1-fft-ngram-contract-2026-12-25"
+        "Merged PR #153 (FFT/filter/ngram design-only contract); runtime implementation remains separate.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
       "id": "PR156-S6-4-CONFORMANCE",
       "title": "S6-4 conformance suite hardening/reporting (PR #156)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "tooling/conformance",
       "depends_on": [],
       "paths": [
@@ -365,14 +365,14 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #156 open (test: harden conformance suite reporting and manifest (S6-4))",
-        "branch test/s6-4-conformance-hardening-2026-12-25"
+        "Merged PR #156 (conformance suite reporting/manifest hardening).",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
       "id": "PR158-S1-4-BYTES",
       "title": "S1-4 bytes type and deterministic basics slice (PR #158)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "runtime/core-types",
       "depends_on": [],
       "paths": [
@@ -387,14 +387,14 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #158 open (feat: add bytes type and deterministic basics (S1-4 slice))",
-        "branch feat/s1-4-bytes-lists-2026-12-25"
+        "Merged PR #158 (bytes type and deterministic basics slice); this does not complete all of S1-4.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
       "id": "PR159-S0-4-VERIFIER",
       "title": "S0-4 standalone independent receipt verifier prototype (PR #159)",
-      "status": "in_progress",
+      "status": "done",
       "owner": "tooling/verifier",
       "depends_on": [],
       "paths": [
@@ -404,8 +404,8 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #159 open (feat(s0-4): standalone independent receipt verifier prototype)",
-        "branch feat/s0-4-independent-verifier-prototype-2026-12-25"
+        "Merged PR #159 (standalone independent receipt verifier prototype); this does not close S0-1.",
+        "main baseline 3c6cc3481b5bb2a57c1e66e78bfb00985d362ffb"
       ]
     },
     {
@@ -422,7 +422,7 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "Refresh PR based on main 3c6cc348; old PR #160 snapshot superseded due 39 commits of main divergence"
+        "Replacement refresh PR #173 based on main 3c6cc348; old #160 branch retained unchanged pending supersession."
       ]
     }
   ]
