@@ -1,5 +1,6 @@
 import copy
 import hashlib
+import json
 import math
 import unittest
 from pathlib import Path
@@ -102,6 +103,31 @@ graph main {
         for bindings in bad_bindings:
             with self.subTest(bindings=bindings), self.assertRaises(NovaError):
                 execute_archive_graph(ARCHIVE, module, NUMERIC_RECORD, bindings)
+
+    def test_rejects_lossy_integer_to_f64_scalar_and_array_bindings(self):
+        source = json.loads(ARCHIVE.decode("utf-8"))
+        record = next(item for item in source["observations"] if item["id"] == NUMERIC_RECORD)
+        record["raw"]["huge"] = 9007199254740993
+        record["raw"]["samples"] = [9007199254740993]
+        modified = json.dumps(source, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        scalar_module = parse_text("""module archive_f64_scalar
+graph main {
+ input value: f64
+ out value = value
+}
+""")
+        with self.assertRaises(NovaError):
+            execute_archive_graph(modified, scalar_module, NUMERIC_RECORD,
+                                  {"value": {"path": ["raw", "huge"]}})
+        array_module = parse_text("""module archive_f64_array
+graph main {
+ input values: f64[]
+ out values = values
+}
+""")
+        with self.assertRaises(NovaError):
+            execute_archive_graph(modified, array_module, NUMERIC_RECORD,
+                                  {"values": {"path": ["raw", "samples"], "shape": [1]}})
 
     def test_rejects_wrong_scalar_type_and_tampered_receipt_export(self):
         module = parse_text("""module archive_int
