@@ -440,14 +440,18 @@ class EdgeCaseTests(unittest.TestCase):
         self.assertTrue(p_dec >= 0)
 
     def test_bootstrap_median_overflow_edge(self):
-        # Two values near float max: average overflows to inf in float arithmetic.
+        # Two values near float max: the naive (a+b)/2 overflows, but the
+        # overflow-safe midpoint of equal values is the value itself.
         big = sys.float_info.max
-        # median of [big, big] is (big+big)/2 which overflows in float
-        with self.assertRaises((OverflowError, ValueError)):
-            # our oracle may produce inf; we should detect/raise
-            r = oracle.bootstrap_ci_median_reference([big, big], 10, 1, 0.2)
-            if math.isinf(r["lo"]) or math.isinf(r["hi"]):
-                raise OverflowError("overflow to inf")
+        r = oracle.bootstrap_ci_median_reference([big, big], 10, 1, 0.2)
+        self.assertEqual(r["lo"], big)
+        self.assertEqual(r["hi"], big)
+        # Equal extremes via _median_of_sorted.
+        self.assertEqual(oracle._median_of_sorted([big, big]), big)
+        # Distinct same-sign values whose naive sum would overflow.
+        v1, v2 = 1e308, 1.7e308
+        expected = v1 + (v2 - v1) / 2.0
+        self.assertEqual(oracle._median_of_sorted([v1, v2]), expected)
 
     def test_chi2_precision_high_prec(self):
         # Precision: more digits requested yields more digits.

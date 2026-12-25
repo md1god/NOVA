@@ -325,12 +325,25 @@ def _percentile_interval(sorted_values: list[float], b: int, alpha: float) -> tu
     return (sorted_values[k], sorted_values[b - 1 - k])
 
 
+def _median_midpoint_safe(a: float, b: float) -> float:
+    """Overflow-safe midpoint of two finite floats, preserving signed zero."""
+    if a == 0.0 and b == 0.0:
+        if math.copysign(1.0, a) < 0.0 and math.copysign(1.0, b) < 0.0:
+            return -0.0
+        return 0.0
+    if a == b:
+        return a
+    if (a < 0.0) != (b < 0.0):
+        return (a + b) / 2.0
+    return a + (b - a) / 2.0
+
+
 def _median_of_sorted(sample: list[float]) -> float:
     n = len(sample)
     mid = n // 2
     if n % 2 == 1:
         return sample[mid]
-    m = (sample[mid - 1] + sample[mid]) / 2.0
+    m = _median_midpoint_safe(sample[mid - 1], sample[mid])
     if not math.isfinite(m):
         raise OverflowError('median overflow: result is not finite')
     return m
