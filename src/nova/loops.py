@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping
 
-from .errors import NovaError
+from .errors import ErrorCategory, ErrorCode, NovaError
 
 LOOP_OP = "core.loop.fold"
 STATE_TYPES = {"bool", "i32", "i64", "f64"}
@@ -87,13 +87,21 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
 
 
 def run(attrs: Mapping[str, Any], state: dict, body_run: Callable[[dict], Mapping[str, Any]],
-        charge: Callable[[], None], where: str) -> Any:
+        charge: Callable[[], None], where: str,
+        cancel_check: Callable[[], None] | None = None) -> Any:
     for advance in range(attrs["max_iters"] + 1):
+        if cancel_check is not None:
+            cancel_check()
         charge()
         out = body_run(state)
         if out["continue"] is not True:
             return state[attrs["result"]]
         if advance == attrs["max_iters"]:
-            raise NovaError(f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.")
+            raise NovaError(
+                f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.",
+                code=ErrorCode.ITERATION_LIMIT_EXCEEDED,
+                category=ErrorCategory.RESOURCE,
+                payload={"where": where, "limit": int(attrs["max_iters"]), "kind": "iteration_limit"},
+            )
         state = {name: out.get(f"next_{name}", state[name]) for name in state}
     raise AssertionError("unreachable")

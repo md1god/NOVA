@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from . import int64, loops, numeric, regions
-from .errors import NovaError
+from .errors import ErrorCategory, ErrorCode, NovaError
 
 
 @dataclass(frozen=True)
@@ -103,7 +103,12 @@ def i32_div(left: int, right: int, where: str) -> int:
     """Division truncating toward zero. Division by zero is an error; INT_MIN / -1 overflows
     (reported by the caller's range check)."""
     if right == 0:
-        raise NovaError(f"{where}: division by zero.")
+        raise NovaError(
+            f"{where}: division by zero.",
+            code=ErrorCode.DIVIDE_BY_ZERO,
+            category=ErrorCategory.EXECUTION,
+            payload={"where": where, "op": "i32.div"},
+        )
     quotient = abs(left) // abs(right)
     return -quotient if (left < 0) != (right < 0) else quotient
 
@@ -112,7 +117,12 @@ def i32_rem(left: int, right: int, where: str) -> int:
     """Remainder with the sign of the dividend, so that left == div * right + rem.
     Division by zero is an error; INT_MIN rem -1 is 0 (never overflows)."""
     if right == 0:
-        raise NovaError(f"{where}: division by zero.")
+        raise NovaError(
+            f"{where}: division by zero.",
+            code=ErrorCode.DIVIDE_BY_ZERO,
+            category=ErrorCategory.EXECUTION,
+            payload={"where": where, "op": "i32.rem"},
+        )
     return left - i32_div(left, right, where) * right
 
 
@@ -162,9 +172,26 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def _require(condition: bool, message: str) -> None:
+def _require(
+    condition: bool,
+    message: str,
+    *,
+    code: str = ErrorCode.VALIDATION_ERROR,
+    category: str = ErrorCategory.VALIDATION,
+    payload: dict[str, Any] | None = None,
+) -> None:
     if not condition:
-        raise NovaError(message)
+        raise NovaError(message, code=code, category=category, payload=payload)
+
+
+def _fail(
+    message: str,
+    *,
+    code: str,
+    category: str,
+    payload: dict[str, Any] | None = None,
+) -> None:
+    raise NovaError(message, code=code, category=category, payload=payload)
 
 
 def _split_ref(ref: Any, node_id: str) -> tuple[str, str]:
@@ -589,7 +616,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    node_trace: list[tuple[str, str, Any]] | None = None,
                    budget: Budget | None = None,
                    _orders: dict[str, list[str]] | None = None,
-                   _budget_state: _ExecutionBudgetState | None = None) -> dict[str, Any]:
+                   _budget_state: _ExecutionBudgetState | None = None,
+                   cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -598,6 +626,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
 
     If ``node_trace`` is a list, each executed node appends ``(node_id, op, value)`` in
     execution order (a debugging aid for the reference interpreter; effects are unchanged).
+    ``cancelled`` is an optional host cancellation check (C9 safe point): when it
+    returns True, execution fails closed with ``nova.cancellation.cancelled``.
     """
     orders = _orders or validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
@@ -613,10 +643,27 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
 
     def checked_grant(cap_name: str, authority: str, where: str) -> Capability:
         grant = grants.get(cap_name)
-        _require(isinstance(grant, Capability), f"{where}: capability {cap_name} was not granted.")
-        _require(not grant.revoked, f"{where}: capability {cap_name} was revoked.")
-        _require(grant.authority == authority,
-                 f"{where}: capability {cap_name} carries {grant.authority}, expected {authority}.")
+        _require(
+            isinstance(grant, Capability),
+            f"{where}: capability {cap_name} was not granted.",
+            code=ErrorCode.CAPABILITY_MISSING,
+            category=ErrorCategory.CAPABILITY,
+            payload={"where": where, "capability": cap_name, "authority": authority},
+        )
+        _require(
+            not grant.revoked,
+            f"{where}: capability {cap_name} was revoked.",
+            code=ErrorCode.CAPABILITY_REVOKED,
+            category=ErrorCategory.CAPABILITY,
+            payload={"where": where, "capability": cap_name, "authority": authority},
+        )
+        _require(
+            grant.authority == authority,
+            f"{where}: capability {cap_name} carries {grant.authority}, expected {authority}.",
+            code=ErrorCode.CAPABILITY_AUTHORITY,
+            category=ErrorCategory.CAPABILITY,
+            payload={"where": where, "capability": cap_name, "expected": authority, "actual": grant.authority},
+        )
         return grant
 
     for cap_name, authority in graph.get("capabilities", {}).items():
@@ -625,18 +672,39 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     required_ids = set(graph.get("requires", []))
     budget_state = _budget_state if _budget_state is not None else _ExecutionBudgetState()
     cells = 0
+
+    def check_cancel(where: str) -> None:
+        if cancelled is not None and cancelled():
+            _fail(
+                f"{where}: execution cancelled.",
+                code=ErrorCode.CANCELLED,
+                category=ErrorCategory.CANCELLATION,
+                payload={"where": where},
+            )
+
     for node_id in orders[selected]:
         node = nodes[node_id]
         op = node["op"]
         attrs = node.get("attributes", {})
+        check_cancel(f"Node {node_id}")
         budget_state.steps += 1
         if budget is not None:
-            _require(budget.max_steps is None or budget_state.steps <= budget.max_steps,
-                     f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
+            _require(
+                budget.max_steps is None or budget_state.steps <= budget.max_steps,
+                f"Node {node_id}: step budget of {budget.max_steps} exceeded.",
+                code=ErrorCode.STEP_BUDGET_EXCEEDED,
+                category=ErrorCategory.RESOURCE,
+                payload={"where": f"Node {node_id}", "limit": budget.max_steps, "kind": "steps"},
+            )
             if budget.max_work is not None:
                 budget_state.work += 1  # Every executed node consumes one base work unit.
-                _require(budget_state.work <= budget.max_work,
-                         f"Node {node_id}: work budget of {budget.max_work} exceeded.")
+                _require(
+                    budget_state.work <= budget.max_work,
+                    f"Node {node_id}: work budget of {budget.max_work} exceeded.",
+                    code=ErrorCode.WORK_BUDGET_EXCEEDED,
+                    category=ErrorCategory.RESOURCE,
+                    payload={"where": f"Node {node_id}", "limit": budget.max_work, "kind": "work"},
+                )
         if op == "core.const":
             result = numeric.normalize(attrs["value"], graph_types[node_id], f"Node {node_id}",
                                        limits.max_array_length)
@@ -650,10 +718,20 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 # including any selected conditional-region nodes nested inside it. This
                 # pre-check avoids starting an iteration when its direct nodes cannot fit.
                 if budget is not None:
-                    _require(budget.max_steps is None or budget_state.steps + body_nodes <= budget.max_steps,
-                             f"Node {node_id}: step budget of {budget.max_steps} exceeded.")
-                    _require(budget.max_work is None or budget_state.work + body_nodes <= budget.max_work,
-                             f"Node {node_id}: work budget of {budget.max_work} exceeded.")
+                    _require(
+                        budget.max_steps is None or budget_state.steps + body_nodes <= budget.max_steps,
+                        f"Node {node_id}: step budget of {budget.max_steps} exceeded.",
+                        code=ErrorCode.STEP_BUDGET_EXCEEDED,
+                        category=ErrorCategory.RESOURCE,
+                        payload={"where": f"Node {node_id}", "limit": budget.max_steps, "kind": "steps"},
+                    )
+                    _require(
+                        budget.max_work is None or budget_state.work + body_nodes <= budget.max_work,
+                        f"Node {node_id}: work budget of {budget.max_work} exceeded.",
+                        code=ErrorCode.WORK_BUDGET_EXCEEDED,
+                        category=ErrorCategory.RESOURCE,
+                        payload={"where": f"Node {node_id}", "limit": budget.max_work, "kind": "work"},
+                    )
 
             state = {key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items()}
             body_budget = budget
@@ -663,9 +741,16 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                     max_work=budget.max_work,
                     max_cells=budget.max_cells - cells,
                 )
-            result = loops.run(attrs, state, lambda st: execute_module(
-                module, attrs["body"], None, st, limits, None, body_budget, orders, budget_state),
-                charge, f"Node {node_id}")
+            result = loops.run(
+                attrs,
+                state,
+                lambda st: execute_module(
+                    module, attrs["body"], None, st, limits, None, body_budget, orders, budget_state, cancelled,
+                ),
+                charge,
+                f"Node {node_id}",
+                cancel_check=lambda: check_cancel(f"Node {node_id}"),
+            )
         elif op == regions.IF_OP:
             condition = values[_split_ref(node["inputs"]["condition"], node_id)]
             branch_name = attrs["then"] if condition else attrs["else"]
@@ -680,7 +765,7 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items() if key != "condition"
             }
             branch_result = execute_module(
-                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders, budget_state
+                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders, budget_state, cancelled
             )
             result = branch_result["value"]
         else:
@@ -689,8 +774,13 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
             if budget is not None and budget.max_work is not None:
                 # The base unit was charged above; add only argument/resampling work here.
                 budget_state.work += _work_units(op, args) - 1
-                _require(budget_state.work <= budget.max_work,
-                         f"Node {node_id}: work budget of {budget.max_work} exceeded.")
+                _require(
+                    budget_state.work <= budget.max_work,
+                    f"Node {node_id}: work budget of {budget.max_work} exceeded.",
+                    code=ErrorCode.WORK_BUDGET_EXCEEDED,
+                    category=ErrorCategory.RESOURCE,
+                    payload={"where": f"Node {node_id}", "limit": budget.max_work, "kind": "work"},
+                )
             if op == "core.i32.add.checked":
                 result = args[0] + args[1]
             elif op == "core.i32.sub.checked":
@@ -737,23 +827,50 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
             elif op in numeric.NUM_OPS:
                 result = numeric.evaluate(op, args, f"Node {node_id}", limits)
             else:
-                raise NovaError(f"Unsupported operation {op!r}.")
+                _fail(
+                    f"Unsupported operation {op!r}.",
+                    code=ErrorCode.UNSUPPORTED_OPERATION,
+                    category=ErrorCategory.UNSUPPORTED,
+                    payload={"where": f"Node {node_id}", "op": op},
+                )
             if op in {"core.i32.add.checked", "core.i32.sub.checked", "core.i32.mul.checked", "core.i32.div.checked"}:
-                _require(I32_MIN <= result <= I32_MAX,
-                         f"Node {node_id}: checked arithmetic overflow.")
+                _require(
+                    I32_MIN <= result <= I32_MAX,
+                    f"Node {node_id}: checked arithmetic overflow.",
+                    code=ErrorCode.OVERFLOW,
+                    category=ErrorCategory.EXECUTION,
+                    payload={"where": f"Node {node_id}", "op": op},
+                )
 
         values[(node_id, "value")] = result
         if budget is not None and budget.max_cells is not None:
             cells += len(result) if isinstance(result, (list, tuple)) else 1
-            _require(cells <= budget.max_cells,
-                     f"Node {node_id}: memory budget of {budget.max_cells} cells exceeded.")
+            _require(
+                cells <= budget.max_cells,
+                f"Node {node_id}: memory budget of {budget.max_cells} cells exceeded.",
+                code=ErrorCode.CELL_BUDGET_EXCEEDED,
+                category=ErrorCategory.RESOURCE,
+                payload={"where": f"Node {node_id}", "limit": budget.max_cells, "kind": "cells"},
+            )
         if node_id in required_ids:
-            _require(result is True, f"Graph {selected}: precondition failed: {node_id}.")
+            _require(
+                result is True,
+                f"Graph {selected}: precondition failed: {node_id}.",
+                code=ErrorCode.PRECONDITION_FAILED,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": f"Graph {selected}", "node": node_id, "kind": "precondition"},
+            )
         if node_trace is not None:
             node_trace.append((node_id, op, result))
 
     for ensured in graph.get("ensures", []):
-        _require(values[(ensured, "value")] is True, f"Graph {selected}: postcondition failed: {ensured}.")
+        _require(
+            values[(ensured, "value")] is True,
+            f"Graph {selected}: postcondition failed: {ensured}.",
+            code=ErrorCode.POSTCONDITION_FAILED,
+            category=ErrorCategory.EXECUTION,
+            payload={"where": f"Graph {selected}", "node": ensured, "kind": "postcondition"},
+        )
     result: dict[str, Any] = {}
     for output_name, ref in graph.get("outputs", {}).items():
         producer, value_name = _split_ref(ref, f"graph output {output_name}")

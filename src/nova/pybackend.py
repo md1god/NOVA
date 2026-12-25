@@ -21,6 +21,7 @@ from .core import (
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
     i32_div, i32_rem, validate_module, wrap_i32,
 )
+from .errors import ErrorCategory, ErrorCode
 
 _ARITH = {
     "core.i32.add.checked": "+",
@@ -37,11 +38,26 @@ _DIVISION = {"core.i32.div.checked": "_div", "core.i32.rem.checked": "_rem"}
 def _grant(grants: Mapping[str, Any], name: str, authority: str, where: str) -> Capability:
     grant = grants.get(name)
     if not isinstance(grant, Capability):
-        raise NovaError(f"{where}: capability {name} was not granted.")
+        raise NovaError(
+            f"{where}: capability {name} was not granted.",
+            code=ErrorCode.CAPABILITY_MISSING,
+            category=ErrorCategory.CAPABILITY,
+            payload={"where": where, "capability": name, "authority": authority},
+        )
     if grant.revoked:
-        raise NovaError(f"{where}: capability {name} was revoked.")
+        raise NovaError(
+            f"{where}: capability {name} was revoked.",
+            code=ErrorCode.CAPABILITY_REVOKED,
+            category=ErrorCategory.CAPABILITY,
+            payload={"where": where, "capability": name, "authority": authority},
+        )
     if grant.authority != authority:
-        raise NovaError(f"{where}: capability {name} carries {grant.authority}, expected {authority}.")
+        raise NovaError(
+            f"{where}: capability {name} carries {grant.authority}, expected {authority}.",
+            code=ErrorCode.CAPABILITY_AUTHORITY,
+            category=ErrorCategory.CAPABILITY,
+            payload={"where": where, "capability": name, "expected": authority, "actual": grant.authority},
+        )
     return grant
 
 
@@ -58,7 +74,7 @@ class CompiledGraph:
     def __post_init__(self) -> None:
         # Compile the generated source once; ``run`` then only executes it.
         namespace: dict[str, Any] = {
-            "__builtins__": {}, "NovaError": NovaError, "_grant": _grant,
+            "__builtins__": {}, "NovaError": NovaError, "ErrorCode": ErrorCode, "ErrorCategory": ErrorCategory, "_grant": _grant,
             "_bind": self._bind, "_wrap": wrap_i32, "I32_MIN": I32_MIN, "I32_MAX": I32_MAX, "_div": i32_div, "_rem": i32_rem,
             "_num": lambda op, args, where: numeric.evaluate(op, args, where, self.limits or DEFAULT_LIMITS),
             "_out": numeric.export, "_i64": int64.evaluate, "_fold": self._fold,
@@ -114,7 +130,11 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     def contract(node_id: str, target: str) -> None:
         if node_id in required:
             message = f"Graph {selected}: precondition failed: {node_id}."
-            lines.append(f"    if {target} is not True:\n        raise NovaError({message!r})")
+            payload = {"where": f"Graph {selected}", "node": node_id, "kind": "precondition"}
+            lines.append(
+                f"    if {target} is not True:\n"
+                f"        raise NovaError({message!r}, code=ErrorCode.PRECONDITION_FAILED, category=ErrorCategory.EXECUTION, payload={payload!r})"
+            )
 
     folds: dict[str, Any] = {}
     conditionals: dict[str, tuple[CompiledGraph, CompiledGraph]] = {}
@@ -158,7 +178,11 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         if op in _ARITH:
             lines.append(f"    {target} = {args[0]} {_ARITH[op]} {args[1]}")
             lines.append(f"    if not (I32_MIN <= {target} <= I32_MAX):")
-            lines.append(f"        raise NovaError({where + ': checked arithmetic overflow.'!r})")
+            lines.append(
+                f"        raise NovaError({where + ': checked arithmetic overflow.'!r}, "
+                f"code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION, "
+                f"payload={{'where': {where!r}, 'op': {op!r}}})"
+            )
         elif op in _WRAPPING:
             lines.append(f"    {target} = _wrap({args[0]} {_WRAPPING[op]} {args[1]})")
         elif op in _BOOLEAN:
@@ -167,7 +191,11 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    {target} = {_DIVISION[op]}({args[0]}, {args[1]}, {where!r})")
             if op == "core.i32.div.checked":  # INT_MIN / -1 does not fit in i32
                 lines.append(f"    if not (I32_MIN <= {target} <= I32_MAX):")
-                lines.append(f"        raise NovaError({where + ': checked arithmetic overflow.'!r})")
+                lines.append(
+                    f"        raise NovaError({where + ': checked arithmetic overflow.'!r}, "
+                    f"code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION, "
+                    f"payload={{'where': {where!r}, 'op': {op!r}}})"
+                )
         elif op in _COMPARE:
             lines.append(f"    {target} = {args[0]} {_COMPARE[op]} {args[1]}")
         elif op == "core.bool.select":
@@ -182,11 +210,20 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         elif op in numeric.NUM_OPS:
             lines.append(f"    {target} = _num({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         else:  # unreachable: validate_module rejects unknown operations
-            raise NovaError(f"Unsupported operation {op!r}.")
+            raise NovaError(
+                f"Unsupported operation {op!r}.",
+                code=ErrorCode.UNSUPPORTED_OPERATION,
+                category=ErrorCategory.UNSUPPORTED,
+                payload={"op": op},
+            )
         contract(node_id, target)
     for ensured in graph.get("ensures", []):
         message = f"Graph {selected}: postcondition failed: {ensured}."
-        lines.append(f"    if {var[ensured]} is not True:\n        raise NovaError({message!r})")
+        payload = {"where": f"Graph {selected}", "node": ensured, "kind": "postcondition"}
+        lines.append(
+            f"    if {var[ensured]} is not True:\n"
+            f"        raise NovaError({message!r}, code=ErrorCode.POSTCONDITION_FAILED, category=ErrorCategory.EXECUTION, payload={payload!r})"
+        )
     outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
