@@ -26,7 +26,7 @@
 - The same seed reproduces the same simulation.
 - MDE searches only for a positive increase p1-p0, not a decrease or a two-sided absolute change.
 - MDE uses 24 bisection steps on [0, 1-p0], resetting the same seed for every candidate (common random numbers). Resolution is (1-p0)/2^24.
-- MDE first tests attainability at p1=1, then performs 24 bisection evaluations. It reserves work for all 25 simulations in advance. It returns the upper endpoint whose estimated power meets the target; this is a simulation-based estimate, not a mathematical guarantee that the true power meets the target.
+- MDE first tests attainability at p1=1, then performs 24 bisection evaluations. It reserves work for all 25 simulations in advance. It returns the upper endpoint whose estimated power meets the target while the immediately lower bisection endpoint does not. The search assumes power increases monotonically with the positive treatment probability; finite Monte Carlo noise can violate that assumption, so this is a simulation-based estimate, not a global-minimum proof or a guarantee that true power meets the target.
 - If even p1=1 fails to reach the requested estimated power, MDE fails closed rather than returning a fabricated value.
 
 ## Input and resource limits
@@ -48,6 +48,6 @@ tools/power_reference_oracle.py independently implements SplitMix64, Bernoulli g
 
 تعمل العمليتان على مجموعتين مستقلتين متساويتين في الحجم، ونتائج برنولي باحتمالي نجاح p0 وp1. تُقيّم كل محاكاة باختبار Fisher الدقيق ثنائي الطرف وفق ترتيب الاحتمالات. تُقارن قيمة p الكسرية الدقيقة بقيمة alpha الثنائية الدقيقة دون تقريب وسيط إلى f64، لتجنب فقد القيم الصغيرة بسبب underflow. القدرة المقدرة هي نسبة حالات الرفض إلى عدد المحاكاة؛ وليست مجال ثقة ولا ضمانًا لقوة دراسة مستقبلية.
 
-يستخدم التنفيذ SplitMix64 بالبذرة المحددة، ويحوّل كل احتمال إلى عتبة صحيحة floor(p * 2^53) تقارن بأعلى 53 بت من الكلمة العشوائية. يبحث MDE عن زيادة موجبة فقط فوق نسبة الأساس عبر 24 خطوة بحث ثنائي مع إعادة استخدام تدفق البذرة نفسه. دقته (1-p0)/2^24. يختبر أولًا إمكانية بلوغ الهدف عند p1=1، ثم ينفذ 24 تقييمًا؛ لذلك يحجز ميزانية 25 تشغيلًا كاملًا قبل البدء.
+يستخدم التنفيذ SplitMix64 بالبذرة المحددة، ويحوّل كل احتمال إلى عتبة صحيحة floor(p * 2^53) تقارن بأعلى 53 بت من الكلمة العشوائية. يبحث MDE عن زيادة موجبة فقط فوق نسبة الأساس عبر 24 خطوة بحث ثنائي مع إعادة استخدام تدفق البذرة نفسه، ويفترض ازدياد القدرة المقدرة مع احتمال المعالجة. قد تكسر ضوضاء مونت كارلو هذا الافتراض في بعض العينات. دقته (1-p0)/2^24. يختبر أولًا إمكانية بلوغ الهدف عند p1=1، ثم ينفذ 24 تقييمًا؛ لذلك يحجز ميزانية 25 تشغيلًا كاملًا قبل البدء.
 
 حجم كل مجموعة بين 2 و1000، وعدد المحاكاة وحد العمل مقيدان بـLimits. تُحسب ميزانية القدرة على أساس 3*B*n لتشمل توليد العينات وتقييم دعم اختبار Fisher؛ ويحجز MDE ميزانية 25 ضعف ذلك قبل البدء. إذا لم تبلغ المحاكاة حتى عند p1=1 القوة المستهدفة، يفشل التنفيذ بوضوح. يجب على المتصفح وWASM رفض العمليتين باعتبارهما غير مدعومتين إلى أن ينفذ عقدهما ويُختبر.
