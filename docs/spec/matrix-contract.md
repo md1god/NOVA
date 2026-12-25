@@ -42,7 +42,7 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 - Shape arithmetic is checked before allocation or iteration. Output cell count is bounded by `Limits.max_array_length` (default 1,000,000).
 - A backend that lacks the operation reports Unsupported; it must not emulate it with an undocumented semantic change.
 - `core.f64m.transpose` work is `rows × columns`; `core.f64m.matmul` work is `rows × inner × columns`. Both are bounded by `Limits.max_matrix_work` (default 20,000,000) before iteration.
-- An independent reference must use a separately written algorithm and cover golden vectors as well as generated small matrices.
+- `tools/matrix_reference_oracle.py` is a stdlib-only independent exact-rational oracle. `tests/test_matrix_oracle.py` compares golden vectors and 80 generated matrices against both Python execution paths. Browser/WASM parity remains outstanding.
 
 ## 5. Transcendental library policy (ADR-0028)
 
@@ -66,4 +66,4 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 
 وفق ADR-0028 تبقى الدوال `exp` و`log` و`sin` خارج مجموعة عمليات Core. وإذا أضيفت لاحقًا، فتكون ضمن مكتبة ذات إصدار وخوارزمية مسماة وحدود دقة وتقريب موثقة ومرجع عددي مستقل؛ ولا يكفي الاعتماد على اختلافات `libm` بين المنصات.
 
-**المتبقي قبل إكمال S1-4:** تنفيذ المتصفح وWASM، ومجموعة توافق مستقلة ومرجع عددي مستقل، والبت لاحقًا في الحاجة إلى نوع مصفوفة مستقل. لا تدّعي هذه الشريحة اكتمال المرحلة.
+**المتبقي قبل إكمال S1-4:** تنفيذ المتصفح وWASM، ومجموعة توافق مستقلة ومرجع عددي مستقل، والبت لاحقًا في الحاجة إلى نوع مصفوفة مستقل. أُضيف مرجع مستقل دقيق باستخدام الكسور واختبارات متجهات وقيم مولدة للمفسّر وواجهة Python. تظل مطابقة المتصفح وWASM مطلوبة قبل اكتمال المرحلة.
