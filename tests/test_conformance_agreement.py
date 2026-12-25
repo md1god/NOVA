@@ -12,6 +12,7 @@ from nova import NovaError
 from nova.conformance import load_cases
 from nova.core import load_module
 from nova.receipt import digest, make_receipt, verify_receipt
+from nova.text import parse_text
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NODE = shutil.which("node")
@@ -48,6 +49,22 @@ class CorpusAgreement(unittest.TestCase):
         wrong = {k: v["problems"] for k, v in results.items() if v["status"] == "failed"}
         self.assertEqual(wrong, {})
         self.assertGreater(sum(v["status"] == "verified" for v in results.values()), 0)
+
+    def test_matrix_runtime_is_unsupported_in_browser_not_misverified(self):
+        module = parse_text("""module matrix_browser
+ graph main {
+  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 1
+  inner: i32 = const 1
+  columns: i32 = const 1
+  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out product = product
+}
+""")
+        receipt = make_receipt(module, "main", {"left": [2.0], "right": [3.0]})
+        verdict = run_js({"matrix": receipt})["matrix"]
+        self.assertEqual(verdict["status"], "unsupported", verdict["problems"])
 
     def test_invalid_cases_are_never_accepted(self):
         receipts = {}
