@@ -922,7 +922,7 @@ def power_two_proportion(control_probability: float, treatment_probability: floa
 def mde_two_proportion(control_probability: float, target_power: float,
                        sample_size: int, simulations: int, seed: int,
                        alpha: float, where: str, lim: Any) -> float:
-    """Smallest estimated positive absolute increase over baseline reaching target power.
+    """Bisection estimate of the positive increase over baseline reaching target power.
 
     A fixed SplitMix64 seed supplies common random numbers across the deterministic
     24-step bisection. The returned MDE has resolution (1-p0)/2**24.
