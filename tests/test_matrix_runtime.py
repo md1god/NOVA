@@ -82,6 +82,31 @@ class MatrixRuntimeTests(unittest.TestCase):
             run(body, {"matrix": [1, 2, 3, 4]}, execute_module,
                 limits=Limits(max_array_length=3))
 
+    def test_matmul_work_limit_and_finite_product_sum_overflow_fail_closed(self):
+        body = """  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 2
+  inner: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out result = result
+"""
+        for backend in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError):
+                run(body, {"left": [1, 2, 3, 4], "right": [1, 2, 3, 4]}, backend,
+                    limits=Limits(max_matrix_work=7))
+        scalar_body = """  input left: f64[]
+  input right: f64[]
+  rows: i32 = const 1
+  inner: i32 = const 2
+  columns: i32 = const 1
+  result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  out result = result
+"""
+        for backend in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError):
+                run(scalar_body, {"left": [1e308, 1e308], "right": [1.0, 1.0]}, backend)
+
     def test_nonfinite_product_fails_closed_even_if_sum_could_cancel(self):
         body = """  input left: f64[]
   input right: f64[]
