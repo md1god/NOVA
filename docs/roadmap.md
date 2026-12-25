@@ -231,6 +231,6 @@ Only after the S1–S5 semantics are frozen; performance claims require reproduc
 X-3 partial runtime note: `src/nova/tensor.py` validates tensor descriptors and extracts finite numeric data from validated OBS records; Core tensor ops and executable archive conversion remain unimplemented.
 
 
-S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` are registered over row-major `f64[]` with explicit dimensions in the interpreter and compiled Python backend. Browser/WASM and independent oracle/conformance remain outstanding.
+S1-4 partial runtime note: `core.f64m.transpose` and `core.f64m.matmul` are registered over row-major `f64[]` with explicit dimensions in the interpreter and compiled Python backend. Browser/WASM and cross-backend conformance remain outstanding; independent exact-rational oracle and generated Python backend tests are implemented.
 
 S1-4 independent oracle note: `tools/matrix_reference_oracle.py` uses exact rational products/sums independently of NOVA; `tests/test_matrix_oracle.py` covers golden vectors and generated cases on both Python execution paths. Browser/WASM remain unsupported.
