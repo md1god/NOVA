@@ -4,10 +4,15 @@ A receipt records a module, a graph, its inputs and the result, plus SHA-256 dig
 canonical JSON. ``verify_receipt`` re-executes the embedded module on BOTH backends and
 checks that every digest and result reproduces.
 
-What this proves: the claimed result is reproducible from the embedded program and inputs
-under NOVA's deterministic semantics. What it does NOT prove: who made the receipt (no
-signature), that the program matches a stated hypothesis, or anything about effectful
-graphs (receipts are only made for graphs that need no capabilities).
+What this proves (bounded): for a pure graph, the claimed result is reproducible from the
+embedded program and inputs under NOVA's deterministic semantics. For an effectful graph
+(v0.3), the receipt records declared 	rustedBase identities and explicit per-step
+ssumptions (for example core.i32.trace under a host-granted capability); effect
+outcomes are assumed/trusted host behavior, not verified by replay.
+
+What it does NOT prove: who made the receipt (no signature), that the program matches a
+stated hypothesis, host honesty, or correctness of external effect outcomes. v0.1/v0.2
+receipts remain valid for graphs that need no capabilities.
 """
 import argparse
 import copy
