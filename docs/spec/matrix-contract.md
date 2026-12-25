@@ -11,7 +11,7 @@
 - The implementation adds no first-class matrix value type or parser syntax; matrices remain explicit shapes over `f64[]`.
 - A flat `f64[]` is not a first-class matrix: shape must be carried explicitly and checked at every operation boundary.
 
-## 2. Proposed matrix value model
+## 2. Matrix value model
 
 A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64[]`.
 
@@ -25,7 +25,7 @@ A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64
 
 ## 3. Implemented pure operations (version 1)
 
-| Candidate | Inputs | Result | Preconditions |
+| Operation | Inputs | Result | Preconditions |
 |---|---|---|---|
 | `core.f64m.transpose` | `matrix:f64[]`, `rows:i32`, `columns:i32` | `f64[]` | Positive dimensions; exact input cell count |
 | `core.f64m.matmul` | `left:f64[]`, `right:f64[]`, `rows:i32`, `inner:i32`, `columns:i32` | `f64[]` | Left has rows×inner cells; right has inner×columns cells; output/work limits pass |
@@ -57,7 +57,7 @@ Each product is rounded to binary64, then each output cell is accumulated with `
 
 **الحالة:** تنفيذ جزئي؛ أُضيفت عمليتا `core.f64m.transpose` و`core.f64m.matmul` إلى المفسّر وواجهة Python المترجمة، ولا يدعمهما المتصفح أو WASM حاليًا.
 
-تُمثَّل المصفوفة المقترحة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
+تُمثَّل المصفوفة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
 
 تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية باستخدام `math.fsum`. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ويجب على المتصفح وWASM رفض العمليتين باعتبارهما غير مدعومتين بدل تغيير معناهما.
 
