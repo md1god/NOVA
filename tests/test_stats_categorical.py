@@ -8,6 +8,7 @@ from nova import NovaError
 from nova.core import execute_module
 from nova.pybackend import execute_module_compiled
 from nova.text import parse_text
+from nova.numeric import _safe_midpoint
 
 
 def run_both(src: str, inputs: dict | None = None) -> dict:
@@ -177,3 +178,55 @@ graph main {
         self.assertLessEqual(first["ci"][0], first["ci"][1])
         with self.assertRaises(NovaError):
             run_both(src, {"x": []})
+
+
+class CategoricalStatsEdgeCaseTests(unittest.TestCase):
+    def test_fisher_exact_rejects_positive_probability_that_underflows_f64(self):
+        src = """
+module m
+graph main {
+  input a: i32
+  input b: i32
+  input c: i32
+  input d: i32
+  p: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
+  out p = p
+}
+"""
+        inputs = {"a": 1000, "b": 0, "c": 0, "d": 1000}
+        module = parse_text(src)
+        for executor in (execute_module, execute_module_compiled):
+            with self.subTest(executor=executor.__module__):
+                with self.assertRaisesRegex(NovaError, "underflows f64"):
+                    executor(module, inputs=inputs)
+
+
+class BootstrapMedianNumericEdgeCaseTests(unittest.TestCase):
+    def test_even_bootstrap_median_does_not_overflow_for_finite_equal_values(self):
+        src = """
+module m
+graph main {
+  input x: f64[]
+  b: i32 = const 20
+  seed: i32 = const 11
+  alpha: f64 = const 0.2
+  ci: f64[] = core.stats.bootstrap_ci.median(x: x, resamples: b, seed: seed, alpha: alpha)
+  out ci = ci
+}
+"""
+        for value in (1.0e308, -1.0e308):
+            with self.subTest(value=value):
+                out = run_both(src, {"x": [value, value]})
+                self.assertEqual(out["ci"], [value, value])
+
+    def test_safe_midpoint_matches_exact_binary64_midpoint(self):
+        pairs = (
+            (1.0e308, 1.0e308),
+            (-1.0e308, -1.0e308),
+            (-1.0e308, 1.0e308),
+            (5.0e-324, 1.0e-323),
+        )
+        for a, b in pairs:
+            with self.subTest(a=a, b=b):
+                exact = (Fraction.from_float(a) + Fraction.from_float(b)) / 2
+                self.assertEqual(_safe_midpoint(a, b, "test"), float(exact))
