@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from nova.core import NovaError, execute_module, load_module
@@ -135,7 +136,7 @@ graph g {
                 parse_text("\\ud800")
 
     def test_physical_source_line_count_uses_splitlines_semantics(self):
-        source = "\n" * MAX_SOURCE_LINES
+        source = "graph empty {\n" + "\n" * (MAX_SOURCE_LINES - 2) + "}\n"
         self.assertEqual(len(source.splitlines()), MAX_SOURCE_LINES)
         parse_text(source)  # a final line break does not create a phantom extra line
         with self.assertRaisesRegex(NovaError, "physical lines"):
