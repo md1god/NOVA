@@ -115,6 +115,23 @@ graph main {
             with self.assertRaises(NovaError, msg=name):
                 execute_module(self.mutated(change), "main", {}, {"start": 3})
 
+    def test_loop_body_rejects_scalar_statistical_operations(self):
+        module = parse_text(SRC)
+        body = module["graphs"][0]
+        for node_id, value in (("a", 1), ("b", 9), ("c", 9), ("d", 1)):
+            body["nodes"].append({
+                "id": node_id, "op": "core.const", "version": 1, "inputs": {},
+                "outputs": {"value": "i32"}, "attributes": {"value": value},
+            })
+        body["nodes"].append({
+            "id": "raw_p", "op": "core.stats.fisher_exact", "version": 1,
+            "inputs": {"a": "a.value", "b": "b.value", "c": "c.value", "d": "d.value"},
+            "outputs": {"value": "f64"}, "attributes": {},
+        })
+        for execute in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "array or statistical operations"):
+                execute(module, "main", {}, {"start": 3})
+
     def test_loop_body_rejects_array_values_for_bounded_work_accounting(self):
         module = parse_text(SRC)
         body = module["graphs"][0]
