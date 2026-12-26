@@ -151,7 +151,7 @@ class AutopilotTests(unittest.TestCase):
 
         with mock.patch.object(pilot, "run", record):
             self.autopilot().run_all()
-        self.assertEqual(seen, [1800, 600])
+        self.assertEqual(seen, [1800, 600, 600])
 
     def test_a_push_race_is_retested_not_rewritten(self):
         real, moved, messages = pilot.run, [], []
