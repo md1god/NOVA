@@ -661,7 +661,7 @@ def _validate_batch_jobs(
             for item in signature:
                 if (not isinstance(item, tuple) or len(item) != 2
                         or not isinstance(item[0], str) or not item[0]
-                        or item[1] not in SUPPORTED_TYPES):
+                        or not isinstance(item[1], str) or item[1] not in SUPPORTED_TYPES):
                     raise NovaError(
                         f"WebAssembly batch job {index} has an invalid {label} signature."
                     )
