@@ -311,6 +311,48 @@ class AutopilotTests(unittest.TestCase):
             self.assertEqual(pilot.gate_changes(self.repo, TASK),
                              ["a secret value appears in the change"])
 
+    def test_ci_children_receive_only_allowlisted_model_credentials(self):
+        with mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "PATH": "/usr/bin:/bin",
+            "OPENROUTER_API_KEY": "model-key-value",
+            "GH_TOKEN": "github-token-value",
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "oidc-token-value",
+            "ARBITRARY_PASSWORD": "other-secret-value",
+            "MDM1_DIR": "/private/reference",
+        }, clear=True):
+            agent = pilot.child_env(self.repo, pilot.AUTHOR_PERMISSION, home="/tmp/nova-home")
+            checks = pilot.child_env(self.repo, home="/tmp/nova-home")
+
+        self.assertEqual(agent["OPENROUTER_API_KEY"], "model-key-value")
+        self.assertNotIn("GH_TOKEN", agent)
+        self.assertNotIn("ACTIONS_ID_TOKEN_REQUEST_TOKEN", agent)
+        self.assertNotIn("ARBITRARY_PASSWORD", agent)
+        self.assertNotIn("MDM1_DIR", agent)
+        self.assertNotIn("OPENROUTER_API_KEY", checks)
+        self.assertNotIn("OPENCODE_CONFIG_CONTENT", checks)
+        self.assertEqual(agent["HOME"], "/tmp/nova-home")
+
+    def test_ci_sandbox_keeps_model_keys_out_of_sudo_environment_and_argv(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "PATH": "/usr/bin:/bin"}):
+            with mock.patch.object(pilot.shutil, "which",
+                                   side_effect=lambda name: "/usr/bin/sudo" if name == "sudo" else None):
+                with mock.patch.object(pilot, "run", return_value=(0, "")) as mocked_run:
+                    pilot.run_as_user(
+                        [sys.executable, "-c", "pass"], self.repo,
+                        {"OPENROUTER_API_KEY": "model-key-value"}, "nova123",
+                    )
+
+        command = mocked_run.call_args.args[0]
+        launcher_env = mocked_run.call_args.kwargs["env"]
+        payload = json.loads(mocked_run.call_args.kwargs["input_text"])
+        self.assertEqual(command[:5], ["/usr/bin/sudo", "-n", "-u", "nova123", "--"])
+        self.assertNotIn("model-key-value", repr(command))
+        self.assertNotIn("model-key-value", repr(launcher_env))
+        self.assertEqual(payload["env"]["OPENROUTER_API_KEY"], "model-key-value")
+        self.assertEqual(payload["cmd"], [sys.executable, "-c", "pass"])
+        self.assertIn("os.execvpe", command[-1])
+
     def test_gates_refuse_weakened_evidence(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
         self.write("conformance/case.json", '{"changed": true}\n')
