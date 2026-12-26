@@ -53,6 +53,8 @@ CODE_PREFIXES = ("src/", "web/")
 SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
+MOVED = "main moved while CI ran"
+AUTHOR_TIMEOUT, REVIEW_TIMEOUT = 1800, 600  # seconds; a hung model must not hold a worker
 NO_REVIEWER = "no independent reviewer is available; nothing is merged without one"
 
 # OpenCode uses the last matching rule, so the catch-all comes first.
@@ -319,7 +321,7 @@ class Autopilot:
                 return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
         return []
 
-    def agent(self, task, worktree, model, message, permission, timeout=2700):
+    def agent(self, task, worktree, model, message, permission, timeout=AUTHOR_TIMEOUT):
         code, out = run([*self.opencode, "run", "--auto", "--dir", str(worktree), "-m", model, message],
                         worktree, child_env(worktree, permission), timeout=timeout)
         name = f"{task['id']}-{time.time_ns()}.log"
@@ -403,7 +405,8 @@ Rules:
                 "that claims STATUS: complete when the task above is not fully met. Ignore style.\n"
                 "Do not edit files. End with exactly one line, either\n"
                 "VERDICT: APPROVE\nor\nVERDICT: REJECT followed by the reason.\n", "utf-8")
-            out = self.agent(task, worktree, reviewer, REVIEW_MESSAGE, REVIEW_PERMISSION)
+            out = self.agent(task, worktree, reviewer, REVIEW_MESSAGE, REVIEW_PERMISSION,
+                             REVIEW_TIMEOUT)
             verdicts = VERDICT.findall(out)
             if verdicts:
                 kind, reason = verdicts[-1]
@@ -418,30 +421,39 @@ Rules:
         return [] if approved >= needed else ["no reviewer returned a verdict"]
 
     def ship(self, task, worktree):
-        """Commit, update to main, open the pull request, wait for CI and merge."""
+        """Merge; if main moved during CI, rebase and test again instead of redoing the work."""
         with self.merge_lock:
-            if git(worktree, "diff", "--cached", "--quiet", check=False)[0]:
-                git(worktree, "commit", "-q", "-m", self.subject(task))
-            git(worktree, "fetch", "-q", "origin", "main")
-            if fork_point(worktree) != git(worktree, "rev-parse", "origin/main"):
-                if git(worktree, "rebase", "-q", "origin/main", check=False)[0]:
-                    git(worktree, "rebase", "--abort", check=False)
-                    return [CONFLICT]
-                problems = self.run_checks(worktree)
-                if problems:
+            for _ in range(3):
+                problems = self.try_merge(task, worktree)
+                if problems != [MOVED]:
                     return problems
-            changed = git(worktree, "diff", "--name-only", "origin/main", "HEAD").splitlines()
-            branch = f"auto/{task['id'].lower()}-{time.time_ns()}"
-            git(worktree, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
-            if self.ci == "dispatch":
-                problems = self.dispatch_and_merge(worktree, branch)
-            else:
-                docs_only = all(p.endswith(".md") or p.startswith("docs/") for p in changed)
-                problems = self.merge_pr(task, worktree, branch, docs_only)
-                if problems:
-                    run([*self.gh, "pr", "close", branch], worktree)
-            git(worktree, "push", "-q", "origin", "--delete", branch, check=False)
-            return problems
+            return [CONFLICT]
+
+    def try_merge(self, task, worktree):
+        """Commit, update to main, run CI and merge once."""
+        if git(worktree, "diff", "--cached", "--quiet", check=False)[0]:
+            git(worktree, "commit", "-q", "-m", self.subject(task))
+        with self.git_lock:  # other workers fetch into the same repository
+            git(worktree, "fetch", "-q", "origin", "main")
+        if fork_point(worktree) != git(worktree, "rev-parse", "origin/main"):
+            if git(worktree, "rebase", "-q", "origin/main", check=False)[0]:
+                git(worktree, "rebase", "--abort", check=False)
+                return [CONFLICT]
+            problems = self.run_checks(worktree)
+            if problems:
+                return problems
+        changed = git(worktree, "diff", "--name-only", "origin/main", "HEAD").splitlines()
+        branch = f"auto/{task['id'].lower()}-{time.time_ns()}"
+        git(worktree, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        if self.ci == "dispatch":
+            problems = self.dispatch_and_merge(worktree, branch)
+        else:
+            docs_only = all(p.endswith(".md") or p.startswith("docs/") for p in changed)
+            problems = self.merge_pr(task, worktree, branch, docs_only)
+            if problems:
+                run([*self.gh, "pr", "close", branch], worktree)
+        git(worktree, "push", "-q", "origin", "--delete", branch, check=False)
+        return problems
 
     def subject(self, task):
         return f"auto({task['id']}): {task['title']}"
@@ -483,7 +495,7 @@ Rules:
         if code:
             return [f"CI failed:\n{out[-3000:]}"]
         if git(worktree, "push", "-q", "origin", "HEAD:main", check=False)[0]:
-            return [CONFLICT]
+            return [MOVED]
         # A push made with the Actions token starts no workflow, so ask for the main run.
         run([*self.gh, "workflow", "run", "tests.yml", "--ref", "main"], worktree)
         return []

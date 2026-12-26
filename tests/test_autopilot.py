@@ -141,6 +141,39 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(pilot.gate_changes(self.repo, TASK), [])
         self.assertEqual((self.repo / "src" / "lane.py").read_text(), "VALUE = 2\n")
 
+    def test_a_hung_model_is_cut_off_early(self):
+        seen, real = [], pilot.run
+
+        def record(cmd, cwd, env=None, timeout=3600):
+            if "--auto" in cmd:
+                seen.append(timeout)
+            return real(cmd, cwd, env, timeout)
+
+        with mock.patch.object(pilot, "run", record):
+            self.autopilot().run_all()
+        self.assertEqual(seen, [1800, 600])
+
+    def test_a_push_race_is_retested_not_rewritten(self):
+        real, moved, messages = pilot.run, [], []
+
+        def racing(cmd, *args, **kwargs):
+            if "watch" in cmd and not moved:  # someone else reaches main during CI
+                moved.append(True)
+                self.write("other.txt", "x\n")
+                self.git(self.repo, "add", "other.txt")
+                self.git(self.repo, "commit", "-qm", "someone else")
+                self.git(self.repo, "push", "-q", "origin", "HEAD:main")
+            return real(cmd, *args, **kwargs)
+
+        with mock.patch.object(pilot, "run", racing):
+            auto = self.autopilot(ci="dispatch")
+            auto.log = messages.append
+            state = auto.run_all()
+        self.assertEqual(state["T1"]["status"], "done")
+        self.assertEqual(sum("attempt " in message for message in messages), 1)
+        self.assertEqual(self.remote_file("other.txt"), "x\n")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 2\n")
+
     def test_reviewer_rejection_blocks_the_merge(self):
         self.assert_nothing_merged({"FAKE_VERDICT": "REJECT wrong"})
 
