@@ -199,12 +199,14 @@ def violation(status, path, task):
     allowed = [*task["owns"], f"docs/changes/{task['id']}.md"]
     if any(fnmatch.fnmatchcase(path, pattern) for pattern in FORBIDDEN):
         return f"forbidden path: {path}"
-    if not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
-        return f"outside this task's files: {path}"
+    # Security invariants take precedence over the generic task-scope diagnostic.
+    # A pre-existing conformance fixture is immutable even when it is also out of scope.
     if status != "A" and path.startswith("conformance/"):
         return f"existing conformance file changed: {path}"
     if status == "D" and path.startswith("tests/"):
         return f"test file deleted: {path}"
+    if not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
+        return f"outside this task's files: {path}"
     return None
 
 
