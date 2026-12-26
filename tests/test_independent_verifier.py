@@ -3,6 +3,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
