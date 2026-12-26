@@ -109,16 +109,23 @@ def run_backend(root: Path | str, backend: str, *, verbose: bool = False) -> dic
         "counts": {"total": 0, "passed": 0, "unsupported": 0, "failed": 0},
         "cases": [],
     }
-    if unavailable is not None:
-        report["error"] = unavailable
+    # Validate fixture files even when a backend is unavailable. Otherwise an
+    # unavailable backend could hide an empty or malformed suite in a matrix.
+    try:
+        cases = load_cases(root)
+    except (AssertionError, OSError, ValueError, RecursionError) as exc:
+        report["fixture_error"] = f"Cannot load conformance fixtures: {exc}"
+        report["error"] = report["fixture_error"]
+        report["failures"] = []
         return report
-
-    cases = load_cases(root)
     report["counts"]["total"] = len(cases)
     if not cases:
         report["fixture_error"] = f"No conformance fixtures found under {root}."
         report["error"] = report["fixture_error"]
         report["failures"] = []
+        return report
+    if unavailable is not None:
+        report["error"] = unavailable
         return report
     failures: list[dict[str, str]] = []
     for case in sorted(cases, key=lambda c: (c.kind, c.name)):
@@ -267,11 +274,11 @@ def _format_counts(counts: dict[str, int]) -> str:
 
 def _print_run_report(report: dict[str, Any], *, verbose: bool = False) -> None:
     backend = report["backend"]
-    if not report["available"]:
-        print(f"backend={backend} unavailable: {report.get('error', 'unknown reason')}")
-        return
     if report.get("fixture_error"):
         print(f"backend={backend} invalid suite: {report['fixture_error']}")
+        return
+    if not report["available"]:
+        print(f"backend={backend} unavailable: {report.get('error', 'unknown reason')}")
         return
     for case in report["cases"]:
         status = case["status"]
@@ -356,7 +363,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "manifest":
-        manifest = build_manifest(args.root)
+        try:
+            manifest = build_manifest(args.root)
+        except (AssertionError, OSError, ValueError, RecursionError) as exc:
+            print(f"Cannot build conformance manifest: {exc}", file=sys.stderr)
+            return 2
         text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True)
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
