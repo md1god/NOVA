@@ -7,8 +7,12 @@ conformance -> review by other models -> CI -> merge. No step asks a human.
 Actions) runs tests.yml on the branch, then fast-forwards main to the tested commit.
 A green run is evidence, not proof that the code has no errors.
 
-This is not a sandbox: agents and the code they write run as the current user.
-Use a virtual machine if you need isolation.
+On GitHub Actions, each task's agent and test commands run under a separate,
+unprivileged OS identity so they cannot read the runner process environment through
+same-UID process inspection. This is a defense-in-depth boundary, not a container or VM: local runs still
+execute as the invoking user. CI task identities do not inherit the runner's process
+environment, but this does not provide complete filesystem, network, or resource
+isolation; OpenCode permissions remain an additional, separate restriction.
 
     python tools/autopilot.py            # run until every task is done or blocked
     python tools/autopilot.py --dry-run  # show tasks and models, change nothing
@@ -17,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -42,6 +47,11 @@ PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
              "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b",
              "mistral/devstral-medium-latest", "mistral/codestral-latest")
 SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
+MODEL_API_KEYS = (
+    "OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY",
+    "GOOGLE_GENERATIVE_AI_API_KEY", "DEEPSEEK_API_KEY",
+    "MISTRAL_API_KEY", "OPENCODE_API_KEY",
+)
 QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
                    r"insufficient (balance|credit)|resource.?exhausted", re.I)
 STATUS = re.compile(r"^STATUS:\s*(complete|partial)\s*$", re.M)
@@ -67,14 +77,15 @@ REVIEW_PERMISSION = {"permission": {
     "edit": "deny", "bash": "deny", "external_directory": "deny", "webfetch": "deny"}}
 
 
-def run(cmd, cwd, env=None, timeout=3600):
+def run(cmd, cwd, env=None, timeout=3600, input_text=None):
     """Run a command and return (exit code, output). A timeout kills the process tree."""
     options = {} if os.name == "nt" else {"start_new_session": True}
-    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env,
+                            stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             encoding="utf-8", errors="replace", **options)
     try:
-        out, _ = proc.communicate(timeout=timeout)
+        out, _ = proc.communicate(input=input_text, timeout=timeout)
         return proc.returncode, out
     except subprocess.TimeoutExpired:
         if os.name == "nt":
@@ -83,6 +94,57 @@ def run(cmd, cwd, env=None, timeout=3600):
             os.killpg(proc.pid, signal.SIGKILL)
         out, _ = proc.communicate()
         return 124, out + "\n[autopilot] timed out"
+
+
+def procfs_isolation_probe():
+    """Return a Python program that checks cross-UID /proc environment access."""
+    return (
+        "import os\n"
+        "pid = int(os.environ['PROBE_PARENT_PID'])\n"
+        "try:\n"
+        "    with open(f'/proc/{pid}/environ', 'rb') as stream:\n"
+        "        stream.read(1)\n"
+        "except (PermissionError, FileNotFoundError):\n"
+        "    print('runner process environment is not readable')\n"
+        "else:\n"
+        "    raise SystemExit('isolated user can read runner process environment')\n"
+    )
+
+
+def run_as_user(cmd, cwd, env, user, timeout=3600):
+    """Run untrusted code as a distinct OS user on GitHub-hosted Linux runners.
+
+    Secrets travel to the target process over stdin, never through sudo's environment
+    or argv. The sudo process itself therefore has no access to the parent credentials.
+    """
+    if os.name == "nt" or os.environ.get("GITHUB_ACTIONS") != "true":
+        return run(cmd, cwd, env, timeout)
+    sudo = shutil.which("sudo")
+    if not sudo or not user:
+        raise RuntimeError("CI untrusted-process isolation is unavailable; refusing to run")
+
+    launcher = (
+        "import json, os, sys\n"
+        "payload = json.load(sys.stdin)\n"
+        "os.environ.clear()\n"
+        "os.environ.update(payload['env'])\n"
+        "os.chdir(payload['cwd'])\n"
+        "os.execvpe(payload['cmd'][0], payload['cmd'], os.environ)\n"
+    )
+    payload = json.dumps({
+        "cmd": [str(part) for part in cmd],
+        "cwd": str(Path(cwd).resolve()),
+        "env": env or {},
+    }, ensure_ascii=False)
+    # Never place model or GitHub credentials in the sudo process environment.
+    sudo_env = {"PATH": os.environ.get("PATH", os.defpath), "LANG": "C.UTF-8"}
+    return run(
+        [sudo, "-n", "-u", user, "--", sys.executable, "-c", launcher],
+        Path(cwd).parent,
+        env=sudo_env,
+        timeout=timeout,
+        input_text=payload,
+    )
 
 
 def git(cwd, *args, check=True):
@@ -202,11 +264,28 @@ def default_checks(ci="checks"):
     return [*local, [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
 
 
-def child_env(worktree, permission=None):
-    """Agents keep the model keys but no GitHub token. Tests get no secret at all."""
+def child_env(worktree, permission=None, home=None):
+    """Build a minimal child environment; CI passes only explicitly required values."""
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
+        env = {
+            "PATH": os.environ.get("PATH", os.defpath),
+            "LANG": "C.UTF-8",
+            "HOME": str(home or "/tmp"),
+            "PYTHONPATH": str(Path(worktree) / "src"),
+            "PYTHONUTF8": "1",
+            "PWD": str(worktree),
+        }
+        if permission:
+            for name in MODEL_API_KEYS:
+                value = os.environ.get(name)
+                if value:
+                    env[name] = value
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(permission)
+        return env
+
     hidden = re.compile(r"^(GH|GITHUB)_TOKEN$") if permission else SECRET_NAME
     env = {k: v for k, v in os.environ.items() if not hidden.search(k)}
-    env.update(PYTHONPATH=str(Path(worktree) / "src"), PYTHONUTF8="1", PWD=str(worktree))  # a stale PWD made OpenCode work in the main checkout
+    env.update(PYTHONPATH=str(Path(worktree) / "src"), PYTHONUTF8="1", PWD=str(worktree))
     if permission:
         env["OPENCODE_CONFIG_CONTENT"] = json.dumps(permission)
     return env
@@ -325,6 +404,9 @@ class Autopilot:
         self.reviews, self.ci = reviews, ci
         self.deadline = time.time() + max_minutes * 60 if max_minutes else None
         self.merged = 0
+        self.ci_sandbox = (os.name != "nt" and os.environ.get("GITHUB_ACTIONS") == "true"
+                           and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1")
+        self.sandbox_users, self.sandbox_homes = {}, {}
         self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
         (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
         self.state_file = self.workdir / "state.json"
@@ -339,6 +421,91 @@ class Autopilot:
 
     def say(self, task, message):
         self.log(f"{time.strftime('%H:%M:%S')} [{task['id']}] {message}")
+
+    def runner_env(self):
+        """Environment for trusted setup/ownership commands; never contains credentials."""
+        return {"PATH": os.environ.get("PATH", os.defpath), "LANG": "C.UTF-8"}
+
+    def ensure_sandbox_user(self, task_id):
+        """Create one unprivileged Linux identity per task on GitHub Actions."""
+        if not self.ci_sandbox:
+            return None
+        username = "nova" + hashlib.sha256(str(task_id).encode("utf-8")).hexdigest()[:12]
+        try:
+            import pwd
+            account = pwd.getpwnam(username)
+        except KeyError:
+            sudo, useradd = shutil.which("sudo"), shutil.which("useradd")
+            if not sudo or not useradd:
+                raise RuntimeError("CI untrusted-process isolation tools are unavailable")
+            code, out = run(
+                [sudo, "-n", useradd, "--system", "--no-create-home", "--user-group",
+                 "--shell", "/usr/sbin/nologin", username],
+                self.repo, env=self.runner_env(), timeout=60,
+            )
+            if code:
+                raise RuntimeError(f"could not create isolated task user: {out[-1000:]}")
+            account = pwd.getpwnam(username)
+        if account.pw_shell not in ("/usr/sbin/nologin", "/sbin/nologin"):
+            raise RuntimeError("existing CI sandbox identity has an unexpected login shell")
+        if account.pw_uid in (0, os.getuid()) or account.pw_gid in (0, os.getgid()):
+            raise RuntimeError("CI sandbox identity is not isolated from the runner account")
+
+        home = self.workdir / "homes" / username
+        if home.is_symlink():
+            raise RuntimeError("refusing a symlinked CI sandbox home")
+        home.mkdir(parents=True, exist_ok=True)
+        os.chmod(home, 0o700)
+        self.change_owner(home, username)
+        self.sandbox_users[task_id] = username
+        self.sandbox_homes[task_id] = str(home)
+        self.verify_process_isolation(username, home)
+        return username
+
+    def verify_process_isolation(self, username, home):
+        """Prove this OS identity cannot inspect the runner's /proc environment."""
+        probe = procfs_isolation_probe()
+        code, out = run_as_user(
+            [sys.executable, "-c", probe],
+            Path("/tmp"),
+            {"PATH": os.environ.get("PATH", os.defpath),
+             "HOME": str(home),
+             "PROBE_PARENT_PID": str(os.getpid())},
+            username,
+            timeout=30,
+        )
+        if code or "runner process environment is not readable" not in out:
+            raise RuntimeError(f"CI process-environment isolation check failed: {out[-1000:]}")
+
+    def change_owner(self, path, owner):
+        """Change ownership without following symlinks in an untrusted worktree."""
+        if not self.ci_sandbox:
+            return
+        path = Path(path)
+        if path.is_symlink():
+            raise RuntimeError(f"refusing symlink ownership target: {path}")
+        sudo, chown = shutil.which("sudo"), shutil.which("chown")
+        if not sudo or not chown:
+            raise RuntimeError("CI untrusted-process ownership tools are unavailable")
+        code, out = run(
+            [sudo, "-n", chown, "-R", "-P", "--no-dereference", owner, str(path)],
+            self.repo, env=self.runner_env(), timeout=300,
+        )
+        if code:
+            raise RuntimeError(f"could not change isolated worktree ownership: {out[-1000:]}")
+
+    def run_untrusted(self, task_id, command, worktree, env, timeout=3600):
+        """Run an agent or test suite without access to the runner's process environment."""
+        if not self.ci_sandbox:
+            return run(command, worktree, env, timeout)
+        user = self.sandbox_users.get(task_id)
+        if not user:
+            raise RuntimeError(f"no isolated OS identity registered for task {task_id}")
+        self.change_owner(worktree, user)
+        try:
+            return run_as_user(command, worktree, env, user, timeout)
+        finally:
+            self.change_owner(worktree, f"{os.getuid()}:{os.getgid()}")
 
     def expired(self):
         return self.deadline is not None and time.time() >= self.deadline
@@ -357,6 +524,8 @@ class Autopilot:
         with self.git_lock:
             git(self.repo, "fetch", "-q", "origin", "main")
             if path.exists():
+                if self.ci_sandbox:
+                    self.change_owner(path, f"{os.getuid()}:{os.getgid()}")
                 git(self.repo, "worktree", "remove", "--force", str(path), check=False)
                 shutil.rmtree(path, ignore_errors=True)
             git(self.repo, "worktree", "prune")
@@ -365,18 +534,35 @@ class Autopilot:
         for name in task.get("refs", []) if source else []:
             (path / ".autopilot-ref").mkdir(exist_ok=True)
             shutil.copyfile(Path(source) / name, path / ".autopilot-ref" / Path(name).name)
+        if self.ci_sandbox:
+            self.ensure_sandbox_user(task["id"])
+            os.chmod(path, 0o700)
         return path
 
     def run_checks(self, worktree):
+        task_id = Path(worktree).name
         for command in self.checks:
-            code, out = run(command, worktree, child_env(worktree))
+            try:
+                code, out = self.run_untrusted(
+                    task_id, command, worktree,
+                    child_env(worktree, home=self.sandbox_homes.get(task_id)),
+                )
+            except RuntimeError as error:
+                return [f"could not isolate checks: {error}"]
             if code:
                 return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
         return []
 
     def agent(self, task, worktree, model, message, permission, timeout=AUTHOR_TIMEOUT):
-        code, out = run([*self.opencode, "run", "--auto", "--dir", str(worktree), "-m", model, message],
-                        worktree, child_env(worktree, permission), timeout=timeout)
+        command = [*self.opencode, "run", "--auto", "--dir", str(worktree), "-m", model, message]
+        try:
+            code, out = self.run_untrusted(
+                task["id"], command, worktree,
+                child_env(worktree, permission, self.sandbox_homes.get(task["id"])),
+                timeout=timeout,
+            )
+        except RuntimeError as error:
+            code, out = 126, f"[autopilot] refusing unisolated agent execution: {error}"
         name = f"{task['id']}-{time.time_ns()}.log"
         (self.workdir / "logs" / name).write_text(
             redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
