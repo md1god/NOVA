@@ -414,13 +414,13 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 ## Autopilot: unattended roadmap tasks
 
-`tools/autopilot.py` runs the tasks in `tools/autopilot_tasks.json` with OpenCode from `.github/workflows/autopilot.yml`, every six hours or on demand. A change reaches `main` only if it stays inside its task's files, adds a test for every code change or code task, removes no tests or assertions, passes the unit tests and conformance suites, is approved by reviewing models, and passes the full CI on its branch. These gates reduce errors; they do not prove there are none.
+`tools/autopilot.py` runs the tasks in `tools/autopilot_tasks.json` with OpenCode from `.github/workflows/autopilot.yml`, every six hours or on demand. A change reaches `main` only if it stays inside its task's files, adds a test for every code change or code task, removes no tests or assertions, passes the unit tests and conformance suites, is approved by reviewing models, and passes the full CI on its branch. These gates reduce errors; they do not prove there are none. Each run first asks every model to create one small file and drops the models that cannot, printing why.
 
-Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`. Agents run with these keys, so give each one a spending limit. To stop the automation, disable the "NOVA autopilot" workflow in the Actions tab.
+Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENCODE_API_KEY`. Agents run with these keys, so give each one a spending limit. To stop the automation, disable the "NOVA autopilot" workflow in the Actions tab.
 
 <div dir="rtl" lang="ar">
 
-يشغّل `tools/autopilot.py` مهام `tools/autopilot_tasks.json` عبر OpenCode من `.github/workflows/autopilot.yml` كل ست ساعات أو يدويًا. لا يصل أي تغيير إلى `main` إلا إذا بقي داخل ملفات مهمته، وأضاف اختبارًا لكل تغيير في الكود أو مهمة برمجية، ولم يحذف اختبارات أو تأكيدات، ونجح في الاختبارات ومجموعة المطابقة، ووافقت عليه نماذج المراجعة، ونجح في CI الكامل على فرعه. هذه البوابات تقلل الأخطاء ولا تثبت انعدامها.
+يشغّل `tools/autopilot.py` مهام `tools/autopilot_tasks.json` عبر OpenCode من `.github/workflows/autopilot.yml` كل ست ساعات أو يدويًا. لا يصل أي تغيير إلى `main` إلا إذا بقي داخل ملفات مهمته، وأضاف اختبارًا لكل تغيير في الكود أو مهمة برمجية، ولم يحذف اختبارات أو تأكيدات، ونجح في الاختبارات ومجموعة المطابقة، ووافقت عليه نماذج المراجعة، ونجح في CI الكامل على فرعه. هذه البوابات تقلل الأخطاء ولا تثبت انعدامها. يطلب كل تشغيل أولًا من كل نموذج إنشاء ملف صغير، ويستبعد ما لا يستطيع ويطبع السبب.
 
 مفاتيح النماذج أسرار اختيارية في المستودع بالأسماء المذكورة أعلاه. يعمل الوكلاء بهذه المفاتيح، لذا ضع لكل منها حد إنفاق. لإيقاف الأتمتة عطّل الـworkflow المسمى "NOVA autopilot" من تبويب Actions.
 
