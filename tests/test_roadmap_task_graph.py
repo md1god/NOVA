@@ -79,10 +79,10 @@ class RoadmapTaskGraphTests(unittest.TestCase):
             required_ids = set().union(*(by_stage[p] for p in prerequisites)) if prerequisites else set()
             for task_id in by_stage[stage]:
                 with self.subTest(task=task_id):
+                    actual_dependencies = set(by_id[task_id].get("deps", []))
                     self.assertTrue(
-                        required_ids.issubset(set(by_id[task_id].get("deps", []))
-                                              | {dep for dep in by_id[task_id].get("deps", [])}),
-                        f"missing prerequisites: {sorted(required_ids - set(by_id[task_id].get('deps', [])))}",
+                        required_ids.issubset(actual_dependencies),
+                        f"missing prerequisites: {sorted(required_ids - actual_dependencies)}",
                     )
         # Stages 2 and 3 are intentionally independent after Stage 1.
         self.assertFalse(
@@ -112,6 +112,11 @@ class RoadmapTaskGraphTests(unittest.TestCase):
         self.assertEqual(selected_ids, expected)
         self.assertIn("U1-1", selected_ids)
         self.assertNotIn("U11-1", selected_ids)
+
+    def test_selecting_docs_includes_the_entire_roadmap(self):
+        selected = pilot.select_task_dependencies(TASKS, ["DOCS"])
+        self.assertEqual({task["id"] for task in selected},
+                         {task["id"] for task in TASKS})
 
     def test_unknown_selected_task_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown task ids"):
