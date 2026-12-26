@@ -99,7 +99,7 @@ def _preflight_json_tokens(text: str) -> None:
     tokens = 0
     index = 0
     length = len(text)
-    whitespace = " \\t\\r\\n"
+    whitespace = " \t\r\n"
     delimiters = whitespace + ",:]}"
 
     while index < length:
@@ -113,10 +113,10 @@ def _preflight_json_tokens(text: str) -> None:
             index += 1
             while index < length:
                 current = text[index]
-                if current == "\\\\":
+                if current == "\\":
                     # Skip the escaped character; malformed escapes remain json.loads' job.
                     index += 2
-                elif current == '"':
+                if current == "\\":
                     index += 1
                     break
                 else:
