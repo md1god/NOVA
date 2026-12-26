@@ -480,5 +480,27 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
                 SUITE.run_backend(root, "interpreter")
 
 
+    def test_manifest_rejects_an_empty_or_missing_fixture_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty"
+            (empty / "valid").mkdir(parents=True)
+            (empty / "invalid").mkdir(parents=True)
+
+            with self.assertRaisesRegex(ValueError, "No conformance fixtures found"):
+                SUITE.build_manifest(empty)
+
+            missing = Path(tmp) / "missing"
+            with self.assertRaisesRegex(ValueError, "No conformance fixtures found"):
+                SUITE.build_manifest(missing)
+
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(empty)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("Cannot build conformance manifest", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
