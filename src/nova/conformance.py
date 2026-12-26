@@ -46,7 +46,24 @@ def load_cases(root: Path | str) -> list[Case]:
         sidecar = source.with_suffix(".expected.json")
         if not sidecar.exists():
             raise AssertionError(f"{source.name}: missing {sidecar.name}")
-        cases.append(Case(source.stem, "valid", source, json.loads(sidecar.read_text(encoding="utf-8"))))
+        expected = json.loads(sidecar.read_text(encoding="utf-8"))
+        if not isinstance(expected, dict):
+            raise ValueError(f"{sidecar.name}: expected JSON object")
+        if not isinstance(expected.get("result"), dict):
+            raise ValueError(f"{sidecar.name}: 'result' must be a JSON object")
+        if "graph" in expected and not isinstance(expected["graph"], str):
+            raise ValueError(f"{sidecar.name}: 'graph' must be a string")
+        for field in ("grants", "inputs"):
+            if field in expected and (
+                not isinstance(expected[field], dict)
+                or not all(isinstance(key, str) for key in expected[field])
+                or (field == "grants" and not all(isinstance(value, str) for value in expected[field].values()))
+            ):
+                raise ValueError(f"{sidecar.name}: '{field}' must be a JSON object with string keys"
+                                 + (" and values" if field == "grants" else ""))
+        if "trace" in expected and not isinstance(expected["trace"], list):
+            raise ValueError(f"{sidecar.name}: 'trace' must be a JSON array")
+        cases.append(Case(source.stem, "valid", source, expected))
     for source in sorted((root / "invalid").glob("*.nova")):
         text = source.read_text(encoding="utf-8")
         match = re.search(r"^#\s*expect-error:\s*(.+?)\s*$", text, re.MULTILINE)
@@ -54,9 +71,11 @@ def load_cases(root: Path | str) -> list[Case]:
             raise AssertionError(f"{source.name}: missing '# expect-error:' header")
         grants = dict(m.groups() for m in re.finditer(r"^#\s*grant:\s*(\w+)=(\S+)\s*$", text, re.MULTILINE))
         raw_inputs = re.search(r"^#\s*inputs:\s*(.+?)\s*$", text, re.MULTILINE)
+        inputs = json.loads(raw_inputs.group(1)) if raw_inputs else {}
+        if not isinstance(inputs, dict):
+            raise ValueError(f"{source.name}: '# inputs:' must contain a JSON object")
         cases.append(Case(source.stem, "invalid", source, {
-            "error": match.group(1), "grants": grants,
-            "inputs": json.loads(raw_inputs.group(1)) if raw_inputs else {}}))
+            "error": match.group(1), "grants": grants, "inputs": inputs}))
     return cases
 
 
