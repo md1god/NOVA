@@ -1,4 +1,5 @@
 """Differential tests of the experimental WebAssembly backend against the reference interpreter."""
+import json
 import random
 import unittest
 from types import SimpleNamespace
