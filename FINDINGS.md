@@ -13,6 +13,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 ## Implemented · منفَّذ
 
+- **Queued, not implemented · في الطابور وليس منفّذًا (2026-12-26):** the 111 open items of the universal roadmap are autopilot tasks `U0-1` … `U18-6`; none is complete yet, and each is ticked only from a change note with `STATUS: complete` and evidence. · البنود الـ111 المفتوحة في الخارطة الشاملة صارت مهام للـautopilot؛ لم يكتمل أيٌّ منها بعد، ولا يُعلَّم إلا من ملاحظة تغيير فيها `STATUS: complete` مع دليل.
 | Item · البند | Evidence · الدليل |
 |---|---|
 | Rank-based tools `core.f64a.rank`, `core.f64a.corr.spearman`, `core.stats.permutation_test.spearman` (ties by mean rank; matches SciPy exactly on a tied example) · أدوات الرتب | `tests/test_spearman.py`, conformance `spearman-ties`, `spearman-length-mismatch` |

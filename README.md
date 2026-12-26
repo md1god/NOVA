@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: All 111 open items of `docs/ROADMAP-UNIVERSAL.md` (Stages 0-18) are now autopilot tasks `U<stage>-<n>` (125 tasks with the 14 earlier ones; the DOCS task ticks boxes at the end). A change is merged automatically once the tests, the CI and an independent model review pass. Queued is not done: nothing here is ticked yet.
+- 2026-12-26: كل البنود المفتوحة الـ111 في `docs/ROADMAP-UNIVERSAL.md` (المراحل 0-18) صارت مهام للـautopilot باسم `U<المرحلة>-<الرقم>` (125 مهمة مع الـ14 السابقة؛ ومهمة DOCS تعلّم الخانات في النهاية). يُدمج التغيير تلقائيًا متى نجحت الاختبارات والـCI ومراجعة نموذج مستقل. «في الطابور» لا يعني «تم»: لم يُعلَّم شيء بعد.
 - 2026-12-26: Autopilot runs now stop starting new work after 60 minutes (was 300) so logs appear sooner; a run that merged something chains into the next one at once. A 5 h run was found stuck on old code and was cancelled.
 - 2026-12-26: تتوقف تشغيلات الـautopilot عن بدء عمل جديد بعد 60 دقيقة (كانت 300) لتظهر السجلات أسرع؛ والتشغيل الذي دمج شيئًا يتسلسل فورًا إلى التالي. وُجد تشغيل عالق 5 ساعات بكود قديم فأُلغي.
 - 2026-12-26: Faster autopilot: six tasks in parallel, one independent approval instead of two, shorter model timeouts (30 min to write, 10 to review), and a push race re-runs CI instead of rewriting the work.
