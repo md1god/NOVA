@@ -653,9 +653,6 @@ def _validate_batch_jobs(
             raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
         if not isinstance(provided, Mapping):
             raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
-        if len(provided) > len(program.params):
-            raise NovaError(f"WebAssembly batch job {index} has too many input values.")
-
         for label, signature in (("input", program.params), ("output", program.outputs)):
             names = set()
             for item in signature:
@@ -672,7 +669,9 @@ def _validate_batch_jobs(
                 names.add(item[0])
 
         total_wasm_bytes += len(program.wasm)
-        total_values += len(program.params) + len(program.outputs) + len(program.sites)
+        total_values += (
+            len(program.params) + len(program.outputs) + len(program.sites) + len(provided)
+        )
         if total_wasm_bytes > MAX_BATCH_WASM_BYTES:
             raise NovaError(
                 f"WebAssembly batch binaries exceed {MAX_BATCH_WASM_BYTES} bytes."
