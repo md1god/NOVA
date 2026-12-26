@@ -31,6 +31,8 @@ from pathlib import Path
 
 AGENT_MESSAGE = "Read the file .autopilot-task.md in this folder and do exactly what it says."
 REVIEW_MESSAGE = "Read the file .autopilot-review.md in this folder and do exactly what it says."
+PROBE_TASK = ("Create a file named probe.txt in this folder containing the single word ready. "
+              "Do not change anything else.\n")
 SCRATCH = (".autopilot-task.md", ".autopilot-review.md", ".autopilot-diff.patch", ".autopilot-ref/")
 FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/test_autopilot.py")
 PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
@@ -109,6 +111,12 @@ def redact(text):
     for value in secret_values():
         text = text.replace(value, "***")
     return text
+
+
+def tail(text, lines=4):
+    """The last lines of an agent's output, safe to print in a public log."""
+    kept = [line.strip()[:200] for line in redact(ANSI.sub("", text)).splitlines() if line.strip()]
+    return " | ".join(kept[-lines:]) or "no output"
 
 
 def gate_changes(worktree, task):
@@ -233,6 +241,7 @@ class Autopilot:
         self.sleep, self.log = sleep, log
         self.reviews, self.ci = reviews, ci
         self.deadline = time.time() + max_minutes * 60 if max_minutes else None
+        self.merged = 0
         self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
         (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
         self.state_file = self.workdir / "state.json"
@@ -282,13 +291,31 @@ class Autopilot:
                 return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
         return []
 
-    def agent(self, task, worktree, model, message, permission):
+    def agent(self, task, worktree, model, message, permission, timeout=2700):
         code, out = run([*self.opencode, "run", "--auto", "-m", model, message],
-                        worktree, child_env(worktree, permission), timeout=2700)
+                        worktree, child_env(worktree, permission), timeout=timeout)
         name = f"{task['id']}-{time.time_ns()}.log"
         (self.workdir / "logs" / name).write_text(
             redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
         return ANSI.sub("", out)
+
+    def usable_models(self, timeout=300):
+        """Try each model on a tiny edit. OpenCode exits 0 on errors, so only the file counts."""
+        def works(item):
+            probe = {"id": f"probe-{item[0]}"}
+            worktree = self.new_worktree(probe)
+            (worktree / ".autopilot-task.md").write_text(PROBE_TASK, "utf-8")
+            out = self.agent(probe, worktree, item[1], AGENT_MESSAGE, AUTHOR_PERMISSION, timeout)
+            target = worktree / "probe.txt"
+            if target.is_file() and "ready" in target.read_text("utf-8", errors="replace").lower():
+                return True
+            self.log(f"dropped {item[1]}: {tail(out)}")
+            return False
+
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(works, enumerate(self.models.names)))
+        self.models.names = [m for m, ok in zip(self.models.names, results) if ok]
+        return self.models.names
 
     def prompt(self, task, feedback):
         text = f"""# Task {task['id']}: {task['title']}
@@ -349,6 +376,7 @@ Rules:
                     used.add(reviewer)
                     continue
                 return [f"reviewer {reviewer} rejected: {reason.strip()}\n{out[-2000:]}"]
+            self.say(task, f"reviewer {reviewer} gave no verdict: {tail(out)}")
             if QUOTA.search(out):
                 self.models.rest(reviewer, 3600)
         return [] if approved >= needed else ["no reviewer returned a verdict"]
@@ -445,13 +473,15 @@ Rules:
                 limited = bool(QUOTA.search(out))
                 self.models.rest(model, 3600 if limited else 600)
                 failures += 0 if limited else 1
-                self.say(task, f"{model}: {'limit reached' if limited else 'changed nothing'}")
+                reason = "limit reached" if limited else "changed nothing"
+                self.say(task, f"{model}: {reason}: {tail(out)}")
                 continue
             problems = problems or self.run_checks(worktree) or self.review(task, worktree, model)
             if not problems:
                 note = (worktree / "docs" / "changes" / f"{task['id']}.md").read_text("utf-8")
                 problems = self.ship(task, worktree)
                 if not problems:
+                    self.merged += 1
                     result = "done" if STATUS.findall(note)[-1] == "complete" else "partial"
                     self.say(task, f"merged ({result})")
                     return result
@@ -550,14 +580,20 @@ def main(argv=None):
     if not ready_tasks(tasks, pilot.state, {}):
         print("Nothing left to run.")
         return 0
-    print("Checking that main passes before spending any model quota...")
+    print("Checking that main passes before spending any model quota...", flush=True)
     broken = pilot.run_checks(pilot.new_worktree({"id": "preflight"}))
     if broken:
         sys.exit("main does not pass its checks on this machine:\n" + broken[0])
+    working = pilot.usable_models()
+    if not working:
+        sys.exit("No model could edit a file. See the reasons above and add a model key.")
+    print(f"Working models: {', '.join(working)}", flush=True)
     state = pilot.run_all()
     for task in tasks:
         print(f"  {task['id']:6} {state.get(task['id'], {}).get('status', 'waiting')}")
-    return 0
+    # A run that merged nothing and gave up on something must not look green.
+    blocked = any(entry.get("status") == "blocked" for entry in state.values())
+    return 1 if blocked and not pilot.merged else 0
 
 
 if __name__ == "__main__":

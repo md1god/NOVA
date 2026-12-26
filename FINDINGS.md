@@ -498,3 +498,11 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود:** الدليل هو `tests/test_autopilot.py` ببدائل عن OpenCode و`gh`. لا تكشف البوابات تأكيدًا أُضعف مع بقاء عدد الأسطر، ولا نتيجة خاطئة تفوت الاختبارات والمراجعين. وهذا ليس صندوق عزل: الوكلاء وكودهم يعملون على مشغّل Actions.
 
 </div>
+
+**Live run, 2026-12-26:** the first Actions run passed the preflight but merged nothing: no model key secret reached it, and the free OpenCode models changed no file, several within two seconds. The autopilot now probes every model first and logs why one is dropped.
+
+<div dir="rtl" lang="ar">
+
+**تشغيل حي، 2026-12-26:** نجح الفحص المبدئي في أول تشغيل على Actions لكنه لم يدمج شيئًا: لم يصل إليه أي مفتاح نموذج، ولم تغيّر نماذج OpenCode المجانية أي ملف، وبعضها انتهى خلال ثانيتين. صارت الأتمتة تجرّب كل نموذج أولًا وتسجّل سبب استبعاده.
+
+</div>

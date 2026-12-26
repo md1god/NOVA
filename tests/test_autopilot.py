@@ -19,8 +19,13 @@ spec.loader.exec_module(pilot)
 # Stands in for `opencode run`: writes the change as author, answers as reviewer.
 FAKE_OPENCODE = r'''
 import os, pathlib, sys
-if "autopilot-review" in sys.argv[-1]:
+task = pathlib.Path(".autopilot-task.md")
+if sys.argv[sys.argv.index("-m") + 1] == "bad/model":
+    print("Error: no credentials")
+elif "autopilot-review" in sys.argv[-1]:
     print("VERDICT: " + os.environ.get("FAKE_VERDICT", "APPROVE"))
+elif "probe.txt" in task.read_text():
+    pathlib.Path("probe.txt").write_text("ready\n")
 else:
     pathlib.Path(os.environ.get("FAKE_FILE", "src/lane.py")).write_text("VALUE = 2\n")
     pathlib.Path("docs/changes").mkdir(parents=True, exist_ok=True)
@@ -95,6 +100,14 @@ class AutopilotTests(unittest.TestCase):
             auto = self.autopilot(max_attempts=1, **options)
             state = auto.run_all()
         self.assertEqual(state["T1"]["status"], "blocked")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
+
+    def test_only_models_that_can_edit_a_file_are_used(self):
+        auto, messages = self.autopilot(), []
+        auto.log = messages.append
+        auto.models.names = ["a/one", "bad/model"]
+        self.assertEqual(auto.usable_models(), ["a/one"])
+        self.assertIn("no credentials", "".join(messages))
         self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
 
     def test_reviewer_rejection_blocks_the_merge(self):

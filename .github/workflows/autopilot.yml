@@ -66,6 +66,7 @@ jobs:
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           ONLY: ${{ inputs.only }}
           MINUTES: ${{ inputs.minutes || '300' }}
+          PYTHONUNBUFFERED: "1"
         run: |
           gh auth setup-git
           python tools/autopilot.py --ci dispatch --max-minutes "$MINUTES" \
