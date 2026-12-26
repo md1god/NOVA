@@ -522,3 +522,11 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **إعادة بوابة المراجعة، 2026-12-26:** لساعات كان `main` يسمح بدمج تغيير من الأتمتة بلا مراجعة إذا لم يتوفر نموذج آخر. صارت موافقة نموذج غير الكاتب شرطًا (`tests/test_autopilot_review.py`). ومراجعة النموذج ليست برهانًا على الصحة.
 
 </div>
+
+**Speed over redundancy, 2026-12-26:** the workflow now asks for one independent approval, not two. The author still cannot review itself, and tests, conformance and full CI are unchanged.
+
+<div dir="rtl" lang="ar">
+
+**السرعة بدل التكرار، 2026-12-26:** يطلب الـworkflow الآن موافقة مستقلة واحدة بدل اثنتين. لا يزال الكاتب لا يراجع نفسه، ولم تتغير الاختبارات والمطابقة وCI الكامل.
+
+</div>

@@ -414,7 +414,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 ## Autopilot: unattended roadmap tasks
 
-`tools/autopilot.py` runs the tasks in `tools/autopilot_tasks.json` with OpenCode from `.github/workflows/autopilot.yml`, every six hours or on demand. A change reaches `main` only if it stays inside its task's files, adds a test for every code change or code task, removes no tests or assertions, passes the unit tests and conformance suites, is approved by reviewing models, and passes the full CI on its branch. These gates reduce errors; they do not prove there are none. Each run first asks every model to create one small file and drops the models that cannot, printing why.
+`tools/autopilot.py` runs the tasks in `tools/autopilot_tasks.json` with OpenCode from `.github/workflows/autopilot.yml`, every hour or on demand. A change reaches `main` only if it stays inside its task's files, adds a test for every code change or code task, removes no tests or assertions, passes the unit tests and conformance suites, is approved by a model other than its author, and passes the full CI on its branch. These gates reduce errors; they do not prove there are none. Each run first asks every model to create one small file and drops the models that cannot, printing why.
 
 Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENCODE_API_KEY`. Agents run with these keys, so give each one a spending limit. To stop the automation, disable the "NOVA autopilot" workflow in the Actions tab.
 
@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: Faster autopilot: six tasks in parallel, one independent approval instead of two, shorter model timeouts (30 min to write, 10 to review), and a push race re-runs CI instead of rewriting the work.
+- 2026-12-26: تسريع الـautopilot: ست مهام بالتوازي، وموافقة مستقلة واحدة بدل اثنتين، ومهلة أقصر للنماذج (30 دقيقة للكتابة و10 للمراجعة)، وتعارض الدفع يعيد CI بدل إعادة كتابة العمل.
 - 2026-12-26: The autopilot no longer merges unreviewed changes (reverses the `[unreviewed]` path from #219): it waits for a model other than the author, or leaves the task for a later run.
 - 2026-12-26: لم يعد الـautopilot يدمج تغييرات بلا مراجعة (يُلغي مسار `[unreviewed]` من #219): ينتظر نموذجًا غير الكاتب، أو يترك المهمة لتشغيل لاحق.
 - 2026-12-26: Autopilot fix: model names with two slashes were skipped, so the OpenRouter and Groq keys had never been used; rejected files are now restored before the next attempt, and stray edits to the shared ledger are dropped instead of failing the attempt.
