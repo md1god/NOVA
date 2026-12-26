@@ -502,5 +502,25 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             self.assertNotIn("Traceback", proc.stderr)
 
 
+    def test_report_output_failures_are_clean_cli_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fixtures"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+            (root / "valid" / "one.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "one.expected.json").write_text('{"result": {}}', encoding="utf-8")
+            output_dir = Path(tmp) / "existing-directory"
+            output_dir.mkdir()
+
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(root),
+                 "--output", str(output_dir)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("Cannot write report", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
