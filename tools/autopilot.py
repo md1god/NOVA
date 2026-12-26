@@ -375,7 +375,7 @@ def overlaps(first, second):
 def ready_tasks(tasks, state, running, skip=()):
     """Tasks that can start now without touching a running task's files."""
     status = {t["id"]: state.get(t["id"], {}).get("status") for t in tasks}
-    finished = ("done", "blocked")
+    finished = ("done", "blocked", "running")
     chosen = []
     for task in tasks:
         if status[task["id"]] in finished or task["id"] in running or task["id"] in skip:
