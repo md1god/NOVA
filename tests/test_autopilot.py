@@ -514,7 +514,10 @@ class ReferenceCopySecurityTests(unittest.TestCase):
         self.assertEqual(copied.read_text("utf-8"), "const safe = true;\\n")
 
     def test_rejects_traversal_and_absolute_reference_paths(self):
-        for reference in ("../secret", "Explorer/../../secret", "/etc/passwd", "C:/secret"):
+        for reference in (
+            "../secret", "Explorer/../../secret", "/etc/passwd", "C:/secret",
+            ".git/config", "Elsewhere/private.txt", "Explorer/research/\\x00secret",
+        ):
             with self.subTest(reference=reference):
                 with self.assertRaisesRegex(RuntimeError, "unsafe reference path"):
                     pilot.copy_reference_file(self.source, self.destination, reference)
