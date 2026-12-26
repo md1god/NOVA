@@ -121,6 +121,40 @@ class ConformanceDifferential(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+class WasmBatchResourceLimitTests(unittest.TestCase):
+    def setUp(self):
+        self.program = wasm.compile_graph(parse_text("""graph main {
+  value: i32 = const 1
+  out value = value
+}
+"""), "main")
+
+    def test_empty_batch_returns_without_starting_node(self):
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            self.assertEqual(wasm.run_batch([]), [])
+
+    def test_job_count_limit_is_checked_before_node_lookup(self):
+        jobs = [(self.program, {})] * (wasm.MAX_BATCH_JOBS + 1)
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "exceeds 1024 jobs"):
+                wasm.run_batch(jobs)
+
+    def test_total_binary_size_limit_is_checked_before_node_lookup(self):
+        part = wasm.MAX_BATCH_WASM_BYTES // 2 + 1
+        large = wasm.WasmProgram(b"x" * part, "main", [], [], [])
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "binaries exceed"):
+                wasm.run_batch([(large, {}), (large, {})])
+
+    def test_malformed_signature_type_is_a_nova_error(self):
+        malformed = wasm.WasmProgram(
+            self.program.wasm, "main", [("input", [])], [], []
+        )
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "invalid input signature"):
+                wasm.run_batch([(malformed, {})])
+
+
 class WasmBatchResponseTests(unittest.TestCase):
     def test_batch_translates_node_timeout_and_launch_failures(self):
         program = wasm.compile_graph(parse_text("""graph main {
