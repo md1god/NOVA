@@ -483,23 +483,56 @@ Rules:
         return [f"merge failed: {out[-2000:]}"] if code else []
 
     def dispatch_and_merge(self, worktree, branch):
-        """Run CI on the branch, then fast-forward main to exactly that commit."""
+        """Merge only the exact commit covered by a newly completed successful CI run."""
+        expected_sha = git(worktree, "rev-parse", "HEAD")
+
+        # Record the newest existing run first. A delayed workflow dispatch must not
+        # accidentally watch an older successful run for the same branch name.
+        code, out = run([*self.gh, "run", "list", "--workflow", "tests.yml", "--branch", branch,
+                         "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId // 0"], worktree)
+        if code:
+            return [f"could not inspect previous CI runs: {out[-2000:]}"]
+        previous_run = out.strip() if out.strip().isdigit() else ""
+
         code, out = run([*self.gh, "workflow", "run", "tests.yml", "--ref", branch], worktree)
         if code:
             return [f"could not start CI: {out[-2000:]}"]
+        run_id = ""
         for _ in range(60):
             code, out = run([*self.gh, "run", "list", "--workflow", "tests.yml", "--branch", branch,
-                             "--json", "databaseId", "--jq", ".[0].databaseId"], worktree)
-            if code == 0 and out.strip().isdigit():
+                             "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId // empty"], worktree)
+            candidate = out.strip()
+            if code == 0 and candidate.isdigit() and candidate != previous_run:
+                run_id = candidate
                 break
             self.sleep(10)
-        else:
-            return ["CI run did not appear"]
-        code, out = run([*self.gh, "run", "watch", out.strip(), "--exit-status",
+        if not run_id:
+            return ["new CI run did not appear"]
+
+        code, out = run([*self.gh, "run", "watch", run_id, "--exit-status",
                          "--interval", "30"], worktree)
         if code:
             return [f"CI failed:\n{out[-3000:]}"]
-        if git(worktree, "push", "-q", "origin", "HEAD:main", check=False)[0]:
+
+        # A successful run is not enough: bind its head SHA to the commit we will push.
+        code, out = run([*self.gh, "run", "view", run_id, "--json", "headSha,conclusion",
+                         "--jq", "[.headSha, .conclusion] | @tsv"], worktree)
+        if code:
+            return [f"could not verify CI commit: {out[-2000:]}"]
+        run_fields = out.strip().split("\t")
+        if len(run_fields) != 2 or run_fields[0] != expected_sha or run_fields[1] != "success":
+            return [f"CI result does not match commit to merge (expected {expected_sha}; got {out.strip()!r})"]
+
+        # Verify both local HEAD and the remote task branch are still the tested commit.
+        code, out = git(worktree, "fetch", "-q", "origin", branch, check=False)
+        if code:
+            return [f"could not refresh task branch after CI: {out[-2000:]}"]
+        code, remote_sha = git(worktree, "rev-parse", f"origin/{branch}", check=False)
+        local_sha = git(worktree, "rev-parse", "HEAD")
+        if code or remote_sha != expected_sha or local_sha != expected_sha:
+            return ["task branch or local HEAD changed after CI; refusing to merge"]
+
+        if git(worktree, "push", "-q", "origin", f"{expected_sha}:refs/heads/main", check=False)[0]:
             return [MOVED]
         # A push made with the Actions token starts no workflow, so ask for the main run.
         run([*self.gh, "workflow", "run", "tests.yml", "--ref", "main"], worktree)
