@@ -549,3 +549,20 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 </div>
 
+## WebAssembly batch payload bounds · حدود حمولة دفعات WebAssembly
+
+**Finding and correction; CI pending.** `run_batch` accepted an arbitrary number of `WasmProgram` jobs and built one base64/JSON payload for Node without bounding the total binary size or signature metadata. A caller could therefore cause avoidable host-memory amplification before the existing 300-second subprocess timeout became relevant. The runner now validates batch structure before looking up Node or constructing payloads, with limits of 1,024 jobs, 16 MiB combined WASM binaries, and 250,000 combined input/output/error-site entries. Malformed signatures and non-mapping inputs fail with controlled `NovaError`; an empty batch returns immediately without launching Node.
+
+**Regression evidence:** `tests/test_wasm.py::WasmBatchResourceLimitTests` covers empty batches, job-count and total-binary limits before Node lookup, and malformed unhashable signature types. Existing 900-job differential testing remains below the new job ceiling.
+
+**Boundary:** these limits bound host-side batch materialization, not execution time/memory inside an untrusted Node process. As the module documentation already states, this WASM runner is not a sandbox; hostile modules require an external isolation boundary.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح؛ وCI لم يُحسم بعد.** كان `run_batch` يقبل عدداً غير محدود من مهام `WasmProgram` وينشئ حمولة واحدة بصيغتي base64 وJSON لإرسالها إلى Node دون حد لإجمالي حجم الثنائيات أو بيانات التواقيع. لذلك كان يمكن لمستدعٍ أن يتسبب في تضخيم غير ضروري لذاكرة المضيف قبل أن تصبح مهلة العملية البالغة 300 ثانية ذات صلة. أصبح المشغّل يتحقق من بنية الدفعة قبل البحث عن Node أو إنشاء الحمولة، مع حدود قدرها 1,024 مهمة و16 MiB لإجمالي ثنائيات WASM و250,000 مدخل إجمالي للمدخلات والمخرجات ومواقع الأخطاء. تُرفض التواقيع المشوهة والمدخلات التي ليست Mapping عبر `NovaError` مضبوط؛ وتُعاد قائمة فارغة فوراً للدفعة الفارغة دون تشغيل Node.
+
+**دليل الانحدار:** يغطي `tests/test_wasm.py::WasmBatchResourceLimitTests` الدفعات الفارغة وحد عدد المهام وحد الحجم الكلي للثنائيات قبل البحث عن Node وأنواع التواقيع المشوهة غير القابلة للتجزئة. ويظل اختبار المقارنة التفاضلية القائم ذو 900 مهمة ضمن الحد الجديد.
+
+**الحدود:** تقيد هذه الأسقف بناء حمولة الدفعة على المضيف، لكنها لا تعزل التنفيذ داخل عملية Node غير موثوقة ولا تضمن حداً لذاكرتها أو زمنها. وكما توضح وثيقة الوحدة، مشغّل WASM هذا ليس صندوق عزل؛ فالبرامج العدائية تحتاج إلى حد عزل خارجي.
+
+</div>

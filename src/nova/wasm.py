@@ -32,6 +32,9 @@ SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.bytes.")}
 I64_MIN, I64_MAX = -(2**63), 2**63 - 1
 U64_MAX = 2**64 - 1
 I32_MIN, I32_MAX = -(2**31), 2**31 - 1
+MAX_BATCH_JOBS = 1024
+MAX_BATCH_WASM_BYTES = 16 * 1024 * 1024
+MAX_BATCH_VALUES = 250_000
 
 
 class WasmUnsupported(NovaError):
@@ -620,15 +623,83 @@ def _decode_wasm_output(value: Any, value_type: str) -> Any:
     raise NovaError(f"Node returned an unsupported WebAssembly output type {value_type!r}.")
 
 
+def _validate_batch_jobs(
+    jobs: Any,
+) -> tuple[list[tuple[WasmProgram, Mapping[str, Any]]], int]:
+    """Validate batch shape and bound serialized work before allocating Node payloads."""
+    if not isinstance(jobs, list):
+        raise NovaError("WebAssembly batch jobs must be a list.")
+    if len(jobs) > MAX_BATCH_JOBS:
+        raise NovaError(f"WebAssembly batch exceeds {MAX_BATCH_JOBS} jobs.")
+
+    total_wasm_bytes = 0
+    total_values = 0
+    normalized: list[tuple[WasmProgram, Mapping[str, Any]]] = []
+    for index, job in enumerate(jobs):
+        if not isinstance(job, tuple) or len(job) != 2:
+            raise NovaError(f"WebAssembly batch job {index} must be a (program, inputs) pair.")
+        program, provided = job
+        if not isinstance(program, WasmProgram):
+            raise NovaError(f"WebAssembly batch job {index} has an invalid program.")
+        if type(program.wasm) is not bytes or not program.wasm:
+            raise NovaError(f"WebAssembly batch job {index} has an invalid binary.")
+        if not isinstance(program.graph, str) or not program.graph:
+            raise NovaError(f"WebAssembly batch job {index} has an invalid graph name.")
+        if not isinstance(program.params, list) or not isinstance(program.outputs, list):
+            raise NovaError(f"WebAssembly batch job {index} has invalid signatures.")
+        if not isinstance(program.sites, list) or not all(
+            isinstance(site, str) for site in program.sites
+        ):
+            raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
+        if not isinstance(provided, Mapping):
+            raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
+        for label, signature in (("input", program.params), ("output", program.outputs)):
+            names = set()
+            for item in signature:
+                if (not isinstance(item, tuple) or len(item) != 2
+                        or not isinstance(item[0], str) or not item[0]
+                        or not isinstance(item[1], str) or item[1] not in SUPPORTED_TYPES):
+                    raise NovaError(
+                        f"WebAssembly batch job {index} has an invalid {label} signature."
+                    )
+                if item[0] in names:
+                    raise NovaError(
+                        f"WebAssembly batch job {index} has duplicate {label} names."
+                    )
+                names.add(item[0])
+
+        total_wasm_bytes += len(program.wasm)
+        total_values += (
+            len(program.params) + len(program.outputs) + len(program.sites) + len(provided)
+        )
+        if total_wasm_bytes > MAX_BATCH_WASM_BYTES:
+            raise NovaError(
+                f"WebAssembly batch binaries exceed {MAX_BATCH_WASM_BYTES} bytes."
+            )
+        if total_values > MAX_BATCH_VALUES:
+            raise NovaError(
+                f"WebAssembly batch metadata exceeds {MAX_BATCH_VALUES} entries."
+            )
+        normalized.append((program, provided))
+    return normalized, total_wasm_bytes
+
+
 def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[str, Any] | NovaError]:
-    """Run several (program, inputs) jobs in ONE Node process. Inputs are bound and checked with the
-    interpreter's own rules. Returns, per job, the result dict or the NovaError the interpreter would raise."""
+    """Run a bounded batch in one Node process.
+
+    Total jobs, wasm bytes, and signature/error-site entries are capped before
+    JSON/base64 payload construction. This limits host-side memory amplification;
+    it does not turn Node execution into a security sandbox.
+    """
+    normalized, _ = _validate_batch_jobs(jobs)
+    if not normalized:
+        return []
     node = node_path()
     if node is None:
         raise NovaError("The wasm backend needs Node.js (`node`) on PATH to run code.")
-    results: list[Any] = [None] * len(jobs)
+    results: list[Any] = [None] * len(normalized)
     payload, slots = [], []
-    for i, (prog, provided) in enumerate(jobs):
+    for i, (prog, provided) in enumerate(normalized):
         graph_stub = {"name": prog.graph, "nodes": [
             {"id": n, "op": "core.input", "outputs": {"value": t}} for n, t in prog.params]}
         try:
@@ -660,7 +731,7 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
             count = len(decoded) if isinstance(decoded, list) else "a non-list response"
             raise NovaError(f"Node returned {count} results for {len(slots)} jobs.")
         for slot, raw in zip(slots, decoded):
-            prog = jobs[slot][0]
+            prog = normalized[slot][0]
             if not isinstance(raw, dict):
                 raise NovaError("Node returned a malformed batch result.")
             if "error" in raw:
