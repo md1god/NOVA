@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: Autopilot fix: model names with two slashes were skipped, so the OpenRouter and Groq keys had never been used; rejected files are now restored before the next attempt, and stray edits to the shared ledger are dropped instead of failing the attempt.
+- 2026-12-26: إصلاح الـautopilot: أسماء النماذج ذات الشرطتين المائلتين كانت تُهمل، فلم يُستخدم مفتاحا OpenRouter وGroq قط؛ وصارت الملفات المرفوضة تُستعاد قبل المحاولة التالية، وتُهمل تعديلات السجل المشترك بدل إفشال المحاولة.
 - 2026-12-26: Autopilot chaining fix: the next run now starts only if the autopilot itself merged (commits by `nova-autopilot`), not whenever `main` moved for any reason; a cancelled run had chained itself because other PRs moved `main`.
 - 2026-12-26: إصلاح التسلسل: التشغيل التالي لا يبدأ إلا إذا دمج الـautopilot نفسه (التزامات `nova-autopilot`) وليس كلما تحرّك `main` لأي سبب؛ تشغيل ملغى كان قد سلسل نفسه لأن PRs أخرى حرّكت `main`.
 - 2026-12-26: Correction: the autopilot schedule is now hourly (it had been lengthened to 12 h by mistake). Inside a run the next task starts the moment a worker is free; after a run that merged something the next run starts at once; the hourly schedule only retries when nothing merged (e.g. quotas reset).
