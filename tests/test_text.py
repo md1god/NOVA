@@ -131,9 +131,9 @@ graph g {
         with mock.patch.object(text_module, "MAX_TEXT_SOURCE_BYTES", 4):
             self.assertTrue(text_module._utf8_within_limit("éé", 4))
             self.assertFalse(text_module._utf8_within_limit("ééa", 4))
-            self.assertIsNone(text_module._utf8_within_limit("\\ud800", 4))
+            self.assertIsNone(text_module._utf8_within_limit("\ud800", 4))
             with self.assertRaisesRegex(NovaError, "valid Unicode scalar"):
-                parse_text("\\ud800")
+                parse_text("\ud800")
 
     def test_physical_source_line_count_uses_splitlines_semantics(self):
         source = "graph empty {\n" + "\n" * (MAX_SOURCE_LINES - 2) + "}\n"
