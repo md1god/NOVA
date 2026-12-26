@@ -1,6 +1,7 @@
 """Differential tests of the experimental WebAssembly backend against the reference interpreter."""
 import json
 import random
+import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
