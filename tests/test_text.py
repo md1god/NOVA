@@ -4,6 +4,7 @@ from pathlib import Path
 
 from nova.core import NovaError, execute_module, load_module
 from nova.text import MAX_LITERAL_ELEMENTS, MAX_NODE_ARGUMENTS, MAX_SOURCE_LINES, parse_text
+from nova import text as text_module
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -124,6 +125,14 @@ graph g {
         )
         with self.assertRaisesRegex(NovaError, "more than 64 arguments"):
             parse_text(source)
+
+    def test_utf8_byte_count_does_not_allocate_an_encoded_copy(self):
+        with mock.patch.object(text_module, "MAX_TEXT_SOURCE_BYTES", 4):
+            self.assertTrue(text_module._utf8_within_limit("éé", 4))
+            self.assertFalse(text_module._utf8_within_limit("ééa", 4))
+            self.assertIsNone(text_module._utf8_within_limit("\\ud800", 4))
+            with self.assertRaisesRegex(NovaError, "valid Unicode scalar"):
+                parse_text("\\ud800")
 
     def test_physical_source_line_count_is_bounded(self):
         source = "\n" * MAX_SOURCE_LINES
