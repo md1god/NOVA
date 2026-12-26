@@ -5,6 +5,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from nova.receipt import make_receipt
+
 # Import the standalone verifier by path (no nova package import).
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "tools" / "independent_verifier.py"
@@ -284,6 +286,54 @@ def make_i32_binop_receipt(op: str, left: int, right: int, out_name: str = "out"
 
 
 class IndependentVerifierTests(unittest.TestCase):
+    def test_v03_requires_only_receipt_without_contract_block_is_valid(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "module": "requires_only",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "valid", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                ],
+                "outputs": {"value": "x.value"},
+                "requires": ["valid"],
+                "capabilities": {"unused": "Trace.Write"},
+            }],
+        }
+        receipt = make_receipt(module, "main", {"x": 7})
+        self.assertEqual(receipt["format"], "nova.receipt/0.3")
+        self.assertNotIn("contracts", receipt)
+        self.assertEqual(V.verify_receipt(receipt), [])
+
+    def test_v03_trace_assumptions_are_canonicalized_independently_of_graph_order(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "module": "trace_order",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "z_trace", "op": "core.i32.trace", "version": 1,
+                     "inputs": {"value": "x.value"}, "outputs": {"value": "i32"},
+                     "attributes": {}, "capability": "log"},
+                    {"id": "a_trace", "op": "core.i32.trace", "version": 1,
+                     "inputs": {"value": "z_trace.value"}, "outputs": {"value": "i32"},
+                     "attributes": {}, "capability": "log"},
+                ],
+                "outputs": {"value": "a_trace.value"},
+                "capabilities": {"log": "Trace.Write"},
+            }],
+        }
+        receipt = make_receipt(module, "main", {"x": 7})
+        self.assertEqual(
+            [item["node"] for item in receipt["assumptions"]], ["a_trace", "z_trace"]
+        )
+        self.assertEqual(V.verify_receipt(receipt), [])
+
     def test_add_receipt_passes_full_replay(self):
         self.assertEqual(V.verify_receipt(copy.deepcopy(ADD_RECEIPT_V01)), [])
 
