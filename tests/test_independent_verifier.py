@@ -456,7 +456,7 @@ class IndependentVerifierTests(unittest.TestCase):
         bad["contracts"]["verdicts"]["positive"] = True
         bad["digests"]["contracts"] = V.digest(bad["contracts"])
         problems = V.verify_receipt(bad)
-        self.assertTrue(any("outcome" in p.lower() or "reproduce" in p.lower() for p in problems), problems)
+        self.assertTrue(any("contract" in p.lower() or "outcome" in p.lower() for p in problems), problems)
 
     def test_cli_verify_pass_and_fail(self):
         import tempfile
