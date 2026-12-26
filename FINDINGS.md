@@ -535,6 +535,20 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 </div>
 
+## Finding replay: one statistical producer per comparison · إعادة تشغيل النتائج: منتِج إحصائي واحد لكل مقارنة
+
+**Regression coverage strengthened.** The archive-backed Finding replay path re-executes source-bound receipts and recomputes the canonical Finding. Evidence binding must not reuse one statistics node's result for two preregistered comparisons, even where two graph output names alias the same producer. The regression test `tests/test_s4_3_finding_replay.py::test_same_test_node_cannot_count_twice_through_output_aliases` locks this invariant. This PR restores that stronger case alongside the existing data-digest, operation, permutation/seed, and inconclusive-status checks; it does not add a new replay engine.
+
+**Boundary:** this prevents evidence double-counting through output aliases, but caller-declared graph-output bindings still require independent review. Reproducibility does not establish scientific truth, prove preregistration timing, or authenticate source authorship.
+
+<div dir="rtl" lang="ar">
+
+**تعزيز تغطية الانحدار.** يعيد مسار إعادة تشغيل النتائج المؤرشفة تنفيذ الإيصالات المرتبطة بالمصدر ويحسب النتيجة القانونية من جديد. يجب ألا تعيد روابط الأدلة استخدام نتيجة عقدة إحصائية واحدة لمقارنتين مسجلتين مسبقاً، حتى لو كان اسما مخرجين مختلفين يشيران إلى المنتِج نفسه. يثبت اختبار الانحدار `tests/test_s4_3_finding_replay.py::test_same_test_node_cannot_count_twice_through_output_aliases` هذا الشرط. يعيد هذا الـPR الاختبار الأقوى إلى جانب اختبارات بصمة البيانات والعملية الإحصائية والتبديلات والبذرة وحالة النتيجة غير الحاسمة؛ ولا يضيف محرك إعادة تشغيل جديداً.
+
+**الحدود:** يمنع هذا احتساب الدليل مرتين عبر أسماء المخرجات المستعارة، لكن روابط أسماء مخرجات الرسم التي يحددها المستدعي ما زالت تحتاج مراجعة مستقلة. قابلية إعادة التشغيل لا تثبت الحقيقة العلمية، ولا تثبت أن التسجيل المسبق سبق رؤية البيانات، ولا توثق هوية مصدر البيانات أو المؤلف.
+
+</div>
+
 ## Shared JSON pre-parse resource bounds · حدود JSON المشتركة قبل التحليل
 
 **Finding and correction; CI pending.** The reader previously called `json.loads` on an archive up to 64 MiB and only afterwards enforced the 1 MiB per-record and depth-24 limits. A wide array of short JSON values could therefore expand into a large number of Python objects before the record checks rejected it. The old iterative depth checker also pushed every child onto a temporary list, making its extra memory proportional to container width. A shared guard in `src/nova/json_limits.py` now counts JSON lexical tokens before object construction (maximum 500,000), skips quoted-string contents and escaped characters correctly, and is applied by the OBS archive reader, Core JSON module loader, receipt-file and CLI-input parsers, and preregistered-experiment parser. The OBS depth walk also traverses container contents lazily with temporary memory proportional to nesting depth. Non-`bytes` OBS inputs are rejected as `NovaError` instead of leaking a host exception.
@@ -552,4 +566,3 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود:** ميزانية الرموز قيد بنيوي وليست ضماناً كاملاً لاستهلاك الذاكرة أو RSS؛ فالكائنات والنصوص وفحوص كل سجل ما زالت تستهلك الذاكرة. يظل هذا القارئ أداة لقراءة البيانات، وليس صندوق تنفيذ معزولاً أو آلية لإثبات أصالة المصدر.
 
 </div>
-
