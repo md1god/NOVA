@@ -39,6 +39,23 @@ class ConformanceSuite(unittest.TestCase):
         self.assertEqual(kinds, {"valid", "invalid"})
         self.assertGreaterEqual(len(CASES), 40)
 
+    def test_cli_reports_recursion_error_from_deep_fixture_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "valid" / "deep.nova").write_text("graph g {}\\n", encoding="utf-8")
+            nested = "[" * 2000 + "0" + "]" * 2000
+            (root / "valid" / "deep.expected.json").write_text(
+                '{"result": ' + nested + "}", encoding="utf-8"
+            )
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = conformance.main([str(root)])
+            self.assertEqual(status, 2)
+            self.assertIn("Cannot load fixtures", output.getvalue())
+            self.assertNotIn("Traceback", output.getvalue())
+
     def test_runner_detects_nonconformance(self):
         from nova.conformance import Case
         from nova.core import execute_module
