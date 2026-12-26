@@ -67,8 +67,12 @@ def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, s
     return out, errors
 
 
-def _normalize_path(value: str) -> str:
-    """Return a canonical repo-relative path; reject absolute or root-escaping paths."""
+def _normalize_path(value: str, root: Path | None = None) -> str:
+    """Return a canonical repo-relative path; reject absolute or root-escaping paths.
+
+    Existing symlink components are resolved before ownership comparisons so a
+    symlink alias and its target cannot be scheduled as separate files.
+    """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("path must be a non-empty string")
     p = value.strip().replace("\\", "/")
@@ -84,23 +88,28 @@ def _normalize_path(value: str) -> str:
             parts.pop()
         else:
             parts.append(component)
-    # "." denotes the repository root and therefore overlaps every repo path.
-    return "/".join(parts) or "."
-
-
-def _path_is_safe(value: Any) -> bool:
+    repo_root = (root if root is not None else Path(__file__).resolve().parents[1]).resolve()
+    candidate = repo_root.joinpath(*parts).resolve(strict=False)
     try:
-        _normalize_path(value)
+        relative = candidate.relative_to(repo_root)
     except ValueError:
+        raise ValueError("path resolves outside the repository root") from None
+    return relative.as_posix() or "."
+
+
+def _path_is_safe(value: Any, root: Path | None = None) -> bool:
+    try:
+        _normalize_path(value, root)
+    except (OSError, RuntimeError, ValueError):
         return False
     return True
 
 
-def _paths_overlap(a: str, b: str) -> bool:
+def _paths_overlap(a: str, b: str, root: Path | None = None) -> bool:
     try:
-        aa = _normalize_path(a)
-        bb = _normalize_path(b)
-    except ValueError:
+        aa = _normalize_path(a, root)
+        bb = _normalize_path(b, root)
+    except (OSError, RuntimeError, ValueError):
         # Invalid ownership declarations fail closed instead of bypassing a conflict.
         return True
     if aa == "." or bb == "." or aa == bb:
