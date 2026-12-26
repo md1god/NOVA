@@ -85,6 +85,45 @@ class BrowserVerifierTests(unittest.TestCase):
         # A float where an i32 belongs is invalid, as it is for the Python validator.
         self.assertEqual(got, {"array": "unsupported", "u64": "verified", "floaty": "failed"})
 
+
+    def test_fisher_exact_matches_python_reference_in_browser(self):
+        module = parse_text("""module fisher
+graph main {
+  input a: i32
+  input b: i32
+  input c: i32
+  input d: i32
+  p: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
+  out p = p
+}
+""")
+        cases = {}
+        for i, values in enumerate([
+            (1, 9, 11, 3), (10, 5, 5, 10), (0, 4, 7, 2),
+            (12, 0, 0, 8), (3, 7, 2, 8), (100, 200, 150, 250),
+        ]):
+            cases[f"fisher{i}"] = make_receipt(module, inputs=dict(zip(("a", "b", "c", "d"), values)))
+        self.assertEqual(set(run_js(cases).values()), {"verified"})
+
+    def test_fisher_exact_rejects_invalid_margins_in_browser(self):
+        module = parse_text("""module fisher
+graph main {
+  input a: i32
+  input b: i32
+  input c: i32
+  input d: i32
+  p: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
+  out p = p
+}
+""")
+        # Build a legitimate receipt first, then forge only the inputs and their digest.
+        # make_receipt correctly rejects the invalid margins, so it cannot be used to create
+        # the deliberately malformed receipt that the browser verifier must reject.
+        receipt = make_receipt(module, inputs={"a": 1, "b": 1, "c": 2, "d": 1})
+        receipt["inputs"] = {"a": 1, "b": 0, "c": 2, "d": 0}
+        receipt["digests"]["inputs"] = digest(receipt["inputs"])
+        self.assertEqual(run_js({"invalid": receipt}), {"invalid": "failed"})
+
     def test_edge_arithmetic_matches(self):
         src = """module m
 graph g {

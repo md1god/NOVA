@@ -74,6 +74,7 @@ const MAX_ARRAY = 1000000;
 const MAX_MATRIX_WORK = 20000000;
 const MAX_EXACT_F64_INTEGER = 2n ** 53n;
 OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
+OPS["core.stats.fisher_exact"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
 OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
 OPS["core.f64m.transpose"] = [["matrix", "rows", "columns"], ["f64[]", "i32", "i32"], "f64[]"];
 OPS["core.f64m.matmul"] = [["left", "right", "rows", "inner", "columns"], ["f64[]", "f64[]", "i32", "i32", "i32"], "f64[]"];
@@ -224,6 +225,60 @@ function exactSum(values, checkMagnitude = true) {
   if (checkMagnitude && !Number.isFinite(fromUnits(magnitude)))
     unsupported("array magnitudes too large to replay");
   return total < 0n ? -fromUnits(-total) : fromUnits(total);
+}
+function fisherCombination(n, k) {
+  if (k < 0n || k > n) return 0n;
+  if (k > n - k) k = n - k;
+  let value = 1n;
+  for (let i = 1n; i <= k; i++) value = value * (n - k + i) / i;
+  return value;
+}
+function ratioToF64(numerator, denominator) {
+  if (numerator === 0n) return 0;
+  if (numerator < 0n || denominator <= 0n || numerator > denominator)
+    fail("Fisher exact probability ratio is outside [0, 1].");
+  let exponent = numerator.toString(2).length - denominator.toString(2).length;
+  if (exponent >= 0) {
+    if (numerator < (denominator << BigInt(exponent))) exponent--;
+  } else if ((numerator << BigInt(-exponent)) < denominator) exponent--;
+  let significand, result;
+  if (exponent < -1022) {
+    significand = roundRatioToEven(numerator << 1074n, denominator);
+    result = Number(significand) * Number.MIN_VALUE;
+  } else {
+    const shift = 52 - exponent;
+    significand = shift >= 0
+      ? roundRatioToEven(numerator << BigInt(shift), denominator)
+      : roundRatioToEven(numerator, denominator << BigInt(-shift));
+    result = Number(significand) * (2 ** (exponent - 52));
+  }
+  if (result === 0) fail("Exact Fisher p-value underflows to zero in binary64.");
+  if (!Number.isFinite(result)) fail("Fisher exact p-value is not finite in binary64.");
+  return result;
+}
+function fisherExact2x2(values, id) {
+  const [a, b, c, d] = values;
+  for (const [name, value] of [["a", a], ["b", b], ["c", c], ["d", d]]) {
+    if (value < 0n || value > I32_MAX) fail(`Node ${id}: ${name} must be a non-negative i32 count.`);
+  }
+  const row1 = a + b, row2 = c + d, col1 = a + c, n = row1 + row2;
+  if (row1 === 0n || row2 === 0n || col1 === 0n || b + d === 0n)
+    fail(`Node ${id}: every row and column total must be non-zero.`);
+  const lo = col1 > row2 ? col1 - row2 : 0n;
+  const hi = row1 < col1 ? row1 : col1;
+  const combinations = hi - lo + 1n;
+  const chooseWork = col1 < n - col1 ? col1 : n - col1;
+  if (combinations * chooseWork > 2000000n)
+    unsupported("Fisher exact table exceeds the browser enumeration-work limit.");
+  const denominator = fisherCombination(n, col1);
+  const probabilityNumerator = (x) => fisherCombination(row1, x) * fisherCombination(row2, col1 - x);
+  const observed = probabilityNumerator(a);
+  let numerator = 0n;
+  for (let x = lo; x <= hi; x++) {
+    const p = probabilityNumerator(x);
+    if (p <= observed) numerator += p;
+  }
+  return ratioToF64(numerator, denominator);
 }
 function roundRatioToEven(numerator, denominator) {
   let quotient = numerator / denominator;
@@ -806,6 +861,7 @@ function run(info, val, infos, meter) {
       case "core.bool.select": r = a[0] ? a[1] : a[2]; break;
       case "core.i32.trace": r = a[0]; break; // effect assumed; result is the observed value
       case "core.i32.to_f64": r = Number(a[0]); break;
+      case "core.stats.fisher_exact": r = fisherExact2x2(a, id); break;
       case "core.f64a.len": r = BigInt(a[0].length); break;
       case "core.f64a.get":
         if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);
