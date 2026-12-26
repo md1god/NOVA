@@ -433,7 +433,7 @@ def validate_task_graph(tasks):
             raise ValueError(f"task {task_id} has a self or duplicate dependency")
         total_paths += len(owns)
         total_dependencies += len(deps)
-        if task_id.startswith("U") and re.fullmatch(r"U\\d+-\\d+", task_id):
+        if task_id.startswith("U") and re.fullmatch(r"U\d+-\d+", task_id):
             if any(path.startswith("lane/stage-") for path in owns):
                 raise ValueError(f"roadmap task {task_id} still uses a placeholder lane scope")
             if any(path.startswith(CODE_PREFIXES) for path in owns) and not any(
