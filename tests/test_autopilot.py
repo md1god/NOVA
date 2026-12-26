@@ -55,7 +55,7 @@ elif sys.argv[1:3] == ["run", "view"]:
 elif sys.argv[1:3] == ["pr", "merge"]:
     subprocess.check_call(["git", "push", "-q", "origin", "HEAD:main"])
 '''
-TASK = {"id": "T1", "title": "demo", "owns": ["src/lane.py"], "details": "demo"}
+TASK = {"id": "T1", "title": "demo", "owns": ["src/lane.py", "tests/*"], "details": "demo"}
 
 
 class AutopilotTests(unittest.TestCase):
@@ -326,9 +326,17 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(pilot.gate_changes(self.repo, TASK),
                          ["assertions were removed from tests"])
 
-    def test_docs_task_waits_until_every_other_task_is_done(self):
+    def test_docs_task_waits_for_terminal_states_and_running_tasks_are_not_rescheduled(self):
         tasks = [{"id": "A", "owns": ["a"]}, {"id": "DOCS", "owns": ["d"], "last": True}]
-        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [])
+        for status in ("running", "in_progress"):
+            with self.subTest(status=status):
+                self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": status}}, {}), [])
+        self.assertEqual(
+            pilot.ready_tasks(tasks, {"A": {"status": "ready"}}, {}),
+            [tasks[0]],
+        )
+        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "running"}}, {"A": tasks[0]}), [])
+        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [tasks[1]])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "done"}}, {}), [tasks[1]])
 
     def test_secrets_stay_out_of_tests_and_commits(self):
@@ -492,6 +500,93 @@ class LocalChecksTest(unittest.TestCase):
         self.assertEqual(len(light), 2)  # unit tests + interpreter conformance
         self.assertEqual(light, full[:2])
         self.assertEqual(len(full), 4)   # plus the python and wasm backends
+
+
+class ReferenceCopySecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source"
+        self.destination = self.root / "destination"
+        (self.source / "Explorer" / "research").mkdir(parents=True)
+        self.reference = self.source / "Explorer" / "research" / "reference.js"
+        self.reference.write_text("const safe = true;\\n", "utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_copies_only_a_regular_reference_file(self):
+        copied = pilot.copy_reference_file(
+            self.source, self.destination, "Explorer/research/reference.js"
+        )
+        self.assertEqual(copied.read_text("utf-8"), "const safe = true;\\n")
+
+    def test_rejects_traversal_and_absolute_reference_paths(self):
+        for reference in (
+            "../secret", "Explorer/../../secret", "/etc/passwd", "C:/secret",
+            ".git/config", "Elsewhere/private.txt", "Explorer/research/\\x00secret",
+        ):
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(RuntimeError, "unsafe reference path"):
+                    pilot.copy_reference_file(self.source, self.destination, reference)
+
+    def test_rejects_symlinked_reference_even_when_it_resolves_outside(self):
+        outside = self.root / "outside-secret.txt"
+        outside.write_text("not for the agent", "utf-8")
+        self.reference.unlink()
+        self.reference.symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            pilot.copy_reference_file(
+                self.source, self.destination, "Explorer/research/reference.js"
+            )
+        self.assertFalse((self.destination / "reference.js").exists())
+
+    def test_rejects_oversized_reference_files(self):
+        self.reference.write_bytes(b"x" * (pilot.MAX_REF_FILE_BYTES + 1))
+        with self.assertRaisesRegex(RuntimeError, "exceeds"):
+            pilot.copy_reference_file(
+                self.source, self.destination, "Explorer/research/reference.js"
+            )
+
+
+
+class TaskRegistryResourceTests(unittest.TestCase):
+    def test_registry_token_budget_runs_before_json_loads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tasks.json"
+            path.write_text('{"tasks":[{"id":"A"}]}', encoding="utf-8")
+            with mock.patch.object(pilot, "MAX_TASK_REGISTRY_TOKENS", 5):
+                with mock.patch.object(
+                    pilot.json, "loads",
+                    side_effect=AssertionError("json.loads must not run"),
+                ):
+                    with self.assertRaisesRegex(ValueError, "JSON token limit"):
+                        pilot.load_task_document(path)
+
+    def test_registry_preflight_ignores_escaped_string_contents_and_whitespace(self):
+        value = 'quoted "text", separators: , : ] } [ { backslash ' + chr(92) + 'nline and tab' + chr(92) + 't'
+        payload = json.dumps({"note": value}, indent=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "escaped.json"
+            path.write_text(payload, encoding="utf-8")
+            with mock.patch.object(pilot, "MAX_TASK_REGISTRY_TOKENS", 3):
+                self.assertEqual(pilot.load_task_document(path), {"note": value})
+
+    def test_registry_byte_limit_is_checked_before_unbounded_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "large.json"
+            path.write_text('{"tasks":[]}', encoding="utf-8")
+            with mock.patch.object(pilot, "MAX_TASK_REGISTRY_BYTES", 4):
+                with self.assertRaisesRegex(ValueError, "exceeds 4 bytes"):
+                    pilot.load_task_document(path)
+
+
+    def test_registry_rejects_duplicate_json_object_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "duplicate.json"
+            path.write_text('{"tasks":[],"tasks":[{"id":"hidden"}]}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+                pilot.load_task_document(path)
 
 
 if __name__ == "__main__":
