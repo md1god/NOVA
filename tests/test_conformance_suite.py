@@ -507,7 +507,7 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             root = Path(tmp) / "fixtures"
             (root / "valid").mkdir(parents=True)
             (root / "invalid").mkdir(parents=True)
-            (root / "valid" / "one.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "one.nova").write_text("graph g {}\n", encoding="utf-8")
             (root / "valid" / "one.expected.json").write_text('{"result": {}}', encoding="utf-8")
             output_dir = Path(tmp) / "existing-directory"
             output_dir.mkdir()
