@@ -92,7 +92,7 @@ class ModuleInputSizeTests(unittest.TestCase):
     def test_module_path_rejects_invalid_utf8_with_nova_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "invalid.json"
-            path.write_bytes(b"\\xff")
+            path.write_bytes(bytes([255]))
             with self.assertRaisesRegex(NovaError, "not valid UTF-8"):
                 load_module(path)
 
