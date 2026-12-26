@@ -326,8 +326,11 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(pilot.gate_changes(self.repo, TASK),
                          ["assertions were removed from tests"])
 
-    def test_docs_task_waits_until_every_other_task_is_done(self):
+    def test_docs_task_waits_for_terminal_states_and_running_tasks_are_not_rescheduled(self):
         tasks = [{"id": "A", "owns": ["a"]}, {"id": "DOCS", "owns": ["d"], "last": True}]
+        for status in ("running", "in_progress", "ready"):
+            with self.subTest(status=status):
+                self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": status}}, {}), [])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "running"}}, {"A": tasks[0]}), [])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [tasks[1]])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "done"}}, {}), [tasks[1]])
