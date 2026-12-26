@@ -55,7 +55,7 @@ elif sys.argv[1:3] == ["run", "view"]:
 elif sys.argv[1:3] == ["pr", "merge"]:
     subprocess.check_call(["git", "push", "-q", "origin", "HEAD:main"])
 '''
-TASK = {"id": "T1", "title": "demo", "owns": ["src/lane.py"], "details": "demo"}
+TASK = {"id": "T1", "title": "demo", "owns": ["src/lane.py", "tests/*"], "details": "demo"}
 
 
 class AutopilotTests(unittest.TestCase):
