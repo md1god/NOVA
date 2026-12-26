@@ -4,15 +4,15 @@
 
 Use a central GitHub repository as the security control plane, with NOVA as the first pilot. The selected implementation is GitHub-native security tooling and GitHub Actions; no third-party autonomous remediation service is introduced in this phase.
 
-The central repository is planned as `md1god/MDM1-Cyber-Guardian`. Repository creation is a separate prerequisite because the connected GitHub actions available in this session can inspect repositories and write files/branches/PRs, but do not expose a repository-creation operation.
+Repository discovery found that `md1god/MD-automation` already acts as a central reusable-workflow repository. NOVA calls its shared repository-maintenance workflow at pinned commit `a81d29d05dc6ce1d7ab338f5cc95afcbdba91602`, which already runs actionlint, zizmor, Trivy, and project checks. The preferred next step is to extend and harden this existing central repository rather than create a duplicate `MDM1-Cyber-Guardian` repository. A separate dedicated repository remains an option only if the owner explicitly prefers separation.
 
 ## Intended architecture
 
 Each participating repository keeps a small, reviewable onboarding workflow. It calls version-pinned reusable workflows from the central repository. The central repository owns:
-- Reusable CodeQL workflow for supported source languages.
-- Reusable Trivy filesystem/configuration workflow.
-- Reusable zizmor workflow for GitHub Actions.
+- Reusable CodeQL workflow for supported source languages (not present in the reviewed NOVA workflows or the inspected shared maintenance workflow).
+- Harden the existing reusable Trivy filesystem/configuration and zizmor scans instead of duplicating them.
 - Reusable OpenSSF Scorecard workflow.
+- Optional Checkov workflow when repositories contain IaC.
 - Shared policy documentation, severity mapping, and report format.
 - A versioned onboarding guide and release notes.
 
@@ -31,7 +31,7 @@ Repository-specific checks remain in the target repository. NOVA's existing test
 | Supply chain | OpenSSF Scorecard | Repository and supply-chain posture |
 | Remediation | Dependabot security PRs and eligible CodeQL Autofix | Native, bounded fixes; otherwise report-only |
 
-The initial design does not claim that every scanner can automatically repair every finding. For NOVA, Python is the principal source language; no IaC or lockfiles were found in the reviewed tree.
+The initial design does not claim that every scanner can automatically repair every finding. For NOVA, Python is the principal source language; no IaC or lockfiles were found in the reviewed tree. The existing shared maintenance workflow currently provides Trivy and zizmor coverage, but its scanner and test steps are report-oriented because failures are configured to continue; converting selected checks into required gates is a separate, measured hardening step.
 
 ## Trust boundaries
 
@@ -63,15 +63,17 @@ Target repositories should call a centrally maintained workflow by immutable com
 - Prepare the pilot workflow set on a branch and validate its permissions and behavior.
 - Keep all PRs open for owner review.
 
-### Phase B — Create the central repository
-- Create `md1god/MDM1-Cyber-Guardian` as a public repository if public reuse is intended.
-- Add the reusable workflows, policy files, and versioned documentation.
-- Pin every third-party Action to a verified full commit SHA.
-- Publish an immutable release/commit for consumer repositories.
+### Phase B — Harden the existing central workflow repository
+- Review `md1god/MD-automation` as the current central control-plane candidate.
+- Separate read-only PR scanning from write-capable scheduled maintenance jobs.
+- Make selected scanner/test checks fail closed only after baseline runs and false-positive review.
+- Add CodeQL and Scorecard reusable workflows; retain Trivy and zizmor rather than duplicating them.
+- Pin every third-party Action to a verified full commit SHA and have consumer repositories pin the reusable workflow to an immutable commit.
 
 ### Phase C — NOVA onboarding
-- Add a minimal caller workflow in NOVA referencing the central workflow by SHA.
-- Add CodeQL, Trivy, zizmor, and Scorecard checks as applicable.
+- NOVA already calls the central maintenance workflow from `MD-automation`; retain that integration.
+- Add a CodeQL caller workflow and Scorecard integration; do not add duplicate Trivy/zizmor workflows.
+- Reduce PR scan permissions to read-only and keep the safe-fix job isolated from PR events.
 - Verify the existing Python 3.10/3.12/3.13 CI remains unchanged and required.
 - Open a draft PR; do not merge.
 
