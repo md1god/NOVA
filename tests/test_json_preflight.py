@@ -40,6 +40,11 @@ class SharedJsonPreflightTests(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertIn("JSON token count", stderr.getvalue())
 
+    def test_receipt_cli_input_rejects_excessive_json_tokens(self):
+        from nova.receipt import _parse_input
+        with self.assertRaisesRegex(NovaError, "JSON token count"):
+            _parse_input("value=" + over_budget_json())
+
     def test_experiment_parser_rejects_before_json_loads(self):
         payload = over_budget_json().encode("utf-8")
         with mock.patch("nova.experiment.json.loads",
