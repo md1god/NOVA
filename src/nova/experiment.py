@@ -15,6 +15,7 @@ import sys
 from typing import Any
 
 from .errors import NovaError
+from .json_limits import preflight_json_tokens
 
 EXPERIMENT_FORMAT = "nova.experiment/0.1"
 FINDING_FORMAT = "nova.finding/0.1"
@@ -75,7 +76,9 @@ def parse_json(data: bytes) -> Any:
     if len(data) > MAX_BYTES:
         raise NovaError(f"Document exceeds {MAX_BYTES} bytes.")
     try:
-        value = json.loads(data.decode("utf-8"), object_pairs_hook=_pairs,
+        text = data.decode("utf-8")
+        preflight_json_tokens(text, "experiment document")
+        value = json.loads(text, object_pairs_hook=_pairs,
                            parse_int=_integer, parse_float=_number,
                            parse_constant=_number)
     except NovaError:

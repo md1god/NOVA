@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .core import Capability, NovaError, execute_module, load_module
+from .json_limits import preflight_json_tokens
 
 MAX_FIXTURE_FILE_BYTES = 64 * 1024 * 1024
 
@@ -61,7 +62,9 @@ def load_cases(root: Path | str) -> list[Case]:
         sidecar = source.with_suffix(".expected.json")
         if not sidecar.exists():
             raise AssertionError(f"{source.name}: missing {sidecar.name}")
-        expected = json.loads(_read_fixture_text(sidecar))
+        expected_text = _read_fixture_text(sidecar)
+        preflight_json_tokens(expected_text, f"conformance sidecar {sidecar.name}")
+        expected = json.loads(expected_text)
         if not isinstance(expected, dict):
             raise ValueError(f"{sidecar.name}: expected JSON object")
         if not isinstance(expected.get("result"), dict):
@@ -86,7 +89,11 @@ def load_cases(root: Path | str) -> list[Case]:
             raise AssertionError(f"{source.name}: missing '# expect-error:' header")
         grants = dict(m.groups() for m in re.finditer(r"^#\s*grant:\s*(\w+)=(\S+)\s*$", text, re.MULTILINE))
         raw_inputs = re.search(r"^#\s*inputs:\s*(.+?)\s*$", text, re.MULTILINE)
-        inputs = json.loads(raw_inputs.group(1)) if raw_inputs else {}
+        if raw_inputs:
+            preflight_json_tokens(raw_inputs.group(1), f"conformance inputs {source.name}")
+            inputs = json.loads(raw_inputs.group(1))
+        else:
+            inputs = {}
         if not isinstance(inputs, dict):
             raise ValueError(f"{source.name}: '# inputs:' must contain a JSON object")
         cases.append(Case(source.stem, "invalid", source, {

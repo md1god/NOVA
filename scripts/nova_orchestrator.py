@@ -18,6 +18,7 @@ from typing import Any
 
 REGISTRY_SCHEMA = "nova-orchestrator-task-registry/1"
 MAX_REGISTRY_BYTES = 16 * 1024 * 1024
+MAX_REGISTRY_TOKENS = 500_000
 MAX_TASKS = 2048
 MAX_TOTAL_PATHS = 2048
 MAX_TOTAL_DEPENDENCIES = 8192
@@ -51,6 +52,39 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _preflight_json_tokens(text: str) -> None:
+    """Reject structurally large JSON before object construction."""
+    tokens = 0
+    index = 0
+    delimiters = " \\t\\r\\n,:]}"
+    while index < len(text):
+        char = text[index]
+        if char in delimiters:
+            index += 1
+            continue
+        tokens += 1
+        if char == '"':
+            index += 1
+            while index < len(text):
+                current = text[index]
+                if current == "\\\\":
+                    index += 2
+                elif current == '"':
+                    index += 1
+                    break
+                else:
+                    index += 1
+        elif char in "[{":
+            index += 1
+        else:
+            while index < len(text) and text[index] not in delimiters:
+                index += 1
+        if tokens > MAX_REGISTRY_TOKENS:
+            raise ValueError(
+                f"registry exceeds JSON token limit of {MAX_REGISTRY_TOKENS}"
+            )
+
+
 def load_registry(path: Path) -> dict[str, Any]:
     try:
         with path.open("rb") as handle:
@@ -63,6 +97,7 @@ def load_registry(path: Path) -> dict[str, Any]:
         raise SystemExit(f"registry exceeds {MAX_REGISTRY_BYTES} bytes: {path}")
     try:
         text = raw.decode("utf-8")
+        _preflight_json_tokens(text)
         data = json.loads(text, object_pairs_hook=_unique_json_object)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise SystemExit(f"invalid JSON in {path}: {exc}") from exc

@@ -1,8 +1,12 @@
 import copy
+import io
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr
+from unittest.mock import patch
 from pathlib import Path
 
 from nova.receipt import make_receipt
@@ -511,6 +515,29 @@ class IndependentVerifierTests(unittest.TestCase):
         report = V.verify_receipt_report(bad)
         self.assertEqual(report["status"], "SKIP")
         self.assertTrue(any("replay skipped" in n for n in report["notes"]))
+
+    def test_file_reader_rejects_byte_and_token_amplification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "receipt.json"
+            path.write_text('{"a":1,"b":2}', encoding="utf-8")
+            with patch.object(V, "MAX_JSON_TOKENS", 3):
+                with self.assertRaisesRegex(ValueError, "token limit"):
+                    V._load_json_strict(V._read_json_text(path))
+            with patch.object(V, "MAX_RECEIPT_BYTES", 4):
+                with self.assertRaisesRegex(ValueError, "exceeds 4 bytes"):
+                    V._read_json_text(path)
+
+    def test_check_dir_caps_number_of_input_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "one.receipt.json").write_text("{}", encoding="utf-8")
+            (root / "two.receipt.json").write_text("{}", encoding="utf-8")
+            with patch.object(V, "MAX_RECEIPT_FILES", 1):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    status = V.main(["check-dir", str(root)])
+            self.assertEqual(status, 2)
+            self.assertIn("more than 1 receipt files", stderr.getvalue())
 
     def test_check_dir_reports_pass_fail_skip(self):
         import tempfile

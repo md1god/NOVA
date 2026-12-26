@@ -62,16 +62,70 @@ _SUBST = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?:([+-])([0-9]{1,7}))?\}")
 MAX_EXPANDED_LINES = 250_000
 MAX_REPEAT_WORK_UNITS = 1_000_000
 MAX_REPEAT_DEPTH = 4
+MAX_TEXT_SOURCE_BYTES = 64 * 1024 * 1024
+MAX_SOURCE_LINES = MAX_EXPANDED_LINES
+MAX_LITERAL_ELEMENTS = 1_000_000
+MAX_LITERAL_DEPTH = 16
+MAX_NODE_ARGUMENTS = 64
 
 
 def _error(line_no: int, message: str) -> NovaError:
     return NovaError(f"NOVA Text line {line_no}: {message}")
 
 
-def _literal(raw: str, line_no: int) -> Any:
+def _utf8_within_limit(source: str, limit: int) -> bool | None:
+    """Count UTF-8 bytes without allocating an encoded copy of the source.
+
+    Return None for lone surrogate code points, False when the limit is crossed,
+    and True when the complete source fits.
+    """
+    total = 0
+    for char in source:
+        codepoint = ord(char)
+        if 0xD800 <= codepoint <= 0xDFFF:
+            return None
+        if codepoint <= 0x7F:
+            total += 1
+        elif codepoint <= 0x7FF:
+            total += 2
+        elif codepoint <= 0xFFFF:
+            total += 3
+        else:
+            total += 4
+        if total > limit:
+            return False
+    return True
+
+
+def _literal(raw: str, line_no: int, depth: int = 0) -> Any:
+    if depth > MAX_LITERAL_DEPTH:
+        raise _error(line_no, f"literal nesting exceeds {MAX_LITERAL_DEPTH} levels.")
     if raw.startswith("["):
+        if not raw.endswith("]"):
+            raise _error(line_no, "array literal is missing its closing ']'.")
         body = raw[1:-1].strip()
-        return [_literal(part.strip(), line_no) for part in body.split(",")] if body else []
+        if not body:
+            return []
+        # Core v0.1 constants are flat arrays (f64[]/bytes), not nested tensors.
+        # Check the count before splitting so a short comma bomb cannot allocate
+        # millions of temporary substrings before the semantic array limit runs.
+        if "[" in body or "]" in body:
+            raise _error(line_no, "nested array literals are not supported.")
+        element_count = body.count(",") + 1
+        if element_count > MAX_LITERAL_ELEMENTS:
+            raise _error(
+                line_no, f"array literal exceeds {MAX_LITERAL_ELEMENTS} elements."
+            )
+
+        def parts():
+            start = 0
+            for index, char in enumerate(body):
+                if char == ",":
+                    yield body[start:index]
+                    start = index + 1
+            yield body[start:]
+
+        return [_literal(part.strip(), line_no, depth + 1) for part in parts()]
     if raw.startswith('"'):
         try:
             value = json.loads(raw)
@@ -92,11 +146,12 @@ def _literal(raw: str, line_no: int) -> Any:
         return float(raw)
     raise _error(line_no, f"invalid constant literal {raw!r}.")
 
-
 def _arguments(raw: str, line_no: int) -> dict[str, str]:
     inputs: dict[str, str] = {}
     if not raw.strip():
         return inputs
+    if raw.count(",") + 1 > MAX_NODE_ARGUMENTS:
+        raise _error(line_no, f"node has more than {MAX_NODE_ARGUMENTS} arguments.")
     for part in raw.split(","):
         match = re.match(rf"^\s*({_IDENT})\s*:\s*({_IDENT}(?:\.{_IDENT})?)\s*$", part)
         if not match:
@@ -190,6 +245,18 @@ def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
         raise NovaError("NOVA Text source must be a string.")
+    utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
+    if utf8_ok is None:
+        raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
+    if not utf8_ok:
+        raise NovaError(f"NOVA Text source exceeds {MAX_TEXT_SOURCE_BYTES} bytes.")
+    line_breaks = sum(
+        1 for _ in re.finditer(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", source)
+    )
+    trailing_break = bool(source) and source[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+    physical_lines = line_breaks + (0 if trailing_break else 1 if source else 0)
+    if physical_lines > MAX_SOURCE_LINES:
+        raise NovaError(f"NOVA Text source exceeds {MAX_SOURCE_LINES} physical lines.")
     module: dict[str, Any] = {"format": "nova.graph/0.1", "graphs": []}
     seen_module = False
     graph: dict[str, Any] | None = None

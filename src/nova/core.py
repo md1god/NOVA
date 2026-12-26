@@ -14,6 +14,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from . import bytes as bytes_mod, int64, loops, numeric, regions, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
+from .json_limits import preflight_json_tokens
 
 
 @dataclass(frozen=True)
@@ -259,6 +260,7 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
         if raw_size > MAX_MODULE_BYTES:
             raise NovaError(f"Inline NOVA module exceeds {MAX_MODULE_BYTES} bytes.")
     try:
+        preflight_json_tokens(raw, "NOVA module")
         data = json.loads(raw, object_pairs_hook=_unique_json_object)
     except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
         raise NovaError(f"Invalid NOVA JSON: {str(exc)[:200]}") from exc

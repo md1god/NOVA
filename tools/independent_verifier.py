@@ -32,6 +32,9 @@ from typing import Any
 
 SUPPORTED_FORMATS = {"nova.receipt/0.1", "nova.receipt/0.2", "nova.receipt/0.3"}
 EXPECTED_BACKENDS = ["interpreter", "python"]
+MAX_RECEIPT_BYTES = 64 * 1024 * 1024
+MAX_JSON_TOKENS = 500_000
+MAX_RECEIPT_FILES = 10_000
 
 # Top-level fields allowed per format (based on observed receipt surface).
 COMMON_FIELDS = {"format", "graph", "module", "inputs", "result", "digests", "backends"}
@@ -100,6 +103,54 @@ def _is_object(value: Any) -> bool:
     return isinstance(value, dict)
 
 
+def _preflight_json_tokens(text: str) -> None:
+    """Bound JSON structure before parsing without importing NOVA implementation code."""
+    tokens = 0
+    index = 0
+    delimiters = " \\t\\r\\n,:]}"
+    while index < len(text):
+        char = text[index]
+        if char in delimiters:
+            index += 1
+            continue
+        tokens += 1
+        if char == '"':
+            index += 1
+            while index < len(text):
+                current = text[index]
+                if current == "\\\\":
+                    index += 2
+                elif current == '"':
+                    index += 1
+                    break
+                else:
+                    index += 1
+        elif char in "[{":
+            index += 1
+        else:
+            while index < len(text) and text[index] not in delimiters:
+                index += 1
+        if tokens > MAX_JSON_TOKENS:
+            raise ValueError(f"JSON exceeds token limit of {MAX_JSON_TOKENS}")
+
+
+def _read_json_text(path: Path) -> str:
+    with path.open("rb") as handle:
+        raw = handle.read(MAX_RECEIPT_BYTES + 1)
+    if len(raw) > MAX_RECEIPT_BYTES:
+        raise ValueError(f"receipt exceeds {MAX_RECEIPT_BYTES} bytes")
+    return raw.decode("utf-8")
+
+
+def _collect_receipt_paths(root: Path, pattern: str) -> list[Path] | None:
+    paths = []
+    for path in root.rglob(pattern):
+        paths.append(path)
+        if len(paths) > MAX_RECEIPT_FILES:
+            return None
+    return sorted(paths)
+
+
 def _load_json_strict(text: str) -> Any:
     """Parse JSON while rejecting duplicate object keys."""
 
@@ -111,6 +162,7 @@ def _load_json_strict(text: str) -> Any:
             out[key] = value
         return out
 
+    _preflight_json_tokens(text)
     return json.loads(text, object_pairs_hook=object_pairs_hook)
 
 
@@ -620,7 +672,7 @@ def verify_receipt_report(receipt: Any) -> dict[str, Any]:
 
 def _cmd_verify(path: str) -> int:
     try:
-        text = open(path, "r", encoding="utf-8").read()
+        text = _read_json_text(Path(path))
     except Exception as e:
         print(f"error: could not read {path}: {e}", file=sys.stderr)
         return 2
@@ -649,9 +701,15 @@ def _cmd_check_dir(dir_path: str) -> int:
     if not root.exists() or not root.is_dir():
         print(f"error: not a directory: {dir_path}", file=sys.stderr)
         return 2
-    paths = sorted(root.rglob("*.receipt.json"))
+    paths = _collect_receipt_paths(root, "*.receipt.json")
+    if paths is None:
+        print(f"error: more than {MAX_RECEIPT_FILES} receipt files under {dir_path}", file=sys.stderr)
+        return 2
     if not paths:
-        paths = sorted(root.rglob("*.json"))
+        paths = _collect_receipt_paths(root, "*.json")
+        if paths is None:
+            print(f"error: more than {MAX_RECEIPT_FILES} JSON files under {dir_path}", file=sys.stderr)
+            return 2
     if not paths:
         print(f"No receipt JSON files found under {dir_path}")
         return 0
@@ -659,7 +717,7 @@ def _cmd_check_dir(dir_path: str) -> int:
     counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     for path in paths:
         try:
-            text = path.read_text(encoding="utf-8")
+            text = _read_json_text(path)
         except Exception as e:
             print(f"FAIL {path} (read error: {e})")
             counts["FAIL"] += 1

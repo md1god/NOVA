@@ -82,6 +82,29 @@ if (result.status !== "unsupported" || !result.problems[0].includes("byte verifi
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    def test_json_token_budget_runs_before_browser_json_parse(self):
+        script = """
+import { MAX_JSON_TOKENS, verifyReceiptText } from "./web/nova-verify.mjs";
+const values = new Array(MAX_JSON_TOKENS + 1).fill("0").join(",");
+const text = '{"data":[' + values + ']}';
+const original = JSON.parse;
+let parsed = false;
+JSON.parse = (...args) => { parsed = true; return original(...args); };
+let result;
+try { result = await verifyReceiptText(text); }
+finally { JSON.parse = original; }
+if (parsed || result.status !== "unsupported" ||
+    !result.problems[0].includes("token verifier limit")) process.exit(1);
+const quoted = JSON.stringify({description: "[]{}:, ".repeat(80000)});
+const quotedResult = await verifyReceiptText(quoted);
+if (quotedResult.status === "unsupported") process.exit(2);
+"""
+        proc = subprocess.run(
+            [NODE, "--input-type=module", "-e", script],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_loop_body_invalid_output_ports_are_not_verified(self):
         source = ROOT / "examples" / "collatz_loop.nova"
         receipt = make_receipt(str(source), "main", {"start": 27})

@@ -1,9 +1,11 @@
 import json
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from nova.core import NovaError, execute_module, load_module
-from nova.text import parse_text
+from nova.text import MAX_LITERAL_ELEMENTS, MAX_NODE_ARGUMENTS, MAX_SOURCE_LINES, parse_text
+from nova import text as text_module
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -100,6 +102,48 @@ graph g {
         )
         with self.assertRaisesRegex(NovaError, r"line 2:.*max_iters"):
             parse_text(source)
+
+    def test_array_literal_element_limit_is_checked_before_split(self):
+        values = ",".join("0" for _ in range(MAX_LITERAL_ELEMENTS + 1))
+        source = (
+            "graph g {\n"
+            f"  values: f64[] = const [{values}]\n"
+            "}\n"
+        )
+        with self.assertRaisesRegex(NovaError, "array literal exceeds"):
+            parse_text(source)
+
+    def test_nested_array_literal_is_rejected_without_recursion(self):
+        with self.assertRaisesRegex(NovaError, "nested array literals"):
+            parse_text("graph g {\n  values: f64[] = const [[1], [2]]\n}\n")
+
+    def test_node_argument_count_is_bounded_before_split(self):
+        arguments = ", ".join(f"arg{i}: value" for i in range(MAX_NODE_ARGUMENTS + 1))
+        source = (
+            "graph g {\n"
+            f"  result: i32 = core.i32.add.checked({arguments})\n"
+            "}\n"
+        )
+        with self.assertRaisesRegex(NovaError, "more than 64 arguments"):
+            parse_text(source)
+
+    def test_utf8_byte_count_does_not_allocate_an_encoded_copy(self):
+        with mock.patch.object(text_module, "MAX_TEXT_SOURCE_BYTES", 4):
+            self.assertTrue(text_module._utf8_within_limit("éé", 4))
+            self.assertFalse(text_module._utf8_within_limit("ééa", 4))
+            self.assertIsNone(text_module._utf8_within_limit("\ud800", 4))
+            with self.assertRaisesRegex(NovaError, "valid Unicode scalar"):
+                parse_text("\ud800")
+
+    def test_physical_source_line_count_uses_splitlines_semantics(self):
+        source = "graph empty {\n" + "\n" * (MAX_SOURCE_LINES - 2) + "}\n"
+        self.assertEqual(len(source.splitlines()), MAX_SOURCE_LINES)
+        parse_text(source)  # a final line break does not create a phantom extra line
+        with self.assertRaisesRegex(NovaError, "physical lines"):
+            parse_text(source + "\n")
+        too_many_lines = "x\n" * MAX_SOURCE_LINES + "x"
+        with self.assertRaisesRegex(NovaError, "physical lines"):
+            parse_text(too_many_lines)
 
     def test_semantic_checks_still_run_on_parsed_text(self):
         module = parse_text("graph g {\n  a: bool = const 1\n  out r = a\n}")
