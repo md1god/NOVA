@@ -114,7 +114,7 @@ def run_backend(root: Path | str, backend: str, *, verbose: bool = False) -> dic
     try:
         cases = load_cases(root)
     except (AssertionError, OSError, ValueError, RecursionError) as exc:
-        report["fixture_error"] = f"Cannot load conformance fixtures: {exc}"
+        report["fixture_error"] = f"Cannot load conformance fixtures ({type(exc).__name__}): {exc}"
         report["error"] = report["fixture_error"]
         report["failures"] = []
         return report
@@ -366,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             manifest = build_manifest(args.root)
         except (AssertionError, OSError, ValueError, RecursionError) as exc:
-            print(f"Cannot build conformance manifest: {exc}", file=sys.stderr)
+            print(f"Cannot build conformance manifest ({type(exc).__name__}): {exc}", file=sys.stderr)
             return 2
         text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True)
         if args.output:
