@@ -359,6 +359,47 @@ class AutopilotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no isolated OS identity"):
             auto.run_untrusted("T1", [sys.executable, "-c", "pass"], self.repo, {})
 
+    @unittest.skipUnless(os.name == "posix" and os.environ.get("GITHUB_ACTIONS") == "true",
+                         "requires a GitHub-hosted Linux runner with sudo")
+    def test_distinct_task_user_cannot_read_runner_process_environment(self):
+        import pwd
+
+        sudo = pilot.shutil.which("sudo")
+        self.assertIsNotNone(sudo, "GitHub Actions runner must provide sudo")
+        username = f"nova-test-{os.getpid()}"
+        subprocess.run(
+            [sudo, "-n", "useradd", "--system", "--no-create-home", "--user-group",
+             "--shell", "/usr/sbin/nologin", username],
+            check=True, capture_output=True, text=True,
+        )
+        try:
+            account = pwd.getpwnam(username)
+            self.assertNotEqual(account.pw_uid, os.getuid())
+            probe = (
+                "import os\n"
+                "parent = int(os.environ['PROBE_PARENT_PID'])\n"
+                "assert os.stat(f'/proc/{parent}').st_uid != os.getuid()\n"
+                "try:\n"
+                "    open(f'/proc/{parent}/environ', 'rb').read()\n"
+                "except PermissionError:\n"
+                "    print('runner environment denied')\n"
+                "else:\n"
+                "    raise SystemExit('runner environment was readable')\n"
+            )
+            code, output = pilot.run_as_user(
+                [sys.executable, "-c", probe], self.repo,
+                {"PATH": os.environ.get("PATH", os.defpath),
+                 "HOME": "/tmp", "PROBE_PARENT_PID": str(os.getpid())},
+                username, timeout=30,
+            )
+            self.assertEqual(code, 0, output)
+            self.assertIn("runner environment denied", output)
+        finally:
+            subprocess.run(
+                [sudo, "-n", "userdel", username],
+                check=True, capture_output=True, text=True,
+            )
+
     def test_gates_refuse_weakened_evidence(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
         self.write("conformance/case.json", '{"changed": true}\n')
