@@ -39,6 +39,7 @@ class TensorDescriptorRuntimeTests(unittest.TestCase):
             {**base, "extra": 1},
             {**base, "order": "column-major"},
             {**base, "shape": (1,)},
+            {**base, "semantics": {"kind": []}},
         ]
         for desc in bad:
             with self.subTest(desc=desc), self.assertRaises(NovaError):
