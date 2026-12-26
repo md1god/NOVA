@@ -98,15 +98,15 @@ def run(cmd, cwd, env=None, timeout=3600, input_text=None):
 def procfs_isolation_probe():
     """Return a Python program that checks cross-UID /proc environment access."""
     return (
-        "import os\\n"
-        "pid = int(os.environ['PROBE_PARENT_PID'])\\n"
-        "try:\\n"
-        "    with open(f'/proc/{pid}/environ', 'rb') as stream:\\n"
-        "        stream.read(1)\\n"
-        "except (PermissionError, FileNotFoundError):\\n"
-        "    print('runner process environment is not readable')\\n"
-        "else:\\n"
-        "    raise SystemExit('isolated user can read runner process environment')\\n"
+        "import os\n"
+        "pid = int(os.environ['PROBE_PARENT_PID'])\n"
+        "try:\n"
+        "    with open(f'/proc/{pid}/environ', 'rb') as stream:\n"
+        "        stream.read(1)\n"
+        "except (PermissionError, FileNotFoundError):\n"
+        "    print('runner process environment is not readable')\n"
+        "else:\n"
+        "    raise SystemExit('isolated user can read runner process environment')\n"
     )
 
 
