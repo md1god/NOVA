@@ -394,5 +394,38 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
 
 
+    def test_next_fails_closed_when_any_task_has_an_unknown_status(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["status"] = "unexpected"
+
+        result = self.mod.compute_next(reg, max_agents=3)
+
+        self.assertEqual(result["selected"], [])
+        self.assertEqual(result["ready"], [])
+        self.assertIn("invalid_status", {error["code"] for error in result["structural_errors"]})
+
+    def test_required_list_fields_reject_null_and_prevent_scheduling(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["paths"] = None
+
+        errors = self.mod.validate_registry(reg)
+        self.assertIn("bad_field_type", {error["code"] for error in errors})
+
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual(result["selected"], [])
+        self.assertEqual(result["ready"], [])
+        self.assertIn("bad_field_type", {error["code"] for error in result["structural_errors"]})
+
+    def test_next_fails_closed_on_missing_dependencies(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["depends_on"] = ["DOES_NOT_EXIST"]
+
+        result = self.mod.compute_next(reg, max_agents=3)
+
+        self.assertEqual(result["selected"], [])
+        self.assertEqual(result["ready"], [])
+        self.assertIn("missing_dep", {error["code"] for error in result["structural_errors"]})
+
+
 if __name__ == "__main__":
     unittest.main()
