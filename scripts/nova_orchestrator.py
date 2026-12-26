@@ -76,6 +76,10 @@ def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, s
     if not isinstance(tasks, list):
         _err(errors, "bad_tasks", "top-level 'tasks' must be a list")
         return [], errors
+    if len(tasks) > MAX_TASKS:
+        _err(errors, "registry_limit",
+             f"task count {len(tasks)} exceeds the limit of {MAX_TASKS}")
+        return [], errors
     out: list[dict[str, Any]] = []
     for i, task in enumerate(tasks):
         if not isinstance(task, dict):
