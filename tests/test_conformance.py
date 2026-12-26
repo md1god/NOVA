@@ -25,6 +25,23 @@ class ConformanceFixtureInputLimitTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
                     load_cases(root)
 
+    def test_cli_validates_fixtures_before_reporting_unavailable_wasm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "valid" / "missing-sidecar.nova").write_text(
+                "graph g {}\\n", encoding="utf-8"
+            )
+            output = io.StringIO()
+            with patch("nova.wasm.node_path", return_value=None):
+                with redirect_stdout(output):
+                    status = conformance.main(["--backend", "wasm", str(root)])
+            self.assertEqual(status, 2)
+            self.assertIn("Cannot load fixtures", output.getvalue())
+            self.assertIn("missing missing-sidecar.expected.json", output.getvalue())
+            self.assertNotIn("needs Node.js", output.getvalue())
+
     def test_invalid_fixture_source_is_bounded_before_text_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
