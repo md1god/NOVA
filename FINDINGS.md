@@ -535,6 +535,20 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 </div>
 
+## Finding replay: one statistical producer per comparison · إعادة تشغيل النتائج: منتِج إحصائي واحد لكل مقارنة
+
+**Regression coverage strengthened.** The archive-backed Finding replay path re-executes source-bound receipts and recomputes the canonical Finding. Evidence binding must not reuse one statistics node's result for two preregistered comparisons, even where two graph output names alias the same producer. The regression test `tests/test_s4_3_finding_replay.py::test_same_test_node_cannot_count_twice_through_output_aliases` locks this invariant. This PR restores that stronger case alongside the existing data-digest, operation, permutation/seed, and inconclusive-status checks; it does not add a new replay engine.
+
+**Boundary:** this prevents evidence double-counting through output aliases, but caller-declared graph-output bindings still require independent review. Reproducibility does not establish scientific truth, prove preregistration timing, or authenticate source authorship.
+
+<div dir="rtl" lang="ar">
+
+**تعزيز تغطية الانحدار.** يعيد مسار إعادة تشغيل النتائج المؤرشفة تنفيذ الإيصالات المرتبطة بالمصدر ويحسب النتيجة القانونية من جديد. يجب ألا تعيد روابط الأدلة استخدام نتيجة عقدة إحصائية واحدة لمقارنتين مسجلتين مسبقاً، حتى لو كان اسما مخرجين مختلفين يشيران إلى المنتِج نفسه. يثبت اختبار الانحدار `tests/test_s4_3_finding_replay.py::test_same_test_node_cannot_count_twice_through_output_aliases` هذا الشرط. يعيد هذا الـPR الاختبار الأقوى إلى جانب اختبارات بصمة البيانات والعملية الإحصائية والتبديلات والبذرة وحالة النتيجة غير الحاسمة؛ ولا يضيف محرك إعادة تشغيل جديداً.
+
+**الحدود:** يمنع هذا احتساب الدليل مرتين عبر أسماء المخرجات المستعارة، لكن روابط أسماء مخرجات الرسم التي يحددها المستدعي ما زالت تحتاج مراجعة مستقلة. قابلية إعادة التشغيل لا تثبت الحقيقة العلمية، ولا تثبت أن التسجيل المسبق سبق رؤية البيانات، ولا توثق هوية مصدر البيانات أو المؤلف.
+
+</div>
+
 ## WebAssembly batch payload bounds · حدود حمولة دفعات WebAssembly
 
 **Finding and correction; CI pending.** `run_batch` accepted an arbitrary number of `WasmProgram` jobs and built one base64/JSON payload for Node without bounding the total binary size or signature metadata. A caller could therefore cause avoidable host-memory amplification before the existing 300-second subprocess timeout became relevant. The runner now validates batch structure before looking up Node or constructing payloads, with limits of 1,024 jobs, 16 MiB combined WASM binaries, and 250,000 combined input/output/error-site entries. Malformed signatures and non-mapping inputs fail with controlled `NovaError`; an empty batch returns immediately without launching Node.
@@ -552,4 +566,3 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود:** تقيد هذه الأسقف بناء حمولة الدفعة على المضيف، لكنها لا تعزل التنفيذ داخل عملية Node غير موثوقة ولا تضمن حداً لذاكرتها أو زمنها. وكما توضح وثيقة الوحدة، مشغّل WASM هذا ليس صندوق عزل؛ فالبرامج العدائية تحتاج إلى حد عزل خارجي.
 
 </div>
-
