@@ -104,29 +104,29 @@ graph g {
     def test_array_literal_element_limit_is_checked_before_split(self):
         values = ",".join("0" for _ in range(MAX_LITERAL_ELEMENTS + 1))
         source = (
-            "graph g {\\n"
-            f"  values: f64[] = const [{values}]\\n"
-            "}\\n"
+            "graph g {\n"
+            f"  values: f64[] = const [{values}]\n"
+            "}\n"
         )
         with self.assertRaisesRegex(NovaError, "array literal exceeds"):
             parse_text(source)
 
     def test_nested_array_literal_is_rejected_without_recursion(self):
         with self.assertRaisesRegex(NovaError, "nested array literals"):
-            parse_text("graph g {\\n  values: f64[] = const [[1], [2]]\\n}\\n")
+            parse_text("graph g {\n  values: f64[] = const [[1], [2]]\n}\n")
 
     def test_node_argument_count_is_bounded_before_split(self):
         arguments = ", ".join(f"arg{i}: value" for i in range(MAX_NODE_ARGUMENTS + 1))
         source = (
-            "graph g {\\n"
-            f"  result: i32 = core.i32.add.checked({arguments})\\n"
-            "}\\n"
+            "graph g {\n"
+            f"  result: i32 = core.i32.add.checked({arguments})\n"
+            "}\n"
         )
         with self.assertRaisesRegex(NovaError, "more than 64 arguments"):
             parse_text(source)
 
     def test_physical_source_line_count_is_bounded(self):
-        source = "\\n" * MAX_SOURCE_LINES
+        source = "\n" * MAX_SOURCE_LINES
         with self.assertRaisesRegex(NovaError, "physical lines"):
             parse_text(source)
 
