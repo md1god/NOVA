@@ -18,15 +18,24 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
+            const { data: mainBranch } = await github.rest.repos.getBranch({
+              owner, repo, branch: "main",
+            });
+            const currentMainSha = mainBranch.commit.sha;
             const runs = await github.paginate(
               github.rest.actions.listWorkflowRuns,
               { owner, repo, workflow_id: "tests.yml", branch: "main", per_page: 100 }
             );
             const stale = runs.filter(run =>
               run.id !== Number(context.runId) &&
+              run.head_sha !== currentMainSha &&
               ["queued", "in_progress", "pending"].includes(run.status)
             );
-            core.info(`Found ${stale.length} queued/running test runs to cancel.`);
+            const preserved = runs.filter(run =>
+              run.head_sha === currentMainSha &&
+              ["queued", "in_progress", "pending"].includes(run.status)
+            );
+            core.info(`Current main is ${currentMainSha}; cancelling ${stale.length} stale runs and preserving ${preserved.length} run(s) for current main.`);
             for (const run of stale) {
               try {
                 await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
