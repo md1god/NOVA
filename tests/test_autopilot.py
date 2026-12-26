@@ -328,9 +328,13 @@ class AutopilotTests(unittest.TestCase):
 
     def test_docs_task_waits_for_terminal_states_and_running_tasks_are_not_rescheduled(self):
         tasks = [{"id": "A", "owns": ["a"]}, {"id": "DOCS", "owns": ["d"], "last": True}]
-        for status in ("running", "in_progress", "ready"):
+        for status in ("running", "in_progress"):
             with self.subTest(status=status):
                 self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": status}}, {}), [])
+        # "ready" is intentionally schedulable; only the final docs task must wait.
+        self.assertEqual(
+            pilot.ready_tasks(tasks, {"A": {"status": "ready"}}, {}), [tasks[0]]
+        )
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "running"}}, {"A": tasks[0]}), [])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [tasks[1]])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "done"}}, {}), [tasks[1]])
