@@ -21,6 +21,7 @@ MAX_REGISTRY_BYTES = 16 * 1024 * 1024
 MAX_TASKS = 2048
 MAX_TOTAL_PATHS = 2048
 MAX_TOTAL_DEPENDENCIES = 8192
+MAX_OWNERSHIP_CONFLICTS = 4096
 ALLOWED_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
 REQUIRED_FIELDS = (
     "id",
@@ -320,7 +321,11 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
         # comparison loop made a bounded registry needlessly expensive.
         active.append((tid, [(path, canonical_path(path)) for path in paths]))
 
+    conflict_count = 0
+    conflict_limit_reached = False
     for i in range(len(active)):
+        if conflict_limit_reached:
+            break
         tid_a, paths_a = active[i]
         for j in range(i + 1, len(active)):
             tid_b, paths_b = active[j]
@@ -333,8 +338,17 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                             f"non-done tasks '{tid_a}' and '{tid_b}' declare overlapping paths '{pa}' and '{pb}'",
                             task_id=tid_a,
                         )
-                        # report once per pair/path-pair? keep deterministic but avoid explosion
+                        conflict_count += 1
+                        if conflict_count >= MAX_OWNERSHIP_CONFLICTS:
+                            _err(
+                                errors,
+                                "registry_limit",
+                                f"ownership conflict reports reached the limit of {MAX_OWNERSHIP_CONFLICTS}",
+                            )
+                            conflict_limit_reached = True
                         break
+                if conflict_limit_reached:
+                    break
                 else:
                     continue
                 break
