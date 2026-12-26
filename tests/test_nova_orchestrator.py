@@ -427,5 +427,32 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertIn("missing_dep", {error["code"] for error in result["structural_errors"]})
 
 
+    def test_required_string_fields_reject_null_values(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["owner"] = None
+
+        errors = self.mod.validate_registry(reg)
+        self.assertIn("bad_field_type", {error["code"] for error in errors})
+
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual(result["selected"], [])
+        self.assertIn("bad_field_type", {error["code"] for error in result["structural_errors"]})
+
+    def test_dependency_cycles_and_self_dependencies_are_rejected(self):
+        reg = self.sample_registry()
+        reg["tasks"][0]["depends_on"] = ["B"]
+        errors = self.mod.validate_registry(reg)
+        self.assertIn("dependency_cycle", {error["code"] for error in errors})
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual(result["selected"], [])
+
+        self_cycle = self.sample_registry()
+        self_cycle["tasks"][1]["depends_on"] = ["B"]
+        self.assertIn(
+            "dependency_cycle",
+            {error["code"] for error in self.mod.validate_registry(self_cycle)},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
