@@ -15,7 +15,7 @@ on:
       minutes:
         description: "Stop starting new work after this many minutes"
         required: false
-        default: "300"
+        default: "60"
 
 concurrency:
   group: nova-autopilot
@@ -71,7 +71,7 @@ jobs:
           GIT_COMMITTER_NAME: nova-autopilot
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           ONLY: ${{ inputs.only }}
-          MINUTES: ${{ inputs.minutes || '300' }}
+          MINUTES: ${{ inputs.minutes || '60' }}
           PYTHONUNBUFFERED: "1"
         run: |
           gh auth setup-git
