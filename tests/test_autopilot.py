@@ -51,7 +51,7 @@ elif sys.argv[1:3] == ["run", "view"]:
     sha = os.environ.get("FAKE_CI_SHA")
     if not sha:
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    print(sha + "\\tsuccess")
+    print(sha + "\tsuccess")
 elif sys.argv[1:3] == ["pr", "merge"]:
     subprocess.check_call(["git", "push", "-q", "origin", "HEAD:main"])
 '''
@@ -209,13 +209,13 @@ class AutopilotTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FAKE_CI_SHA": "deadbeef"}):
             state = self.autopilot(ci="dispatch", max_attempts=1).run_all()
         self.assertEqual(state["T1"]["status"], "blocked")
-        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\\n")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
 
     def test_dispatch_does_not_reuse_an_older_successful_run(self):
         with mock.patch.dict(os.environ, {"FAKE_PREVIOUS_RUN": "7", "FAKE_RUN_ID": "7"}):
             state = self.autopilot(ci="dispatch", max_attempts=1).run_all()
         self.assertEqual(state["T1"]["status"], "blocked")
-        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\\n")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
 
     def test_a_fresh_machine_learns_finished_work_from_main(self):
         self.autopilot().run_all()
