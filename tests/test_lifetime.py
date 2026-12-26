@@ -7,6 +7,107 @@ from nova.text import parse_text
 
 
 class LifetimeBehaviorTests(unittest.TestCase):
+    def test_capability_close_releases_handler_resource_and_revokes(self):
+        from nova.core import Capability
+
+        events = []
+
+        class Handle:
+            def close(self):
+                events.append("closed")
+
+        cap = Capability("Trace.Write", handler=Handle())
+        self.assertFalse(cap.revoked)
+        cap.close()
+        self.assertEqual(events, ["closed"])
+        self.assertTrue(cap.closed)
+        self.assertTrue(cap.revoked)
+        # idempotent
+        cap.close()
+        self.assertEqual(events, ["closed"])
+
+    def test_release_capabilities_deterministic_and_continues_on_error(self):
+        from nova.core import Capability, release_capabilities
+
+        events = []
+
+        class Bad:
+            def close(self):
+                events.append("bad")
+                raise RuntimeError("boom")
+
+        class Good:
+            def close(self):
+                events.append("good")
+
+        caps = {"b": Capability("B.Y", handler=Good()), "a": Capability("A.X", handler=Bad())}
+        with self.assertRaises(RuntimeError):
+            release_capabilities(caps)
+        # both attempted; deterministic order by capability name
+        self.assertEqual(events, ["bad", "good"])
+        self.assertTrue(caps["a"].closed)
+        self.assertTrue(caps["b"].closed)
+        self.assertTrue(caps["a"].revoked)
+        self.assertTrue(caps["b"].revoked)
+
+    def test_cancellation_fails_closed_before_effect_and_allows_cleanup(self):
+        from nova.core import Capability, release_capabilities
+
+        events = []
+        module = parse_text(
+            """
+graph g {
+  capability log: Trace.Write
+  a: i32 = const 1
+  t: i32 = core.i32.trace(value: a) using log
+  out t = t
+}
+"""
+        )
+        cap = Capability("Trace.Write", handler=lambda v: events.append(("trace", v)))
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module, None, {"log": cap}, cancelled=lambda: True)
+        self.assertEqual(ctx.exception.code, "nova.cancellation.cancelled")
+        self.assertEqual(events, [])  # no effect ran
+        release_capabilities({"log": cap})
+        self.assertTrue(cap.closed)
+        with self.assertRaises(NovaError):
+            # closed/revoked capability fails closed
+            execute_module(module, None, {"log": cap})
+
+    def test_runtime_error_does_not_rollback_prior_effect_but_cleanup_possible(self):
+        from nova.core import Capability, release_capabilities
+
+        seen = []
+
+        class Handler:
+            def __call__(self, value):
+                seen.append(value)
+                if len(seen) == 2:
+                    raise RuntimeError("host trace handler failed")
+
+            def close(self):
+                seen.append("closed")
+
+        module = parse_text(
+            """
+graph g {
+  capability log: Trace.Write
+  value: i32 = const 1
+  first: i32 = core.i32.trace(value: value) using log
+  second: i32 = core.i32.trace(value: first) using log
+  out result = second
+}
+"""
+        )
+        cap = Capability("Trace.Write", handler=Handler())
+        with self.assertRaisesRegex(RuntimeError, "host trace handler failed"):
+            execute_module(module, None, {"log": cap})
+        # prior effect observed, no rollback
+        self.assertEqual(seen, [1, 1])
+        release_capabilities({"log": cap})
+        self.assertEqual(seen, [1, 1, "closed"])
+
     def test_f64a_input_is_copied_and_caller_list_not_mutated(self):
         module = parse_text(
             """

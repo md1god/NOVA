@@ -44,8 +44,8 @@ This direction is experimental. A conforming frozen rule set still requires the 
 - Revocation MUST fail closed: an effect attempted with a missing, wrong-authority, or revoked capability MUST raise a validation/runtime error and MUST NOT perform the effect.
 - Capability lifetime/validity is host-controlled but NOVA-visible through the check-at-use rule. Handlers MUST NOT assume a capability remains valid after a failed check.
 
-**Implemented now:** `Capability(authority, handler, revoked)` is a mutable host-side handle. `execute_module` checks declared capabilities at graph start and re-checks at each effect (`checked_grant`). Missing/wrong/revoked capabilities fail closed with `NovaError`.
-**Required:** explicit scope/expiry/revocation/delegation lifecycle rules (ADR-0021), deterministic cleanup for capability-owned external resources, and cancellation-safe revocation semantics.
+**Implemented now:** `Capability(authority, handler, revoked, closed)` is a mutable host-side handle. `execute_module` checks declared capabilities at graph start and re-checks at each effect (`checked_grant`). Missing/wrong/revoked capabilities fail closed with `NovaError`. `Capability.close()` deterministically releases a handler-owned resource (calls handler `close()`/`release()` once, marks the capability closed/revoked, idempotent). `release_capabilities(...)` closes capabilities in deterministic sorted-name order and attempts all handles before re-raising the first cleanup error. The `nova` CLI releases granted trace capabilities on both success and error paths.
+**Required:** explicit scope/expiry/revocation/delegation lifecycle rules (ADR-0021), broader host-side resource-handle APIs for non-trace resources, and frozen cancellation-safe revocation semantics.
 
 ### 2.4 Effects and external resources
 
@@ -53,8 +53,8 @@ This direction is experimental. A conforming frozen rule set still requires the 
 - Effects are not transactional unless an operation explicitly defines a transaction contract. A host effect already performed before a later failure is observable and is not rolled back by NOVA.
 - External resources (files, devices, network handles, host buffers) MUST have explicit owner and cleanup rules; cleanup MUST be attempted on success, error, and cancellation where possible.
 
-**Implemented now:** only `core.i32.trace` is effectful (`Trace.Write`) and its handler is host-supplied. Handler failure aborts execution; prior host-observed effects are not rolled back (locked by tests). No file/device/network resource capabilities are implemented in core execution.
-**Required:** resource-owning capabilities with deterministic close/release, partial-effect reporting for multi-step effect sequences, and host cleanup hooks for cancellation/abnormal termination (ADR-0021/ADR-0022).
+**Implemented now:** only `core.i32.trace` is effectful (`Trace.Write`) and its handler is host-supplied. Handler failure aborts execution; prior host-observed effects are not rolled back (locked by tests). Capability handles now provide deterministic `close()`/`release_capabilities()` cleanup for handler-owned resources; the CLI uses this on success/error. No file/device/network resource capabilities are implemented in core execution.
+**Required:** resource-owning capabilities for real external resources (files/devices/network/host buffers) with automatic execution-scope cleanup hooks, partial-effect reporting for multi-step effect sequences, and host cleanup hooks for abnormal termination (ADR-0021/ADR-0022).
 
 ### 2.5 Errors, cancellation, and cleanup
 
@@ -62,8 +62,8 @@ This direction is experimental. A conforming frozen rule set still requires the 
 - Resource-limit exhaustion (`Budget`/`Limits`) is a fail-closed error, not a silent truncation.
 - Cancellation is not yet a Core execution contract; when added it MUST define safe points and MUST run the same deterministic cleanup obligations as errors.
 
-**Implemented now:** `Limits` bound validation/shape costs; `Budget` bounds steps/work/cells and raises `NovaError` on exceed. There is no cancellation token/API in the reference interpreter.
-**Required:** cancellation safe points and stable cancellation/error propagation contract (S2-2 / ADR-0019/ADR-0022), plus deterministic cleanup on cancellation.
+**Implemented now:** `Limits` bound validation/shape costs; `Budget` bounds steps/work/cells and raises `NovaError` on exceed. Reference interpreter/compiled Python accept an optional `cancelled` callback checked at node/loop/conditional safe points and fail closed with `nova.cancellation.cancelled`; tests lock that cancellation before an effect prevents the effect. Capability cleanup is available via `release_capabilities`/`Capability.close` (and used by CLI) but execution does not yet auto-close caller-supplied capabilities.
+**Required:** frozen cross-backend cancellation/error propagation contract (ADR-0019/ADR-0022), automatic execution-scope cleanup hooks on cancellation/abnormal termination, and Browser/WASM parity for structured cancellation surfaces.
 
 ### 2.6 Receipts and artifacts
 
@@ -76,11 +76,13 @@ This direction is experimental. A conforming frozen rule set still requires the 
 
 ## 3. Evidence (this change)
 
-The S2-1 tests added with this change lock existing observable behavior only (no runtime code change):
+Tests in `tests/test_lifetime.py` lock observable behavior:
 
 - immutable/value-copy behavior for `f64[]` inputs and outputs (`core.f64a.append` produces a new value; caller input list is not mutated; exported output is a new list);
-- fail-closed execution errors return no partial result;
-- capability handles remain host-controlled mutable objects but are checked at effect boundaries (revocation/missing/wrong authority fail closed; existing effect tests cover handler failure non-rollback);
+- fail-closed execution errors and budget exhaustion return no partial result;
+- cancellation before an effect fails closed (`nova.cancellation.cancelled`) and the effect does not run;
+- handler failure does not roll back prior host-observed effects, but host cleanup remains possible via explicit capability release;
+- `Capability.close()` / `release_capabilities()` provide deterministic, idempotent, best-effort-all-handles cleanup for handler-owned resources and revoke closed capabilities;
 - `make_receipt` is observationally pure with respect to the caller's module dict.
 
-Gaps intentionally left open (not claimed by this S2-1 slice): arena allocator implementation, cancellation API/safe points, external resource close/release APIs, WASM/host-boundary lifetime proof, and frozen Core v1 semantics.
+Gaps intentionally left open (not claimed by this S2-1 slice): arena allocator implementation, automatic execution-scope cleanup for caller-supplied capabilities, real external resource capability types (file/network/device), WASM/host-boundary lifetime proof, Browser/WASM cancellation parity, and frozen Core v1 semantics.

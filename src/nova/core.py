@@ -140,6 +140,47 @@ class Capability:
     authority: str
     handler: Callable[[Any], None] | None = None
     revoked: bool = False
+    closed: bool = False
+
+    def close(self) -> None:
+        """Release any external resource owned by this capability handle.
+
+        Deterministic and idempotent. If the handler exposes ``close()`` or
+        ``release()``, it is called once. After close the capability is marked
+        revoked so further effect checks fail closed.
+        """
+        if self.closed:
+            return
+        self.closed = True
+        self.revoked = True
+        handler = self.handler
+        cleanup = getattr(handler, "close", None)
+        if not callable(cleanup):
+            cleanup = getattr(handler, "release", None)
+        if callable(cleanup):
+            cleanup()
+
+
+def release_capabilities(capabilities: Mapping[str, Capability] | None) -> None:
+    """Deterministically close capability-owned resources.
+
+    Attempts every capability in sorted-name order and re-raises the first
+    cleanup error after all close attempts have been made.
+    """
+    if not capabilities:
+        return
+    first_error: Exception | None = None
+    for name in sorted(capabilities):
+        cap = capabilities[name]
+        if not isinstance(cap, Capability):
+            continue
+        try:
+            cap.close()
+        except Exception as exc:  # noqa: BLE001 - cleanup must attempt all handles
+            if first_error is None:
+                first_error = exc
+    if first_error is not None:
+        raise first_error
 CONSTANT_TYPES = {"bool", "i32", "i64", "u32", "u64", "f32", "f64", "f64[]", "str", "bytes"}
 INTEGER_RANGES = {
     "i32": (-(2**31), 2**31 - 1),
