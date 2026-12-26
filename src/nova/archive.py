@@ -15,12 +15,22 @@ from typing import Any
 
 from . import obs, tensor
 from .core import NovaError, default_graph_name, load_module, validate_module
+from .experiment import (
+    MAX_COMPARISONS,
+    canonical_digest,
+    derive_finding,
+    validate_experiment,
+    validate_finding,
+)
 from .receipt import digest, make_receipt, verify_receipt
 
 _PATH_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _FORBIDDEN = {"__proto__", "prototype", "constructor"}
 MAX_BINDINGS = 256
 ARCHIVE_EXECUTION_FORMAT = "nova.archive-execution/0.1"
+EXPERIMENT_RECORD_KIND = "nova-experiment"
+FINDING_RECORD_KIND = "nova-experiment-finding"
+FINDING_REPLAY_FORMAT = "nova.finding-replay/0.1"
 
 
 def _read_archive(data: bytes) -> dict[str, Any]:
@@ -355,4 +365,282 @@ def replay_archive_execution(archive_bytes: bytes, execution_record_id: str) -> 
         "receipt": reproduced,
         "source": copy.deepcopy(source),
         "digest": execution_digest,
+    }
+
+
+def _result_path_tokens(path: Any, where: str) -> list[str | int]:
+    if not isinstance(path, list) or not 1 <= len(path) <= 32:
+        raise NovaError(f"{where}: path must contain 1..32 tokens.")
+    result: list[str | int] = []
+    for index, token in enumerate(path):
+        if isinstance(token, str) and token not in _FORBIDDEN and _PATH_KEY.fullmatch(token):
+            result.append(token)
+        elif type(token) is int and 0 <= token <= tensor.MAX_TENSOR_CELLS:
+            result.append(token)
+        else:
+            raise NovaError(f"{where}[{index}]: unsafe path token.")
+    return result
+
+
+def _finding_bindings(experiment: dict[str, Any], bindings: Any) -> dict[str, Any]:
+    expected = [item["id"] for item in experiment["family"]["comparisons"]]
+    if not isinstance(bindings, dict) or len(bindings) > MAX_COMPARISONS:
+        raise NovaError(f"evidenceBindings must be an object with at most {MAX_COMPARISONS} entries.")
+    if len(bindings) != len(expected) or set(bindings) != set(expected):
+        raise NovaError("evidenceBindings must name every declared comparison exactly once.")
+    normalized: dict[str, Any] = {}
+    for ident in expected:
+        binding = bindings[ident]
+        if not isinstance(binding, dict) or set(binding) != {"recordId", "path"}:
+            raise NovaError(f"evidenceBindings[{ident!r}] must contain recordId and path only.")
+        record_id = binding["recordId"]
+        if not isinstance(record_id, str) or not record_id:
+            raise NovaError(f"evidenceBindings[{ident!r}].recordId must be a non-empty string.")
+        normalized[ident] = {
+            "recordId": record_id,
+            "path": _result_path_tokens(binding["path"], f"evidenceBindings[{ident!r}].path"),
+        }
+    return normalized
+
+
+def _result_probability(result: Any, path: list[str | int], where: str) -> float:
+    current = result
+    for index, token in enumerate(path):
+        if isinstance(current, dict) and isinstance(token, str) and token in current:
+            current = current[token]
+        elif isinstance(current, list) and type(token) is int and token < len(current):
+            current = current[token]
+        else:
+            raise NovaError(f"{where}[{index}]: receipt result path does not resolve.")
+    if type(current) not in (int, float):
+        raise NovaError(f"{where}: receipt result at path must be a probability.")
+    try:
+        number = float(current)
+    except OverflowError:
+        raise NovaError(f"{where}: receipt result at path must be a probability.") from None
+    if not math.isfinite(number) or not 0.0 <= number <= 1.0:
+        raise NovaError(f"{where}: receipt result at path must be a probability.")
+    return number
+
+
+def _reproduce_finding(
+    archive_bytes: bytes,
+    experiment: dict[str, Any],
+    bindings: Any,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    normalized = _finding_bindings(experiment, bindings)
+    expected = [item["id"] for item in experiment["family"]["comparisons"]]
+    receipts: dict[str, Any] = {}
+    p_values: dict[str, float] = {}
+    for ident in expected:
+        binding = normalized[ident]
+        record_id = binding["recordId"]
+        if record_id not in receipts:
+            replayed = replay_archive_execution(archive_bytes, record_id)
+            receipts[record_id] = replayed["receipt"]["result"]
+        p_values[ident] = _result_probability(
+            receipts[record_id], binding["path"], f"evidenceBindings[{ident!r}].path",
+        )
+    return derive_finding(experiment, p_values), normalized
+
+
+def _experiment_record(experiment: dict[str, Any], exported_at: str) -> dict[str, Any]:
+    experiment_digest = canonical_digest(experiment)
+    return {
+        "id": "nova-experiment-" + experiment_digest[:32],
+        "format": obs.RECORD_FORMAT,
+        "kind": EXPERIMENT_RECORD_KIND,
+        "modality": ["nova-experiment"],
+        "title": "Preregistered experiment " + experiment["experimentId"],
+        "observedAt": exported_at,
+        "source": {"type": "NOVA preregistered experiment"},
+        "conditions": {},
+        "raw": {},
+        "measurements": {},
+        "hypothesis": None,
+        "analysis": {"experiment": copy.deepcopy(experiment)},
+        "references": [],
+        "tags": ["nova-experiment"],
+        "limitations": [
+            "The experiment document is preregistered data, not proof that its hypothesis is true.",
+            "The archive compatibility flag remains false; this record is not executable NOVA-IR.",
+        ],
+        "provenance": {"experimentDigest": experiment_digest},
+    }
+
+
+def _finding_record_id(experiment: dict[str, Any], finding: dict[str, Any],
+                       bindings: dict[str, Any]) -> str:
+    payload = {
+        "experimentDigest": canonical_digest(experiment),
+        "finding": finding,
+        "evidenceBindings": bindings,
+    }
+    return "nova-finding-" + canonical_digest(payload)[:32]
+
+
+def finding_to_archive(
+    archive_bytes: bytes,
+    experiment: dict[str, Any],
+    finding: dict[str, Any],
+    evidence_bindings: dict[str, Any],
+    title: str,
+    exported_at: str,
+) -> bytes:
+    """Append a reproducible Finding and its preregistered experiment to an archive."""
+    archive = _read_archive(archive_bytes)
+    if not isinstance(title, str) or not title.strip():
+        raise NovaError("title must be a non-empty string.")
+    if not isinstance(exported_at, str) or not exported_at.strip():
+        raise NovaError("exported_at must be a non-empty string.")
+    validate_experiment(experiment)
+    validate_finding(finding, experiment)
+    if finding["status"] not in {"supported", "refuted"}:
+        raise NovaError("Only supported or refuted Findings can be replayed from archived evidence.")
+    reproduced, normalized = _reproduce_finding(archive_bytes, experiment, evidence_bindings)
+    if canonical_digest(reproduced) != canonical_digest(finding):
+        raise NovaError("Supplied Finding is not the Finding reproduced by the archived receipts.")
+    experiment_digest = canonical_digest(experiment)
+    experiment_record = _experiment_record(experiment, exported_at)
+    experiment_record_id = experiment_record["id"]
+    existing_experiments = [
+        item for item in archive["observations"] if item["id"] == experiment_record_id
+    ]
+    if existing_experiments:
+        existing = existing_experiments[0]
+        analysis = existing.get("analysis")
+        provenance = existing.get("provenance")
+        if (existing.get("kind") != EXPERIMENT_RECORD_KIND
+                or not isinstance(analysis, dict) or set(analysis) != {"experiment"}
+                or not isinstance(provenance, dict)
+                or provenance.get("experimentDigest") != experiment_digest):
+            raise NovaError("Archived experiment record does not match the supplied experiment.")
+        try:
+            stored = validate_experiment(analysis["experiment"])
+        except NovaError:
+            raise NovaError("Archived experiment record is invalid.") from None
+        if canonical_digest(stored) != experiment_digest:
+            raise NovaError("Archived experiment record does not match the supplied experiment.")
+    finding_digest = canonical_digest(finding)
+    bindings_digest = digest(normalized)
+    record_id = _finding_record_id(experiment, finding, normalized)
+    if any(item["id"] == record_id for item in archive["observations"]):
+        raise NovaError("This finding is already present in the archive.")
+    finding_record = {
+        "id": record_id,
+        "format": obs.RECORD_FORMAT,
+        "kind": FINDING_RECORD_KIND,
+        "modality": ["nova-finding"],
+        "title": title,
+        "observedAt": exported_at,
+        "source": {"type": "NOVA Finding replay"},
+        "conditions": {},
+        "raw": {},
+        "measurements": {},
+        "hypothesis": None,
+        "analysis": {
+            "experimentRecordId": experiment_record_id,
+            "experimentDigest": experiment_digest,
+            "finding": copy.deepcopy(finding),
+            "evidenceBindings": copy.deepcopy(normalized),
+        },
+        "references": [],
+        "tags": ["nova-experiment-finding"],
+        "limitations": [
+            "Finding replay reproduces the archived Finding from archived receipts under the recorded NOVA executors; it does not prove truth or authorship.",
+            "Supported/refuted status is derived from the preregistered alpha and recomputed corrected p-values; unreviewed and inconclusive findings are not replayed.",
+            "The archive digest is unkeyed integrity metadata, not a signature.",
+        ],
+        "provenance": {
+            "findingDigest": finding_digest,
+            "experimentDigest": experiment_digest,
+            "experimentRecordId": experiment_record_id,
+            "evidenceBindingsDigest": bindings_digest,
+        },
+    }
+    result = copy.deepcopy(archive)
+    if not existing_experiments:
+        result["observations"].append(experiment_record)
+    result["observations"].append(finding_record)
+    result["recordCount"] = len(result["observations"])
+    result["exportedAt"] = exported_at
+    try:
+        encoded = json.dumps(
+            result, ensure_ascii=False, separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError):
+        raise NovaError("Resulting archive is not valid finite JSON.") from None
+    _read_archive(encoded)
+    return encoded
+
+
+def replay_archive_finding(archive_bytes: bytes, finding_record_id: str) -> dict[str, Any]:
+    """Reproduce an archived Finding from its archive and archived execution receipts."""
+    archive = _read_archive(archive_bytes)
+    if not isinstance(finding_record_id, str) or not finding_record_id:
+        raise NovaError("finding_record_id must be a non-empty string.")
+    matches = [item for item in archive["observations"] if item["id"] == finding_record_id]
+    if len(matches) != 1:
+        raise NovaError("finding_record_id must identify exactly one archive record.")
+    record = matches[0]
+    if record.get("kind") != FINDING_RECORD_KIND:
+        raise NovaError("archive record is not a NOVA finding.")
+    analysis = record.get("analysis")
+    if (not isinstance(analysis, dict)
+            or set(analysis) != {"experimentRecordId", "experimentDigest", "finding",
+                                 "evidenceBindings"}):
+        raise NovaError("archived finding analysis has missing or unknown fields.")
+    experiment_record_id = analysis["experimentRecordId"]
+    experiment_digest = analysis["experimentDigest"]
+    if not isinstance(experiment_record_id, str) or not experiment_record_id:
+        raise NovaError("archived finding experimentRecordId is missing.")
+    if (not isinstance(experiment_digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", experiment_digest)):
+        raise NovaError("archived finding experimentDigest is invalid.")
+    experiment_matches = [
+        item for item in archive["observations"] if item["id"] == experiment_record_id
+    ]
+    if len(experiment_matches) != 1:
+        raise NovaError("archived finding must reference exactly one experiment record.")
+    experiment_record = experiment_matches[0]
+    if experiment_record.get("kind") != EXPERIMENT_RECORD_KIND:
+        raise NovaError("archived finding experiment record has the wrong kind.")
+    experiment_analysis = experiment_record.get("analysis")
+    if (not isinstance(experiment_analysis, dict)
+            or set(experiment_analysis) != {"experiment"}):
+        raise NovaError("archived experiment analysis has missing or unknown fields.")
+    experiment = experiment_analysis["experiment"]
+    validate_experiment(experiment)
+    if canonical_digest(experiment) != experiment_digest:
+        raise NovaError("Archived experiment digest does not match the experiment record.")
+    experiment_provenance = experiment_record.get("provenance")
+    if (not isinstance(experiment_provenance, dict)
+            or experiment_provenance.get("experimentDigest") != experiment_digest):
+        raise NovaError("Archived experiment provenance does not match the experiment record.")
+    finding = analysis["finding"]
+    validate_finding(finding, experiment)
+    if finding["status"] not in {"supported", "refuted"} or not isinstance(finding["evidence"], dict):
+        raise NovaError("Replay requires a supported or refuted Finding with evidence.")
+    reproduced, normalized = _reproduce_finding(
+        archive_bytes, experiment, analysis["evidenceBindings"],
+    )
+    if canonical_digest(reproduced) != canonical_digest(finding):
+        raise NovaError("Replayed Finding is not identical to the archived Finding.")
+    expected_provenance = {
+        "findingDigest": canonical_digest(finding),
+        "experimentDigest": experiment_digest,
+        "experimentRecordId": experiment_record_id,
+        "evidenceBindingsDigest": digest(normalized),
+    }
+    provenance = record.get("provenance")
+    if (not isinstance(provenance, dict)
+            or any(provenance.get(key) != value
+                   for key, value in expected_provenance.items())):
+        raise NovaError("Archived finding provenance digest chain does not match.")
+    return {
+        "format": FINDING_REPLAY_FORMAT,
+        "finding": reproduced,
+        "experiment": copy.deepcopy(experiment),
+        "recordId": finding_record_id,
+        "digest": canonical_digest(reproduced),
     }

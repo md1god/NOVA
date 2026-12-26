@@ -314,6 +314,46 @@ def validate_finding(document: Any, experiment: dict | None = None) -> dict:
     return document
 
 
+def derive_finding(experiment: dict, p_values: dict) -> dict:
+    """Derive the canonical Finding for an experiment from per-comparison p-values."""
+    validate_experiment(experiment)
+    if not isinstance(p_values, dict):
+        raise NovaError("p_values must be an object mapping comparison ids to p-values.")
+    expected = [item["id"] for item in experiment["family"]["comparisons"]]
+    if len(p_values) != len(expected) or set(p_values) != set(expected):
+        raise NovaError("p_values must name every declared comparison exactly once.")
+    raw: list[float] = []
+    for ident in expected:
+        value = p_values[ident]
+        if type(value) not in (int, float):
+            raise NovaError(f"p_values[{ident!r}] must be a finite number.")
+        try:
+            number = float(value)
+        except OverflowError:
+            raise NovaError(f"p_values[{ident!r}] must be a finite number.") from None
+        if not math.isfinite(number) or not 0.0 <= number <= 1.0:
+            raise NovaError(f"p_values[{ident!r}] must be between 0 and 1 inclusive.")
+        raw.append(number)
+    corrected = _corrected_values(raw, experiment["family"]["correction"])
+    alpha = float(experiment["preregistration"]["alpha"])
+    status = "supported" if any(q <= alpha for q in corrected) else "refuted"
+    finding = {
+        "format": FINDING_FORMAT,
+        "experimentId": experiment["experimentId"],
+        "experimentDigest": canonical_digest(experiment),
+        "status": status,
+        "evidence": {
+            "testCount": len(expected),
+            "tests": [
+                {"comparison": ident, "pValue": p, "correctedPValue": q}
+                for ident, p, q in zip(expected, raw, corrected)
+            ],
+        },
+    }
+    validate_finding(finding, experiment)
+    return finding
+
+
 def read_experiment(data: bytes) -> dict:
     document = parse_json(data)
     return validate_experiment(document)
