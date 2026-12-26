@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -391,6 +392,25 @@ class NovaOrchestratorTests(unittest.TestCase):
         errors = self.mod.validate_registry(reg)
         codes = {e["code"] for e in errors}
         self.assertIn("blocked_missing_reason", codes)
+
+    def test_load_registry_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "duplicate.json"
+            path.write_text(
+                '{"schema":"nova-orchestrator-task-registry/1",'
+                '"schema":"nova-orchestrator-task-registry/2","tasks":[]}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(SystemExit, "duplicate JSON object key 'schema'"):
+                self.mod.load_registry(path)
+
+    def test_load_registry_rejects_oversized_files_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "oversized.json"
+            path.write_bytes(b" " * 17)
+            with patch.object(self.mod, "MAX_REGISTRY_BYTES", 16):
+                with self.assertRaisesRegex(SystemExit, "registry exceeds 16 bytes"):
+                    self.mod.load_registry(path)
 
     def test_cli_validate_real_registry(self):
         proc = run_cli("--registry", "docs/orchestration/task-registry.json", "validate")
