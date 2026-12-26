@@ -615,17 +615,35 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
                               text=True, timeout=300)
         if proc.returncode != 0:
             raise NovaError(f"Node failed: {proc.stderr.strip()[:300]}")
-        for slot, raw in zip(slots, json.loads(proc.stdout)):
+        try:
+            decoded = json.loads(proc.stdout)
+        except (ValueError, RecursionError) as exc:
+            raise NovaError(f"Node returned invalid batch JSON: {str(exc)[:200]}") from None
+        if not isinstance(decoded, list) or len(decoded) != len(slots):
+            count = len(decoded) if isinstance(decoded, list) else "a non-list response"
+            raise NovaError(f"Node returned {count} results for {len(slots)} jobs.")
+        for slot, raw in zip(slots, decoded):
             prog = jobs[slot][0]
+            if not isinstance(raw, dict):
+                raise NovaError("Node returned a malformed batch result.")
             if "error" in raw:
+                if not isinstance(raw["error"], str):
+                    raise NovaError("Node returned a malformed runtime error.")
                 raise NovaError(f"WebAssembly runtime error: {raw['error'][:200]}")
-            if raw["status"] != 0:
-                results[slot] = NovaError(prog.sites[raw["status"] - 1])
+            status = raw.get("status")
+            if type(status) is not int or status < 0 or status > len(prog.sites):
+                raise NovaError("Node returned an invalid WebAssembly status code.")
+            if status != 0:
+                results[slot] = NovaError(prog.sites[status - 1])
                 continue
+            outs = raw.get("outs")
+            if (not isinstance(outs, list) or len(outs) != len(prog.outputs)
+                    or not all(isinstance(value, str) for value in outs)):
+                raise NovaError("Node returned a malformed WebAssembly output vector.")
             results[slot] = {
-                name: (raw["outs"][k] == "1" if t == "bool"
-                       else (int(raw["outs"][k]) & U64_MAX) if t == "u64"
-                       else int(raw["outs"][k]))
+                name: (outs[k] == "1" if t == "bool"
+                       else (int(outs[k]) & U64_MAX) if t == "u64"
+                       else int(outs[k]))
                 for k, (name, t) in enumerate(prog.outputs)
             }
     return results
