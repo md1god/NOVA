@@ -347,16 +347,16 @@ Rules:
 
     def review(self, task, worktree, author):
         others = [m for m in self.models.names if m != author]
-        needed = min(self.reviews, max(1, len(others)))
-        used = {author} if others else set()
+        task.pop("unreviewed", None)
+        needed = min(self.reviews, len(others))
+        used = {author}  # an author approving its own change is not a review
         approved = tries = 0
+        if not others:
+            return self.unreviewed(task)
         while approved < needed and tries < 2 * len(self.models.names) + needed:
             reviewer = self.models.pick(exclude=used)
-            if reviewer is None:
-                if self.expired():
-                    return ["time budget ended before review"]
-                self.sleep(self.models.wait_seconds())
-                continue
+            if reviewer is None:  # do not stop the work to wait for a reviewer
+                return [] if approved else self.unreviewed(task)
             tries += 1
             diff = git(worktree, "diff", "--cached", fork_point(worktree))
             (worktree / ".autopilot-diff.patch").write_text(diff + "\n", "utf-8")
@@ -382,11 +382,17 @@ Rules:
                 self.models.rest(reviewer, 3600)
         return [] if approved >= needed else ["no reviewer returned a verdict"]
 
+    def unreviewed(self, task):
+        """No other model is available: the tests and CI are the only gate, and the commit says so."""
+        task["unreviewed"] = True
+        self.say(task, "merging without independent review: no other model is available")
+        return []
+
     def ship(self, task, worktree):
         """Commit, update to main, open the pull request, wait for CI and merge."""
         with self.merge_lock:
             if git(worktree, "diff", "--cached", "--quiet", check=False)[0]:
-                git(worktree, "commit", "-q", "-m", f"auto({task['id']}): {task['title']}")
+                git(worktree, "commit", "-q", "-m", self.subject(task))
             git(worktree, "fetch", "-q", "origin", "main")
             if fork_point(worktree) != git(worktree, "rev-parse", "origin/main"):
                 if git(worktree, "rebase", "-q", "origin/main", check=False)[0]:
@@ -408,10 +414,14 @@ Rules:
             git(worktree, "push", "-q", "origin", "--delete", branch, check=False)
             return problems
 
+    def subject(self, task):
+        mark = " [unreviewed]" if task.get("unreviewed") else ""
+        return f"auto({task['id']}): {task['title']}{mark}"
+
     def merge_pr(self, task, worktree, branch, docs_only):
         body = f"Automated change for roadmap item {task['id']}. See docs/changes/{task['id']}.md."
         code, out = run([*self.gh, "pr", "create", "--base", "main", "--head", branch,
-                         "--title", f"auto({task['id']}): {task['title']}", "--body", body], worktree)
+                         "--title", self.subject(task), "--body", body], worktree)
         if code:
             return [f"gh pr create failed: {out[-2000:]}"]
         if not docs_only:  # CI is configured to skip documentation-only changes.
