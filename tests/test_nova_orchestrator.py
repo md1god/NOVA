@@ -274,7 +274,7 @@ class NovaOrchestratorTests(unittest.TestCase):
                 [error["code"] for error in errors],
                 ["registry_limit"],
             )
-            self.assertIn("dependency count 2 exceeds the limit of 1", errors[0]["message"])
+            self.assertIn("dependency count 3 exceeds the limit of 1", errors[0]["message"])
             result = self.mod.compute_next(reg, max_agents=10)
         self.assertEqual(result["selected"], [])
         self.assertIn("registry_limit", {error["code"] for error in result["structural_errors"]})
