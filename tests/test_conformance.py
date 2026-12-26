@@ -1,5 +1,7 @@
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -44,7 +46,7 @@ class ConformanceSuite(unittest.TestCase):
             root = Path(tmp)
             (root / "valid").mkdir()
             (root / "invalid").mkdir()
-            (root / "valid" / "deep.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "deep.nova").write_text("graph g {}\n", encoding="utf-8")
             nested = "[" * 2000 + "0" + "]" * 2000
             (root / "valid" / "deep.expected.json").write_text(
                 '{"result": ' + nested + "}", encoding="utf-8"
