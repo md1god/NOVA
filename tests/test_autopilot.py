@@ -285,12 +285,12 @@ class AutopilotTests(unittest.TestCase):
         state_file.parent.mkdir(parents=True, exist_ok=True)
         victim = self.root / "victim.txt"
         victim.write_text("do not overwrite", "utf-8")
-        (state_file.parent / ".state.tmp").symlink_to(victim)
+        (state_file.parent / "state.tmp").symlink_to(victim)
         auto = self.autopilot()
         auto.state = {"T1": {"status": "done", "rounds": 0}}
         auto.save()
         self.assertEqual(victim.read_text("utf-8"), "do not overwrite")
-        self.assertTrue((state_file.parent / ".state.tmp").is_symlink())
+        self.assertTrue((state_file.parent / "state.tmp").is_symlink())
         self.assertEqual(json.loads(state_file.read_text("utf-8")), auto.state)
 
     def test_state_file_rejects_invalid_json_without_resetting(self):
