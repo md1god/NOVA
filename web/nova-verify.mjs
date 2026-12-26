@@ -12,6 +12,7 @@
 // inputs. It does not say who made the receipt or that the program tests the right claim.
 
 export const MAX_RECEIPT_TEXT_BYTES = 64 * 1024 * 1024;
+export const MAX_JSON_TOKENS = 500_000;
 
 const FORMAT = "nova.receipt/0.1";
 const FORMAT_V2 = "nova.receipt/0.2";
@@ -39,6 +40,33 @@ class Failed extends Error {}
 class Unsupported extends Error {}
 const fail = (m) => { throw new Failed(m); };
 const unsupported = (m) => { throw new Unsupported(m); };
+
+function preflightJsonTokens(text) {
+  if (typeof text !== "string") fail("Receipt text must be a string.");
+  let tokens = 0;
+  let index = 0;
+  const delimiters = new Set([" ", "\\t", "\\r", "\\n", ",", ":", "]", "}"]);
+  while (index < text.length) {
+    const ch = text[index];
+    if (delimiters.has(ch)) { index++; continue; }
+    tokens++;
+    if (ch === '"') {
+      index++;
+      while (index < text.length) {
+        const current = text[index];
+        if (current === "\\\\") index += 2;
+        else if (current === '"') { index++; break; }
+        else index++;
+      }
+    } else if (ch === "{" || ch === "[") {
+      index++;
+    } else {
+      while (index < text.length && !delimiters.has(text[index])) index++;
+    }
+    if (tokens > MAX_JSON_TOKENS)
+      unsupported(`Receipt exceeds the ${MAX_JSON_TOKENS}-token JSON verifier limit.`);
+  }
+}
 
 const OPS = {
   "core.i32.add.checked": [["left", "right"], ["i32", "i32"], "i32"],
@@ -995,6 +1023,7 @@ function rejectDuplicateObjectKeys(text) {
 }
 
 function parseReceipt(text) {
+  preflightJsonTokens(text);
   JSON.parse(text); // reject invalid JSON before rewriting any number
   rejectDuplicateObjectKeys(text);
   // JSON.parse cannot tell 1 from 1.0, so each float literal is tagged with an unguessable key first.
