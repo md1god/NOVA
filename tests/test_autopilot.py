@@ -311,9 +311,19 @@ class AutopilotTests(unittest.TestCase):
             self.assertEqual(pilot.gate_changes(self.repo, TASK),
                              ["a secret value appears in the change"])
 
+    def test_ci_isolation_requires_explicit_opt_in(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}, clear=True):
+            self.assertFalse(self.autopilot().ci_sandbox)
+        with mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
+        }, clear=True):
+            self.assertEqual(self.autopilot().ci_sandbox, os.name != "nt")
+
     def test_ci_children_receive_only_allowlisted_model_credentials(self):
         with mock.patch.dict(os.environ, {
             "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
             "PATH": "/usr/bin:/bin",
             "OPENROUTER_API_KEY": "model-key-value",
             "GH_TOKEN": "github-token-value",
