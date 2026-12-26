@@ -443,17 +443,17 @@ class Autopilot:
         os.chmod(home, 0o700)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
-        self.verify_process_isolation(username)
+        self.verify_process_isolation(username, home)
         return username
 
-    def verify_process_isolation(self, username):
+    def verify_process_isolation(self, username, home):
         """Prove this OS identity cannot inspect the runner's /proc environment."""
         probe = procfs_isolation_probe()
         code, out = run_as_user(
             [sys.executable, "-c", probe],
             Path("/tmp"),
             {"PATH": os.environ.get("PATH", os.defpath),
-             "HOME": self.sandbox_homes[username] if username in self.sandbox_homes else "/tmp",
+             "HOME": str(home),
              "PROBE_PARENT_PID": str(os.getpid())},
             username,
             timeout=30,
