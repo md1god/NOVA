@@ -7,8 +7,11 @@ conformance -> review by other models -> CI -> merge. No step asks a human.
 Actions) runs tests.yml on the branch, then fast-forwards main to the tested commit.
 A green run is evidence, not proof that the code has no errors.
 
-This is not a sandbox: agents and the code they write run as the current user.
-Use a virtual machine if you need isolation.
+On GitHub Actions, each task's agent and test commands run under a separate,
+unprivileged OS identity so they cannot read the runner process environment through
+same-UID process inspection. This is a defense-in-depth boundary, not a container or
+VM: local runs still execute as the invoking user, and CI agents can access only the
+task worktree and the explicitly supplied model-provider credentials.
 
     python tools/autopilot.py            # run until every task is done or blocked
     python tools/autopilot.py --dry-run  # show tasks and models, change nothing
@@ -413,6 +416,8 @@ class Autopilot:
             account = pwd.getpwnam(username)
         if account.pw_shell not in ("/usr/sbin/nologin", "/sbin/nologin"):
             raise RuntimeError("existing CI sandbox identity has an unexpected login shell")
+        if account.pw_uid in (0, os.getuid()) or account.pw_gid in (0, os.getgid()):
+            raise RuntimeError("CI sandbox identity is not isolated from the runner account")
 
         home = self.workdir / "homes" / username
         if home.is_symlink():
@@ -435,7 +440,7 @@ class Autopilot:
         if not sudo or not chown:
             raise RuntimeError("CI untrusted-process ownership tools are unavailable")
         code, out = run(
-            [sudo, "-n", chown, "-R", "--no-dereference", owner, str(path)],
+            [sudo, "-n", chown, "-R", "-P", "--no-dereference", owner, str(path)],
             self.repo, env=self.runner_env(), timeout=300,
         )
         if code:
