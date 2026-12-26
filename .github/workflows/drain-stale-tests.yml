@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - '.github/workflows/drain-stale-tests.yml'
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 
 permissions:
   actions: write
