@@ -534,3 +534,18 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **السرعة بدل التكرار، 2026-12-26:** يطلب الـworkflow الآن موافقة مستقلة واحدة بدل اثنتين. لا يزال الكاتب لا يراجع نفسه، ولم تتغير الاختبارات والمطابقة وCI الكامل.
 
 </div>
+
+## Universal-roadmap Autopilot dependency graph · مخطط اعتماديات خارطة NOVA الشاملة
+
+**Implemented in the Autopilot branch; CI pending.** The 111 universal items U0–U18 now have explicit file scopes and prerequisite edges in the 125-task registry (the other 14 tasks are retained). The current registry has 359 declared owned paths and 2,393 dependency edges. The validator rejects missing task IDs, duplicate IDs/scopes, unsafe paths, missing dependencies, cycles, placeholder `lane/stage-*` scopes, and code tasks without owned regression-test paths; graph traversal is iterative and bounded. Stage and intra-stage prerequisites preserve required order while permitting independent, non-overlapping tasks to run in parallel. `--only` expands to transitive prerequisites, and `DOCS` is gated behind all other tasks. The default approval count is two independent reviewers (three usable models including the author). Evidence: `tests/test_roadmap_task_graph.py` and `tests/test_autopilot.py`. This is an execution-plan improvement, not evidence that any of the 111 roadmap features is complete. The Autopilot runner is not a security sandbox.
+
+A CI regression exposed diagnostic precedence: a changed existing conformance fixture was first reported as a generic out-of-scope path. The gate now reports the immutable-fixture violation before the generic task-scope error, preserving the security rule and its specific regression assertion.
+
+<div dir="rtl" lang="ar">
+
+**نُفّذ في فرع Autopilot؛ وCI لم يُحسم بعد.** أصبحت البنود الشاملة الـ111 من U0 إلى U18 تملك نطاقات ملفات واعتماديات صريحة داخل سجل المهام ذي الـ125 مهمة، مع الاحتفاظ بالمهام الأربع عشرة السابقة. يحتوي السجل الحالي على 359 مسار ملكية معلنًا و2,393 رابط اعتماد. يرفض المدقق معرّفات المهام المكررة، ونطاقات الملكية المكررة، والمسارات غير الآمنة، والاعتماديات المفقودة أو الدائرية، ومسارات `lane/stage-*` الوهمية، والمهام البرمجية التي لا تملك مسار اختبار انحدار. كما يستخدم اجتيازًا تكراريًا لا يعتمد على عمق الاستدعاء، مع حدود لأحجام المخطط. تحافظ اعتماديات المراحل وما بداخلها على ترتيب المتطلبات، مع السماح بتشغيل المهام المستقلة غير المتعارضة بالتوازي. يوسّع `--only` الاختيار ليشمل المتطلبات السابقة، ولا تعمل مهمة `DOCS` حتى تكتمل المهام الأخرى. نصاب المراجعة الافتراضي موافقتان مستقلتان (ثلاثة نماذج متاحة مع الكاتب). الدليل: `tests/test_roadmap_task_graph.py` و`tests/test_autopilot.py`. هذا تحسين لخطة التنفيذ، وليس دليلاً على اكتمال أي ميزة من البنود الـ111. كما أن مشغّل Autopilot ليس صندوق عزل أمنياً.
+
+كشف CI خللاً في أولوية التشخيص: كان تعديل fixture موجود في conformance يُعرض أولاً كمسار عام خارج نطاق المهمة. أصبحت البوابة تبلغ عن مخالفة عدم قابلية تعديل fixture قبل خطأ النطاق العام، مع الحفاظ على قاعدة الحماية واختبارها المحدد.
+
+</div>
+
