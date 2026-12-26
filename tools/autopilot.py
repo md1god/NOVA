@@ -38,7 +38,8 @@ FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/te
 PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
              "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
              "openrouter/cohere/north-mini-code:free",
-             "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b")
+             "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b",
+             "mistral/devstral-medium-latest", "mistral/codestral-latest")
 SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
 QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
                    r"insufficient (balance|credit)|resource.?exhausted", re.I)
@@ -173,7 +174,7 @@ def child_env(worktree, permission=None):
     """Agents keep the model keys but no GitHub token. Tests get no secret at all."""
     hidden = re.compile(r"^(GH|GITHUB)_TOKEN$") if permission else SECRET_NAME
     env = {k: v for k, v in os.environ.items() if not hidden.search(k)}
-    env.update(PYTHONPATH=str(Path(worktree) / "src"), PYTHONUTF8="1")
+    env.update(PYTHONPATH=str(Path(worktree) / "src"), PYTHONUTF8="1", PWD=str(worktree))  # a stale PWD made OpenCode work in the main checkout
     if permission:
         env["OPENCODE_CONFIG_CONTENT"] = json.dumps(permission)
     return env
@@ -292,7 +293,7 @@ class Autopilot:
         return []
 
     def agent(self, task, worktree, model, message, permission, timeout=2700):
-        code, out = run([*self.opencode, "run", "--auto", "-m", model, message],
+        code, out = run([*self.opencode, "run", "--auto", "--dir", str(worktree), "-m", model, message],
                         worktree, child_env(worktree, permission), timeout=timeout)
         name = f"{task['id']}-{time.time_ns()}.log"
         (self.workdir / "logs" / name).write_text(
