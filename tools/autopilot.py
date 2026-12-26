@@ -57,13 +57,11 @@ MOVED = "main moved while CI ran"
 AUTHOR_TIMEOUT, REVIEW_TIMEOUT = 1800, 600  # seconds; a hung model must not hold a worker
 NO_REVIEWER = "no independent reviewer is available; nothing is merged without one"
 
-# OpenCode uses the last matching rule, so the catch-all comes first.
+# Authoring agents can edit/read files, but cannot execute arbitrary commands.
+# Provider credentials are present for model requests; denying Bash prevents
+# repository-controlled prompts from launching subprocesses to read or exfiltrate them.
 AUTHOR_PERMISSION = {"permission": {
-    "edit": "allow", "external_directory": "deny", "webfetch": "deny",
-    "bash": {"*": "allow", "git push*": "deny", "git commit*": "deny", "git reset*": "deny",
-             "git checkout*": "deny", "git clean*": "deny", "git worktree*": "deny",
-             "gh *": "deny", "rm -rf*": "deny", "rmdir*": "deny", "del *": "deny",
-             "Remove-Item*": "deny"}}}
+    "edit": "allow", "external_directory": "deny", "webfetch": "deny", "bash": "deny"}}
 REVIEW_PERMISSION = {"permission": {
     "edit": "deny", "bash": "deny", "external_directory": "deny", "webfetch": "deny"}}
 
@@ -239,6 +237,42 @@ class Models:
             return max(1, min((u for u in self.until.values() if u > now), default=now) - now)
 
 
+STATE_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
+
+
+def validate_state(state):
+    """Reject malformed persisted state rather than silently restarting completed work."""
+    if not isinstance(state, dict):
+        raise ValueError("autopilot state must be a JSON object")
+    for task_id, entry in state.items():
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("autopilot state task IDs must be non-empty strings")
+        if not isinstance(entry, dict):
+            raise ValueError(f"autopilot state entry for {task_id!r} must be an object")
+        if "status" in entry and (not isinstance(entry["status"], str)
+                                  or entry["status"] not in STATE_STATUSES):
+            raise ValueError(f"autopilot state entry for {task_id!r} has an invalid status")
+        rounds = entry.get("rounds", 0)
+        if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 0:
+            raise ValueError(f"autopilot state entry for {task_id!r} has invalid rounds")
+    return state
+
+
+def load_state(path):
+    """Load and validate persisted state; never discard it and restart silently."""
+    try:
+        raw = path.read_text("utf-8")
+    except FileNotFoundError:
+        return {}
+    except OSError as exc:
+        raise ValueError(f"cannot read autopilot state {path}: {exc}") from exc
+    try:
+        state = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid JSON in autopilot state {path}: {exc}") from exc
+    return validate_state(state)
+
+
 def overlaps(first, second):
     return any(fnmatch.fnmatchcase(a, b) or fnmatch.fnmatchcase(b, a)
                for a in first["owns"] for b in second["owns"])
@@ -279,7 +313,7 @@ class Autopilot:
         self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
         (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
         self.state_file = self.workdir / "state.json"
-        self.state = json.loads(self.state_file.read_text("utf-8")) if self.state_file.exists() else {}
+        self.state = load_state(self.state_file)
         common = Path(git(self.repo, "rev-parse", "--git-common-dir"))
         exclude = (common if common.is_absolute() else self.repo / common) / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)
@@ -380,9 +414,13 @@ Rules:
         return text
 
     def review(self, task, worktree, author):
-        """Empty only with an approval from at least one model other than the author."""
-        others = [m for m in self.models.names if m != author]
-        needed = min(self.reviews, len(others))
+        """Require the configured number of distinct approvals from non-author models."""
+        others = sorted(set(self.models.names) - {author})
+        needed = self.reviews
+        if needed < 1:
+            return ["review count must be at least one"]
+        if len(others) < needed:
+            return [f"need {needed} independent reviewers; only {len(others)} available"]
         used = {author}  # an author approving its own change is not a review
         approved = tries = 0
         if not others:
@@ -390,8 +428,8 @@ Rules:
         while approved < needed and tries < 2 * len(self.models.names) + needed:
             reviewer = self.models.pick(exclude=used)
             if reviewer is None:
-                if approved:  # the other reviewers are resting; one approval is enough
-                    return []
+                if approved:
+                    return [NO_REVIEWER]
                 pause = self.models.wait_seconds()
                 if self.expired() or (self.deadline and time.time() + pause >= self.deadline):
                     return [NO_REVIEWER]
@@ -566,8 +604,8 @@ Rules:
                 self.say(task, f"{model}: {reason}: {tail(out)}")
                 continue
             problems = problems or self.run_checks(worktree) or self.review(task, worktree, model)
-            if problems == [NO_REVIEWER]:
-                self.say(task, NO_REVIEWER)
+            if problems == [NO_REVIEWER] or (problems and problems[0].startswith("need ")):
+                self.say(task, problems[0])
                 return "deferred"
             if not problems:
                 note = (worktree / "docs" / "changes" / f"{task['id']}.md").read_text("utf-8")
@@ -587,9 +625,17 @@ Rules:
         return "blocked"
 
     def save(self):
+        validate_state(self.state)
         temporary = self.state_file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(self.state, indent=2), "utf-8")
-        temporary.replace(self.state_file)
+        try:
+            with temporary.open("w", encoding="utf-8") as stream:
+                json.dump(self.state, stream, indent=2)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            temporary.replace(self.state_file)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def run_all(self):
         self.sync_with_main()

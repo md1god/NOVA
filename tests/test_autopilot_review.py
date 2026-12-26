@@ -18,6 +18,7 @@ class IndependentReview(unittest.TestCase):
         auto.models = pilot.Models(names, clock=lambda: self.now[0])
         if resting:
             auto.models.rest("b/two", resting)
+            auto.models.rest("c/three", resting)
         auto.log = self.messages.append
         auto.sleep = lambda seconds: self.now.__setitem__(0, self.now[0] + seconds)
         return auto
@@ -31,12 +32,12 @@ class IndependentReview(unittest.TestCase):
         self.assert_not_merged_and_not_retried(self.autopilot(["a/one"]).run_all())
 
     def test_waits_for_a_resting_reviewer(self):
-        state = self.autopilot(["a/one", "b/two"], resting=600).run_all()
+        state = self.autopilot(["a/one", "b/two", "c/three"], resting=600).run_all()
         self.assertEqual(state["T1"]["status"], "done")
         self.assertGreaterEqual(self.now[0], 600)
 
     def test_defers_when_no_reviewer_returns_in_time(self):
-        auto = self.autopilot(["a/one", "b/two"], resting=3600, max_minutes=1)
+        auto = self.autopilot(["a/one", "b/two", "c/three"], resting=3600, max_minutes=1)
         self.assert_not_merged_and_not_retried(auto.run_all())
 
 
