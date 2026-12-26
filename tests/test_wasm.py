@@ -133,6 +133,28 @@ class WasmBatchResponseTests(unittest.TestCase):
         self.assertIn("synthetic failure", str(results[0]))
         self.assertEqual(results[1], {"result": 2})
 
+    def test_batch_rejects_noncanonical_scalar_output_values(self):
+        cases = (
+            ("i32", "not-an-integer", "non-integer"),
+            ("bool", "2", "invalid WebAssembly bool"),
+            ("i32", str(2**31), "out-of-range i32"),
+        )
+        for value_type, output, expected in cases:
+            source = f"""graph main {{
+  value: {value_type} = const {("true" if value_type == "bool" else "1")}
+  out result = value
+}}
+"""
+            program = wasm.compile_graph(parse_text(source), "main")
+            fake = SimpleNamespace(
+                returncode=0, stdout=json.dumps([{"status": 0, "outs": [output]}]), stderr=""
+            )
+            with self.subTest(value_type=value_type, output=output), \
+                    patch.object(wasm, "node_path", return_value="node"), \
+                    patch.object(wasm.subprocess, "run", return_value=fake):
+                with self.assertRaisesRegex(NovaError, expected):
+                    wasm.run_batch([(program, {})])
+
     def test_batch_rejects_missing_or_extra_node_results(self):
         module = parse_text("graph main {\n  one: i32 = const 1\n  out result = one\n}\n")
         program = wasm.compile_graph(module, "main")
