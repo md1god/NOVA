@@ -516,6 +516,12 @@ class IndependentVerifierTests(unittest.TestCase):
         self.assertEqual(report["status"], "SKIP")
         self.assertTrue(any("replay skipped" in n for n in report["notes"]))
 
+    def test_json_preflight_ignores_escaped_string_contents_and_whitespace(self):
+        value = 'quoted "text", separators: , : ] } [ { backslash ' + chr(92) + '\nline and tab\t'
+        payload = json.dumps({"note": value}, indent=2)
+        with patch.object(V, "MAX_JSON_TOKENS", 3):
+            self.assertEqual(V._load_json_strict(payload), {"note": value})
+
     def test_file_reader_rejects_byte_and_token_amplification(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "receipt.json"

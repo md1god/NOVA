@@ -107,18 +107,21 @@ def _preflight_json_tokens(text: str) -> None:
     """Bound JSON structure before parsing without importing NOVA implementation code."""
     tokens = 0
     index = 0
-    delimiters = " \\t\\r\\n,:]}"
+    whitespace = " \t\r\n"
+    delimiters = whitespace + ",:]}"
+
     while index < len(text):
         char = text[index]
         if char in delimiters:
             index += 1
             continue
+
         tokens += 1
         if char == '"':
             index += 1
             while index < len(text):
                 current = text[index]
-                if current == "\\\\":
+                if current == "\\":
                     index += 2
                 elif current == '"':
                     index += 1
@@ -130,9 +133,9 @@ def _preflight_json_tokens(text: str) -> None:
         else:
             while index < len(text) and text[index] not in delimiters:
                 index += 1
+
         if tokens > MAX_JSON_TOKENS:
             raise ValueError(f"JSON exceeds token limit of {MAX_JSON_TOKENS}")
-
 
 def _read_json_text(path: Path) -> str:
     with path.open("rb") as handle:

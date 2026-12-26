@@ -56,18 +56,21 @@ def _preflight_json_tokens(text: str) -> None:
     """Reject structurally large JSON before object construction."""
     tokens = 0
     index = 0
-    delimiters = " \\t\\r\\n,:]}"
+    whitespace = " \t\r\n"
+    delimiters = whitespace + ",:]}"
+
     while index < len(text):
         char = text[index]
         if char in delimiters:
             index += 1
             continue
+
         tokens += 1
         if char == '"':
             index += 1
             while index < len(text):
                 current = text[index]
-                if current == "\\\\":
+                if current == "\\":
                     index += 2
                 elif current == '"':
                     index += 1
@@ -79,11 +82,11 @@ def _preflight_json_tokens(text: str) -> None:
         else:
             while index < len(text) and text[index] not in delimiters:
                 index += 1
+
         if tokens > MAX_REGISTRY_TOKENS:
             raise ValueError(
                 f"registry exceeds JSON token limit of {MAX_REGISTRY_TOKENS}"
             )
-
 
 def load_registry(path: Path) -> dict[str, Any]:
     try:
