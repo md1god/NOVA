@@ -1,10 +1,6 @@
 name: CI failure recovery
 
-on:
-  push:
-    branches: [main]
-  workflow_run:
-    types: [completed]
+on: [push, workflow_run]
 
 permissions:
   actions: write
@@ -13,14 +9,11 @@ permissions:
 
 jobs:
   recover:
-    if: >-
-      ${{ github.event_name == 'workflow_run' &&
-          github.event.workflow_run.name != 'CI failure recovery' &&
-          contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Diagnose the failed run and perform one safe infrastructure retry
+        if: github.event_name == 'workflow_run' && contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.name != 'CI failure recovery'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         continue-on-error: true
         with:
