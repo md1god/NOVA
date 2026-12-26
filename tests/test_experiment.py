@@ -205,6 +205,14 @@ class FindingSchemaTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_finding(doc, exp)
 
+    def test_inconclusive_must_not_have_significant_corrected_pvalue(self):
+        exp = experiment_doc()
+        doc = finding_doc(
+            exp, status="inconclusive", raw=(0.01, 0.20), corrected=(0.02, 0.40)
+        )
+        with self.assertRaisesRegex(NovaError, "inconclusive finding must not contain"):
+            validate_finding(doc, exp)
+
     def test_refuted_must_not_have_significant_corrected_pvalue(self):
         exp = experiment_doc()
         doc = finding_doc(exp, status="refuted", raw=(0.01, 0.20))
