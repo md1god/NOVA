@@ -217,6 +217,35 @@ class AutopilotTests(unittest.TestCase):
         auto.sync_with_main()
         self.assertEqual(auto.state["T1"]["status"], "done")
 
+    def test_state_file_rejects_non_object_json(self):
+        state_file = self.root / "work" / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text("[]", "utf-8")
+        with self.assertRaisesRegex(ValueError, "must be a JSON object"):
+            self.autopilot()
+
+    def test_state_file_rejects_malformed_entries(self):
+        state_file = self.root / "work" / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        invalid = (
+            '{"T1": null}',
+            '{"T1": {"status": "unknown", "rounds": 0}}',
+            '{"T1": {"status": "done", "rounds": -1}}',
+            '{"T1": {"status": "done", "rounds": true}}',
+        )
+        for content in invalid:
+            state_file.write_text(content, "utf-8")
+            with self.subTest(content=content):
+                with self.assertRaises(ValueError):
+                    self.autopilot()
+
+    def test_state_file_rejects_invalid_json_without_resetting(self):
+        state_file = self.root / "work" / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text('{"T1":', "utf-8")
+        with self.assertRaisesRegex(ValueError, "invalid JSON in autopilot state"):
+            self.autopilot()
+
     def test_code_without_a_new_test_is_refused(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
         self.write("src/lane.py", "VALUE = 2\n")
