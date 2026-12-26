@@ -45,6 +45,7 @@ EFFECT_ASSUMPTION = (
     "host grants the declared capability and executes the effect; "
     "external effect output is outside this receipt"
 )
+MAX_RECEIPT_BYTES = 64 * 1024 * 1024
 
 
 def trusted_base() -> dict[str, dict[str, str]]:
@@ -399,8 +400,16 @@ def main(argv=None) -> int:
             receipt = make_receipt(args.module, args.graph, _parse_inputs(args.input))
             print(json.dumps(receipt, indent=2, sort_keys=True))
             return 0
-        with open(args.receipt, encoding="utf-8") as handle:
-            receipt = json.load(handle, object_pairs_hook=_unique_json_object)
+        with open(args.receipt, "rb") as handle:
+            raw = handle.read(MAX_RECEIPT_BYTES + 1)
+        if len(raw) > MAX_RECEIPT_BYTES:
+            raise NovaError(f"Receipt file exceeds {MAX_RECEIPT_BYTES} bytes.")
+        try:
+            receipt = json.loads(
+                raw.decode("utf-8"), object_pairs_hook=_unique_json_object
+            )
+        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+            raise NovaError(f"Invalid receipt JSON: {type(exc).__name__}.") from None
         problems = verify_receipt(receipt)
     except (NovaError, OSError, ValueError, RecursionError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
