@@ -242,6 +242,31 @@ graph main {
             {"result": 1},
         )
 
+    def test_shared_region_execution_has_cumulative_work_limit_on_both_python_backends(self):
+        module = parse_text("""module repeated_regions
+graph branch {
+  input x: i64
+  one: i64 = const 1
+  value: i64 = core.i64.add.checked(left: x, right: one)
+  out value = value
+}
+graph main {
+  input condition: bool
+  input x: i64
+  first: i64 = core.region.if(condition: condition, x: x, @then: branch, @else: branch)
+  second: i64 = core.region.if(condition: condition, x: first, @then: branch, @else: branch)
+  out result = second
+}
+""")
+        inputs = {"condition": True, "x": 40}
+        for execute in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "conditional-region work"):
+                execute(module, "main", {}, inputs, limits=Limits(max_region_work=5))
+            self.assertEqual(
+                execute(module, "main", {}, inputs, limits=Limits(max_region_work=6)),
+                {"result": 42},
+            )
+
     def test_both_valid_branch_choices_match_across_python_executors(self):
         module = parse_text(SOURCE)
         cases = [
