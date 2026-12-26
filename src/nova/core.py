@@ -18,9 +18,10 @@ from .errors import ErrorCategory, ErrorCode, NovaError
 
 @dataclass(frozen=True)
 class Limits:
-    """Resource limits enforced by the validator before any expensive work.
+    """Validation and selected-region execution limits for one NOVA module.
 
-    Defaults are generous for legitimate programs and exist to bound the cost of hostile ones.
+    Defaults are generous for legitimate programs and exist to bound hostile inputs.
+    ``max_region_work`` is a cumulative per-run cap on selected conditional-region node visits.
     Pass a custom instance to ``validate_module``/``execute_module`` to tighten or relax them.
     """
     max_graphs: int = 64
