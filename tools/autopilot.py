@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,9 @@ CODE_PREFIXES = ("src/", "web/", "tools/", "native/", "kernel/", "bootstrap/", "
 MAX_AUTOPILOT_TASKS = 256
 MAX_TASK_PATHS = 4096
 MAX_TASK_DEPENDENCIES = 8192
+MAX_TASK_REFS = 64
+MAX_REF_PATH_LENGTH = 1024
+MAX_REF_FILE_BYTES = 2 * 1024 * 1024
 SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md", "docs/ROADMAP-UNIVERSAL.md", "docs/ROADMAP-UNIVERSAL.ar.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
@@ -399,6 +403,46 @@ def ready_tasks(tasks, state, running, skip=()):
     return chosen
 
 
+def copy_reference_file(source_root, destination_root, reference):
+    """Copy a small regular reference file without following source symlinks."""
+    if (not isinstance(reference, str) or not reference or len(reference) > MAX_REF_PATH_LENGTH
+            or "\\" in reference or reference.startswith("/")
+            or re.match(r"^[A-Za-z]:", reference)):
+        raise RuntimeError(f"unsafe reference path: {reference!r}")
+    parts = reference.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise RuntimeError(f"unsafe reference path: {reference!r}")
+
+    try:
+        root = Path(source_root).resolve(strict=True)
+        current = root
+        source_info = None
+        for part in parts:
+            current = current / part
+            source_info = current.lstat()
+            if stat.S_ISLNK(source_info.st_mode):
+                raise RuntimeError(f"reference path contains a symlink: {reference}")
+        if source_info is None or not stat.S_ISREG(source_info.st_mode):
+            raise RuntimeError(f"reference is not a regular file: {reference}")
+        if source_info.st_size > MAX_REF_FILE_BYTES:
+            raise RuntimeError(
+                f"reference file exceeds {MAX_REF_FILE_BYTES} bytes: {reference}"
+            )
+        source_path = current.resolve(strict=True)
+        try:
+            source_path.relative_to(root)
+        except ValueError:
+            raise RuntimeError(f"reference resolves outside its source root: {reference}") from None
+    except OSError as error:
+        raise RuntimeError(f"could not inspect reference {reference!r}: {error}") from None
+
+    destination = Path(destination_root)
+    destination.mkdir(parents=True, exist_ok=True)
+    target = destination / source_path.name
+    shutil.copyfile(source_path, target)
+    return target
+
+
 def validate_task_graph(tasks):
     """Fail early on malformed task scopes, missing prerequisites, and dependency cycles."""
     if not isinstance(tasks, list):
@@ -408,9 +452,30 @@ def validate_task_graph(tasks):
     by_id = {}
     total_paths = 0
     total_dependencies = 0
+    total_refs = 0
+    last_tasks = 0
+    allowed_task_keys = {"id", "title", "details", "owns", "deps", "last", "refs"}
     for index, task in enumerate(tasks):
         if not isinstance(task, dict):
             raise ValueError(f"task {index} must be an object")
+        unknown_keys = task.keys() - allowed_task_keys
+        if unknown_keys:
+            raise ValueError(f"task {index} has unknown fields: {sorted(unknown_keys)}")
+        if "last" in task and type(task["last"]) is not bool:
+            raise ValueError(f"task {task.get('id', index)} has an invalid last flag")
+        if task.get("last"):
+            last_tasks += 1
+        refs = task.get("refs", [])
+        if (not isinstance(refs, list) or len(refs) > MAX_TASK_REFS
+                or not all(isinstance(ref, str) and ref.strip() for ref in refs)):
+            raise ValueError(f"task {task.get('id', index)} has invalid reference paths")
+        if len(set(refs)) != len(refs) or len({Path(ref).name for ref in refs}) != len(refs):
+            raise ValueError(f"task {task.get('id', index)} has duplicate reference paths or names")
+        for ref in refs:
+            if (len(ref) > MAX_REF_PATH_LENGTH or "\\" in ref or ref.startswith("/")
+                    or re.match(r"^[A-Za-z]:", ref)
+                    or any(part in {"", ".", ".."} for part in ref.split("/"))):
+                raise ValueError(f"task {task.get('id', index)} has an unsafe reference path: {ref!r}")
         task_id = task.get("id")
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValueError(f"task {index} has an invalid id")
@@ -438,6 +503,7 @@ def validate_task_graph(tasks):
             raise ValueError(f"task {task_id} has a self or duplicate dependency")
         total_paths += len(owns)
         total_dependencies += len(deps)
+        total_refs += len(refs)
         if task_id.startswith("U") and re.fullmatch(r"U\d+-\d+", task_id):
             if any(path.startswith("lane/stage-") for path in owns):
                 raise ValueError(f"roadmap task {task_id} still uses a placeholder lane scope")
@@ -449,6 +515,10 @@ def validate_task_graph(tasks):
         raise ValueError(f"autopilot owned path count exceeds {MAX_TASK_PATHS}")
     if total_dependencies > MAX_TASK_DEPENDENCIES:
         raise ValueError(f"autopilot dependency count exceeds {MAX_TASK_DEPENDENCIES}")
+    if total_refs > MAX_TASK_REFS:
+        raise ValueError(f"autopilot reference count exceeds {MAX_TASK_REFS}")
+    if last_tasks > 1:
+        raise ValueError("autopilot task graph may contain only one final task")
 
     for task_id, task in by_id.items():
         missing = [dep for dep in task.get("deps", []) if dep not in by_id]
@@ -647,9 +717,9 @@ class Autopilot:
             git(self.repo, "worktree", "prune")
             git(self.repo, "worktree", "add", "-q", "--detach", str(path), "origin/main")
         source = os.environ.get("MDM1_DIR")
-        for name in task.get("refs", []) if source else []:
-            (path / ".autopilot-ref").mkdir(exist_ok=True)
-            shutil.copyfile(Path(source) / name, path / ".autopilot-ref" / Path(name).name)
+        if source:
+            for name in task.get("refs", []):
+                copy_reference_file(source, path / ".autopilot-ref", name)
         if self.ci_sandbox:
             self.ensure_sandbox_user(task["id"])
             os.chmod(path, 0o700)
