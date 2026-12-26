@@ -146,6 +146,13 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
             with self.assertRaisesRegex(NovaError, "binaries exceed"):
                 wasm.run_batch([(large, {}), (large, {})])
 
+    def test_unknown_input_keeps_reference_binder_diagnostic(self):
+        with patch.object(wasm, "node_path", return_value="node"), \
+                patch.object(wasm.subprocess, "run", side_effect=AssertionError("Node must not run")):
+            results = wasm.run_batch([(self.program, {"unknown": 1})])
+        self.assertIsInstance(results[0], NovaError)
+        self.assertIn("unknown input", str(results[0]))
+
     def test_malformed_signature_type_is_a_nova_error(self):
         malformed = wasm.WasmProgram(
             self.program.wasm, "main", [("input", [])], [], []
