@@ -265,7 +265,7 @@ def default_checks(ci="checks"):
 
 def child_env(worktree, permission=None, home=None):
     """Build a minimal child environment; CI passes only explicitly required values."""
-    if os.environ.get("GITHUB_ACTIONS") == "true":
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
         env = {
             "PATH": os.environ.get("PATH", os.defpath),
             "LANG": "C.UTF-8",
@@ -389,7 +389,8 @@ class Autopilot:
         self.reviews, self.ci = reviews, ci
         self.deadline = time.time() + max_minutes * 60 if max_minutes else None
         self.merged = 0
-        self.ci_sandbox = os.name != "nt" and os.environ.get("GITHUB_ACTIONS") == "true"
+        self.ci_sandbox = (os.name != "nt" and os.environ.get("GITHUB_ACTIONS") == "true"
+                           and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1")
         self.sandbox_users, self.sandbox_homes = {}, {}
         self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
         (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
@@ -439,8 +440,8 @@ class Autopilot:
         if home.is_symlink():
             raise RuntimeError("refusing a symlinked CI sandbox home")
         home.mkdir(parents=True, exist_ok=True)
-        self.change_owner(home, username)
         os.chmod(home, 0o700)
+        self.change_owner(home, username)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
         self.verify_process_isolation(username, home)
