@@ -443,5 +443,42 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
         self.assertEqual(diff["difference_kind"], "status")
 
 
+    def test_manifest_rejects_valid_json_with_invalid_fixture_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bad-sidecar"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+            (root / "valid" / "bad.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "bad.expected.json").write_text("[]", encoding="utf-8")
+
+            report = SUITE.run_backend(root, "interpreter")
+            self.assertFalse(report["ok"])
+            self.assertIn("fixture_error", report)
+            self.assertIn("expected JSON object", report["fixture_error"])
+
+            with self.assertRaisesRegex(ValueError, "expected JSON object"):
+                SUITE.build_manifest(root)
+
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("Cannot build conformance manifest", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+    def test_invalid_fixture_inputs_must_be_json_objects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            invalid = root / "invalid"
+            invalid.mkdir()
+            (invalid / "bad.nova").write_text(
+                "# expect-error: invalid\\n# inputs: []\\ngraph g {}\\n", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "must contain a JSON object"):
+                SUITE.run_backend(root, "interpreter")
+
+
 if __name__ == "__main__":
     unittest.main()
