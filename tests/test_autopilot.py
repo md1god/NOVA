@@ -114,6 +114,33 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("no credentials", "".join(messages))
         self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
 
+    def test_model_ids_with_two_slashes_are_found(self):
+        listed = ["groq/openai/gpt-oss-120b", "openrouter/cohere/north-mini-code:free",
+                  "opencode/big-pickle"]
+        script = self.root / "list.py"
+        script.write_text("print(" + repr("\n".join(listed)) + ")\n")
+        self.assertEqual(sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
+                         sorted(listed))
+
+    def test_edits_to_shared_documents_are_dropped_not_fatal(self):
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.write("src/lane.py", "VALUE = 2\n")
+        self.write("tests/test_value.py", "def test_value():\n    assert 1\n")
+        self.write("docs/ROADMAP-PROGRESS.md", "done\n")
+        self.assertEqual(pilot.gate_changes(self.repo, TASK), [])
+        self.assertFalse((self.repo / "docs" / "ROADMAP-PROGRESS.md").exists())
+
+    def test_rejected_files_do_not_poison_the_next_attempt(self):
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.write("src/lane.py", "VALUE = 2\n")
+        self.write("tests/test_value.py", "def test_value():\n    assert 1\n")
+        self.write("src/other.py", "X = 1\n")
+        self.write("conformance/case.json", "[]\n")
+        self.assertTrue(pilot.gate_changes(self.repo, TASK))
+        pilot.discard_rejected(self.repo, TASK)
+        self.assertEqual(pilot.gate_changes(self.repo, TASK), [])
+        self.assertEqual((self.repo / "src" / "lane.py").read_text(), "VALUE = 2\n")
+
     def test_reviewer_rejection_blocks_the_merge(self):
         self.assert_nothing_merged({"FAKE_VERDICT": "REJECT wrong"})
 

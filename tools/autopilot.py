@@ -50,6 +50,7 @@ TEST_LINE = r"^[[:space:]]*(async )?def test_|^[[:space:]]*test\("
 SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
 ASSERT_LINE = r"assert|self\.fail"
 CODE_PREFIXES = ("src/", "web/")
+SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
 
@@ -120,27 +121,52 @@ def tail(text, lines=4):
     return " | ".join(kept[-lines:]) or "no output"
 
 
+def staged(worktree, base):
+    """(status, path) for every staged difference from base."""
+    fields = git(worktree, "diff", "--cached", "--name-status", "--no-renames", "-z", base).split("\0")
+    return list(zip(fields[::2], fields[1::2]))
+
+
+def violation(status, path, task):
+    """Why this changed file may not be merged for this task, or None."""
+    allowed = [*task["owns"], "tests/*", "conformance/*", f"docs/changes/{task['id']}.md"]
+    if any(fnmatch.fnmatchcase(path, pattern) for pattern in FORBIDDEN):
+        return f"forbidden path: {path}"
+    if not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
+        return f"outside this task's files: {path}"
+    if status != "A" and path.startswith("conformance/"):
+        return f"existing conformance file changed: {path}"
+    if status == "D" and path.startswith("tests/"):
+        return f"test file deleted: {path}"
+    return None
+
+
+def restore(worktree, base, paths):
+    if paths:
+        git(worktree, "restore", f"--source={base}", "--staged", "--worktree", "--",
+            *[f":(literal){path}" for path in paths])
+
+
+def discard_rejected(worktree, task):
+    """Put rejected files back, so a later attempt does not inherit them."""
+    base = fork_point(worktree)
+    restore(worktree, base, [path for status, path in staged(worktree, base)
+                             if violation(status, path, task)])
+
+
 def gate_changes(worktree, task):
     """Stage everything and return the rule violations (empty list means accepted)."""
     worktree = Path(worktree)
     base = fork_point(worktree)
     git(worktree, "add", "-A")
-    rows = git(worktree, "diff", "--cached", "--name-status", "--no-renames", base).splitlines()
+    # Agents like to tick the shared ledger. The DOCS task owns it, so drop the edit.
+    restore(worktree, base, [path for status, path in staged(worktree, base)
+                             if path in SHARED_DOCS and violation(status, path, task)])
+    rows = staged(worktree, base)
     if not rows:
         return [NOTHING]
     note = f"docs/changes/{task['id']}.md"
-    allowed = [*task["owns"], "tests/*", "conformance/*", note]
-    problems = []
-    for row in rows:
-        status, path = row.split("\t", 1)
-        if any(fnmatch.fnmatchcase(path, pattern) for pattern in FORBIDDEN):
-            problems.append(f"forbidden path: {path}")
-        elif not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
-            problems.append(f"outside this task's files: {path}")
-        elif status != "A" and path.startswith("conformance/"):
-            problems.append(f"existing conformance file changed: {path}")
-        elif status == "D" and path.startswith("tests/"):
-            problems.append(f"test file deleted: {path}")
+    problems = [p for p in (violation(status, path, task) for status, path in rows) if p]
     note_file = worktree / note
     text = note_file.read_text("utf-8", errors="replace") if note_file.is_file() else ""
     if not STATUS.search(text):
@@ -149,7 +175,7 @@ def gate_changes(worktree, task):
     if after < before:
         problems.append("the number of tests went down")
     elif after == before:
-        code_changed = any(r.split("\t", 1)[1].startswith(CODE_PREFIXES) for r in rows)
+        code_changed = any(path.startswith(CODE_PREFIXES) for _, path in rows)
         code_task = any(p.startswith(CODE_PREFIXES) for p in task["owns"])
         if code_changed or code_task:  # a note alone is not progress on a code task
             problems.append("a new test is required to prove this change")
@@ -326,6 +352,7 @@ You are working alone in a git worktree of NOVA.
 {task['details']}
 
 Success criterion: the row for {task['id']} in docs/ROADMAP-PROGRESS.md and the matching item in docs/roadmap.md.
+Read those two files but do not edit them, README.md or FINDINGS.md unless listed below: the DOCS task does.
 
 Rules:
 - Read the related code, tests and docs first. Skip work that main already has.
@@ -498,6 +525,8 @@ Rules:
                     return result
             failures += 1
             feedback = "\n".join(problems)
+            if problems != [CONFLICT]:
+                discard_rejected(worktree, task)
             self.say(task, "rejected: " + feedback.splitlines()[0][:160])
             if problems == [CONFLICT]:
                 worktree = None
@@ -538,7 +567,7 @@ Rules:
 def find_models(opencode, cwd):
     _, out = run([*opencode, "models"], cwd, timeout=300)
     listed = [line.strip() for line in ANSI.sub("", out).splitlines()
-              if re.fullmatch(r"[\w.-]+/[\w.:-]+", line.strip())]
+              if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
     return [m for m in PREFERRED if m in listed] + [
         m for m in listed
         if m.startswith("opencode/") and (m.endswith("-free") or m == "opencode/big-pickle")]

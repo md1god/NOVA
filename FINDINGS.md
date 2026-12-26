@@ -506,3 +506,11 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **تشغيل حي، 2026-12-26:** نجح الفحص المبدئي في أول تشغيل على Actions لكنه لم يدمج شيئًا: لم يصل إليه أي مفتاح نموذج، ولم تغيّر نماذج OpenCode المجانية أي ملف، وبعضها انتهى خلال ثانيتين. صارت الأتمتة تجرّب كل نموذج أولًا وتسجّل سبب استبعاده.
 
 </div>
+
+**Found and fixed, 2026-12-26:** `find_models` accepted only `provider/model`, so every `provider/vendor/model` name (all OpenRouter and Groq entries) was silently skipped. A file rejected by a gate also stayed staged and failed every later attempt. Regression tests: `test_model_ids_with_two_slashes_are_found`, `test_rejected_files_do_not_poison_the_next_attempt`.
+
+<div dir="rtl" lang="ar">
+
+**خطآن اكتُشفا وصُحّحا، 2026-12-26:** كانت `find_models` تقبل صيغة `provider/model` فقط، فأُهملت بصمت كل أسماء `provider/vendor/model` (كل نماذج OpenRouter وGroq). كما كان الملف المرفوض يبقى مرحّلًا فيُفشل كل محاولة لاحقة. اختبارا الانحدار مذكوران أعلاه.
+
+</div>
