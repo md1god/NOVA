@@ -120,6 +120,19 @@ class ConformanceDifferential(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is not installed")
 class WasmBatchResponseTests(unittest.TestCase):
+    def test_batch_returns_runtime_errors_for_their_own_jobs(self):
+        module = parse_text("graph main {\\n  one: i32 = const 1\\n  out result = one\\n}\\n")
+        program = wasm.compile_graph(module, "main")
+        response = '[{"error": "synthetic failure"}, {"status": 0, "outs": ["2"]}]'
+        fake = SimpleNamespace(returncode=0, stdout=response, stderr="")
+        with patch.object(wasm, "node_path", return_value="node"), \\
+                patch.object(wasm.subprocess, "run", return_value=fake):
+            results = wasm.run_batch([(program, {}), (program, {})])
+        self.assertEqual(len(results), 2)
+        self.assertIsInstance(results[0], NovaError)
+        self.assertIn("synthetic failure", str(results[0]))
+        self.assertEqual(results[1], {"result": 2})
+
     def test_batch_rejects_missing_or_extra_node_results(self):
         module = parse_text("graph main {\n  one: i32 = const 1\n  out result = one\n}\n")
         program = wasm.compile_graph(module, "main")
