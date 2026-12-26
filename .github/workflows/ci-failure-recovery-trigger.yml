@@ -1,6 +1,8 @@
 name: CI failure recovery
 
 on:
+  push:
+    branches: [main]
   workflow_run:
     types: [completed]
 
@@ -12,7 +14,8 @@ permissions:
 jobs:
   recover:
     if: >-
-      ${{ github.event.workflow_run.name != 'CI failure recovery' &&
+      ${{ github.event_name == 'workflow_run' &&
+          github.event.workflow_run.name != 'CI failure recovery' &&
           contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
