@@ -19,6 +19,10 @@ spec.loader.exec_module(pilot)
 # Stands in for `opencode run`: writes the change as author, answers as reviewer.
 FAKE_OPENCODE = r'''
 import os, pathlib, sys
+# Real OpenCode works in --dir (and PWD), not in the process cwd: mimic that.
+folder = sys.argv[sys.argv.index("--dir") + 1]
+assert os.environ["PWD"] == folder, "PWD must point at the task folder"
+os.chdir(folder)
 task = pathlib.Path(".autopilot-task.md")
 if sys.argv[sys.argv.index("-m") + 1] == "bad/model":
     print("Error: no credentials")
