@@ -249,7 +249,8 @@ def validate_state(state):
             raise ValueError("autopilot state task IDs must be non-empty strings")
         if not isinstance(entry, dict):
             raise ValueError(f"autopilot state entry for {task_id!r} must be an object")
-        if "status" in entry and entry["status"] not in STATE_STATUSES:
+        if "status" in entry and (not isinstance(entry["status"], str)
+                                  or entry["status"] not in STATE_STATUSES):
             raise ValueError(f"autopilot state entry for {task_id!r} has an invalid status")
         rounds = entry.get("rounds", 0)
         if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 0:
