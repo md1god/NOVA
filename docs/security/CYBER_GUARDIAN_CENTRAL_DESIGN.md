@@ -33,6 +33,10 @@ Repository-specific checks remain in the target repository. NOVA's existing test
 
 The initial design does not claim that every scanner can automatically repair every finding. For NOVA, Python is the principal source language; no IaC or lockfiles were found in the reviewed tree. The existing shared maintenance workflow currently provides Trivy and zizmor coverage, but its scanner and test steps are report-oriented because failures are configured to continue; converting selected checks into required gates is a separate, measured hardening step.
 
+## Existing central-repository governance risk
+
+The current `md1god/MD-automation` repository contains `.github/workflows/auto-merge.yml`, scheduled every ten minutes. It can squash-merge non-draft PRs authored by the repository owner or Dependabot when all checks have completed successfully, the PR is mergeable, and no `hold` label or `[hold]` title marker is present. It does not require an explicit human approval review. Its `main` branch metadata also reports protection disabled and the rulesets list is empty. This is a material governance risk if MD-automation becomes the central Cyber Guardian control plane. Keep all security-control-plane PRs in draft until an owner explicitly approves them, and review the auto-merge policy before relying on this repository for central security policy. No settings or workflows in MD-automation were changed during this audit.
+
 ## Trust boundaries
 
 1. Scanners are read-only wherever possible.
