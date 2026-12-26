@@ -64,7 +64,7 @@ function preflightJsonTokens(text) {
       while (index < text.length && !delimiters.has(text[index])) index++;
     }
     if (tokens > MAX_JSON_TOKENS)
-      unsupported(\`Receipt exceeds the \${MAX_JSON_TOKENS}-token JSON verifier limit.\`);
+      unsupported("Receipt exceeds the " + MAX_JSON_TOKENS + "-token JSON verifier limit.");
   }
 }
 
