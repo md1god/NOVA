@@ -5,7 +5,7 @@ name: NOVA autopilot
 
 on:
   schedule:
-    - cron: "17 */12 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       only:
@@ -78,7 +78,7 @@ jobs:
           python tools/autopilot.py --ci dispatch --max-minutes "$MINUTES" \
             --workdir "$RUNNER_TEMP/nova-autopilot" ${ONLY:+--only "$ONLY"}
       # Chain: start the next run right after one that merged something. A run that merged
-      # nothing never starts another, so a failing task cannot loop; the 12-hour schedule
+      # nothing never starts another, so a failing task cannot loop; the hourly schedule
       # above is only the slow retry.
       - name: Start the next run if this one merged something
         if: always() && github.ref == 'refs/heads/main'
