@@ -160,9 +160,9 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                         )
 
         for str_field in ("title", "owner", "blocked_reason"):
-            value = task.get(str_field)
-            if value is None:
-                continue
+            if str_field not in task:
+                continue  # missing_field was already recorded above
+            value = task[str_field]
             if not isinstance(value, str):
                 _err(
                     errors,
@@ -188,6 +188,51 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                 continue
             if dep not in known_ids:
                 _err(errors, "missing_dep", f"depends_on references missing task '{dep}'", task_id=tid)
+
+    # Reject self-dependencies and longer dependency cycles explicitly.
+    dependency_map: dict[str, list[str]] = {}
+    for task in tasks:
+        tid = task.get("id")
+        deps = task.get("depends_on")
+        if isinstance(tid, str) and isinstance(deps, list):
+            dependency_map[tid] = [dep for dep in deps if isinstance(dep, str) and dep in known_ids]
+
+    state: dict[str, int] = {}  # 0/unseen, 1/active, 2/complete
+    reported_cycles: set[tuple[str, ...]] = set()
+    for root in sorted(dependency_map):
+        if state.get(root, 0) != 0:
+            continue
+        stack: list[tuple[str, int]] = [(root, 0)]
+        active_path: list[str] = []
+        active_positions: dict[str, int] = {}
+        while stack:
+            current, next_index = stack[-1]
+            if current not in active_positions:
+                active_positions[current] = len(active_path)
+                active_path.append(current)
+                state[current] = 1
+            dependencies = dependency_map.get(current, [])
+            if next_index < len(dependencies):
+                dependency = dependencies[next_index]
+                stack[-1] = (current, next_index + 1)
+                dependency_state = state.get(dependency, 0)
+                if dependency_state == 0:
+                    stack.append((dependency, 0))
+                elif dependency_state == 1:
+                    cycle = tuple(sorted(active_path[active_positions[dependency]:]))
+                    if cycle not in reported_cycles:
+                        reported_cycles.add(cycle)
+                        _err(
+                            errors,
+                            "dependency_cycle",
+                            "dependency cycle detected among tasks: " + ", ".join(cycle),
+                            task_id=cycle[0],
+                        )
+            else:
+                stack.pop()
+                active_path.pop()
+                active_positions.pop(current, None)
+                state[current] = 2
 
     # Ownership conflicts among non-DONE tasks.
     active = []
