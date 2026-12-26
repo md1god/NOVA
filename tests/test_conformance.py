@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from nova import conformance
 from nova.conformance import load_cases, run_case
 
 ROOT = Path(__file__).resolve().parent.parent / "conformance"
