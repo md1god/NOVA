@@ -263,9 +263,12 @@ function fisherExact2x2(values, id) {
   const row1 = a + b, row2 = c + d, col1 = a + c, n = row1 + row2;
   if (row1 === 0n || row2 === 0n || col1 === 0n || b + d === 0n)
     fail(`Node ${id}: every row and column total must be non-zero.`);
-  if (n > 100000n) unsupported("Fisher exact table exceeds the browser enumeration limit.");
   const lo = col1 > row2 ? col1 - row2 : 0n;
   const hi = row1 < col1 ? row1 : col1;
+  const combinations = hi - lo + 1n;
+  const chooseWork = col1 < n - col1 ? col1 : n - col1;
+  if (combinations * chooseWork > 2000000n)
+    unsupported("Fisher exact table exceeds the browser enumeration-work limit.");
   const denominator = fisherCombination(n, col1);
   const probabilityNumerator = (x) => fisherCombination(row1, x) * fisherCombination(row2, col1 - x);
   const observed = probabilityNumerator(a);
