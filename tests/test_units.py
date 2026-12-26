@@ -88,6 +88,12 @@ class UnitConversionTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             m.convert(float("nan"), km)
 
+    def test_overflow_conversion_rejected(self):
+        with self.assertRaises(NovaError) as ctx:
+            km.convert(1e308, cm)
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+        self.assertEqual(ctx.exception.category, ErrorCategory.VALIDATION)
+
 
 class QuantityTests(unittest.TestCase):
     def test_add_same_dimension_different_units(self):
@@ -191,6 +197,12 @@ class MeasurementTests(unittest.TestCase):
             Measurement(1.0, 0.1, m) / Measurement(0.0, 0.0, s)
         self.assertEqual(ctx.exception.code, ErrorCode.DIVIDE_BY_ZERO)
 
+    def test_overflow_propagation_rejected(self):
+        with self.assertRaises(NovaError) as ctx:
+            Measurement(1.0, 1e308, m) / Measurement(1e-308, 0.0, m)
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+        self.assertEqual(ctx.exception.category, ErrorCategory.VALIDATION)
+
     def test_conversion_scales_value_and_uncertainty(self):
         a = Measurement(1.0, 0.01, m).to(cm)
         self.assertAlmostEqual(a.value, 100.0)
@@ -208,6 +220,14 @@ class MeasurementTests(unittest.TestCase):
 
     def test_alias_uncertainty_is_measurement(self):
         self.assertIs(Uncertainty, Measurement)
+
+    def test_uncertainty_conversion_preserves_relative_precision(self):
+        a = Measurement(1.0, 0.01, m).to(cm)
+        self.assertAlmostEqual(a.value, 100.0)
+        self.assertAlmostEqual(a.uncertainty, 1.0)
+        self.assertEqual(a.unit, cm)
+        # Relative uncertainty should be preserved: 0.01/1.0 = 0.01 = 1.0/100.0
+        self.assertAlmostEqual(a.relative_uncertainty, 0.01)
 
 
 class EvaluateLibraryTests(unittest.TestCase):

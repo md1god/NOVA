@@ -165,7 +165,10 @@ class Unit:
                 f"cannot convert between {self.dimension} and {target.dimension}"
             )
         magnitude = _ensure_finite_number(value, "value")
-        return magnitude * self.scale_to_si / target.scale_to_si
+        result = magnitude * self.scale_to_si / target.scale_to_si
+        if not math.isfinite(result):
+            raise _validation("converted value must be finite")
+        return result
 
     def quantity(self, value: float) -> "Quantity":
         return Quantity(value, self)
@@ -355,10 +358,13 @@ class Measurement:
             if other.value == 0.0:
                 raise _execution("division by zero")
             value = self.value / other.value
-            sigma = math.sqrt(
-                (self.uncertainty / other.value) ** 2
-                + (self.value * other.uncertainty / (other.value ** 2)) ** 2
-            )
+            try:
+                sigma = math.sqrt(
+                    (self.uncertainty / other.value) ** 2
+                    + (self.value * other.uncertainty / (other.value ** 2)) ** 2
+                )
+            except (ZeroDivisionError, OverflowError, ValueError) as exc:
+                raise _validation("measurement uncertainty propagation overflow/invalid") from exc
             new_unit = Unit(
                 f"{self.unit.symbol}/{other.unit.symbol}",
                 self.unit.dimension / other.unit.dimension,
