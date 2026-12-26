@@ -288,7 +288,7 @@ class AutopilotTests(unittest.TestCase):
 
 class LocalChecksTest(unittest.TestCase):
     def test_dispatch_keeps_a_light_local_gate_and_checks_mode_the_full_one(self):
-        light, full = autopilot.default_checks("dispatch"), autopilot.default_checks("checks")
+        light, full = pilot.default_checks("dispatch"), pilot.default_checks("checks")
         self.assertEqual(len(light), 2)  # unit tests + interpreter conformance
         self.assertEqual(light, full[:2])
         self.assertEqual(len(full), 4)   # plus the python and wasm backends
