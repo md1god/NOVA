@@ -33,6 +33,7 @@ from .core import (
     validate_module,
 )
 from .pybackend import execute_module_compiled
+from .json_limits import preflight_json_tokens
 
 FORMAT = "nova.receipt/0.1"
 FORMAT_V2 = "nova.receipt/0.2"
@@ -405,8 +406,10 @@ def main(argv=None) -> int:
         if len(raw) > MAX_RECEIPT_BYTES:
             raise NovaError(f"Receipt file exceeds {MAX_RECEIPT_BYTES} bytes.")
         try:
+            text = raw.decode("utf-8")
+            preflight_json_tokens(text, "receipt")
             receipt = json.loads(
-                raw.decode("utf-8"), object_pairs_hook=_unique_json_object
+                text, object_pairs_hook=_unique_json_object
             )
         except (UnicodeDecodeError, ValueError, RecursionError) as exc:
             raise NovaError(f"Invalid receipt JSON: {type(exc).__name__}.") from None
