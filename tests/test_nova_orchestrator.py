@@ -282,6 +282,62 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertIn("T2", conflicts[0]["message"])
         self.assertNotIn("T3", conflicts[0]["message"])
 
+    def test_path_overlap_normalizes_dot_and_parent_segments(self):
+        self.assertTrue(self.mod._paths_overlap(
+            "src/nova/../nova/core.py", "src/nova/core.py"
+        ))
+        self.assertTrue(self.mod._paths_overlap(
+            "src/./nova/core.py", "src/nova/core.py"
+        ))
+        self.assertTrue(self.mod._paths_overlap(".", "src/nova/core.py"))
+
+    def test_next_never_selects_aliases_of_the_same_file_in_parallel(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A", "title": "Alias path", "status": "ready", "owner": "one",
+                    "depends_on": [], "paths": ["src/nova/../nova/core.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "B", "title": "Canonical path", "status": "ready", "owner": "two",
+                    "depends_on": [], "paths": ["src/nova/core.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "C", "title": "Independent", "status": "ready", "owner": "three",
+                    "depends_on": [], "paths": ["src/nova/other.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+            ],
+        }
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual([task["id"] for task in result["selected"]], ["A", "C"])
+        self.assertEqual(result["blocked_by_resources"][0]["id"], "B")
+
+    def test_unsafe_paths_are_reported_and_not_scheduled(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A", "title": "Escapes repository", "status": "ready", "owner": "one",
+                    "depends_on": [], "paths": ["../../outside.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "B", "title": "Absolute path", "status": "ready", "owner": "two",
+                    "depends_on": [], "paths": ["/tmp/outside.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+            ],
+        }
+        result = self.mod.compute_next(reg, max_agents=2)
+        self.assertEqual(result["selected"], [])
+        self.assertEqual({item["id"] for item in result["blocked_by_paths"]}, {"A", "B"})
+        codes = {item["code"] for item in self.mod.validate_registry(reg)}
+        self.assertIn("invalid_path", codes)
+
     def test_validate_requires_reason_for_blocked(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
