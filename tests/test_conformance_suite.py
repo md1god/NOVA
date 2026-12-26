@@ -13,7 +13,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
+from nova.conformance import load_cases
+from nova.errors import NovaError
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "conformance_suite.py"
@@ -442,6 +445,31 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
         self.assertEqual(diff["right"]["status"], "unsupported")
         self.assertEqual(diff["difference_kind"], "status")
 
+
+    def test_conformance_fixture_sidecar_and_inline_inputs_are_token_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "valid" / "case.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "case.expected.json").write_text(
+                '{"result":{"a":1,"b":2}}', encoding="utf-8"
+            )
+            with patch("nova.json_limits.MAX_JSON_TOKENS", 3):
+                with self.assertRaisesRegex(NovaError, "JSON token count"):
+                    load_cases(root)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "invalid" / "case.nova").write_text(
+                "# expect-error: invalid\\n# inputs: {\"a\":1,\"b\":2}\\ngraph g {}\\n",
+                encoding="utf-8",
+            )
+            with patch("nova.json_limits.MAX_JSON_TOKENS", 3):
+                with self.assertRaisesRegex(NovaError, "JSON token count"):
+                    load_cases(root)
 
     def test_manifest_rejects_valid_json_with_invalid_fixture_schema(self):
         with tempfile.TemporaryDirectory() as tmp:
