@@ -571,8 +571,8 @@ Rules:
                 self.say(task, f"{model}: {reason}: {tail(out)}")
                 continue
             problems = problems or self.run_checks(worktree) or self.review(task, worktree, model)
-            if problems == [NO_REVIEWER]:
-                self.say(task, NO_REVIEWER)
+            if problems == [NO_REVIEWER] or (problems and problems[0].startswith("need ")):
+                self.say(task, problems[0])
                 return "deferred"
             if not problems:
                 note = (worktree / "docs" / "changes" / f"{task['id']}.md").read_text("utf-8")
@@ -597,7 +597,7 @@ Rules:
         try:
             with temporary.open("w", encoding="utf-8") as stream:
                 json.dump(self.state, stream, indent=2)
-                stream.write("\\n")
+                stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
             temporary.replace(self.state_file)
