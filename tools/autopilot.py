@@ -385,10 +385,13 @@ def ready_tasks(tasks, state, running, skip=()):
     for task in tasks:
         if status[task["id"]] in finished or task["id"] in running or task["id"] in skip:
             continue
-        if any(status.get(dep) != "done" for dep in task.get("deps", [])):
-            continue
-        if task.get("last") and any(status[t["id"]] != "done"
-                                    for t in tasks if not t.get("last")):
+        if task.get("last"):
+            # The final documentation task must run after every task reaches a
+            # terminal state, including blocked, so it can record blockers honestly.
+            if any(status[t["id"]] not in finished
+                   for t in tasks if not t.get("last")):
+                continue
+        elif any(status.get(dep) != "done" for dep in task.get("deps", [])):
             continue
         if any(overlaps(task, other) for other in [*running.values(), *chosen]):
             continue
