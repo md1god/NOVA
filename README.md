@@ -163,7 +163,7 @@ A bridge in [Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) ar
 - The archive formats `NOVA-OBS/0.1` and `NOVA-OBS-ARCHIVE/0.1` are separate from the executable NOVA Core Graph.
 - The bridge preserves raw observations, measurements, hypotheses, provenance, and limitations; it does not assign universal meanings to numbers or signals.
 - This does not mean the current NOVA interpreter can execute or understand sensor streams, nor that Explorer translates bird, plant, or inanimate communication.
-- NOVA includes an experimental read-only archive validator (`nova-obs ARCHIVE.json`, implemented in `src/nova/obs.py`). It checks the archive schema, record count and unique IDs, duplicate/forbidden JSON keys, finite numbers, and size/depth limits. It does not execute observations or establish that they are true or authentic; see the [integration contract](docs/explorer-integration.md).
+- NOVA includes an experimental read-only archive validator (`nova-obs ARCHIVE.json`, implemented in `src/nova/obs.py`). Before `json.loads` constructs Python objects, it enforces a 500,000-token JSON budget; archive size is capped at 64 MiB, records at 10,000, each record at 1 MiB, and nesting at 24 levels. The depth walk uses memory proportional to nesting depth rather than container width. The reader also checks the archive schema, unique IDs, duplicate/forbidden JSON keys, and finite numbers. It does not execute observations or establish that they are true or authentic; see the [integration contract](docs/explorer-integration.md).
 
 This creates a reproducible data-gathering path for future experiments. It does not claim to abolish mathematics, physical data encoding, or to prove a new communication language.
 
@@ -176,7 +176,7 @@ This creates a reproducible data-gathering path for future experiments. It does 
 - صيغة الأرشيف منفصلة عن رسم التنفيذ: `NOVA-OBS/0.1` و`NOVA-OBS-ARCHIVE/0.1`.
 - الجسر يحفظ البيانات الخام والقياسات والفرضيات ومصدرها وحدودها؛ ولا يضع معنى عالمياً للأرقام أو الإشارات.
 - هذا التكامل لا يعني أن مفسّر NOVA الحالي ينفّذ الإشارات أو يفهمها، ولا أن مستكشف يترجم لغة الطيور أو النبات أو الجماد.
-- تتضمن NOVA قارئًا تجريبيًا للتحقق من الأرشيف دون تنفيذ بياناته (`nova-obs ARCHIVE.json` في `src/nova/obs.py`). يفحص مخطط الأرشيف وعدد السجلات وتفرّد المعرّفات ومفاتيح JSON المكررة أو المحظورة والأعداد المحدودة وحدود الحجم والتداخل. لا ينفّذ الملاحظات ولا يثبت صحتها أو أصالتها؛ راجع [وثيقة التكامل](docs/explorer-integration.md).
+- تتضمن NOVA قارئًا تجريبيًا للتحقق من الأرشيف دون تنفيذ بياناته (`nova-obs ARCHIVE.json` في `src/nova/obs.py`). يفرض قبل إنشاء كائنات Python عبر `json.loads` ميزانية قدرها 500,000 رمز JSON؛ ويحد حجم الأرشيف بـ64 MiB، وعدد السجلات بـ10,000، وحجم السجل الواحد بـ1 MiB، والتداخل بـ24 مستوى. يستخدم فحص العمق ذاكرة تتناسب مع عمق التداخل لا مع عرض الحاوية. ويفحص القارئ كذلك مخطط الأرشيف وتفرّد المعرّفات ومفاتيح JSON المكررة أو المحظورة والأعداد المحدودة. لا ينفّذ الملاحظات ولا يثبت صحتها أو أصالتها؛ راجع [وثيقة التكامل](docs/explorer-integration.md).
 
 هذا مسار لجمع بيانات قابلة لإعادة الفحص وبناء تجارب لاحقة، وليس ادعاءً بإلغاء الرياضيات أو الترميز الفيزيائي أو إثبات لغة تواصل جديدة.
 
