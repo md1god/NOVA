@@ -94,11 +94,11 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
 
     for body_node in body_nodes:
         if body_node.get("op") == "core.region.if":
-            attrs = body_node.get("attributes")
-            _require(isinstance(attrs, dict) and all(isinstance(attrs.get(k), str) for k in ("then", "else")),
+            region_attrs = body_node.get("attributes")
+            _require(isinstance(region_attrs, dict) and all(isinstance(region_attrs.get(k), str) for k in ("then", "else")),
                      f"{where}: loop body has malformed conditional branch references.")
-            check_region_graph(attrs["then"])
-            check_region_graph(attrs["else"])
+            check_region_graph(region_attrs["then"])
+            check_region_graph(region_attrs["else"])
     _require(all(n["outputs"]["value"] in STATE_TYPES for n in body_nodes),
              f"{where}: loop bodies may only use scalar values (bool, i32, i64 or f64).")
     _require(state_types and set(state_types.values()) <= STATE_TYPES,
