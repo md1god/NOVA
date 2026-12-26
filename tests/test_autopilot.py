@@ -286,5 +286,13 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(models.wait_seconds(), 15)
 
 
+class LocalChecksTest(unittest.TestCase):
+    def test_dispatch_keeps_a_light_local_gate_and_checks_mode_the_full_one(self):
+        light, full = pilot.default_checks("dispatch"), pilot.default_checks("checks")
+        self.assertEqual(len(light), 2)  # unit tests + interpreter conformance
+        self.assertEqual(light, full[:2])
+        self.assertEqual(len(full), 4)   # plus the python and wasm backends
+
+
 if __name__ == "__main__":
     unittest.main()
