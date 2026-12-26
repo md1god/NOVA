@@ -328,7 +328,8 @@ class AutopilotTests(unittest.TestCase):
 
     def test_docs_task_waits_until_every_other_task_is_done(self):
         tasks = [{"id": "A", "owns": ["a"]}, {"id": "DOCS", "owns": ["d"], "last": True}]
-        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [])
+        self.assertEqual(pilot.ready_tasks(tasks, {}, {}), [])
+        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [tasks[1]])
         self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "done"}}, {}), [tasks[1]])
 
     def test_secrets_stay_out_of_tests_and_commits(self):
