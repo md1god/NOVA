@@ -260,6 +260,39 @@ class AutopilotTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.autopilot()
 
+    def test_state_file_rejects_duplicate_json_keys(self):
+        state_file = self.root / "work" / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(
+            '{"T1": {"status": "ready", "status": "done", "rounds": 0}}',
+            "utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+            self.autopilot()
+
+    def test_state_file_rejects_oversized_input_before_json_parsing(self):
+        state_file = self.root / "work" / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        with state_file.open("wb") as stream:
+            stream.truncate(pilot.MAX_STATE_BYTES + 1)
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            self.autopilot()
+
+    def test_state_save_does_not_follow_a_preexisting_temp_symlink(self):
+        if os.name == "nt":
+            self.skipTest("symlink creation may require elevated Windows privileges")
+        state_file = self.root / "work" / "state.json"
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        victim = self.root / "victim.txt"
+        victim.write_text("do not overwrite", "utf-8")
+        (state_file.parent / "state.tmp").symlink_to(victim)
+        auto = self.autopilot()
+        auto.state = {"T1": {"status": "done", "rounds": 0}}
+        auto.save()
+        self.assertEqual(victim.read_text("utf-8"), "do not overwrite")
+        self.assertTrue((state_file.parent / "state.tmp").is_symlink())
+        self.assertEqual(json.loads(state_file.read_text("utf-8")), auto.state)
+
     def test_state_file_rejects_invalid_json_without_resetting(self):
         state_file = self.root / "work" / "state.json"
         state_file.parent.mkdir(parents=True, exist_ok=True)
