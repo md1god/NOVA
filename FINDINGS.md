@@ -549,6 +549,24 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 </div>
 
+## WebAssembly batch payload bounds · حدود حمولة دفعات WebAssembly
+
+**Finding and correction; CI pending.** `run_batch` accepted an arbitrary number of `WasmProgram` jobs and built one base64/JSON payload for Node without bounding the total binary size or signature metadata. A caller could therefore cause avoidable host-memory amplification before the existing 300-second subprocess timeout became relevant. The runner now validates batch structure before looking up Node or constructing payloads, with limits of 1,024 jobs, 16 MiB combined WASM binaries, and 250,000 combined input/output/error-site entries. Malformed signatures and non-mapping inputs fail with controlled `NovaError`; an empty batch returns immediately without launching Node.
+
+**Regression evidence:** `tests/test_wasm.py::WasmBatchResourceLimitTests` covers empty batches, job-count and total-binary limits before Node lookup, and malformed unhashable signature types. Existing 900-job differential testing remains below the new job ceiling.
+
+**Boundary:** these limits bound host-side batch materialization, not execution time/memory inside an untrusted Node process. As the module documentation already states, this WASM runner is not a sandbox; hostile modules require an external isolation boundary.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح؛ وCI لم يُحسم بعد.** كان `run_batch` يقبل عدداً غير محدود من مهام `WasmProgram` وينشئ حمولة واحدة بصيغتي base64 وJSON لإرسالها إلى Node دون حد لإجمالي حجم الثنائيات أو بيانات التواقيع. لذلك كان يمكن لمستدعٍ أن يتسبب في تضخيم غير ضروري لذاكرة المضيف قبل أن تصبح مهلة العملية البالغة 300 ثانية ذات صلة. أصبح المشغّل يتحقق من بنية الدفعة قبل البحث عن Node أو إنشاء الحمولة، مع حدود قدرها 1,024 مهمة و16 MiB لإجمالي ثنائيات WASM و250,000 مدخل إجمالي للمدخلات والمخرجات ومواقع الأخطاء. تُرفض التواقيع المشوهة والمدخلات التي ليست Mapping عبر `NovaError` مضبوط؛ وتُعاد قائمة فارغة فوراً للدفعة الفارغة دون تشغيل Node.
+
+**دليل الانحدار:** يغطي `tests/test_wasm.py::WasmBatchResourceLimitTests` الدفعات الفارغة وحد عدد المهام وحد الحجم الكلي للثنائيات قبل البحث عن Node وأنواع التواقيع المشوهة غير القابلة للتجزئة. ويظل اختبار المقارنة التفاضلية القائم ذو 900 مهمة ضمن الحد الجديد.
+
+**الحدود:** تقيد هذه الأسقف بناء حمولة الدفعة على المضيف، لكنها لا تعزل التنفيذ داخل عملية Node غير موثوقة ولا تضمن حداً لذاكرتها أو زمنها. وكما توضح وثيقة الوحدة، مشغّل WASM هذا ليس صندوق عزل؛ فالبرامج العدائية تحتاج إلى حد عزل خارجي.
+
+</div>
+
 ## Universal-roadmap Autopilot dependency graph · مخطط اعتماديات خارطة NOVA الشاملة
 
 **Implemented in the Autopilot branch; CI pending.** The 111 universal items U0–U18 now have explicit file scopes and prerequisite edges in the 125-task registry (the other 14 tasks are retained). The current registry has 359 declared owned paths and 2,393 dependency edges. The validator rejects missing task IDs, duplicate IDs/scopes, unsafe paths, missing dependencies, cycles, placeholder `lane/stage-*` scopes, and code tasks without owned regression-test paths; graph traversal is iterative and bounded. Stage and intra-stage prerequisites preserve required order while permitting independent, non-overlapping tasks to run in parallel. `--only` expands to transitive prerequisites, and `DOCS` is gated until every other task is terminal (`done` or `blocked`), allowing the final ledger fold to record blocked work without marking it complete. The default approval count is two independent reviewers (three usable models including the author). Evidence: `tests/test_roadmap_task_graph.py` and `tests/test_autopilot.py`. This is an execution-plan improvement, not evidence that any of the 111 roadmap features is complete. The Autopilot runner is not a security sandbox.
