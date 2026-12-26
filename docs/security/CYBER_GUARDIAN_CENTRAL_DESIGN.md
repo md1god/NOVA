@@ -33,7 +33,7 @@ Repository-specific checks remain in the target repository. NOVA's existing test
 
 The initial design does not claim that every scanner can automatically repair every finding. For NOVA, Python is the principal source language; no IaC or lockfiles were found in the reviewed tree. The existing shared maintenance workflow currently provides Trivy and zizmor coverage, but its scanner and test steps are report-oriented because failures are configured to continue; converting selected checks into required gates is a separate, measured hardening step.
 
-## Existing central-repository governance risk
+## Existing central automation and integration boundary
 
 The current `md1god/MD-automation` repository contains `.github/workflows/auto-merge.yml`, scheduled every ten minutes. It can squash-merge eligible non-draft PRs authored by the repository owner or Dependabot when checks have completed successfully, the PR is mergeable, and no `hold` label or `[hold]` title marker is present. This is an existing automation path and is recorded here as an architectural dependency, not as authorization to disable or rewrite it. Cyber Guardian must preserve this intended automation: its scanners and remediation agent must use separate, least-privilege permissions and must not cancel, block, approve, or merge through the existing Autopilot/auto-merge path. No settings or workflows in MD-automation were changed during this audit.
 
@@ -95,4 +95,4 @@ Target repositories should call a centrally maintained workflow by immutable com
 
 ## Completion evidence
 
-A pilot is accepted only when the central workflow source SHA, each scan result, the test matrix result, the draft PR URL, and the absence of merge permissions for Cyber Guardian itself, and preservation of the existing Autopilot path, are recorded and independently inspectable on GitHub.
+A pilot is accepted only when the central workflow source SHA, each scan result, the test matrix result, and the draft PR URL are recorded and independently inspectable on GitHub. The evidence must also confirm that Cyber Guardian itself has no merge permissions and that the existing Autopilot path remains intact.
