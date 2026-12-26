@@ -416,7 +416,7 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 `tools/autopilot.py` runs the tasks in `tools/autopilot_tasks.json` with OpenCode from `.github/workflows/autopilot.yml`, every six hours or on demand. A change reaches `main` only if it stays inside its task's files, adds a test for every code change or code task, removes no tests or assertions, passes the unit tests and conformance suites, is approved by reviewing models, and passes the full CI on its branch. These gates reduce errors; they do not prove there are none. Each run first asks every model to create one small file and drops the models that cannot, printing why.
 
-Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`. Agents run with these keys, so give each one a spending limit. To stop the automation, disable the "NOVA autopilot" workflow in the Actions tab.
+Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENCODE_API_KEY`. Agents run with these keys, so give each one a spending limit. To stop the automation, disable the "NOVA autopilot" workflow in the Actions tab.
 
 <div dir="rtl" lang="ar">
 
