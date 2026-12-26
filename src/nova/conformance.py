@@ -24,6 +24,21 @@ from typing import Any, Callable
 
 from .core import Capability, NovaError, execute_module, load_module
 
+MAX_FIXTURE_FILE_BYTES = 64 * 1024 * 1024
+
+
+def _read_fixture_text(path: Path) -> str:
+    """Read one fixture file with a byte cap before UTF-8 decoding."""
+    with path.open("rb") as handle:
+        data = handle.read(MAX_FIXTURE_FILE_BYTES + 1)
+    if len(data) > MAX_FIXTURE_FILE_BYTES:
+        raise ValueError(f"{path.name}: fixture file exceeds {MAX_FIXTURE_FILE_BYTES} bytes")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"{path.name}: fixture file is not valid UTF-8") from None
+
+
 class Skipped(Exception):
     """The backend declares the case outside its supported subset (counted separately, never a pass)."""
 
@@ -46,7 +61,7 @@ def load_cases(root: Path | str) -> list[Case]:
         sidecar = source.with_suffix(".expected.json")
         if not sidecar.exists():
             raise AssertionError(f"{source.name}: missing {sidecar.name}")
-        expected = json.loads(sidecar.read_text(encoding="utf-8"))
+        expected = json.loads(_read_fixture_text(sidecar))
         if not isinstance(expected, dict):
             raise ValueError(f"{sidecar.name}: expected JSON object")
         if not isinstance(expected.get("result"), dict):
@@ -65,7 +80,7 @@ def load_cases(root: Path | str) -> list[Case]:
             raise ValueError(f"{sidecar.name}: 'trace' must be a JSON array")
         cases.append(Case(source.stem, "valid", source, expected))
     for source in sorted((root / "invalid").glob("*.nova")):
-        text = source.read_text(encoding="utf-8")
+        text = _read_fixture_text(source)
         match = re.search(r"^#\s*expect-error:\s*(.+?)\s*$", text, re.MULTILINE)
         if not match:
             raise AssertionError(f"{source.name}: missing '# expect-error:' header")
