@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: The autopilot no longer merges unreviewed changes (reverses the `[unreviewed]` path from #219): it waits for a model other than the author, or leaves the task for a later run.
+- 2026-12-26: لم يعد الـautopilot يدمج تغييرات بلا مراجعة (يُلغي مسار `[unreviewed]` من #219): ينتظر نموذجًا غير الكاتب، أو يترك المهمة لتشغيل لاحق.
 - 2026-12-26: Autopilot fix: model names with two slashes were skipped, so the OpenRouter and Groq keys had never been used; rejected files are now restored before the next attempt, and stray edits to the shared ledger are dropped instead of failing the attempt.
 - 2026-12-26: إصلاح الـautopilot: أسماء النماذج ذات الشرطتين المائلتين كانت تُهمل، فلم يُستخدم مفتاحا OpenRouter وGroq قط؛ وصارت الملفات المرفوضة تُستعاد قبل المحاولة التالية، وتُهمل تعديلات السجل المشترك بدل إفشال المحاولة.
 - 2026-12-26: Autopilot chaining fix: the next run now starts only if the autopilot itself merged (commits by `nova-autopilot`), not whenever `main` moved for any reason; a cancelled run had chained itself because other PRs moved `main`.

@@ -53,6 +53,7 @@ CODE_PREFIXES = ("src/", "web/")
 SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
+NO_REVIEWER = "no independent reviewer is available; nothing is merged without one"
 
 # OpenCode uses the last matching rule, so the catch-all comes first.
 AUTHOR_PERMISSION = {"permission": {
@@ -237,13 +238,13 @@ def overlaps(first, second):
                for a in first["owns"] for b in second["owns"])
 
 
-def ready_tasks(tasks, state, running):
+def ready_tasks(tasks, state, running, skip=()):
     """Tasks that can start now without touching a running task's files."""
     status = {t["id"]: state.get(t["id"], {}).get("status") for t in tasks}
     finished = ("done", "blocked")
     chosen = []
     for task in tasks:
-        if status[task["id"]] in finished or task["id"] in running:
+        if status[task["id"]] in finished or task["id"] in running or task["id"] in skip:
             continue
         if any(status.get(dep) != "done" for dep in task.get("deps", [])):
             continue
@@ -373,17 +374,24 @@ Rules:
         return text
 
     def review(self, task, worktree, author):
+        """Empty only with an approval from at least one model other than the author."""
         others = [m for m in self.models.names if m != author]
-        task.pop("unreviewed", None)
         needed = min(self.reviews, len(others))
         used = {author}  # an author approving its own change is not a review
         approved = tries = 0
         if not others:
-            return self.unreviewed(task)
+            return [NO_REVIEWER]
         while approved < needed and tries < 2 * len(self.models.names) + needed:
             reviewer = self.models.pick(exclude=used)
-            if reviewer is None:  # do not stop the work to wait for a reviewer
-                return [] if approved else self.unreviewed(task)
+            if reviewer is None:
+                if approved:  # the other reviewers are resting; one approval is enough
+                    return []
+                pause = self.models.wait_seconds()
+                if self.expired() or (self.deadline and time.time() + pause >= self.deadline):
+                    return [NO_REVIEWER]
+                self.say(task, f"waiting {int(pause / 60) + 1} min for a reviewer")
+                self.sleep(pause)
+                continue
             tries += 1
             diff = git(worktree, "diff", "--cached", fork_point(worktree))
             (worktree / ".autopilot-diff.patch").write_text(diff + "\n", "utf-8")
@@ -408,12 +416,6 @@ Rules:
             if QUOTA.search(out):
                 self.models.rest(reviewer, 3600)
         return [] if approved >= needed else ["no reviewer returned a verdict"]
-
-    def unreviewed(self, task):
-        """No other model is available: the tests and CI are the only gate, and the commit says so."""
-        task["unreviewed"] = True
-        self.say(task, "merging without independent review: no other model is available")
-        return []
 
     def ship(self, task, worktree):
         """Commit, update to main, open the pull request, wait for CI and merge."""
@@ -442,8 +444,7 @@ Rules:
             return problems
 
     def subject(self, task):
-        mark = " [unreviewed]" if task.get("unreviewed") else ""
-        return f"auto({task['id']}): {task['title']}{mark}"
+        return f"auto({task['id']}): {task['title']}"
 
     def merge_pr(self, task, worktree, branch, docs_only):
         body = f"Automated change for roadmap item {task['id']}. See docs/changes/{task['id']}.md."
@@ -488,7 +489,7 @@ Rules:
         return []
 
     def do_task(self, task):
-        """Return 'done', 'partial' or 'blocked'."""
+        """Return 'done', 'partial', 'blocked', 'deferred' or 'ready' (out of time)."""
         worktree, feedback, failures = None, "", 0
         while failures < self.max_attempts:
             if self.expired():
@@ -515,6 +516,9 @@ Rules:
                 self.say(task, f"{model}: {reason}: {tail(out)}")
                 continue
             problems = problems or self.run_checks(worktree) or self.review(task, worktree, model)
+            if problems == [NO_REVIEWER]:
+                self.say(task, NO_REVIEWER)
+                return "deferred"
             if not problems:
                 note = (worktree / "docs" / "changes" / f"{task['id']}.md").read_text("utf-8")
                 problems = self.ship(task, worktree)
@@ -539,12 +543,13 @@ Rules:
 
     def run_all(self):
         self.sync_with_main()
+        deferred = set()  # no reviewer: try again in a later run, not in a loop now
         with ThreadPoolExecutor(self.workers) as pool:
             running = {}
             while True:
                 active = {task["id"]: task for task in running.values()}
                 free = 0 if self.expired() else self.workers - len(running)
-                for task in ready_tasks(self.tasks, self.state, active)[:free]:
+                for task in ready_tasks(self.tasks, self.state, active, deferred)[:free]:
                     running[pool.submit(self.do_task, task)] = task
                 if not running:
                     return self.state
@@ -557,6 +562,9 @@ Rules:
                         self.say(task, f"error: {error}")
                         result = "blocked"
                     entry = self.state.setdefault(task["id"], {"rounds": 0})
+                    if result == "deferred":
+                        deferred.add(task["id"])
+                        result = "ready"
                     if result == "partial":
                         entry["rounds"] += 1
                         result = "blocked" if entry["rounds"] >= self.max_rounds else "ready"
@@ -625,8 +633,8 @@ def main(argv=None):
     if broken:
         sys.exit("main does not pass its checks on this machine:\n" + broken[0])
     working = pilot.usable_models()
-    if not working:
-        sys.exit("No model could edit a file. See the reasons above and add a model key.")
+    if len(working) < 2:  # one model writes, a different one must review
+        sys.exit("Fewer than two models could edit a file. See the reasons above and add a model key.")
     print(f"Working models: {', '.join(working)}", flush=True)
     state = pilot.run_all()
     for task in tasks:
