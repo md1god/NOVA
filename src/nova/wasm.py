@@ -629,7 +629,8 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
             if "error" in raw:
                 if not isinstance(raw["error"], str):
                     raise NovaError("Node returned a malformed runtime error.")
-                raise NovaError(f"WebAssembly runtime error: {raw['error'][:200]}")
+                results[slot] = NovaError(f"WebAssembly runtime error: {raw['error'][:200]}")
+                continue
             status = raw.get("status")
             if type(status) is not int or status < 0 or status > len(prog.sites):
                 raise NovaError("Node returned an invalid WebAssembly status code.")
