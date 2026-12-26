@@ -108,6 +108,50 @@ class ConformanceRunReportTests(unittest.TestCase):
         )
         self.assertTrue(report["ok"])
 
+    def test_empty_fixture_suite_is_not_reported_as_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "empty-conformance"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+
+            single = SUITE.run_backend(root, "interpreter")
+            self.assertTrue(single["available"])
+            self.assertFalse(single["ok"])
+            self.assertEqual(single["counts"]["total"], 0)
+            self.assertIn("fixture_error", single)
+
+            matrix = SUITE.run_matrix(root, ["interpreter", "python"])
+            self.assertFalse(matrix["ok"])
+            self.assertEqual(matrix["fixture_errors"], ["interpreter", "python"])
+            self.assertTrue(matrix["all_available"])
+
+            diff = SUITE.compare_backends(root, "interpreter", "python")
+            self.assertFalse(diff["ok"])
+            self.assertEqual(diff["fixture_errors"], ["interpreter", "python"])
+
+            run_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "run", "--backend", "interpreter", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(run_proc.returncode, 1)
+            self.assertIn("invalid suite", run_proc.stdout)
+
+            matrix_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "matrix", "--backends", "interpreter,python",
+                 "--root", str(root), "--json"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(matrix_proc.returncode, 1)
+            self.assertFalse(json.loads(matrix_proc.stdout)["ok"])
+
+            diff_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "diff", "--left", "interpreter", "--right", "python",
+                 "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(diff_proc.returncode, 1)
+            self.assertEqual(json.loads(diff_proc.stdout)["fixture_errors"], ["interpreter", "python"])
+
     def test_unknown_backend_rejected(self):
         with self.assertRaises(ValueError):
             SUITE.run_backend(CONFORMANCE_ROOT, "nope")
