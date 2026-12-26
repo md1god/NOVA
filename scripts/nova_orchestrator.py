@@ -148,7 +148,7 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                     f"'{list_field}' must be a list of strings",
                     task_id=tid if isinstance(tid, str) else None,
                 )
-            if list_field == "paths":
+            if list_field == "paths" and isinstance(value, list) and all(isinstance(path, str) for path in value):
                 for path in value:
                     if not _path_is_safe(path):
                         _err(
