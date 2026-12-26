@@ -138,9 +138,9 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
             )
 
         for list_field in ("depends_on", "paths", "evidence"):
-            value = task.get(list_field)
-            if value is None:
-                continue
+            if list_field not in task:
+                continue  # missing_field was already recorded above
+            value = task[list_field]
             if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
                 _err(
                     errors,
@@ -148,7 +148,8 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                     f"'{list_field}' must be a list of strings",
                     task_id=tid if isinstance(tid, str) else None,
                 )
-            if list_field == "paths" and isinstance(value, list) and all(isinstance(path, str) for path in value):
+                continue
+            if list_field == "paths":
                 for path in value:
                     if not _path_is_safe(path):
                         _err(
@@ -243,6 +244,25 @@ def compute_status(data: dict[str, Any]) -> dict[str, Any]:
 
 def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
     tasks, structural = _tasks(data)
+    # Scheduling must fail closed on malformed registries. Ownership overlaps are
+    # intentionally excluded here: the resource-aware selector below resolves
+    # those conflicts by selecting only a non-overlapping subset.
+    validation_errors = validate_registry(data)
+    blocking_errors = [error for error in validation_errors if error["code"] != "ownership_conflict"]
+    if blocking_errors:
+        return {
+            "command": "next",
+            "max_agents": max_agents,
+            "ready_count": 0,
+            "selected_count": 0,
+            "selected": [],
+            "ready": [],
+            "blocked_by_deps": [],
+            "blocked_by_paths": [],
+            "blocked_by_resources": [],
+            "structural_errors": blocking_errors,
+        }
+
     by_id: dict[str, dict[str, Any]] = {}
     for task in tasks:
         tid = task.get("id")
@@ -258,7 +278,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         deps = task.get("depends_on")
         if not isinstance(tid, str) or not isinstance(status, str):
             continue
-        if status in {"done", "blocked", "in_progress"}:
+        if status not in {"ready", "partial"}:
             continue
         if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
             blocked_by_deps.append({"id": tid, "reason": "invalid depends_on"})
