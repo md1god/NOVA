@@ -84,7 +84,7 @@ class AutopilotTests(unittest.TestCase):
     def autopilot(self, **options):
         options.setdefault("checks", [[sys.executable, "-c", "pass"]])
         return pilot.Autopilot(
-            self.repo, self.root / "work", [TASK], pilot.Models(["a/one", "b/two"]),
+            self.repo, self.root / "work", [TASK], pilot.Models(["a/one", "b/two", "c/three"]),
             opencode=[sys.executable, str(self.root / "opencode.py")],
             gh=[sys.executable, str(self.root / "gh.py")],
             sleep=lambda _: None, log=lambda _: None, **options)
@@ -174,6 +174,20 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(self.remote_file("other.txt"), "x\n")
         self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 2\n")
 
+    def test_review_quorum_is_not_reduced_when_too_few_models_exist(self):
+        auto = self.autopilot(reviews=2)
+        auto.models.names = ["a/one", "b/two"]
+        self.assertEqual(
+            auto.review(TASK, self.repo, "a/one"),
+            ["need 2 independent reviewers; only 1 available"],
+        )
+
+    def test_one_approval_does_not_satisfy_a_two_reviewer_quorum(self):
+        auto = self.autopilot(reviews=2)
+        auto.agent = lambda *args, **kwargs: "VERDICT: APPROVE"
+        with mock.patch.object(auto.models, "pick", side_effect=["b/two", None]):
+            self.assertEqual(auto.review(TASK, self.repo, "a/one"), [pilot.NO_REVIEWER])
+
     def test_reviewer_rejection_blocks_the_merge(self):
         self.assert_nothing_merged({"FAKE_VERDICT": "REJECT wrong"})
 
@@ -240,6 +254,8 @@ class AutopilotTests(unittest.TestCase):
             agent = pilot.child_env(self.repo, pilot.AUTHOR_PERMISSION)
             self.assertIn("DEMO_API_KEY", agent)
             self.assertNotIn("GH_TOKEN", agent)
+            self.assertEqual(pilot.AUTHOR_PERMISSION["permission"]["bash"], "deny")
+            self.assertEqual(pilot.AUTHOR_PERMISSION["permission"]["webfetch"], "deny")
             self.write("docs/changes/T1.md", "s3cret-value\nSTATUS: partial\n")
             self.write("tests/test_secret.py", "def test_secret():\n    pass\n")
             self.assertEqual(pilot.gate_changes(self.repo, TASK),
