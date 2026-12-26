@@ -70,26 +70,17 @@ def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, s
 def _normalize_path(value: str, root: Path | None = None) -> str:
     """Return a canonical repo-relative path; reject absolute or root-escaping paths.
 
-    Existing symlink components are resolved before ownership comparisons so a
-    symlink alias and its target cannot be scheduled as separate files.
+    Resolve the complete path before comparing ownership. Do not collapse parent
+    directory components lexically before resolving symlinks: a symlink followed
+    by a parent component can resolve somewhere different from its lexical form.
     """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("path must be a non-empty string")
     p = value.strip().replace("\\", "/")
     if p.startswith("/") or (len(p) >= 2 and p[1] == ":" and p[0].isalpha()):
         raise ValueError("path must be repository-relative")
-    parts: list[str] = []
-    for component in p.split("/"):
-        if component in ("", "."):
-            continue
-        if component == "..":
-            if not parts:
-                raise ValueError("path escapes the repository root")
-            parts.pop()
-        else:
-            parts.append(component)
     repo_root = (root if root is not None else Path(__file__).resolve().parents[1]).resolve()
-    candidate = repo_root.joinpath(*parts).resolve(strict=False)
+    candidate = repo_root.joinpath(p).resolve(strict=False)
     try:
         relative = candidate.relative_to(repo_root)
     except ValueError:
