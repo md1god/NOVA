@@ -67,6 +67,21 @@ class BrowserVerifierTests(unittest.TestCase):
         self.assertEqual(got, {"euler": "verified", "add": "verified", "bad_result": "failed",
                                "bad_input": "failed", "garbage": "failed", "notjson": "failed", "list": "failed"})
 
+    def test_oversized_utf8_receipt_text_is_rejected_before_json_parse(self):
+        script = """
+import { MAX_RECEIPT_TEXT_BYTES, verifyReceiptText } from "./web/nova-verify.mjs";
+const text = "€".repeat(Math.floor(MAX_RECEIPT_TEXT_BYTES / 3) + 1);
+const result = await verifyReceiptText(text);
+if (result.status !== "unsupported" || !result.problems[0].includes("byte verifier limit")) {
+  process.exit(1);
+}
+"""
+        proc = subprocess.run(
+            [NODE, "--input-type=module", "-e", script],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_loop_body_invalid_output_ports_are_not_verified(self):
         source = ROOT / "examples" / "collatz_loop.nova"
         receipt = make_receipt(str(source), "main", {"start": 27})
