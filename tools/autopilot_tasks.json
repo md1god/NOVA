@@ -171,7 +171,9 @@
         "docs/audit/roadmap-reconciliation.md"
       ],
       "details": "Universal roadmap, Stage 0 (Baseline audit and project charter). Item: Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
-      "deps": [],
+      "deps": [
+        "U0-1"
+      ],
       "priority": "foundation"
     },
     {
@@ -183,7 +185,10 @@
         "tests/test_compatibility_baseline.py"
       ],
       "details": "Universal roadmap, Stage 0 (Baseline audit and project charter). Item: Freeze current v0.1 behavior as a compatibility baseline with a recorded full CI run.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
-      "deps": [],
+      "deps": [
+        "U0-1",
+        "U0-2"
+      ],
       "priority": "foundation"
     },
     {
@@ -194,7 +199,9 @@
         "docs/policies/contribution-rfc-evidence.md"
       ],
       "details": "Universal roadmap, Stage 0 (Baseline audit and project charter). Item: Define release/version, contribution, RFC, and evidence policies.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
-      "deps": [],
+      "deps": [
+        "U0-1"
+      ],
       "priority": "foundation"
     },
     {
@@ -206,7 +213,10 @@
         "tests/test_feature_manifest.py"
       ],
       "details": "Universal roadmap, Stage 0 (Baseline audit and project charter). Item: Automate generation of the existing machine-readable feature/status manifest from implementation and conformance evidence.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
-      "deps": [],
+      "deps": [
+        "U0-1",
+        "U0-3"
+      ],
       "priority": "foundation"
     },
     {
@@ -266,7 +276,9 @@
         "U0-2",
         "U0-3",
         "U0-4",
-        "U0-5"
+        "U0-5",
+        "U1-1",
+        "U1-2"
       ],
       "priority": "foundation"
     },
@@ -285,7 +297,10 @@
         "U0-2",
         "U0-3",
         "U0-4",
-        "U0-5"
+        "U0-5",
+        "U1-1",
+        "U1-2",
+        "U1-3"
       ],
       "priority": "foundation"
     },
@@ -302,7 +317,11 @@
         "U0-2",
         "U0-3",
         "U0-4",
-        "U0-5"
+        "U0-5",
+        "U1-1",
+        "U1-2",
+        "U1-3",
+        "U1-4"
       ],
       "priority": "foundation"
     },
@@ -338,7 +357,8 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U2-1"
       ],
       "priority": "foundation"
     },
@@ -357,7 +377,8 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U2-1"
       ],
       "priority": "foundation"
     },
@@ -377,7 +398,8 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U2-1"
       ],
       "priority": "foundation"
     },
@@ -397,7 +419,10 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U2-1",
+        "U2-2",
+        "U2-4"
       ],
       "priority": "foundation"
     },
@@ -415,7 +440,10 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U2-2",
+        "U2-3",
+        "U2-4"
       ],
       "priority": "foundation"
     },
@@ -449,7 +477,8 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U3-1"
       ],
       "priority": "foundation"
     },
@@ -468,7 +497,8 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U3-2"
       ],
       "priority": "foundation"
     },
@@ -487,7 +517,9 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U3-2",
+        "U3-3"
       ],
       "priority": "foundation"
     },
@@ -505,7 +537,10 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U3-2",
+        "U3-3",
+        "U3-4"
       ],
       "priority": "foundation"
     },
@@ -524,7 +559,9 @@
         "U1-2",
         "U1-3",
         "U1-4",
-        "U1-5"
+        "U1-5",
+        "U3-4",
+        "U3-5"
       ],
       "priority": "foundation"
     },
@@ -572,7 +609,8 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U4-1"
       ],
       "priority": "platform"
     },
@@ -597,7 +635,8 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U4-2"
       ],
       "priority": "platform"
     },
@@ -622,7 +661,8 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U4-3"
       ],
       "priority": "platform"
     },
@@ -647,7 +687,9 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U4-3",
+        "U4-4"
       ],
       "priority": "platform"
     },
@@ -671,7 +713,8 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U4-5"
       ],
       "priority": "platform"
     },
@@ -746,7 +789,8 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U5-1"
       ],
       "priority": "platform"
     },
@@ -771,7 +815,8 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U5-3"
       ],
       "priority": "platform"
     },
@@ -794,7 +839,9 @@
         "U3-3",
         "U3-4",
         "U3-5",
-        "U3-6"
+        "U3-6",
+        "U5-3",
+        "U5-4"
       ],
       "priority": "platform"
     },
@@ -844,7 +891,8 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U6-1"
       ],
       "priority": "platform"
     },
@@ -867,7 +915,8 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U6-1"
       ],
       "priority": "platform"
     },
@@ -891,7 +940,8 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U6-1"
       ],
       "priority": "platform"
     },
@@ -915,7 +965,10 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U6-2",
+        "U6-3",
+        "U6-4"
       ],
       "priority": "platform"
     },
@@ -973,7 +1026,8 @@
         "U6-2",
         "U6-3",
         "U6-4",
-        "U6-5"
+        "U6-5",
+        "U7-1"
       ],
       "priority": "platform"
     },
@@ -1002,7 +1056,9 @@
         "U6-2",
         "U6-3",
         "U6-4",
-        "U6-5"
+        "U6-5",
+        "U7-1",
+        "U7-2"
       ],
       "priority": "platform"
     },
@@ -1032,7 +1088,9 @@
         "U6-2",
         "U6-3",
         "U6-4",
-        "U6-5"
+        "U6-5",
+        "U7-1",
+        "U7-2"
       ],
       "priority": "platform"
     },
@@ -1061,7 +1119,9 @@
         "U6-2",
         "U6-3",
         "U6-4",
-        "U6-5"
+        "U6-5",
+        "U7-3",
+        "U7-4"
       ],
       "priority": "platform"
     },
@@ -1089,7 +1149,8 @@
         "U6-2",
         "U6-3",
         "U6-4",
-        "U6-5"
+        "U6-5",
+        "U7-5"
       ],
       "priority": "platform"
     },
@@ -1163,7 +1224,8 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U8-1"
       ],
       "priority": "platform"
     },
@@ -1200,7 +1262,9 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U8-1",
+        "U8-2"
       ],
       "priority": "platform"
     },
@@ -1236,7 +1300,9 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U8-1",
+        "U8-2"
       ],
       "priority": "platform"
     },
@@ -1272,7 +1338,10 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U8-2",
+        "U8-3",
+        "U8-4"
       ],
       "priority": "platform"
     },
@@ -1339,7 +1408,8 @@
         "U8-2",
         "U8-3",
         "U8-4",
-        "U8-5"
+        "U8-5",
+        "U9-1"
       ],
       "priority": "platform"
     },
@@ -1373,7 +1443,8 @@
         "U8-2",
         "U8-3",
         "U8-4",
-        "U8-5"
+        "U8-5",
+        "U9-1"
       ],
       "priority": "platform"
     },
@@ -1407,7 +1478,9 @@
         "U8-2",
         "U8-3",
         "U8-4",
-        "U8-5"
+        "U8-5",
+        "U9-2",
+        "U9-3"
       ],
       "priority": "platform"
     },
@@ -1440,7 +1513,11 @@
         "U8-2",
         "U8-3",
         "U8-4",
-        "U8-5"
+        "U8-5",
+        "U9-1",
+        "U9-2",
+        "U9-3",
+        "U9-4"
       ],
       "priority": "platform"
     },
@@ -1519,7 +1596,8 @@
         "U9-2",
         "U9-3",
         "U9-4",
-        "U9-5"
+        "U9-5",
+        "U10-1"
       ],
       "priority": "platform"
     },
@@ -1558,7 +1636,8 @@
         "U9-2",
         "U9-3",
         "U9-4",
-        "U9-5"
+        "U9-5",
+        "U10-1"
       ],
       "priority": "platform"
     },
@@ -1597,7 +1676,8 @@
         "U9-2",
         "U9-3",
         "U9-4",
-        "U9-5"
+        "U9-5",
+        "U10-1"
       ],
       "priority": "platform"
     },
@@ -1637,7 +1717,8 @@
         "U9-2",
         "U9-3",
         "U9-4",
-        "U9-5"
+        "U9-5",
+        "U10-1"
       ],
       "priority": "platform"
     },
@@ -1676,7 +1757,11 @@
         "U9-2",
         "U9-3",
         "U9-4",
-        "U9-5"
+        "U9-5",
+        "U10-2",
+        "U10-3",
+        "U10-4",
+        "U10-5"
       ],
       "priority": "platform"
     },
@@ -1748,7 +1833,8 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U11-1"
       ],
       "priority": "platform"
     },
@@ -1784,7 +1870,9 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U11-1",
+        "U11-2"
       ],
       "priority": "platform"
     },
@@ -1819,7 +1907,8 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U11-1"
       ],
       "priority": "platform"
     },
@@ -1854,7 +1943,8 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U11-2"
       ],
       "priority": "platform"
     },
@@ -1889,7 +1979,9 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U11-4",
+        "U11-5"
       ],
       "priority": "platform"
     },
@@ -1924,7 +2016,10 @@
         "U7-3",
         "U7-4",
         "U7-5",
-        "U7-6"
+        "U7-6",
+        "U11-1",
+        "U11-3",
+        "U11-6"
       ],
       "priority": "platform"
     },
@@ -1983,7 +2078,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U12-1"
       ],
       "priority": "platform"
     },
@@ -2012,7 +2108,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U12-2"
       ],
       "priority": "platform"
     },
@@ -2041,7 +2138,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U12-2"
       ],
       "priority": "platform"
     },
@@ -2070,7 +2168,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U12-1"
       ],
       "priority": "platform"
     },
@@ -2101,7 +2200,11 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U12-2",
+        "U12-3",
+        "U12-4",
+        "U12-5"
       ],
       "priority": "platform"
     },
@@ -2131,7 +2234,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U12-6"
       ],
       "priority": "platform"
     },
@@ -2190,7 +2294,8 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U13-1"
       ],
       "priority": "platform"
     },
@@ -2219,7 +2324,9 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U13-2",
+        "U13-6"
       ],
       "priority": "platform"
     },
@@ -2248,7 +2355,9 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U13-2",
+        "U13-6"
       ],
       "priority": "platform"
     },
@@ -2277,7 +2386,9 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U13-2",
+        "U13-6"
       ],
       "priority": "platform"
     },
@@ -2307,7 +2418,9 @@
         "U5-2",
         "U5-3",
         "U5-4",
-        "U5-5"
+        "U5-5",
+        "U13-1",
+        "U13-2"
       ],
       "priority": "platform"
     },
@@ -2391,7 +2504,8 @@
         "U12-4",
         "U12-5",
         "U12-6",
-        "U12-7"
+        "U12-7",
+        "U14-1"
       ],
       "priority": "ecosystem"
     },
@@ -2432,7 +2546,8 @@
         "U12-4",
         "U12-5",
         "U12-6",
-        "U12-7"
+        "U12-7",
+        "U14-1"
       ],
       "priority": "ecosystem"
     },
@@ -2473,7 +2588,9 @@
         "U12-4",
         "U12-5",
         "U12-6",
-        "U12-7"
+        "U12-7",
+        "U14-1",
+        "U14-2"
       ],
       "priority": "ecosystem"
     },
@@ -2514,7 +2631,8 @@
         "U12-4",
         "U12-5",
         "U12-6",
-        "U12-7"
+        "U12-7",
+        "U14-4"
       ],
       "priority": "ecosystem"
     },
@@ -2555,7 +2673,9 @@
         "U12-4",
         "U12-5",
         "U12-6",
-        "U12-7"
+        "U12-7",
+        "U14-2",
+        "U14-5"
       ],
       "priority": "ecosystem"
     },
@@ -2596,7 +2716,12 @@
         "U12-4",
         "U12-5",
         "U12-6",
-        "U12-7"
+        "U12-7",
+        "U14-2",
+        "U14-3",
+        "U14-4",
+        "U14-5",
+        "U14-6"
       ],
       "priority": "ecosystem"
     },
@@ -2668,7 +2793,9 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U15-1",
+        "U15-2"
       ],
       "priority": "ecosystem"
     },
@@ -2692,7 +2819,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U15-3"
       ],
       "priority": "ecosystem"
     },
@@ -2716,7 +2844,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U15-4"
       ],
       "priority": "ecosystem"
     },
@@ -2739,7 +2868,8 @@
         "U4-3",
         "U4-4",
         "U4-5",
-        "U4-6"
+        "U4-6",
+        "U15-5"
       ],
       "priority": "ecosystem"
     },
@@ -2813,7 +2943,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U16-1"
       ],
       "priority": "ecosystem"
     },
@@ -2849,7 +2980,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U16-2"
       ],
       "priority": "ecosystem"
     },
@@ -2885,7 +3017,9 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U16-2",
+        "U16-3"
       ],
       "priority": "ecosystem"
     },
@@ -2921,7 +3055,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U16-4"
       ],
       "priority": "ecosystem"
     },
@@ -2957,7 +3092,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U16-5"
       ],
       "priority": "ecosystem"
     },
@@ -3006,7 +3142,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U17-1"
       ],
       "priority": "ecosystem"
     },
@@ -3030,7 +3167,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U17-2"
       ],
       "priority": "ecosystem"
     },
@@ -3054,7 +3192,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U17-3"
       ],
       "priority": "ecosystem"
     },
@@ -3078,7 +3217,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U17-4"
       ],
       "priority": "ecosystem"
     },
@@ -3102,7 +3242,8 @@
         "U13-3",
         "U13-4",
         "U13-5",
-        "U13-6"
+        "U13-6",
+        "U17-4"
       ],
       "priority": "ecosystem"
     },
@@ -3337,7 +3478,8 @@
         "U17-3",
         "U17-4",
         "U17-5",
-        "U17-6"
+        "U17-6",
+        "U18-1"
       ],
       "priority": "ecosystem"
     },
@@ -3455,7 +3597,8 @@
         "U17-3",
         "U17-4",
         "U17-5",
-        "U17-6"
+        "U17-6",
+        "U18-1"
       ],
       "priority": "ecosystem"
     },
@@ -3572,7 +3715,8 @@
         "U17-3",
         "U17-4",
         "U17-5",
-        "U17-6"
+        "U17-6",
+        "U18-1"
       ],
       "priority": "ecosystem"
     },
@@ -3689,7 +3833,9 @@
         "U17-3",
         "U17-4",
         "U17-5",
-        "U17-6"
+        "U17-6",
+        "U18-2",
+        "U18-3"
       ],
       "priority": "ecosystem"
     },
@@ -3805,7 +3951,9 @@
         "U17-3",
         "U17-4",
         "U17-5",
-        "U17-6"
+        "U17-6",
+        "U18-4",
+        "U18-5"
       ],
       "priority": "ecosystem"
     },
