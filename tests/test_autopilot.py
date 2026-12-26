@@ -387,7 +387,7 @@ class AutopilotTests(unittest.TestCase):
                 "    raise SystemExit('runner environment was readable')\n"
             )
             code, output = pilot.run_as_user(
-                [sys.executable, "-c", probe], self.repo,
+                [sys.executable, "-c", probe], Path(tempfile.gettempdir()),
                 {"PATH": os.environ.get("PATH", os.defpath),
                  "HOME": "/tmp", "PROBE_PARENT_PID": str(os.getpid())},
                 username, timeout=30,
@@ -397,6 +397,10 @@ class AutopilotTests(unittest.TestCase):
         finally:
             subprocess.run(
                 [sudo, "-n", "userdel", username],
+                check=True, capture_output=True, text=True,
+            )
+            subprocess.run(
+                [sudo, "-n", "groupdel", username],
                 check=True, capture_output=True, text=True,
             )
 
