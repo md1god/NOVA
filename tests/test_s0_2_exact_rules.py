@@ -171,5 +171,170 @@ graph main {
         self.assertEqual(verify_receipt(r), ["Unknown receipt field 'oops'."])
 
 
+class ControlFlowMismatchRulesTests(unittest.TestCase):
+    def test_loop_max_iters_zero_is_rejected(self):
+        # Mismatch: RFC discusses N=0 pre-test case; implementation requires max_iters >= 1.
+        module = parse_text("""module m
+graph step {
+  input i: i32
+  cont: bool = const false
+  out continue = cont
+}
+graph main {
+  zero: i32 = const 0
+  r: i32 = core.loop.fold(i: zero, @body: step, @max_iters: 0, @result: i)
+  out r = r
+}
+""")
+        with self.assertRaisesRegex(NovaError, "max_iters must be an integer from 1 to 1000000000"):
+            validate_module(module)
+
+    def test_nested_loops_are_rejected(self):
+        module = parse_text("""module m
+graph inner {
+  input i: i32
+  cont: bool = const false
+  out continue = cont
+}
+graph body {
+  input i: i32
+  r: i32 = core.loop.fold(i: i, @body: inner, @max_iters: 1, @result: i)
+  cont: bool = const false
+  out continue = cont
+  out next_i = r
+}
+graph main {
+  zero: i32 = const 0
+  r: i32 = core.loop.fold(i: zero, @body: body, @max_iters: 1, @result: i)
+  out r = r
+}
+""")
+        with self.assertRaisesRegex(NovaError, "loops cannot be nested"):
+            validate_module(module)
+
+    def test_recursive_region_cycle_is_rejected(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "module": "m",
+            "graphs": [
+                {"name": "self", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "c", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    {"id": "r", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "c.value", "x": "x.value"}, "outputs": {"value": "i32"},
+                     "attributes": {"then": "self", "else": "self"}},
+                ], "outputs": {"value": "r.value"}},
+                {"name": "main", "nodes": [
+                    {"id": "x", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": 1}},
+                ], "outputs": {"x": "x.value"}},
+            ],
+        }
+        with self.assertRaisesRegex(NovaError, "recursive conditional-region graph reference cycle"):
+            validate_module(module)
+
+
+class BudgetAndErrorContractRulesTests(unittest.TestCase):
+    def test_iteration_limit_error_has_structured_fields(self):
+        module = parse_text("""module m
+graph step {
+  input i: i32
+  cont: bool = const true
+  out continue = cont
+}
+graph main {
+  zero: i32 = const 0
+  r: i32 = core.loop.fold(i: zero, @body: step, @max_iters: 1, @result: i)
+  out r = r
+}
+""")
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module)
+        err = ctx.exception
+        self.assertEqual(err.code, ErrorCode.ITERATION_LIMIT_EXCEEDED)
+        self.assertEqual(err.category, ErrorCategory.RESOURCE)
+        self.assertEqual(err.payload, {"where": "Node r", "limit": 1, "kind": "iteration_limit"})
+
+    def test_work_budget_error_has_structured_fields(self):
+        module = parse_text("""module m
+graph main {
+  a: i32 = const 1
+  b: i32 = const 2
+  out a = a
+  out b = b
+}
+""")
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module, budget=Budget(max_work=1))
+        err = ctx.exception
+        self.assertEqual(err.code, ErrorCode.WORK_BUDGET_EXCEEDED)
+        self.assertEqual(err.category, ErrorCategory.RESOURCE)
+        self.assertEqual(err.payload["kind"], "work")
+
+    def test_memory_budget_error_has_structured_fields(self):
+        module = parse_text("""module m
+graph main {
+  a: i32 = const 1
+  b: i32 = const 2
+  out a = a
+  out b = b
+}
+""")
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module, budget=Budget(max_cells=1))
+        err = ctx.exception
+        self.assertEqual(err.code, ErrorCode.CELL_BUDGET_EXCEEDED)
+        self.assertEqual(err.category, ErrorCategory.RESOURCE)
+        self.assertEqual(err.payload["kind"], "cells")
+
+    def test_cancellation_is_structured_and_shared_by_python_backends(self):
+        from nova.pybackend import execute_module_compiled
+
+        module = parse_text("""module m
+graph main {
+  x: i32 = const 1
+  out x = x
+}
+""")
+        for fn in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError) as ctx:
+                fn(module, cancelled=lambda: True)
+            err = ctx.exception
+            self.assertEqual((err.code, err.category), (ErrorCode.CANCELLED, ErrorCategory.CANCELLATION))
+            self.assertEqual(err.payload, {"where": "Node x"})
+
+    def test_overflow_is_structured_and_shared_by_python_backends(self):
+        from nova.pybackend import execute_module_compiled
+
+        module = parse_text("""module m
+graph main {
+  x: i32 = const 2147483647
+  one: i32 = const 1
+  y: i32 = core.i32.add.checked(left: x, right: one)
+  out y = y
+}
+""")
+        for fn in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError) as ctx:
+                fn(module)
+            err = ctx.exception
+            self.assertEqual((err.code, err.category), (ErrorCode.OVERFLOW, ErrorCategory.EXECUTION))
+            self.assertEqual(err.payload["op"], "core.i32.add.checked")
+
+    def test_divide_by_zero_is_structured(self):
+        module = parse_text("""module m
+graph main {
+  a: i32 = const 1
+  b: i32 = const 0
+  c: i32 = core.i32.div.checked(left: a, right: b)
+  out c = c
+}
+""")
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module)
+        err = ctx.exception
+        self.assertEqual((err.code, err.category), (ErrorCode.DIVIDE_BY_ZERO, ErrorCategory.EXECUTION))
+        self.assertEqual(err.payload["op"], "i32.div")
+
+
 if __name__ == "__main__":
     unittest.main()

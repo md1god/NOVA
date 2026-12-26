@@ -159,9 +159,21 @@ Source: `obs.py`.
 ## 5. Evidence (this slice)
 
 - Existing implementation tests covering these areas already present: `tests/test_loops.py`, `tests/test_regions.py`, `tests/test_budget.py`, `tests/test_receipt.py`, `tests/test_cli_errors.py`, `tests/test_contracts.py`, `tests/test_contract_receipts.py`, `tests/test_obs.py`, `tests/test_conformance.py`, and backend/browser agreement tests.
-- Added by this slice: `tests/test_s0_2_exact_rules.py` (small pinning tests for canonical JSON, duplicate-key rejection, default-graph rule, loop limit/zero-advance behavior, region lazy/static validation, budget fail-closed, receipt digest/unknown-field fail-closed).
+- `tests/test_s0_2_exact_rules.py` pins implemented S0-2 rules with one test per rule/contract point: canonical JSON key order and non-finite rejection; duplicate JSON key rejection; unknown module field rejection; default-graph selection (`main` else first); loop limit fail-closed after `max_iters` advances; loop zero-advance success when `continue` is false on first body evaluation; region lazy execution (unselected branch not executed) but static validation of both branches; malformed unselected region rejection; structured step/work/cell/iteration-limit budget errors; structured cancellation/overflow/divide-by-zero errors shared by interpreter and compiled Python backend; receipt v0.1 digest coverage and unknown-field verification fail-closed.
+- Mismatch-report tests in the same file (no runtime change): `max_iters == 0` is rejected (documents RFC pre-test/N=0 mismatch), nested loops are rejected, recursive conditional-region graph cycles are rejected.
 
-## 6. Explicit gaps / not closed by this slice
+## 6. Mismatch report (documented, not fixed here)
+
+| Area | RFC / desired direction | Implemented today | Evidence |
+|---|---|---|---|
+| Loop form | RFC candidate discusses pre-test `max_advances` and `N=0` case | `core.loop.fold` is body-first; `max_iters` must be integer `1..1_000_000_000`; `0` rejected | `loops.validate` / `loops.run`; `test_loop_max_iters_zero_is_rejected`, `test_loop_limit_is_fail_closed_after_max_state_advances` |
+| Loop result on limit | Fail closed, no truncation | Raises `nova.resource.iteration_limit_exceeded` after `max_iters` advances while still continuing | `loops.run`; `test_iteration_limit_error_has_structured_fields` |
+| Region scope | RFC leaves broad region model open | Pure scalar-only regions, no effects/loops inside regions, one output named `value`, max nesting depth 16, recursive cycle rejected | `regions.validate` / `validate_graph_nesting`; `test_recursive_region_cycle_is_rejected` |
+| Budget portability | S0-2 asks for cross-backend resource policy | Interpreter enforces `Budget`; compiled Python accepts `cancelled` but no `Budget`; browser/WASM have separate surfaces/caps | `core.execute_module`, `pybackend.execute_module_compiled` signatures; no runtime change made |
+| Error portability | Stable machine-readable cross-backend taxonomy desired | Python interpreter/compiled backend share structured codes for covered cases; Browser/WASM separate; some legacy sites still default to `nova.validation.error` | `docs/ERROR-TAXONOMY.md`; structured error tests in `test_s0_2_exact_rules.py` |
+| Serialization | Canonical/stable interchange; future-proofing | Canonical JSON + SHA-256 digests for receipts/OBS checks; no canonical binary format, no signatures | `receipt.canonical`/`receipt.digest`; receipt tests |
+
+## 7. Explicit gaps / not closed by this slice
 
 1. **No frozen cross-backend control-flow/resource contract.** Interpreter `Budget` is interpreter-only; Python backend does not enforce it; browser verifier uses fixed caps (5,000,000 body/region-node cap) and reports unsupported beyond cap; WASM has no interpreter Budget enforcement. This does not satisfy RFC 001 acceptance gate for a common cross-backend resource policy.
 2. **Loop semantics mismatch with RFC candidate.** Implemented `core.loop.fold` is body-first with `max_iters` >= 1; RFC discusses pre-test `max_advances` and allows `N=0` case. No migration/differential contract from fold to pre-test loop is implemented.
@@ -169,5 +181,5 @@ Source: `obs.py`.
 4. **Error taxonomy is accepted-experimental, not frozen or universal.** `docs/ERROR-TAXONOMY.md` defines stable machine-readable `code`/`category`/`payload` fields and the current code set. Migration is incomplete (some legacy sites use the default validation code); Python interpreter/compiled backend share structured codes for overlapping cases, while Browser/WASM keep separate error surfaces.
 5. **No canonical binary serialization.** JSON/text interchange only; no canonical binary format, no signed receipts.
 6. **No general memory/ownership model.** Only interpreter cell-count budget and structural limits exist.
-7. **S0-2 success criterion is only partially satisfied by this slice.** This doc makes rules explicit and adds pinning tests, but it does not by itself create/freeze a complete normative cross-backend spec for all four areas; review/freeze is still needed.
+7. **S0-2 success criterion is only partially satisfied by this slice.** This doc makes rules explicit and adds pinning/mismatch-reporting tests, but it does not by itself create/freeze a complete normative cross-backend spec for all four areas; review/freeze is still needed.
 
