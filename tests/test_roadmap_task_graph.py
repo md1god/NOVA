@@ -156,6 +156,14 @@ class RoadmapTaskGraphTests(unittest.TestCase):
     def test_task_registry_is_well_formed_and_acyclic(self):
         self.assertIs(pilot.validate_task_graph(TASKS), TASKS)
 
+    def test_review_quorum_requires_one_author_plus_independent_reviewers(self):
+        self.assertEqual(pilot.minimum_usable_models(1), 2)
+        self.assertEqual(pilot.minimum_usable_models(2), 3)
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            pilot.minimum_usable_models(0)
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            pilot.minimum_usable_models(True)
+
     def test_selecting_a_late_stage_item_includes_transitive_prerequisites(self):
         selected = pilot.select_task_dependencies(TASKS, ["U10-6"])
         selected_ids = {task["id"] for task in selected}
