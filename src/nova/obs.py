@@ -20,6 +20,7 @@ from .errors import NovaError
 ARCHIVE_FORMAT = "NOVA-OBS-ARCHIVE/0.1"
 RECORD_FORMAT = "NOVA-OBS/0.1"
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_JSON_TOKENS = 500_000
 MAX_RECORD_BYTES = 1024 * 1024
 MAX_RECORDS = 10_000
 MAX_DEPTH = 24
@@ -76,14 +77,60 @@ def _text(value: Any, where: str) -> None:
 
 
 def _depth(value: Any, where: str) -> None:
-    stack = [(value, 0)]
+    """Check nesting with temporary memory proportional to depth, not container width."""
+    stack = [(iter((value,)), 0)]
     while stack:
-        item, depth = stack.pop()
+        iterator, depth = stack[-1]
+        try:
+            item = next(iterator)
+        except StopIteration:
+            stack.pop()
+            continue
         if depth > MAX_DEPTH:
             raise NovaError(f"{where} is nested deeper than {MAX_DEPTH}.")
-        if isinstance(item, (dict, list)):
-            children = item.values() if isinstance(item, dict) else item
-            stack.extend((child, depth + 1) for child in children)
+        if isinstance(item, dict):
+            stack.append((iter(item.values()), depth + 1))
+        elif isinstance(item, list):
+            stack.append((iter(item), depth + 1))
+
+
+def _preflight_json_tokens(text: str) -> None:
+    """Bound JSON value/token count before json.loads constructs Python objects."""
+    tokens = 0
+    index = 0
+    length = len(text)
+    whitespace = " \\t\\r\\n"
+    delimiters = whitespace + ",:]}"
+
+    while index < length:
+        char = text[index]
+        if char in delimiters:
+            index += 1
+            continue
+
+        tokens += 1
+        if char == '"':
+            index += 1
+            while index < length:
+                current = text[index]
+                if current == "\\\\":
+                    # Skip the escaped character; malformed escapes remain json.loads' job.
+                    index += 2
+                elif current == '"':
+                    index += 1
+                    break
+                else:
+                    index += 1
+        elif char in "[{":
+            index += 1
+        else:
+            while index < length and text[index] not in delimiters:
+                index += 1
+
+        if tokens > MAX_JSON_TOKENS:
+            raise NovaError(
+                f"archive exceeds maximum JSON token count {MAX_JSON_TOKENS}."
+            )
 
 
 def _record(record: Any, where: str) -> None:
@@ -107,7 +154,9 @@ def read_archive(data: bytes) -> dict:
     if len(data) > MAX_ARCHIVE_BYTES:
         raise NovaError(f"Archive exceeds {MAX_ARCHIVE_BYTES} bytes.")
     try:
-        archive = json.loads(data.decode("utf-8"), object_pairs_hook=_pairs,
+        text = data.decode("utf-8")
+        _preflight_json_tokens(text)
+        archive = json.loads(text, object_pairs_hook=_pairs,
                              parse_int=_integer, parse_float=_number,
                              parse_constant=_number)
     except NovaError:
