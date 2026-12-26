@@ -4,7 +4,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from nova.conformance import load_cases, run_case
-from nova.errors import NovaError
 
 ROOT = Path(__file__).resolve().parent.parent / "conformance"
 CASES = load_cases(ROOT)
@@ -17,7 +16,7 @@ class ConformanceFixtureInputLimitTests(unittest.TestCase):
             (root / "valid").mkdir()
             (root / "invalid").mkdir()
             source = root / "valid" / "case.nova"
-            source.write_text("graph main {\\n}\\n", encoding="utf-8")
+            source.write_text("graph main {\n}\n", encoding="utf-8")
             source.with_suffix(".expected.json").write_bytes(b" " * 17)
             with patch("nova.conformance.MAX_FIXTURE_FILE_BYTES", 16):
                 with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
