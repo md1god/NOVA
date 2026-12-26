@@ -24,6 +24,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -238,6 +239,16 @@ class Models:
 
 
 STATE_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
+MAX_STATE_BYTES = 16 * 1024 * 1024
+
+
+def _unique_state_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key {key!r}")
+        result[key] = value
+    return result
 
 
 def validate_state(state):
@@ -259,16 +270,20 @@ def validate_state(state):
 
 
 def load_state(path):
-    """Load and validate persisted state; never discard it and restart silently."""
+    """Load bounded, unambiguous persisted state; never discard it and restart silently."""
     try:
-        raw = path.read_text("utf-8")
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_STATE_BYTES + 1)
     except FileNotFoundError:
         return {}
     except OSError as exc:
         raise ValueError(f"cannot read autopilot state {path}: {exc}") from exc
+    if len(raw) > MAX_STATE_BYTES:
+        raise ValueError(f"autopilot state {path} exceeds {MAX_STATE_BYTES} bytes")
     try:
-        state = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        text = raw.decode("utf-8")
+        state = json.loads(text, object_pairs_hook=_unique_state_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         raise ValueError(f"invalid JSON in autopilot state {path}: {exc}") from exc
     return validate_state(state)
 
@@ -626,14 +641,17 @@ Rules:
 
     def save(self):
         validate_state(self.state)
-        temporary = self.state_file.with_suffix(".tmp")
+        payload = (json.dumps(self.state, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        if len(payload) > MAX_STATE_BYTES:
+            raise ValueError(f"autopilot state exceeds {MAX_STATE_BYTES} bytes")
+        fd, temporary_name = tempfile.mkstemp(prefix=".state-", suffix=".tmp", dir=self.workdir)
+        temporary = Path(temporary_name)
         try:
-            with temporary.open("w", encoding="utf-8") as stream:
-                json.dump(self.state, stream, indent=2)
-                stream.write("\n")
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
-            temporary.replace(self.state_file)
+            os.replace(temporary, self.state_file)
         finally:
             temporary.unlink(missing_ok=True)
 
