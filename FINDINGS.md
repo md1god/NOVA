@@ -514,3 +514,11 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **خطآن اكتُشفا وصُحّحا، 2026-12-26:** كانت `find_models` تقبل صيغة `provider/model` فقط، فأُهملت بصمت كل أسماء `provider/vendor/model` (كل نماذج OpenRouter وGroq). كما كان الملف المرفوض يبقى مرحّلًا فيُفشل كل محاولة لاحقة. اختبارا الانحدار مذكوران أعلاه.
 
 </div>
+
+**Review gate restored, 2026-12-26:** for a few hours `main` allowed an autopilot change to merge with no review when no other model was available. Now at least one approval from a model other than the author is required (`tests/test_autopilot_review.py`). A model review is still not a proof of correctness.
+
+<div dir="rtl" lang="ar">
+
+**إعادة بوابة المراجعة، 2026-12-26:** لساعات كان `main` يسمح بدمج تغيير من الأتمتة بلا مراجعة إذا لم يتوفر نموذج آخر. صارت موافقة نموذج غير الكاتب شرطًا (`tests/test_autopilot_review.py`). ومراجعة النموذج ليست برهانًا على الصحة.
+
+</div>
