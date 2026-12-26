@@ -5,7 +5,7 @@ from pathlib import Path
 
 from nova import wasm
 from nova.conformance import Skipped, load_cases, run_case
-from nova.core import NovaError, execute_module, load_module
+from nova.core import Limits, NovaError, execute_module, load_module
 from nova.text import parse_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -297,6 +297,43 @@ def conditional_depth_module(region_count: int) -> dict:
 
 @unittest.skipUnless(NODE, "node is not installed")
 class ConditionalRegionTests(unittest.TestCase):
+    def test_region_work_limit_uses_worst_case_selected_branch_cost(self):
+        module = conditional_depth_module(0)
+        with self.assertRaisesRegex(wasm.WasmUnsupported, "worst-case work"):
+            wasm.compile_graph(module, "main", Limits(max_region_work=0))
+        wasm.compile_graph(module, "main", Limits(max_region_work=1))
+
+    def test_region_work_limit_multiplies_conditional_cost_inside_loop(self):
+        module = parse_text("""module conditional_loop
+graph then_region {
+  input x: i64
+  out value = x
+}
+graph else_region {
+  input x: i64
+  out value = x
+}
+graph body {
+  input choose: bool
+  input x: i64
+  stop: bool = const false
+  value: i64 = core.region.if(condition: choose, x: x, @then: then_region, @else: else_region)
+  out continue = stop
+  out next_x = value
+}
+graph main {
+  input choose: bool
+  input start: i64
+  result: i64 = core.loop.fold(choose: choose, x: start, @body: body, @max_iters: 2, @result: x)
+  out result = result
+}
+""")
+        # The body can be evaluated max_iters + 1 times. Each evaluation selects
+        # one one-node region, so the conservative upper bound is three visits.
+        with self.assertRaisesRegex(wasm.WasmUnsupported, "worst-case work 3"):
+            wasm.compile_graph(module, "main", Limits(max_region_work=2))
+        wasm.compile_graph(module, "main", Limits(max_region_work=3))
+
     def test_nested_conditional_example_matches_reference(self):
         module = load_module(ROOT / "examples" / "nested_conditional_region.nova")
         cases = (
