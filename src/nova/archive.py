@@ -284,3 +284,75 @@ def receipt_to_archive(
         raise NovaError("Resulting archive is not valid finite JSON.") from None
     _read_archive(encoded)
     return encoded
+
+
+def replay_archive_execution(archive_bytes: bytes, execution_record_id: str) -> dict[str, Any]:
+    """Re-execute an archived NOVA receipt using only its containing archive.
+
+    The exported record carries the module, exact inputs, original observation id and
+    explicit bindings. Replay re-resolves those bindings against the archived observation,
+    recreates the receipt, and checks the receipt/source digest chain. The original
+    pre-export archive bytes are not embedded, so their historical archiveSha256 is
+    retained as provenance but cannot be independently recomputed after export.
+    """
+    archive = _read_archive(archive_bytes)
+    if not isinstance(execution_record_id, str) or not execution_record_id:
+        raise NovaError("execution_record_id must be a non-empty string.")
+    matches = [item for item in archive["observations"] if item["id"] == execution_record_id]
+    if len(matches) != 1:
+        raise NovaError("execution_record_id must identify exactly one archive record.")
+    record = matches[0]
+    if record.get("kind") != "nova-execution-receipt":
+        raise NovaError("archive record is not a NOVA execution receipt.")
+    analysis = record.get("analysis")
+    if not isinstance(analysis, dict) or set(analysis) != {"receipt", "archiveBinding"}:
+        raise NovaError("archived execution analysis is missing receipt or archiveBinding.")
+    receipt, source = analysis["receipt"], analysis["archiveBinding"]
+    if not isinstance(source, dict) or set(source) != {"archiveSha256", "recordId", "bindings"}:
+        raise NovaError("archived execution archiveBinding has missing or unknown fields.")
+    if (not isinstance(source["archiveSha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", source["archiveSha256"])):
+        raise NovaError("archived execution archiveSha256 is invalid.")
+    if not isinstance(source["recordId"], str) or not source["recordId"]:
+        raise NovaError("archived execution source recordId is missing.")
+    if not isinstance(source["bindings"], dict):
+        raise NovaError("archived execution bindings are missing.")
+    source_records = [item for item in archive["observations"] if item["id"] == source["recordId"]]
+    if len(source_records) != 1:
+        raise NovaError("archived execution source record must identify exactly one observation.")
+    problems = verify_receipt(receipt)
+    if problems:
+        raise NovaError("Archived receipt did not verify: " + "; ".join(problems[:4]))
+    module = load_module(receipt["module"])
+    validate_module(module)
+    graph_name = receipt["graph"]
+    graph = next((item for item in module["graphs"] if item["name"] == graph_name), None)
+    if graph is None:
+        raise NovaError("Archived receipt graph is not present in its module.")
+    expected = {node["id"]: node["outputs"]["value"]
+                for node in graph["nodes"] if node["op"] == "core.input"}
+    inputs = _bound_inputs(archive, source["recordId"], source_records[0], expected, source["bindings"])
+    if digest(inputs) != digest(receipt["inputs"]):
+        raise NovaError("Archived bindings do not reproduce the receipt inputs.")
+    reproduced = make_receipt(module, graph_name, inputs)
+    if reproduced != receipt:
+        raise NovaError("Re-execution did not reproduce the archived receipt exactly.")
+    execution_digest = digest({"receipt": receipt, "source": source})
+    provenance = record.get("provenance")
+    expected_provenance = {
+        "receiptDigest": digest(receipt),
+        "executionDigest": execution_digest,
+        "archiveSha256": source["archiveSha256"],
+        "sourceRecordId": source["recordId"],
+        "bindingDigest": digest(source["bindings"]),
+        "moduleDigest": receipt.get("digests", {}).get("module"),
+        "graph": graph_name,
+    }
+    if not isinstance(provenance, dict) or any(provenance.get(k) != v for k, v in expected_provenance.items()):
+        raise NovaError("Archived execution provenance digest chain does not match.")
+    return {
+        "format": ARCHIVE_EXECUTION_FORMAT,
+        "receipt": reproduced,
+        "source": copy.deepcopy(source),
+        "digest": execution_digest,
+    }

@@ -163,5 +163,69 @@ graph main {
             receipt_to_archive(ARCHIVE, tampered_source, "Forged source", "2026-12-25T18:03:00Z")
 
 
+    def test_archive_only_replay_reproduces_receipt_and_execution_digest(self):
+        module = parse_text("""module archive_sum
+graph main {
+ input samples: f64[]
+ total: f64 = core.f64a.sum(array: samples)
+ out total = total
+}
+""")
+        execution = execute_archive_graph(
+            ARCHIVE, module, NUMERIC_RECORD,
+            {"samples": {"path": ["raw", "samples"], "shape": [3]}},
+        )
+        exported = receipt_to_archive(ARCHIVE, execution, "Replayable receipt",
+                                      "2026-12-25T18:10:00Z")
+        archived = read_archive(exported)["observations"][-1]
+        from nova.archive import replay_archive_execution
+        replayed = replay_archive_execution(exported, archived["id"])
+        self.assertEqual(replayed["receipt"], execution["receipt"])
+        self.assertEqual(replayed["source"], execution["source"])
+        self.assertEqual(replayed["digest"], execution["digest"])
+
+    def test_archive_only_replay_fails_closed_on_tampered_digest(self):
+        from nova.archive import replay_archive_execution
+        module = parse_text("""module archive_sum
+graph main {
+ input samples: f64[]
+ total: f64 = core.f64a.sum(array: samples)
+ out total = total
+}
+""")
+        execution = execute_archive_graph(
+            ARCHIVE, module, NUMERIC_RECORD,
+            {"samples": {"path": ["raw", "samples"], "shape": [3]}},
+        )
+        exported = receipt_to_archive(ARCHIVE, execution, "Replayable receipt",
+                                      "2026-12-25T18:11:00Z")
+        damaged = json.loads(exported.decode("utf-8"))
+        damaged["observations"][-1]["provenance"]["receiptDigest"] = "0" * 64
+        encoded = json.dumps(damaged, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        with self.assertRaises(NovaError):
+            replay_archive_execution(encoded, damaged["observations"][-1]["id"])
+
+    def test_archive_only_replay_fails_closed_on_missing_binding_field(self):
+        from nova.archive import replay_archive_execution
+        module = parse_text("""module archive_sum
+graph main {
+ input samples: f64[]
+ total: f64 = core.f64a.sum(array: samples)
+ out total = total
+}
+""")
+        execution = execute_archive_graph(
+            ARCHIVE, module, NUMERIC_RECORD,
+            {"samples": {"path": ["raw", "samples"], "shape": [3]}},
+        )
+        exported = receipt_to_archive(ARCHIVE, execution, "Replayable receipt",
+                                      "2026-12-25T18:12:00Z")
+        damaged = json.loads(exported.decode("utf-8"))
+        del damaged["observations"][-1]["analysis"]["archiveBinding"]["bindings"]["samples"]
+        encoded = json.dumps(damaged, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        with self.assertRaises(NovaError):
+            replay_archive_execution(encoded, damaged["observations"][-1]["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
