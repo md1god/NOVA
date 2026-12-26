@@ -566,3 +566,26 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود:** تقيد هذه الأسقف بناء حمولة الدفعة على المضيف، لكنها لا تعزل التنفيذ داخل عملية Node غير موثوقة ولا تضمن حداً لذاكرتها أو زمنها. وكما توضح وثيقة الوحدة، مشغّل WASM هذا ليس صندوق عزل؛ فالبرامج العدائية تحتاج إلى حد عزل خارجي.
 
 </div>
+
+
+## JSON pre-parse and NOVA Text allocation limits · حدود JSON وNOVA Text قبل التخصيص
+
+**Finding and correction.** Several JSON entry points previously constructed Python/JavaScript objects before applying semantic limits. Compact, token-dense JSON could therefore expand into a large object graph before rejection. NOVA Text also split array literals before checking the Core element ceiling, creating avoidable temporary allocations. A shared preflight in `src/nova/json_limits.py` now counts lexical JSON tokens before object construction and rejects inputs above 500,000 tokens. It is used for Core modules, receipts, both NOVA CLI input paths, experiment documents, OBS archives, and conformance sidecars/inline inputs. The deterministic task orchestrator and standalone independent receipt verifier use equivalent local scanners; the latter continues to operate without importing the NOVA package. The browser verifier applies the same token ceiling before `JSON.parse`.
+
+**Additional bounds.** The independent verifier caps each receipt at 64 MiB and directory scans at 10,000 files. OBS retains its 64 MiB archive, 10,000-record, 1 MiB-per-record, and 24-level nesting limits, while its depth walk now uses temporary memory proportional to nesting depth. NOVA Text caps source input at 64 MiB and 250,000 physical lines, flat array literals at 1,000,000 elements, and node calls at 64 arguments before temporary splitting; nested array literals are rejected because Core v0.1 supports flat arrays only.
+
+**Regression evidence.** The changes are covered by `tests/test_json_preflight.py`, `tests/test_obs_resource_limits.py`, `tests/test_text.py`, `tests/test_conformance_suite.py`, `tests/test_nova_orchestrator.py`, `tests/test_independent_verifier.py`, and `tests/test_browser_verifier.py`. The scanner tests include pretty-printed JSON and escaped quotes, separators, brackets, braces, backslashes, and whitespace inside strings.
+
+**Boundary.** A token ceiling is a structural resource bound, not a complete memory/RSS guarantee or a sandbox. Parsed objects, strings, and downstream validation still consume memory; authenticity and source trust are separate concerns.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح.** كانت بعض مداخل JSON تنشئ كائنات Python أو JavaScript قبل فرض الحدود الدلالية. لذلك كان من الممكن لملف صغير كثيف الرموز أن يتحول إلى بنية كائنات كبيرة قبل رفضه. كما كان NOVA Text يقسم المصفوفات إلى أجزاء قبل فحص حد عناصر Core، ما ينشئ تخصيصات مؤقتة لا داعي لها. أصبح الفحص المشترك في `src/nova/json_limits.py` يعد الرموز المعجمية قبل إنشاء الكائنات ويرفض ما يتجاوز 500,000 رمز. ويُستخدم في وحدات Core والإيصالات ومساري مدخلات CLI ومستندات التجارب وأرشيف OBS وملفات المطابقة. وتستخدم أداة تنسيق المهام والمدقق المستقل للإيصالات فاحصين محليين مكافئين، مع استمرار استقلال المدقق عن حزمة NOVA. كما يطبق متحقق المتصفح الحد نفسه قبل `JSON.parse`.
+
+**حدود إضافية.** يحد المدقق المستقل كل إيصال إلى 64 MiB ومسح المجلدات إلى 10,000 ملف. ويحتفظ OBS بحدود 64 MiB للأرشيف و10,000 سجل و1 MiB للسجل و24 مستوى للتداخل، بينما يستخدم فحص العمق ذاكرة تتناسب مع عمق التداخل. ويحد NOVA Text المصدر إلى 64 MiB و250,000 سطر فعلي والمصفوفات المسطحة إلى مليون عنصر واستدعاءات العقدة إلى 64 وسيطاً قبل تقسيم النصوص المؤقتة؛ وتُرفض المصفوفات المتداخلة لأن Core v0.1 يدعم المصفوفات المسطحة فقط.
+
+**دليل الانحدار.** تغطي التغييرات اختبارات `tests/test_json_preflight.py` و`tests/test_obs_resource_limits.py` و`tests/test_text.py` و`tests/test_conformance_suite.py` و`tests/test_nova_orchestrator.py` و`tests/test_independent_verifier.py` و`tests/test_browser_verifier.py`. وتشمل اختبارات الماسح JSON المنسقاً على أسطر متعددة والاقتباسات المهروبة والفواصل والأقواس والشرطات العكسية والمسافات البيضاء داخل النصوص.
+
+**الحدود.** سقف الرموز حد بنيوي للموارد، وليس ضماناً كاملاً لاستهلاك الذاكرة أو صندوق عزل. فالكائنات والنصوص والتحقق اللاحق تستهلك الذاكرة، كما أن إثبات الأصالة والثقة بالمصدر مسألتان منفصلتان.
+
+</div>
