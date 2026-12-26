@@ -116,7 +116,7 @@ def _preflight_json_tokens(text: str) -> None:
                 if current == "\\":
                     # Skip the escaped character; malformed escapes remain json.loads' job.
                     index += 2
-                if current == "\\":
+                elif current == '"':
                     index += 1
                     break
                 else:
