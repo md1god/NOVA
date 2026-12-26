@@ -412,6 +412,20 @@ What this does **not** do: it does not make a hypothesis true, it does not choos
 
 </div>
 
+## Autopilot: unattended roadmap tasks
+
+`tools/autopilot.py` runs the tasks in `tools/autopilot_tasks.json` with OpenCode from `.github/workflows/autopilot.yml`, every six hours or on demand. A change reaches `main` only if it stays inside its task's files, adds a test for every code change or code task, removes no tests or assertions, passes the unit tests and conformance suites, is approved by reviewing models, and passes the full CI on its branch. These gates reduce errors; they do not prove there are none.
+
+Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`. Agents run with these keys, so give each one a spending limit. To stop the automation, disable the "NOVA autopilot" workflow in the Actions tab.
+
+<div dir="rtl" lang="ar">
+
+يشغّل `tools/autopilot.py` مهام `tools/autopilot_tasks.json` عبر OpenCode من `.github/workflows/autopilot.yml` كل ست ساعات أو يدويًا. لا يصل أي تغيير إلى `main` إلا إذا بقي داخل ملفات مهمته، وأضاف اختبارًا لكل تغيير في الكود أو مهمة برمجية، ولم يحذف اختبارات أو تأكيدات، ونجح في الاختبارات ومجموعة المطابقة، ووافقت عليه نماذج المراجعة، ونجح في CI الكامل على فرعه. هذه البوابات تقلل الأخطاء ولا تثبت انعدامها.
+
+مفاتيح النماذج أسرار اختيارية في المستودع بالأسماء المذكورة أعلاه. يعمل الوكلاء بهذه المفاتيح، لذا ضع لكل منها حد إنفاق. لإيقاف الأتمتة عطّل الـworkflow المسمى "NOVA autopilot" من تبويب Actions.
+
+</div>
+
 ## Roadmap
 
 The **canonical strategic roadmap** is [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md), with a [complete Arabic edition](docs/ROADMAP-UNIVERSAL.ar.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
