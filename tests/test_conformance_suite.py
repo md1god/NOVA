@@ -158,7 +158,7 @@ class ConformanceRunReportTests(unittest.TestCase):
             (root / "valid").mkdir(parents=True)
             (root / "invalid").mkdir(parents=True)
             source = root / "valid" / "arith.nova"
-            source.write_text("graph g {\\n  x: i32 = const 1\\n}\\n", encoding="utf-8")
+            source.write_text("graph g {\n  x: i32 = const 1\n}\n", encoding="utf-8")
 
             missing_sidecar = SUITE.run_backend(root, "interpreter")
             self.assertTrue(missing_sidecar["available"])
