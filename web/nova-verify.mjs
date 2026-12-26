@@ -253,7 +253,8 @@ function ratioToF64(numerator, denominator) {
     result = Number(significand) * (2 ** (exponent - 52));
   }
   if (result === 0) fail("Exact Fisher p-value underflows to zero in binary64.");
-  return finite(result, "Fisher exact");
+  if (!Number.isFinite(result)) fail("Fisher exact p-value is not finite in binary64.");
+  return result;
 }
 function fisherExact2x2(values, id) {
   const [a, b, c, d] = values;
