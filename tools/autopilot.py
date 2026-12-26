@@ -192,11 +192,15 @@ def gate_changes(worktree, task):
     return problems
 
 
-def default_checks():
+def default_checks(ci="checks"):
+    """With --ci dispatch the full matrix runs on GitHub before any merge, so the local
+    gate only has to catch most mistakes cheaply: six workers share two CPU cores."""
     python = sys.executable
     conformance = [python, "-m", "nova.conformance", "conformance"]
-    return [[python, "-m", "unittest", "discover", "-s", "tests"], conformance,
-            [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
+    local = [[python, "-m", "unittest", "discover", "-s", "tests"], conformance]
+    if ci == "dispatch":
+        return local
+    return [*local, [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
 
 
 def child_env(worktree, permission=None):
@@ -266,7 +270,7 @@ class Autopilot:
         self.repo, self.workdir = Path(repo), Path(workdir)
         self.tasks, self.models = tasks, models
         self.opencode, self.gh = list(opencode), list(gh)
-        self.checks = default_checks() if checks is None else checks
+        self.checks = default_checks(ci) if checks is None else checks
         self.workers, self.max_attempts, self.max_rounds = workers, max_attempts, max_rounds
         self.sleep, self.log = sleep, log
         self.reviews, self.ci = reviews, ci
@@ -439,9 +443,10 @@ Rules:
             if git(worktree, "rebase", "-q", "origin/main", check=False)[0]:
                 git(worktree, "rebase", "--abort", check=False)
                 return [CONFLICT]
-            problems = self.run_checks(worktree)
-            if problems:
-                return problems
+            if self.ci != "dispatch":  # dispatch: the rebased branch gets the full CI run anyway
+                problems = self.run_checks(worktree)
+                if problems:
+                    return problems
         changed = git(worktree, "diff", "--name-only", "origin/main", "HEAD").splitlines()
         branch = f"auto/{task['id'].lower()}-{time.time_ns()}"
         git(worktree, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
