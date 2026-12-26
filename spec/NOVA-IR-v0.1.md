@@ -317,3 +317,29 @@ Region values are lexically isolated: a region can read only its declared inputs
 The reference interpreter charges the selected region's node visits to its optional step/work budgets and accounts for region-local cells as a temporary peak alongside live parent values. Its `Budget` is still interpreter-only and is not wall-clock or OS isolation. The browser verifier has an independent cumulative 5,000,000 selected-region-node replay cap and reports a larger replay as `unsupported`. The experimental Python backend executes only the selected compiled region and does not enforce the interpreter's optional `Budget`. The experimental WASM backend lazily lowers pure `bool`, `i32`, and `i64` conditional regions, including nested conditionals and conditionals inside bounded loop bodies. It MUST execute only the selected branch and propagate its status without evaluating the unselected branch. Conditional regions with unsupported value types, effects, or other unsupported features MUST be rejected at compile time. WASM does not enforce the interpreter's optional `Budget`.
 
 This extension does not change the eager semantics of `core.bool.select`, does not change `core.loop.fold`, and does not implement the separate Core v1 control-flow RFC. General region parameters/yields, multiple results, effects within branches, nested loops, branch-local control flow beyond pure conditionals, and a portable cross-backend resource policy remain deferred.
+
+## 22. Unsigned u64 extension (experimental)
+
+`u64` values use the range `[0, 2^64-1]` for constants, graph inputs, and graph outputs.
+
+- `core.u64.add.checked`, `sub.checked`, `mul.checked`, `div.checked`, and `rem.checked` operate on `u64` and fail with an overflow error if the exact result is outside the range (so `sub` fails when the result would be negative). Division and remainder by zero fail with a divide-by-zero error; division is floor division on non-negative values.
+- `core.u64.eq`, `ne`, `lt`, `le`, `gt`, and `ge` return `bool`.
+- `core.i64.to_u64.checked` fails if the value is negative; `core.u64.to_i64.checked` fails if the value exceeds `2^63-1`. There are no implicit conversions between `u64` and any other type.
+- The reference interpreter, Python backend, browser verifier, and WASM backend implement these operations; the shared Python definition is `src/nova/uint64.py` (see `docs/support-matrix.md` for the backend boundary).
+
+## 23. Unicode strings (experimental)
+
+- `str` constants, graph inputs, and graph outputs are Unicode strings.
+- `core.str.eq(left, right) -> bool` is exact code-point equality (no normalization).
+- `core.str.normalize_arabic.arabic_1(value) -> str` applies the versioned normalization form `arabic_1`: it maps the alef variants U+0622, U+0623, U+0625, and U+0671 to plain alef U+0627; maps teh marbuta U+0629 to heh U+0647; maps alef maksura U+0649 to yeh U+064A; and removes tatweel (U+0640) and the common Arabic diacritics. The operation is idempotent. It is deliberately narrow: it does not normalize hamza-on-yeh/waw (U+0626, U+0624), Quranic annotation signs (U+0610-U+061A), extended Arabic marks, Persian letter variants, or lam-alef ligatures, and it is not a collation or segmentation facility.
+- The Python reference interpreter and Python backend implement `str`; the browser verifier reports `str` graphs as `unsupported` and WASM rejects `core.str.*` (fail-closed).
+
+## 24. Categorical statistics and median bootstrap (experimental)
+
+- `core.stats.fisher_exact(a, b, c, d: i32) -> f64` is the two-sided Fisher exact p-value of the 2x2 table `[[a, b], [c, d]]` using the "probability <= observed" convention with exact integer arithmetic, rounded once to binary64. Negative counts fail. Tables with a zero row or column total fail (a deliberate fail-closed choice). If the exact p-value is positive but underflows to `0.0` in binary64, the operation fails rather than returning a misleading zero.
+- `core.stats.bootstrap_ci.median(x: f64[], resamples: i32, seed: i32, alpha: f64) -> f64[]` returns the two-element percentile interval of the bootstrap median. Each resample draws `n` indices with the SplitMix64 stream (`below(n)`); for even `n` the median is the overflow-safe midpoint of the two middle values. `alpha` must lie strictly in `(0, 1)`, `x` must be non-empty, and the shared resampling limits of §14 apply.
+- Both operations are implemented by the validator, reference interpreter, and Python backend; the browser verifier and WASM backend report them unsupported. Independent stdlib-only reference code is in `tools/stats_reference_oracle.py`.
+
+## 25. Trace effect
+
+`core.i32.trace(value) -> i32` returns its input unchanged. The node must name a capability whose authority is `Trace.Write` (effect `trace.write`); at execution the host must have granted it, otherwise execution fails with a capability-missing error. When granted, the value is passed to the host's trace handler.

@@ -470,6 +470,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: Spec gaps closed (docs only): `spec/NOVA-IR-v0.1.md` now documents u64 (§22), `str` + `arabic_1` normalization limits (§23), `core.stats.fisher_exact` and `core.stats.bootstrap_ci.median` (§24), and `core.i32.trace` (§25), each checked against the code.
+- 2026-12-26: سدّ فجوات المواصفة (وثائق فقط): توثّق `spec/NOVA-IR-v0.1.md` الآن `u64` (§22) و`str` وحدود تطبيع `arabic_1` (§23) و`core.stats.fisher_exact` و`core.stats.bootstrap_ci.median` (§24) و`core.i32.trace` (§25)، وكلٌّ منها مقارَن بالكود.
 - 2026-12-26: Browser verifier tests now also pin Python-whitespace parity (Unicode whitespace in graph/node/output names is rejected like Python's `str.strip`); test-only, ported from a stale branch.
 - 2026-12-26: اختبارات متحقق المتصفح تثبّت الآن تطابق تعريف المسافات البيضاء مع Python (مسافات يونيكود في أسماء الرسوم والعقد والمخرجات تُرفض كما في `str.strip`)؛ اختبارات فقط.
 - 2026-12-25: S2-2 compiled-Python cancellation parity: `execute_module_compiled(..., cancelled=...)` checks cooperative cancellation at graph-node, loop-iteration/body-node, and selected conditional-subgraph safe points; structured error payloads are compared against the reference interpreter. Arbitrary host code is not interrupted; Browser/WASM error surfaces remain separate.
