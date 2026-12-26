@@ -1556,6 +1556,25 @@ The deterministic local task-registry helper is documented in [docs/orchestratio
 </div>
 
 
+
+## Universal-roadmap Autopilot task graph / مخطط تنفيذ الخارطة الشاملة آلياً
+
+The universal roadmap's 111 items (U0–U18) are represented in the 125-task Autopilot registry alongside the 14 earlier tasks. Each universal item has explicit owned implementation/documentation paths; code tasks also own regression-test paths. The task graph declares stage prerequisites and intra-stage sequencing, validates missing dependencies and cycles, rejects placeholder lane paths and unsafe scopes, and runs only dependency-ready tasks whose file scopes do not overlap. Selecting a task with `--only` includes its transitive prerequisites; the final `DOCS` task waits until the other tasks are complete. The default review quorum is two independent approvals, so the author plus two reviewers must be available. The graph validator and scheduling rules are covered by `tests/test_roadmap_task_graph.py` and `tests/test_autopilot.py`.
+
+This improves orchestration and parallelism; it does not complete any roadmap feature by itself. A roadmap item remains incomplete until its implementation, tests, conformance evidence, and change note satisfy its acceptance criteria. The Autopilot runs on a GitHub Actions runner and is not a sandbox.
+
+<div dir="rtl" lang="ar">
+
+## مخطط تنفيذ الخارطة الشاملة آلياً
+
+تُمثّل البنود الـ111 للخارطة الشاملة (U0–U18) داخل سجل Autopilot الذي يضم 125 مهمة، إلى جانب المهام الأربع عشرة السابقة. لكل بند شامل مسارات صريحة لملفات التنفيذ أو التوثيق، وتمتلك المهام البرمجية كذلك مسارات اختبارات الانحدار. يحدد المخطط اعتماديات المراحل وترتيب الأعمال داخل المرحلة، ويرفض الاعتماديات المفقودة والدائرية ومسارات placeholder والمسارات غير الآمنة، ولا يشغّل إلا المهام الجاهزة بعد استيفاء متطلباتها، بشرط ألا تتعارض مسارات ملفاتها. اختيار مهمة عبر `--only` يضم كل متطلباتها السابقة بشكل انتقالي؛ ومهمة `DOCS` النهائية تنتظر اكتمال المهام الأخرى. نصاب المراجعة الافتراضي موافقتان مستقلتان، أي يلزم توفر الكاتب ومراجعين اثنين. تغطي `tests/test_roadmap_task_graph.py` و`tests/test_autopilot.py` التحقق من المخطط وقواعد الجدولة.
+
+هذا يحسن التنسيق والتوازي، لكنه لا يُكمل أي ميزة من الخارطة بمفرده. يظل البند غير مكتمل حتى تستوفي شيفرته واختباراته وأدلة المطابقة وملاحظة التغيير معايير القبول. يعمل Autopilot على مشغّل GitHub Actions، وليس صندوق عزل.
+
+</div>
+
+
+
 ## S2-5 partial: two-proportion power and MDE
 
 The Python interpreter and compiled Python backend provide `core.stats.power.two_proportion` and `core.stats.mde.two_proportion`. They simulate equal-sized independent Bernoulli groups and evaluate each simulated 2×2 table with the two-sided probability-ordering Fisher exact test. SplitMix64 and a 53-bit Bernoulli threshold make the simulation reproducible. MDE searches for a positive increase over the baseline using a fixed-seed 24-step bisection. Both operations enforce simulation/work limits. The returned power is a Monte Carlo rejection fraction, not a confidence interval or a guarantee; see [docs/statistical-power-contract.md](docs/statistical-power-contract.md). Browser and WASM support are not implemented.
