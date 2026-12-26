@@ -692,7 +692,7 @@ class Autopilot:
 
     def prompt(self, task, feedback):
         roadmap = ("docs/ROADMAP-UNIVERSAL.md"
-                   if re.fullmatch(r"U\\d+-\\d+", task["id"]) else "docs/roadmap.md")
+                   if re.fullmatch(r"U\d+-\d+", task["id"]) else "docs/roadmap.md")
         text = f"""# Task {task['id']}: {task['title']}
 
 You are working alone in a git worktree of NOVA.
