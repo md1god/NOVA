@@ -329,6 +329,7 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
         tid_a, paths_a = active[i]
         for j in range(i + 1, len(active)):
             tid_b, paths_b = active[j]
+            pair_conflict = False
             for pa, canonical_a in paths_a:
                 for pb, canonical_b in paths_b:
                     if _normalized_paths_overlap(canonical_a, canonical_b):
@@ -339,6 +340,7 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                             task_id=tid_a,
                         )
                         conflict_count += 1
+                        pair_conflict = True
                         if conflict_count >= MAX_OWNERSHIP_CONFLICTS:
                             _err(
                                 errors,
@@ -347,10 +349,9 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                             )
                             conflict_limit_reached = True
                         break
-                if conflict_limit_reached:
+                if pair_conflict:
                     break
-                else:
-                    continue
+            if conflict_limit_reached:
                 break
 
     return errors
