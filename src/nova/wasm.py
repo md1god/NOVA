@@ -590,6 +590,36 @@ def node_path() -> str | None:
     return shutil.which("node")
 
 
+def _decode_wasm_output(value: Any, value_type: str) -> Any:
+    """Validate and decode one textual scalar returned by the Node WASM runner."""
+    if not isinstance(value, str):
+        raise NovaError("Node returned a non-string WebAssembly output.")
+    if value_type == "bool":
+        if value not in {"0", "1"}:
+            raise NovaError("Node returned an invalid WebAssembly bool output.")
+        return value == "1"
+    try:
+        parsed = int(value, 10)
+    except (ValueError, OverflowError):
+        raise NovaError("Node returned a non-integer WebAssembly output.") from None
+    if str(parsed) != value:
+        raise NovaError("Node returned a non-canonical WebAssembly integer output.")
+    if value_type == "i32":
+        if not I32_MIN <= parsed <= I32_MAX:
+            raise NovaError("Node returned an out-of-range i32 WebAssembly output.")
+        return parsed
+    if value_type == "i64":
+        if not I64_MIN <= parsed <= I64_MAX:
+            raise NovaError("Node returned an out-of-range i64 WebAssembly output.")
+        return parsed
+    if value_type == "u64":
+        # The WASM ABI stores u64 in an i64 global; high-bit values arrive signed.
+        if not I64_MIN <= parsed <= I64_MAX:
+            raise NovaError("Node returned an out-of-range u64 WebAssembly output.")
+        return parsed & U64_MAX
+    raise NovaError(f"Node returned an unsupported WebAssembly output type {value_type!r}.")
+
+
 def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[str, Any] | NovaError]:
     """Run several (program, inputs) jobs in ONE Node process. Inputs are bound and checked with the
     interpreter's own rules. Returns, per job, the result dict or the NovaError the interpreter would raise."""
@@ -642,9 +672,7 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
                     or not all(isinstance(value, str) for value in outs)):
                 raise NovaError("Node returned a malformed WebAssembly output vector.")
             results[slot] = {
-                name: (outs[k] == "1" if t == "bool"
-                       else (int(outs[k]) & U64_MAX) if t == "u64"
-                       else int(outs[k]))
+                name: _decode_wasm_output(outs[k], t)
                 for k, (name, t) in enumerate(prog.outputs)
             }
     return results
