@@ -315,6 +315,17 @@ def _print_matrix_report(report: dict[str, Any]) -> None:
         print("matrix: FAIL")
 
 
+def _write_output(path: Path, content: str) -> bool:
+    """Write a report and convert filesystem failures into a concise CLI error."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content.rstrip("\n") + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(f"Cannot write report to {path}: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
 def _emit_json(payload: dict[str, Any]) -> None:
     print(json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True))
 
@@ -371,17 +382,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Cannot build conformance manifest ({type(exc).__name__}): {exc}", file=sys.stderr)
             return 2
         text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(text + "\n", encoding="utf-8")
+        if args.output and not _write_output(args.output, text):
+            return 2
         print(text)
         return 0
 
     if args.command == "run":
         report = run_backend(args.root, args.backend, verbose=args.verbose)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        if args.output and not _write_output(
+            args.output, json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
+        ):
+            return 2
         if args.json:
             _emit_json(report)
         else:
@@ -416,9 +427,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "diff":
         report = compare_backends(args.root, args.left, args.right)
         text = json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(text + "\n", encoding="utf-8")
+        if args.output and not _write_output(args.output, text):
+            return 2
         print(text)
         if not report["available"]:
             return 2
