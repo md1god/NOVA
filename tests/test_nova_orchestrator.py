@@ -240,6 +240,16 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertIn("missing_dep", codes)
         self.assertIn("duplicate_id", codes)
 
+    def test_task_count_limit_prevents_error_list_amplification(self):
+        data = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": ["not-a-task"] * 5,
+        }
+        with patch.object(self.mod, "MAX_TASKS", 3):
+            tasks, errors = self.mod._tasks(data)
+        self.assertEqual(tasks, [])
+        self.assertEqual([error["code"] for error in errors], ["registry_limit"])
+
     def test_validate_rejects_task_count_above_resource_limit(self):
         reg = self.sample_registry()
         with patch.object(self.mod, "MAX_TASKS", 3):
