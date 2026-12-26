@@ -384,15 +384,16 @@ def overlaps(first, second):
 def ready_tasks(tasks, state, running, skip=()):
     """Tasks that can start now without touching a running task's files."""
     status = {t["id"]: state.get(t["id"], {}).get("status") for t in tasks}
-    finished = ("done", "blocked")
+    terminal = ("done", "blocked")
+    non_schedulable = (*terminal, "running", "in_progress")
     chosen = []
     for task in tasks:
-        if status[task["id"]] in finished or task["id"] in running or task["id"] in skip:
+        if status[task["id"]] in non_schedulable or task["id"] in running or task["id"] in skip:
             continue
         if task.get("last"):
-            # The final documentation task must run after every task reaches a
-            # terminal state, including blocked, so it can record blockers honestly.
-            if any(status[t["id"]] not in finished
+            # The final documentation task waits for terminal states only;
+            # running/in-progress work must never be folded into the final ledger.
+            if any(status[t["id"]] not in terminal
                    for t in tasks if not t.get("last")):
                 continue
         elif any(status.get(dep) != "done" for dep in task.get("deps", [])):
