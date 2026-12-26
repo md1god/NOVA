@@ -248,7 +248,7 @@ class RoadmapTaskGraphTests(unittest.TestCase):
             {"id": "B", "title": "B", "details": "B", "owns": ["docs/b.md"],
              "last": True, "deps": []}
         )
-        with self.assertRaisesRegex(ValueError, "only one final task"):
+        with self.assertRaisesRegex(ValueError, "exactly one final task"):
             pilot.validate_task_graph(base)
 
     def test_validator_rejects_placeholder_roadmap_scopes(self):
