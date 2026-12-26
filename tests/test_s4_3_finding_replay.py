@@ -200,6 +200,41 @@ class ArchiveFindingReplayTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             replay_archive_finding(encode(tampered), archived["id"])
 
+    def test_same_test_node_cannot_count_twice_through_output_aliases(self):
+        module = copy.deepcopy(MODULE)
+        module["graphs"][0]["outputs"]["p_diff_alias"] = "p_diff.value"
+        archive_bytes = encode(base_archive())
+        execution = execute_archive_graph(
+            archive_bytes, module, "obs-1",
+            {
+                "x": {"path": ["raw", "x"], "shape": [5]},
+                "y": {"path": ["raw", "y"], "shape": [5]},
+            },
+        )
+        exported = receipt_to_archive(
+            archive_bytes, execution, "Aliased result receipt", "2026-12-25T18:28:00Z",
+        )
+        record_id = read_archive(exported)["observations"][-1]["id"]
+        experiment = experiment_doc()
+        experiment["family"]["comparisons"] = [
+            {"id": "mean-diff", "description": "first alias"},
+            {"id": "mean-diff-alias", "description": "second alias"},
+        ]
+        p_value = execution["receipt"]["result"]["p_diff"]
+        finding = derive_finding(experiment, {
+            "mean-diff": p_value,
+            "mean-diff-alias": p_value,
+        })
+        bindings = {
+            "mean-diff": {"recordId": record_id, "path": ["p_diff"]},
+            "mean-diff-alias": {"recordId": record_id, "path": ["p_diff_alias"]},
+        }
+        with self.assertRaisesRegex(NovaError, "one test result cannot serve two comparisons"):
+            finding_to_archive(
+                exported, experiment, finding, bindings,
+                "Duplicate producer aliases", "2026-12-25T18:29:00Z",
+            )
+
     def test_export_and_replay_reject_bad_bindings_and_duplicates(self):
         exported, experiment, finding, bindings, record_id = build_archived_finding()
         for bad_bindings in (
