@@ -106,6 +106,15 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.directory).is_dir():
         print(f"Fixture directory not found: {args.directory}")
         return 2
+    try:
+        cases = load_cases(args.directory)
+    except (AssertionError, OSError, ValueError, RecursionError) as exc:
+        print(f"Cannot load fixtures: {exc}")
+        return 2
+    if not cases:
+        print(f"No fixtures found under {args.directory}")
+        return 2
+
     execute: Executor = execute_module
     if args.backend == "python":
         from .pybackend import execute_module_compiled as execute
@@ -115,14 +124,6 @@ def main(argv: list[str] | None = None) -> int:
             print("The wasm backend needs Node.js (`node`) on PATH.")
             return 2
         execute = wasm.execute_module_wasm
-    try:
-        cases = load_cases(args.directory)
-    except (AssertionError, OSError, ValueError, RecursionError) as exc:
-        print(f"Cannot load fixtures: {exc}")
-        return 2
-    if not cases:
-        print(f"No fixtures found under {args.directory}")
-        return 2
     failures = skipped = 0
     for case in cases:
         try:
