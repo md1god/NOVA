@@ -280,6 +280,18 @@ class FindingSchemaTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_finding(doc, exp)
 
+    def test_unhashable_enum_values_are_rejected_as_nova_errors(self):
+        exp = experiment_doc()
+        exp["family"]["correction"] = []
+        with self.assertRaises(NovaError):
+            validate_experiment(exp)
+
+        exp = experiment_doc()
+        doc = finding_doc(exp)
+        doc["status"] = []
+        with self.assertRaises(NovaError):
+            validate_finding(doc, exp)
+
     def test_finding_rejects_unknown_fields_and_bad_status(self):
         exp = experiment_doc()
         doc = finding_doc(exp)
