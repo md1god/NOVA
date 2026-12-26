@@ -1,10 +1,37 @@
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from nova.conformance import load_cases, run_case
+from nova.errors import NovaError
 
 ROOT = Path(__file__).resolve().parent.parent / "conformance"
 CASES = load_cases(ROOT)
+
+
+class ConformanceFixtureInputLimitTests(unittest.TestCase):
+    def test_valid_expected_sidecar_is_bounded_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            source = root / "valid" / "case.nova"
+            source.write_text("graph main {\\n}\\n", encoding="utf-8")
+            source.with_suffix(".expected.json").write_bytes(b" " * 17)
+            with patch("nova.conformance.MAX_FIXTURE_FILE_BYTES", 16):
+                with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
+                    load_cases(root)
+
+    def test_invalid_fixture_source_is_bounded_before_text_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "invalid" / "case.nova").write_bytes(b"x" * 17)
+            with patch("nova.conformance.MAX_FIXTURE_FILE_BYTES", 16):
+                with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
+                    load_cases(root)
 
 
 class ConformanceSuite(unittest.TestCase):
