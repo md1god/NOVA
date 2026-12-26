@@ -406,7 +406,8 @@ def ready_tasks(tasks, state, running, skip=()):
 def copy_reference_file(source_root, destination_root, reference):
     """Copy a small regular reference file without following source symlinks."""
     if (not isinstance(reference, str) or not reference or len(reference) > MAX_REF_PATH_LENGTH
-            or "\\" in reference or reference.startswith("/")
+            or "\\" in reference or "\x00" in reference or reference.startswith("/")
+            or not reference.startswith("Explorer/research/")
             or re.match(r"^[A-Za-z]:", reference)):
         raise RuntimeError(f"unsafe reference path: {reference!r}")
     parts = reference.split("/")
@@ -472,7 +473,8 @@ def validate_task_graph(tasks):
         if len(set(refs)) != len(refs) or len({Path(ref).name for ref in refs}) != len(refs):
             raise ValueError(f"task {task.get('id', index)} has duplicate reference paths or names")
         for ref in refs:
-            if (len(ref) > MAX_REF_PATH_LENGTH or "\\" in ref or ref.startswith("/")
+            if (len(ref) > MAX_REF_PATH_LENGTH or "\\" in ref or "\x00" in ref
+                    or not ref.startswith("Explorer/research/") or ref.startswith("/")
                     or re.match(r"^[A-Za-z]:", ref)
                     or any(part in {"", ".", ".."} for part in ref.split("/"))):
                 raise ValueError(f"task {task.get('id', index)} has an unsafe reference path: {ref!r}")
