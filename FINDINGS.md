@@ -549,3 +549,11 @@ A CI regression exposed diagnostic precedence: a changed existing conformance fi
 
 </div>
 
+**External reference-copy hardening:** task registry references are now validated as bounded relative paths, the registry rejects unknown task fields and ambiguous final-task flags, and reference ingestion rejects any symlink component, non-regular file, path escape, or file larger than 2 MiB before copying it into an agent worktree. This closes a read-boundary risk where `shutil.copyfile` would otherwise follow a symlink in the read-only Explorer checkout (potentially copying data from outside the reference tree into the agent's workspace). Regression tests: `tests/test_autopilot.py::ReferenceCopySecurityTests` and `tests/test_roadmap_task_graph.py`. CI pending on PR #239.
+
+<div dir="rtl" lang="ar">
+
+**تشديد نسخ المراجع الخارجية:** أصبحت مراجع سجل المهام تُفحص كمسارات نسبية محدودة، ويرفض السجل الحقول غير المعروفة أو غموض تعريف المهمة النهائية، كما يرفض نسخ أي مرجع يحتوي على symlink أو ليس ملفاً عادياً أو يتجاوز جذر المصدر أو يزيد حجمه على 2 MiB. يغلق هذا خطراً عند حد القراءة؛ إذ كان `shutil.copyfile` يتبع symlink في نسخة Explorer المقروءة فقط، ما قد ينسخ بيانات من خارج شجرة المراجع إلى مساحة عمل الوكيل. الاختبارات: `tests/test_autopilot.py::ReferenceCopySecurityTests` و`tests/test_roadmap_task_graph.py`. CI لم يكتمل بعد في PR #239.
+
+</div>
+
