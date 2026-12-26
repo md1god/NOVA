@@ -145,6 +145,28 @@ UNEQUAL_SAMPLE_INPUTS = {
 }
 
 
+class MedianBootstrapWorkBudgetTests(unittest.TestCase):
+    def test_bootstrap_median_budget_counts_resamples_times_sample_size(self):
+        module = parse_text("""module median_bootstrap
+graph main {
+  input x: f64[]
+  b: i32 = const 3
+  seed: i32 = const 11
+  alpha: f64 = const 0.1
+  ci: f64[] = core.stats.bootstrap_ci.median(x: x, resamples: b, seed: seed, alpha: alpha)
+  out result = ci
+}
+""")
+        inputs = {"x": [1.0, 2.0, 3.0, 4.0]}
+        # 5 node units + 4 array elements + 3 resamples * 4 sample elements.
+        with self.assertRaisesRegex(NovaError, "work budget"):
+            execute_module(module, None, None, inputs, budget=Budget(max_work=20))
+        self.assertEqual(
+            len(execute_module(module, None, None, inputs, budget=Budget(max_work=21))["result"]),
+            2,
+        )
+
+
 class MeanDifferenceWorkBudgetTests(unittest.TestCase):
     def test_permutation_mean_diff_budget_uses_both_sample_lengths(self):
         module = _mean_difference_module(bootstrap=False)
