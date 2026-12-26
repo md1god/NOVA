@@ -109,9 +109,10 @@ def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict
         semantics = desc["semantics"]
         if not isinstance(semantics, dict) or semantics.keys() - {"kind", "label", "unit"}:
             _fail("descriptor.semantics", "has an invalid shape")
-        if semantics.get("kind") not in {"tensor", "stream"}:
+        kind = semantics.get("kind")
+        if not isinstance(kind, str) or kind not in {"tensor", "stream"}:
             _fail("descriptor.semantics.kind", "must be tensor or stream")
-        clean = {"kind": semantics["kind"]}
+        clean = {"kind": kind}
         for key in ("label", "unit"):
             if key in semantics:
                 clean[key] = _text(semantics[key], f"descriptor.semantics.{key}")
