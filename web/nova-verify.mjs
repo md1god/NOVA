@@ -45,7 +45,7 @@ function preflightJsonTokens(text) {
   if (typeof text !== "string") fail("Receipt text must be a string.");
   let tokens = 0;
   let index = 0;
-  const delimiters = new Set([" ", "\\t", "\\r", "\\n", ",", ":", "]", "}"]);
+  const delimiters = new Set([" ", "\t", "\r", "\n", ",", ":", "]", "}"]);
   while (index < text.length) {
     const ch = text[index];
     if (delimiters.has(ch)) { index++; continue; }
@@ -54,8 +54,8 @@ function preflightJsonTokens(text) {
       index++;
       while (index < text.length) {
         const current = text[index];
-        if (current === "\\\\") index += 2;
-        else if (current === '"') { index++; break; }
+        if (current === "\\") index += 2;
+        if (current === "\\") index += 2;
         else index++;
       }
     } else if (ch === "{" || ch === "[") {
