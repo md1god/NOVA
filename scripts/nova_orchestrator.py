@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 REGISTRY_SCHEMA = "nova-orchestrator-task-registry/1"
+MAX_REGISTRY_BYTES = 16 * 1024 * 1024
 ALLOWED_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
 REQUIRED_FIELDS = (
     "id",
@@ -37,16 +38,29 @@ def _err(errors: list[dict[str, str]], code: str, message: str, task_id: str | N
     errors.append(item)
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key {key!r}")
+        result[key] = value
+    return result
+
+
 def load_registry(path: Path) -> dict[str, Any]:
     try:
-        text = path.read_text(encoding="utf-8")
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_REGISTRY_BYTES + 1)
     except FileNotFoundError as exc:
         raise SystemExit(f"registry not found: {path}") from exc
     except OSError as exc:
         raise SystemExit(f"cannot read registry: {path}: {exc}") from exc
+    if len(raw) > MAX_REGISTRY_BYTES:
+        raise SystemExit(f"registry exceeds {MAX_REGISTRY_BYTES} bytes: {path}")
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
+        text = raw.decode("utf-8")
+        data = json.loads(text, object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise SystemExit(f"invalid JSON in {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise SystemExit("registry root must be a JSON object")
