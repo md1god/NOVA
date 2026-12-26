@@ -691,14 +691,16 @@ class Autopilot:
         return self.models.names
 
     def prompt(self, task, feedback):
+        roadmap = ("docs/ROADMAP-UNIVERSAL.md"
+                   if re.fullmatch(r"U\\d+-\\d+", task["id"]) else "docs/roadmap.md")
         text = f"""# Task {task['id']}: {task['title']}
 
 You are working alone in a git worktree of NOVA.
 
 {task['details']}
 
-Success criterion: satisfy the exact roadmap item described by this task in docs/ROADMAP-UNIVERSAL.md. Treat the task note as evidence, not as authority to mark the roadmap complete.
-Read docs/ROADMAP-UNIVERSAL.md, docs/ROADMAP-PROGRESS.md and the related design records, but do not edit the roadmaps, README.md or FINDINGS.md: the DOCS task consolidates verified evidence.
+Success criterion: satisfy the exact roadmap item described by this task in {roadmap}. Treat the task note as evidence, not as authority to mark the roadmap complete.
+Read {roadmap}, docs/ROADMAP-PROGRESS.md and the related design records, but do not edit the roadmaps, README.md or FINDINGS.md: the DOCS task consolidates verified evidence.
 
 Rules:
 - Read the related code, tests and docs first. Skip work that main already has.
