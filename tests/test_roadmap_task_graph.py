@@ -97,6 +97,7 @@ class RoadmapTaskGraphTests(unittest.TestCase):
     def test_dependent_work_within_a_stage_is_sequenced(self):
         required = {
             "U0-2": ["U0-1"], "U0-3": ["U0-1", "U0-2"],
+            "U0-4": ["U0-1"], "U0-5": ["U0-1", "U0-3"],
             "U1-3": ["U1-1", "U1-2"], "U1-4": ["U1-1", "U1-2", "U1-3"],
             "U1-5": ["U1-1", "U1-2", "U1-3", "U1-4"],
             "U2-2": ["U2-1"], "U2-3": ["U2-1"], "U2-4": ["U2-1"],
@@ -198,6 +199,28 @@ class RoadmapTaskGraphTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "placeholder lane scope"):
             pilot.validate_task_graph(bad)
+
+    def test_validator_rejects_traversal_in_owned_paths(self):
+        bad = [
+            {"id": "U0-1", "title": "A", "details": "A",
+             "owns": ["docs/../secrets.txt"], "deps": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "unsafe owned path"):
+            pilot.validate_task_graph(bad)
+
+    def test_prompt_uses_the_matching_roadmap(self):
+        universal = pilot.Autopilot.prompt(
+            None,
+            {"id": "U0-1", "title": "audit", "details": "review", "owns": ["docs/audit.md"]},
+            "",
+        )
+        legacy = pilot.Autopilot.prompt(
+            None,
+            {"id": "S4-3", "title": "replay", "details": "replay", "owns": ["src/nova/archive.py"]},
+            "",
+        )
+        self.assertIn("docs/ROADMAP-UNIVERSAL.md", universal)
+        self.assertIn("docs/roadmap.md", legacy)
 
     def test_validator_requires_tests_for_code_tasks(self):
         bad = [
