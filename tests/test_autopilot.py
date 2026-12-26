@@ -494,5 +494,49 @@ class LocalChecksTest(unittest.TestCase):
         self.assertEqual(len(full), 4)   # plus the python and wasm backends
 
 
+class ReferenceCopySecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source"
+        self.destination = self.root / "destination"
+        (self.source / "Explorer" / "research").mkdir(parents=True)
+        self.reference = self.source / "Explorer" / "research" / "reference.js"
+        self.reference.write_text("const safe = true;\\n", "utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_copies_only_a_regular_reference_file(self):
+        copied = pilot.copy_reference_file(
+            self.source, self.destination, "Explorer/research/reference.js"
+        )
+        self.assertEqual(copied.read_text("utf-8"), "const safe = true;\\n")
+
+    def test_rejects_traversal_and_absolute_reference_paths(self):
+        for reference in ("../secret", "Explorer/../../secret", "/etc/passwd", "C:/secret"):
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(RuntimeError, "unsafe reference path"):
+                    pilot.copy_reference_file(self.source, self.destination, reference)
+
+    def test_rejects_symlinked_reference_even_when_it_resolves_outside(self):
+        outside = self.root / "outside-secret.txt"
+        outside.write_text("not for the agent", "utf-8")
+        self.reference.unlink()
+        self.reference.symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            pilot.copy_reference_file(
+                self.source, self.destination, "Explorer/research/reference.js"
+            )
+        self.assertFalse((self.destination / "reference.js").exists())
+
+    def test_rejects_oversized_reference_files(self):
+        self.reference.write_bytes(b"x" * (pilot.MAX_REF_FILE_BYTES + 1))
+        with self.assertRaisesRegex(RuntimeError, "exceeds"):
+            pilot.copy_reference_file(
+                self.source, self.destination, "Explorer/research/reference.js"
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
