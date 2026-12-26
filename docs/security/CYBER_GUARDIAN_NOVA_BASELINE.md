@@ -38,7 +38,7 @@ Baseline commit: `b604da18b52f327b790d89c265698a2eff76467d`.
 - No local Trivy, Checkov, zizmor, or OpenSSF Scorecard workflow is present in NOVA's own workflow directory. However, NOVA's `.github/workflows/repository-maintenance-trigger.yml` calls the shared `md1god/MD-automation` reusable workflow at immutable commit `a81d29d05dc6ce1d7ab338f5cc95afcbdba91602`. That shared workflow already runs actionlint, zizmor, Trivy (vulnerability/misconfiguration/secret scanners), and detected project checks; it also opens a PR for safe zizmor fixes on non-PR events. Therefore these scanners are part of NOVA's current automation through a central reusable workflow, even though their implementation is not stored in NOVA.
 - The repository does have an existing Dependabot configuration; it should be retained rather than duplicated.
 
-### High-priority governance finding: autonomous merge path
+### Existing NOVA Autopilot behavior and Cyber Guardian boundary
 
 The current `.github/workflows/autopilot.yml` grants the job:
 - `contents: write`
