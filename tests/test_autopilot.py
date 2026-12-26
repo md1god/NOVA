@@ -353,6 +353,12 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(payload["cmd"], [sys.executable, "-c", "pass"])
         self.assertIn("os.execvpe", command[-1])
 
+    def test_ci_untrusted_execution_fails_closed_without_a_task_identity(self):
+        auto = self.autopilot()
+        auto.ci_sandbox = True
+        with self.assertRaisesRegex(RuntimeError, "no isolated OS identity"):
+            auto.run_untrusted("T1", [sys.executable, "-c", "pass"], self.repo, {})
+
     def test_gates_refuse_weakened_evidence(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
         self.write("conformance/case.json", '{"changed": true}\n')
