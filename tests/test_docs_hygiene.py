@@ -50,7 +50,7 @@ class DocsHygieneTests(unittest.TestCase):
                 if b < 0x20 and b not in (9, 10, 13):
                     start = max(0, i - 30)
                     end = min(len(data), i + 30)
-                    snippet = data[start:end].replace(b'\\n', b'\\\\n')
+                    snippet = data[start:end].replace(b'\n', b'\\n')
                     bad.append(f"{path.relative_to(ROOT)}@{i}: byte=0x{b:02x} context={snippet!r}")
                     break
         self.assertEqual(bad, [])
