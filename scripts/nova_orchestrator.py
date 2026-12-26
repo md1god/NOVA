@@ -18,6 +18,10 @@ from typing import Any
 
 REGISTRY_SCHEMA = "nova-orchestrator-task-registry/1"
 MAX_REGISTRY_BYTES = 16 * 1024 * 1024
+MAX_TASKS = 2048
+MAX_TOTAL_PATHS = 2048
+MAX_TOTAL_DEPENDENCIES = 8192
+MAX_OWNERSHIP_CONFLICTS = 4096
 ALLOWED_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
 REQUIRED_FIELDS = (
     "id",
@@ -73,6 +77,10 @@ def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, s
     if not isinstance(tasks, list):
         _err(errors, "bad_tasks", "top-level 'tasks' must be a list")
         return [], errors
+    if len(tasks) > MAX_TASKS:
+        _err(errors, "registry_limit",
+             f"task count {len(tasks)} exceeds the limit of {MAX_TASKS}")
+        return [], errors
     out: list[dict[str, Any]] = []
     for i, task in enumerate(tasks):
         if not isinstance(task, dict):
@@ -111,6 +119,16 @@ def _path_is_safe(value: Any, root: Path | None = None) -> bool:
     return True
 
 
+def _normalized_paths_overlap(a: str | None, b: str | None) -> bool:
+    """Compare canonical paths; invalid declarations conservatively overlap everything."""
+    if a is None or b is None:
+        return True
+    if a == "." or b == "." or a == b:
+        return True
+    # Boundary-aware prefix overlap in either direction.
+    return b.startswith(a + "/") or a.startswith(b + "/")
+
+
 def _paths_overlap(a: str, b: str, root: Path | None = None) -> bool:
     try:
         aa = _normalize_path(a, root)
@@ -118,10 +136,7 @@ def _paths_overlap(a: str, b: str, root: Path | None = None) -> bool:
     except (OSError, RuntimeError, ValueError):
         # Invalid ownership declarations fail closed instead of bypassing a conflict.
         return True
-    if aa == "." or bb == "." or aa == bb:
-        return True
-    # Boundary-aware prefix overlap in either direction.
-    return bb.startswith(aa + "/") or aa.startswith(bb + "/")
+    return _normalized_paths_overlap(aa, bb)
 
 
 def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
@@ -136,6 +151,39 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
         )
     tasks, task_errors = _tasks(data)
     errors.extend(task_errors)
+    if len(tasks) > MAX_TASKS:
+        _err(errors, "registry_limit",
+             f"task count {len(tasks)} exceeds the limit of {MAX_TASKS}")
+        return errors
+
+    total_paths = sum(
+        len(task["paths"]) for task in tasks
+        if isinstance(task.get("paths"), list)
+    )
+    if total_paths > MAX_TOTAL_PATHS:
+        _err(errors, "registry_limit",
+             f"owned path count {total_paths} exceeds the limit of {MAX_TOTAL_PATHS}")
+        return errors
+
+    total_dependencies = sum(
+        len(task["depends_on"]) for task in tasks
+        if isinstance(task.get("depends_on"), list)
+    )
+    if total_dependencies > MAX_TOTAL_DEPENDENCIES:
+        _err(errors, "registry_limit",
+             f"dependency count {total_dependencies} exceeds the limit of {MAX_TOTAL_DEPENDENCIES}")
+        return errors
+
+    normalized_path_cache: dict[str, str | None] = {}
+
+    def canonical_path(value: str) -> str | None:
+        if value not in normalized_path_cache:
+            try:
+                normalized_path_cache[value] = _normalize_path(value)
+            except (OSError, RuntimeError, ValueError):
+                normalized_path_cache[value] = None
+        return normalized_path_cache[value]
+
     seen: dict[str, int] = {}
 
     for i, task in enumerate(tasks):
@@ -176,7 +224,7 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                 continue
             if list_field == "paths":
                 for path in value:
-                    if not _path_is_safe(path):
+                    if canonical_path(path) is None:
                         _err(
                             errors,
                             "invalid_path",
@@ -269,25 +317,41 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
             continue
         if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
             continue
-        active.append((tid, paths))
+        # Store canonical forms once. Re-resolving symlinks inside the pairwise
+        # comparison loop made a bounded registry needlessly expensive.
+        active.append((tid, [(path, canonical_path(path)) for path in paths]))
 
+    conflict_count = 0
+    conflict_limit_reached = False
     for i in range(len(active)):
+        if conflict_limit_reached:
+            break
         tid_a, paths_a = active[i]
         for j in range(i + 1, len(active)):
             tid_b, paths_b = active[j]
-            for pa in paths_a:
-                for pb in paths_b:
-                    if _paths_overlap(pa, pb):
+            pair_conflict = False
+            for pa, canonical_a in paths_a:
+                for pb, canonical_b in paths_b:
+                    if _normalized_paths_overlap(canonical_a, canonical_b):
                         _err(
                             errors,
                             "ownership_conflict",
                             f"non-done tasks '{tid_a}' and '{tid_b}' declare overlapping paths '{pa}' and '{pb}'",
                             task_id=tid_a,
                         )
-                        # report once per pair/path-pair? keep deterministic but avoid explosion
+                        conflict_count += 1
+                        pair_conflict = True
+                        if conflict_count >= MAX_OWNERSHIP_CONFLICTS:
+                            _err(
+                                errors,
+                                "registry_limit",
+                                f"ownership conflict reports reached the limit of {MAX_OWNERSHIP_CONFLICTS}",
+                            )
+                            conflict_limit_reached = True
                         break
-                else:
-                    continue
+                if pair_conflict:
+                    break
+            if conflict_limit_reached:
                 break
 
     return errors
