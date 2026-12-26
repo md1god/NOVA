@@ -428,7 +428,33 @@ class Autopilot:
         os.chmod(home, 0o700)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
+        self.verify_process_isolation(username)
         return username
+
+    def verify_process_isolation(self, username):
+        """Prove this OS identity cannot inspect the runner's /proc environment."""
+        probe = (
+            "import os, sys\\n"
+            "pid = int(os.environ['PROBE_PARENT_PID'])\\n"
+            "try:\\n"
+            "    with open(f'/proc/{pid}/environ', 'rb') as stream:\\n"
+            "        stream.read(1)\\n"
+            "except (PermissionError, FileNotFoundError):\\n"
+            "    print('runner process environment is not readable')\\n"
+            "else:\\n"
+            "    raise SystemExit('isolated user can read runner process environment')\\n"
+        )
+        code, out = run_as_user(
+            [sys.executable, "-c", probe],
+            Path("/tmp"),
+            {"PATH": os.environ.get("PATH", os.defpath),
+             "HOME": self.sandbox_homes[username] if username in self.sandbox_homes else "/tmp",
+             "PROBE_PARENT_PID": str(os.getpid())},
+            username,
+            timeout=30,
+        )
+        if code or "runner process environment is not readable" not in out:
+            raise RuntimeError(f"CI process-environment isolation check failed: {out[-1000:]}")
 
     def change_owner(self, path, owner):
         """Change ownership without following symlinks in an untrusted worktree."""
