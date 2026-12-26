@@ -333,6 +333,13 @@ class AutopilotTests(unittest.TestCase):
         self.assertNotIn("OPENCODE_CONFIG_CONTENT", checks)
         self.assertEqual(agent["HOME"], "/tmp/nova-home")
 
+    def test_procfs_isolation_probe_is_valid_python(self):
+        source = pilot.procfs_isolation_probe()
+        compile(source, "<procfs-isolation-probe>", "exec")
+        self.assertIn("PROBE_PARENT_PID", source)
+        self.assertIn("/proc/{pid}/environ", source)
+        self.assertIn("runner process environment is not readable", source)
+
     def test_ci_sandbox_keeps_model_keys_out_of_sudo_environment_and_argv(self):
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "PATH": "/usr/bin:/bin"}):
             with mock.patch.object(pilot.shutil, "which",
