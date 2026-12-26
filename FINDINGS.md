@@ -566,3 +566,18 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود:** ميزانية الرموز قيد بنيوي وليست ضماناً كاملاً لاستهلاك الذاكرة أو RSS؛ فالكائنات والنصوص وفحوص كل سجل ما زالت تستهلك الذاكرة. يظل هذا القارئ أداة لقراءة البيانات، وليس صندوق تنفيذ معزولاً أو آلية لإثبات أصالة المصدر.
 
 </div>
+
+## NOVA Text pre-allocation bounds · حدود NOVA Text قبل تخصيص الذاكرة
+
+**Finding and correction; CI pending.** NOVA Text previously expanded each array constant with `body.split(",")` before the Core validator enforced the one-million-element array limit. A single line could therefore allocate a very large temporary list, and nested bracket input could recurse without a parser-level depth bound. The parser now checks the element count before creating parts, uses a lazy comma-part iterator, rejects nested array constants (Core v0.1 supports flat `f64[]`/byte literals only), bounds node-call arguments at 64, caps source text at 64 MiB and 250,000 physical lines, and returns controlled `NovaError` diagnostics.
+
+**Regression evidence:** `tests/test_text.py` covers the million-plus-one element boundary, nested arrays, excessive node arguments, and physical-line limits. Existing semantic validation and repeat-expansion limits remain unchanged.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح؛ وCI لم يُحسم بعد.** كان NOVA Text يبني كل ثابت مصفوفي عبر `body.split(",")` قبل أن يفرض مدقق Core حد المليون عنصر. لذلك كان من الممكن لسطر واحد أن ينشئ قائمة مؤقتة كبيرة جداً، كما كان الإدخال ذو الأقواس المتداخلة قادراً على التكرار دون حد عمق على مستوى المحلل. أصبح المحلل يتحقق من عدد العناصر قبل إنشاء الأجزاء، ويستخدم مولداً كسولاً لأجزاء الفواصل، ويرفض الثوابت المصفوفية المتداخلة (يدعم Core v0.1 مصفوفات مسطحة من `f64[]`/البايتات فقط)، ويحد حجج استدعاء العقدة إلى 64، ومصدر النص إلى 64 MiB و250,000 سطر فعلي، مع أخطاء `NovaError` مضبوطة.
+
+**دليل الانحدار:** يغطي `tests/test_text.py` حد المليون عنصر ثم عنصر زائد، والمصفوفات المتداخلة، وزيادة حجج العقدة، وحد الأسطر الفعلية. وتظل فحوص الدلالات وحدود توسيع repeat القائمة دون تغيير.
+
+</div>
+
