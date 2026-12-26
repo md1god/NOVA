@@ -310,6 +310,8 @@ def validate_finding(document: Any, experiment: dict | None = None) -> dict:
                 raise NovaError("A supported finding requires at least one corrected p-value at or below alpha.")
             if status == "refuted" and significant:
                 raise NovaError("A refuted finding must not contain a corrected p-value at or below alpha.")
+            if status == "inconclusive" and significant:
+                raise NovaError("An inconclusive finding must not contain a corrected p-value at or below alpha.")
     elif status != "unreviewed":
         raise NovaError("A reviewed finding must be validated against its preregistered experiment.")
     return document
