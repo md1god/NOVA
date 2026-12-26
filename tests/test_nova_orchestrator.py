@@ -240,6 +240,68 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertIn("missing_dep", codes)
         self.assertIn("duplicate_id", codes)
 
+    def test_validate_rejects_task_count_above_resource_limit(self):
+        reg = self.sample_registry()
+        with patch.object(self.mod, "MAX_TASKS", 3):
+            errors = self.mod.validate_registry(reg)
+            self.assertEqual(
+                [error["code"] for error in errors],
+                ["registry_limit"],
+            )
+            self.assertIn("task count 4 exceeds the limit of 3", errors[0]["message"])
+            result = self.mod.compute_next(reg, max_agents=10)
+        self.assertEqual(result["selected"], [])
+        self.assertIn("registry_limit", {error["code"] for error in result["structural_errors"]})
+
+    def test_validate_rejects_total_owned_paths_above_resource_limit(self):
+        reg = self.sample_registry()
+        with patch.object(self.mod, "MAX_TOTAL_PATHS", 3):
+            errors = self.mod.validate_registry(reg)
+            self.assertEqual(
+                [error["code"] for error in errors],
+                ["registry_limit"],
+            )
+            self.assertIn("owned path count 4 exceeds the limit of 3", errors[0]["message"])
+            result = self.mod.compute_next(reg, max_agents=10)
+        self.assertEqual(result["selected"], [])
+        self.assertIn("registry_limit", {error["code"] for error in result["structural_errors"]})
+
+    def test_validate_rejects_total_dependencies_above_resource_limit(self):
+        reg = self.sample_registry()
+        with patch.object(self.mod, "MAX_TOTAL_DEPENDENCIES", 1):
+            errors = self.mod.validate_registry(reg)
+            self.assertEqual(
+                [error["code"] for error in errors],
+                ["registry_limit"],
+            )
+            self.assertIn("dependency count 2 exceeds the limit of 1", errors[0]["message"])
+            result = self.mod.compute_next(reg, max_agents=10)
+        self.assertEqual(result["selected"], [])
+        self.assertIn("registry_limit", {error["code"] for error in result["structural_errors"]})
+
+    def test_validate_normalizes_each_distinct_owned_path_only_once(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A", "title": "First", "status": "ready", "owner": "one",
+                    "depends_on": [], "paths": ["src/shared.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "B", "title": "Second", "status": "ready", "owner": "two",
+                    "depends_on": [], "paths": ["src/shared.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+            ],
+        }
+        normalize = self.mod._normalize_path
+        with patch.object(self.mod, "_normalize_path", wraps=normalize) as mocked:
+            errors = self.mod.validate_registry(reg)
+        self.assertEqual(mocked.call_count, 1)
+        conflicts = [error for error in errors if error["code"] == "ownership_conflict"]
+        self.assertEqual(len(conflicts), 1)
+
     def test_validate_detects_ownership_conflicts_among_active_tasks(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
