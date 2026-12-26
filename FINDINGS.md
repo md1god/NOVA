@@ -535,6 +535,20 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 </div>
 
+## Finding replay: one statistical producer per comparison · إعادة تشغيل النتائج: منتِج إحصائي واحد لكل مقارنة
+
+**Regression coverage strengthened.** The archive-backed Finding replay path re-executes source-bound receipts and recomputes the canonical Finding. Evidence binding must not reuse one statistics node's result for two preregistered comparisons, even where two graph output names alias the same producer. The regression test `tests/test_s4_3_finding_replay.py::test_same_test_node_cannot_count_twice_through_output_aliases` locks this invariant. This PR restores that stronger case alongside the existing data-digest, operation, permutation/seed, and inconclusive-status checks; it does not add a new replay engine.
+
+**Boundary:** this prevents evidence double-counting through output aliases, but caller-declared graph-output bindings still require independent review. Reproducibility does not establish scientific truth, prove preregistration timing, or authenticate source authorship.
+
+<div dir="rtl" lang="ar">
+
+**تعزيز تغطية الانحدار.** يعيد مسار إعادة تشغيل النتائج المؤرشفة تنفيذ الإيصالات المرتبطة بالمصدر ويحسب النتيجة القانونية من جديد. يجب ألا تعيد روابط الأدلة استخدام نتيجة عقدة إحصائية واحدة لمقارنتين مسجلتين مسبقاً، حتى لو كان اسما مخرجين مختلفين يشيران إلى المنتِج نفسه. يثبت اختبار الانحدار `tests/test_s4_3_finding_replay.py::test_same_test_node_cannot_count_twice_through_output_aliases` هذا الشرط. يعيد هذا الـPR الاختبار الأقوى إلى جانب اختبارات بصمة البيانات والعملية الإحصائية والتبديلات والبذرة وحالة النتيجة غير الحاسمة؛ ولا يضيف محرك إعادة تشغيل جديداً.
+
+**الحدود:** يمنع هذا احتساب الدليل مرتين عبر أسماء المخرجات المستعارة، لكن روابط أسماء مخرجات الرسم التي يحددها المستدعي ما زالت تحتاج مراجعة مستقلة. قابلية إعادة التشغيل لا تثبت الحقيقة العلمية، ولا تثبت أن التسجيل المسبق سبق رؤية البيانات، ولا توثق هوية مصدر البيانات أو المؤلف.
+
+</div>
+
 ## Universal-roadmap Autopilot dependency graph · مخطط اعتماديات خارطة NOVA الشاملة
 
 **Implemented in the Autopilot branch; CI pending.** The 111 universal items U0–U18 now have explicit file scopes and prerequisite edges in the 125-task registry (the other 14 tasks are retained). The current registry has 359 declared owned paths and 2,393 dependency edges. The validator rejects missing task IDs, duplicate IDs/scopes, unsafe paths, missing dependencies, cycles, placeholder `lane/stage-*` scopes, and code tasks without owned regression-test paths; graph traversal is iterative and bounded. Stage and intra-stage prerequisites preserve required order while permitting independent, non-overlapping tasks to run in parallel. `--only` expands to transitive prerequisites, and `DOCS` is gated until every other task is terminal (`done` or `blocked`), allowing the final ledger fold to record blocked work without marking it complete. The default approval count is two independent reviewers (three usable models including the author). Evidence: `tests/test_roadmap_task_graph.py` and `tests/test_autopilot.py`. This is an execution-plan improvement, not evidence that any of the 111 roadmap features is complete. The Autopilot runner is not a security sandbox.
@@ -543,7 +557,7 @@ A CI regression exposed diagnostic precedence: a changed existing conformance fi
 
 <div dir="rtl" lang="ar">
 
-**نُفّذ في فرع Autopilot؛ وCI لم يُحسم بعد.** أصبحت البنود الشاملة الـ111 من U0 إلى U18 تملك نطاقات ملفات واعتماديات صريحة داخل سجل المهام ذي الـ125 مهمة، مع الاحتفاظ بالمهام الأربع عشرة السابقة. يحتوي السجل الحالي على 359 مسار ملكية معلنًا و2,393 رابط اعتماد. يرفض المدقق معرّفات المهام المكررة، ونطاقات الملكية المكررة، والمسارات غير الآمنة، والاعتماديات المفقودة أو الدائرية، ومسارات `lane/stage-*` الوهمية، والمهام البرمجية التي لا تملك مسار اختبار انحدار. كما يستخدم اجتيازًا تكراريًا لا يعتمد على عمق الاستدعاء، مع حدود لأحجام المخطط. تحافظ اعتماديات المراحل وما بداخلها على ترتيب المتطلبات، مع السماح بتشغيل المهام المستقلة غير المتعارضة بالتوازي. يوسّع `--only` الاختيار ليشمل المتطلبات السابقة، ولا تعمل مهمة `DOCS` حتى تكتمل المهام الأخرى. نصاب المراجعة الافتراضي موافقتان مستقلتان (ثلاثة نماذج متاحة مع الكاتب). الدليل: `tests/test_roadmap_task_graph.py` و`tests/test_autopilot.py`. هذا تحسين لخطة التنفيذ، وليس دليلاً على اكتمال أي ميزة من البنود الـ111. كما أن مشغّل Autopilot ليس صندوق عزل أمنياً.
+**نُفّذ في فرع Autopilot؛ وCI لم يُحسم بعد.** أصبحت البنود الشاملة الـ111 من U0 إلى U18 تملك نطاقات ملفات واعتماديات صريحة داخل سجل المهام ذي الـ125 مهمة، مع الاحتفاظ بالمهام الأربع عشرة السابقة. يحتوي السجل الحالي على 359 مسار ملكية معلنًا و2,393 رابط اعتماد. يرفض المدقق معرّفات المهام المكررة، ونطاقات الملكية المكررة، والمسارات غير الآمنة، والاعتماديات المفقودة أو الدائرية، ومسارات `lane/stage-*` الوهمية، والمهام البرمجية التي لا تملك مسار اختبار انحدار. كما يستخدم اجتيازًا تكراريًا لا يعتمد على عمق الاستدعاء، مع حدود لأحجام المخطط. تحافظ اعتماديات المراحل وما بداخلها على ترتيب المتطلبات، مع السماح بتشغيل المهام المستقلة غير المتعارضة بالتوازي. يوسّع `--only` الاختيار ليشمل المتطلبات السابقة، ولا تعمل مهمة `DOCS` حتى تصل كل المهام الأخرى إلى حالة نهائية (`done` أو `blocked`)، لكي تسجل العوائق دون تعليمها كمكتملة. نصاب المراجعة الافتراضي موافقتان مستقلتان (ثلاثة نماذج متاحة مع الكاتب). الدليل: `tests/test_roadmap_task_graph.py` و`tests/test_autopilot.py`. هذا تحسين لخطة التنفيذ، وليس دليلاً على اكتمال أي ميزة من البنود الـ111. كما أن مشغّل Autopilot ليس صندوق عزل أمنياً.
 
 كشف CI خللاً في أولوية التشخيص: كان تعديل fixture موجود في conformance يُعرض أولاً كمسار عام خارج نطاق المهمة. أصبحت البوابة تبلغ عن مخالفة عدم قابلية تعديل fixture قبل خطأ النطاق العام، مع الحفاظ على قاعدة الحماية واختبارها المحدد.
 
@@ -556,4 +570,3 @@ A CI regression exposed diagnostic precedence: a changed existing conformance fi
 **تشديد نسخ المراجع الخارجية:** أصبحت مراجع سجل المهام مقصورة على `Explorer/research/` وتُفحص كمسارات نسبية محدودة؛ ويرفض السجل الحقول غير المعروفة أو غموض تعريف المهمة النهائية؛ كما يرفض نسخ أي مرجع يحتوي على symlink أو ليس ملفاً عادياً أو يتجاوز جذر المصدر أو يحتوي NUL أو يزيد حجمه على 2 MiB. يغلق هذا خطراً عند حد القراءة؛ إذ كان `shutil.copyfile` يتبع symlink في نسخة Explorer المقروءة فقط، ما قد ينسخ بيانات من خارج شجرة المراجع إلى مساحة عمل الوكيل. الاختبارات: `tests/test_autopilot.py::ReferenceCopySecurityTests` و`tests/test_roadmap_task_graph.py`. CI لم يكتمل بعد في PR #239.
 
 </div>
-
