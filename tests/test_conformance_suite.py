@@ -152,6 +152,50 @@ class ConformanceRunReportTests(unittest.TestCase):
             self.assertEqual(diff_proc.returncode, 1)
             self.assertEqual(json.loads(diff_proc.stdout)["fixture_errors"], ["interpreter", "python"])
 
+    def test_malformed_fixture_files_are_reported_without_tracebacks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "malformed-conformance"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+            source = root / "valid" / "arith.nova"
+            source.write_text("graph g {\\n  x: i32 = const 1\\n}\\n", encoding="utf-8")
+
+            missing_sidecar = SUITE.run_backend(root, "interpreter")
+            self.assertTrue(missing_sidecar["available"])
+            self.assertFalse(missing_sidecar["ok"])
+            self.assertIn("missing arith.expected.json", missing_sidecar["fixture_error"])
+
+            # Fixture loading is checked even when the selected backend is unavailable.
+            original = SUITE._resolve_backend
+            SUITE._resolve_backend = lambda _name: ("wasm", None, "node is not installed")
+            try:
+                unavailable = SUITE.run_backend(root, "wasm")
+            finally:
+                SUITE._resolve_backend = original
+            self.assertIn("fixture_error", unavailable)
+
+            sidecar = root / "valid" / "arith.expected.json"
+            sidecar.write_text("{not valid json", encoding="utf-8")
+            malformed_json = SUITE.run_backend(root, "interpreter")
+            self.assertIn("fixture_error", malformed_json)
+            self.assertIn("JSONDecodeError", malformed_json["fixture_error"])
+
+            manifest_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(manifest_proc.returncode, 2)
+            self.assertNotIn("Traceback", manifest_proc.stderr)
+            self.assertIn("Cannot build conformance manifest", manifest_proc.stderr)
+
+            run_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "run", "--backend", "interpreter", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(run_proc.returncode, 1)
+            self.assertNotIn("Traceback", run_proc.stdout + run_proc.stderr)
+            self.assertIn("invalid suite", run_proc.stdout)
+
     def test_unknown_backend_rejected(self):
         with self.assertRaises(ValueError):
             SUITE.run_backend(CONFORMANCE_ROOT, "nope")
