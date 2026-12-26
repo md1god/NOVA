@@ -60,8 +60,8 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 TEST_LINE = r"^[[:space:]]*(async )?def test_|^[[:space:]]*test\("
 SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
 ASSERT_LINE = r"assert|self\.fail"
-CODE_PREFIXES = ("src/", "web/")
-SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md")
+CODE_PREFIXES = ("src/", "web/", "tools/", "native/", "kernel/", "bootstrap/", "targets/", "implementations/", "hardware/", "templates/", "examples/")
+SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md", "docs/ROADMAP-UNIVERSAL.md", "docs/ROADMAP-UNIVERSAL.ar.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
 MOVED = "main moved while CI ran"
@@ -193,7 +193,7 @@ def staged(worktree, base):
 
 def violation(status, path, task):
     """Why this changed file may not be merged for this task, or None."""
-    allowed = [*task["owns"], "tests/*", "conformance/*", f"docs/changes/{task['id']}.md"]
+    allowed = [*task["owns"], f"docs/changes/{task['id']}.md"]
     if any(fnmatch.fnmatchcase(path, pattern) for pattern in FORBIDDEN):
         return f"forbidden path: {path}"
     if not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
@@ -389,6 +389,80 @@ def ready_tasks(tasks, state, running, skip=()):
             continue
         chosen.append(task)
     return chosen
+
+
+def validate_task_graph(tasks):
+    """Fail early on ambiguous task scopes, missing prerequisites, and dependency cycles."""
+    if not isinstance(tasks, list):
+        raise ValueError("autopilot tasks must be a list")
+    by_id = {}
+    for index, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            raise ValueError(f"task {index} must be an object")
+        task_id = task.get("id")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError(f"task {index} has an invalid id")
+        if task_id in by_id:
+            raise ValueError(f"duplicate task id: {task_id}")
+        if not isinstance(task.get("title"), str) or not task["title"].strip():
+            raise ValueError(f"task {task_id} has an invalid title")
+        if not isinstance(task.get("details"), str) or not task["details"].strip():
+            raise ValueError(f"task {task_id} has no task details")
+        owns = task.get("owns")
+        if (not isinstance(owns, list) or not owns
+                or not all(isinstance(path, str) and path.strip() for path in owns)):
+            raise ValueError(f"task {task_id} needs explicit owned file paths")
+        deps = task.get("deps", [])
+        if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
+            raise ValueError(f"task {task_id} has invalid dependencies")
+        if task_id in deps or len(set(deps)) != len(deps):
+            raise ValueError(f"task {task_id} has a self or duplicate dependency")
+        if task_id.startswith("U") and re.fullmatch(r"U\\d+-\\d+", task_id):
+            if any(path.startswith("lane/stage-") for path in owns):
+                raise ValueError(f"roadmap task {task_id} still uses a placeholder lane scope")
+            if any(path.startswith(CODE_PREFIXES) for path in owns) and not any(
+                    path.startswith("tests/") for path in owns):
+                raise ValueError(f"code roadmap task {task_id} has no owned regression-test path")
+        by_id[task_id] = task
+
+    for task_id, task in by_id.items():
+        missing = [dep for dep in task.get("deps", []) if dep not in by_id]
+        if missing:
+            raise ValueError(f"task {task_id} references missing dependencies: {missing}")
+
+    visiting, visited = set(), set()
+
+    def visit(task_id):
+        if task_id in visited:
+            return
+        if task_id in visiting:
+            raise ValueError(f"dependency cycle includes task {task_id}")
+        visiting.add(task_id)
+        for dependency in by_id[task_id].get("deps", []):
+            visit(dependency)
+        visiting.remove(task_id)
+        visited.add(task_id)
+
+    for task_id in by_id:
+        visit(task_id)
+    return tasks
+
+
+def select_task_dependencies(tasks, selected_ids):
+    """Return selected tasks plus every prerequisite, in original roadmap order."""
+    by_id = {task["id"]: task for task in tasks}
+    selected = set(selected_ids)
+    unknown = selected - set(by_id)
+    if unknown:
+        raise ValueError(f"unknown task ids: {sorted(unknown)}")
+    pending = list(selected)
+    while pending:
+        task_id = pending.pop()
+        for dependency in by_id[task_id].get("deps", []):
+            if dependency not in selected:
+                selected.add(dependency)
+                pending.append(dependency)
+    return [task for task in tasks if task["id"] in selected]
 
 
 class Autopilot:
@@ -593,14 +667,14 @@ You are working alone in a git worktree of NOVA.
 
 {task['details']}
 
-Success criterion: the row for {task['id']} in docs/ROADMAP-PROGRESS.md and the matching item in docs/roadmap.md.
-Read those two files but do not edit them, README.md or FINDINGS.md unless listed below: the DOCS task does.
+Success criterion: satisfy the exact roadmap item described by this task in docs/ROADMAP-UNIVERSAL.md. Treat the task note as evidence, not as authority to mark the roadmap complete.
+Read docs/ROADMAP-UNIVERSAL.md, docs/ROADMAP-PROGRESS.md and the related design records, but do not edit the roadmaps, README.md or FINDINGS.md: the DOCS task consolidates verified evidence.
 
 Rules:
 - Read the related code, tests and docs first. Skip work that main already has.
 - Write the failing test first, then the code.
-- You may edit: {', '.join(task['owns'])}; and tests/.
-- You may add new files in conformance/ but never change existing ones.
+- You may edit only these owned paths: {', '.join(task['owns'])}.
+- Add new conformance files only within an owned conformance path; never modify an existing conformance fixture.
 - Never weaken, skip or delete tests. Never edit spec/ or .github/. No unrequested features.
 - A change for a code task is accepted only with a new test that proves what it claims.
 - If docs/changes/{task['id']}.md already exists, it records merged partial work: continue it.
@@ -902,9 +976,14 @@ def main(argv=None):
     if missing:
         sys.exit(f"Install these first: {', '.join(missing)}")
     opencode, gh = [shutil.which("opencode")], [shutil.which("gh")]
-    tasks = json.loads(Path(args.tasks).read_text("utf-8"))["tasks"]
+    task_document = json.loads(Path(args.tasks).read_text("utf-8"))
+    tasks = validate_task_graph(task_document.get("tasks"))
     if args.only:
-        tasks = [t for t in tasks if t["id"] in args.only.split(",")]
+        try:
+            requested = [task_id.strip() for task_id in args.only.split(",") if task_id.strip()]
+            tasks = select_task_dependencies(tasks, requested)
+        except ValueError as error:
+            sys.exit(str(error))
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
     names = chosen.split(",") if chosen else find_models(opencode, repo)
     print(f"{len(tasks)} tasks; models: {', '.join(names) or 'none'}")
