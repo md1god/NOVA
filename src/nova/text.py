@@ -228,7 +228,7 @@ def parse_text(source: str) -> dict[str, Any]:
     if source_bytes > MAX_TEXT_SOURCE_BYTES:
         raise NovaError(f"NOVA Text source exceeds {MAX_TEXT_SOURCE_BYTES} bytes.")
     physical_lines = 1 + sum(
-        1 for _ in re.finditer(r"\\r\\n|[\\n\\r\\v\\f\\x1c-\\x1e\\x85\\u2028\\u2029]", source)
+        1 for _ in re.finditer(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", source)
     )
     if physical_lines > MAX_SOURCE_LINES:
         raise NovaError(f"NOVA Text source exceeds {MAX_SOURCE_LINES} physical lines.")
