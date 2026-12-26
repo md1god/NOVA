@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from .core import Budget, Capability, NovaError, execute_module, load_module
+from .json_limits import preflight_json_tokens
 
 
 def main() -> int:
@@ -62,6 +63,7 @@ def main() -> int:
                     inputs[name] = int(raw)
                 except ValueError:
                     try:  # a float (1.5) or an array ([1, 2.5, 3]) for f64 / f64[] inputs
+                        preflight_json_tokens(raw, f"--input {name}")
                         inputs[name] = json.loads(raw, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
                     except (ValueError, RecursionError):
                         raise NovaError(f"Invalid --input value {raw[:40]!r}; use an integer, float, "

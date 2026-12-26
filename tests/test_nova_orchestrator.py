@@ -515,6 +515,25 @@ class NovaOrchestratorTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "registry exceeds 16 bytes"):
                     self.mod.load_registry(path)
 
+    def test_json_preflight_ignores_escaped_string_contents_and_whitespace(self):
+        value = 'quoted "text", separators: , : ] } [ { backslash ' + chr(92) + '\nline and tab\t'
+        payload = json.dumps({"note": value}, indent=2)
+        with patch.object(self.mod, "MAX_REGISTRY_TOKENS", 3):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "escaped.json"
+                path.write_text(payload, encoding="utf-8")
+                self.assertEqual(self.mod.load_registry(path), {"note": value})
+
+    def test_load_registry_rejects_excessive_json_tokens_before_parse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "token-heavy.json"
+            path.write_text('{"tasks":[{"a":1,"b":2}]}', encoding="utf-8")
+            with patch.object(self.mod, "MAX_REGISTRY_TOKENS", 3):
+                with patch.object(self.mod.json, "loads",
+                                  side_effect=AssertionError("json.loads must not run")):
+                    with self.assertRaisesRegex(SystemExit, "JSON token limit"):
+                        self.mod.load_registry(path)
+
     def test_cli_validate_real_registry(self):
         proc = run_cli("--registry", "docs/orchestration/task-registry.json", "validate")
         self.assertEqual(proc.returncode, 0, msg=proc.stdout + proc.stderr)
