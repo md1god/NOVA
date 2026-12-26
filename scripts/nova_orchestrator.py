@@ -68,23 +68,42 @@ def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, s
 
 
 def _normalize_path(value: str) -> str:
-    # Normalize to repo-relative forward-slash form for deterministic prefix checks.
+    """Return a canonical repo-relative path; reject absolute or root-escaping paths."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("path must be a non-empty string")
     p = value.strip().replace("\\", "/")
-    while p.startswith("./"):
-        p = p[2:]
-    while "//" in p:
-        p = p.replace("//", "/")
-    if p != "/" and p.endswith("/"):
-        p = p[:-1]
-    return p
+    if p.startswith("/") or (len(p) >= 2 and p[1] == ":" and p[0].isalpha()):
+        raise ValueError("path must be repository-relative")
+    parts: list[str] = []
+    for component in p.split("/"):
+        if component in ("", "."):
+            continue
+        if component == "..":
+            if not parts:
+                raise ValueError("path escapes the repository root")
+            parts.pop()
+        else:
+            parts.append(component)
+    # "." denotes the repository root and therefore overlaps every repo path.
+    return "/".join(parts) or "."
+
+
+def _path_is_safe(value: Any) -> bool:
+    try:
+        _normalize_path(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _paths_overlap(a: str, b: str) -> bool:
-    aa = _normalize_path(a)
-    bb = _normalize_path(b)
-    if not aa or not bb:
-        return False
-    if aa == bb:
+    try:
+        aa = _normalize_path(a)
+        bb = _normalize_path(b)
+    except ValueError:
+        # Invalid ownership declarations fail closed instead of bypassing a conflict.
+        return True
+    if aa == "." or bb == "." or aa == bb:
         return True
     # Boundary-aware prefix overlap in either direction.
     return bb.startswith(aa + "/") or aa.startswith(bb + "/")
@@ -129,6 +148,15 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                     f"'{list_field}' must be a list of strings",
                     task_id=tid if isinstance(tid, str) else None,
                 )
+            if list_field == "paths":
+                for path in value:
+                    if not _path_is_safe(path):
+                        _err(
+                            errors,
+                            "invalid_path",
+                            f"task path {path!r} must be repository-relative and remain inside the repository",
+                            task_id=tid if isinstance(tid, str) else None,
+                        )
 
         for str_field in ("title", "owner", "blocked_reason"):
             value = task.get(str_field)
@@ -223,6 +251,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
 
     ready: list[dict[str, Any]] = []
     blocked_by_deps: list[dict[str, Any]] = []
+    blocked_by_paths: list[dict[str, Any]] = []
     for task in tasks:
         tid = task.get("id")
         status = task.get("status")
@@ -239,6 +268,14 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         if missing or unmet:
             blocked_by_deps.append({"id": tid, "missing_deps": missing, "unmet_deps": unmet})
             continue
+        paths = task.get("paths")
+        if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
+            blocked_by_paths.append({"id": tid, "reason": "paths must be a list of strings"})
+            continue
+        invalid_paths = [path for path in paths if not _path_is_safe(path)]
+        if invalid_paths:
+            blocked_by_paths.append({"id": tid, "invalid_paths": invalid_paths})
+            continue
         ready.append(
             {
                 "id": tid,
@@ -246,7 +283,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
                 "status": status,
                 "owner": task.get("owner"),
                 "depends_on": deps,
-                "paths": task.get("paths", []),
+                "paths": paths,
             }
         )
 
@@ -285,6 +322,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         "selected": selected,
         "ready": ready,
         "blocked_by_deps": blocked_by_deps,
+        "blocked_by_paths": blocked_by_paths,
         "blocked_by_resources": blocked_by_resources,
         "structural_errors": structural,
     }
