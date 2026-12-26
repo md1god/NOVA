@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -60,8 +61,16 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 TEST_LINE = r"^[[:space:]]*(async )?def test_|^[[:space:]]*test\("
 SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
 ASSERT_LINE = r"assert|self\.fail"
-CODE_PREFIXES = ("src/", "web/")
-SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md")
+CODE_PREFIXES = ("src/", "web/", "tools/", "native/", "kernel/", "bootstrap/", "targets/", "implementations/", "hardware/", "templates/", "examples/")
+MAX_AUTOPILOT_TASKS = 256
+MAX_TASK_REGISTRY_BYTES = 16 * 1024 * 1024
+MAX_TASK_REGISTRY_TOKENS = 500_000
+MAX_TASK_PATHS = 4096
+MAX_TASK_DEPENDENCIES = 8192
+MAX_TASK_REFS = 64
+MAX_REF_PATH_LENGTH = 1024
+MAX_REF_FILE_BYTES = 2 * 1024 * 1024
+SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md", "docs/ROADMAP-UNIVERSAL.md", "docs/ROADMAP-UNIVERSAL.ar.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
 MOVED = "main moved while CI ran"
@@ -193,15 +202,17 @@ def staged(worktree, base):
 
 def violation(status, path, task):
     """Why this changed file may not be merged for this task, or None."""
-    allowed = [*task["owns"], "tests/*", "conformance/*", f"docs/changes/{task['id']}.md"]
+    allowed = [*task["owns"], f"docs/changes/{task['id']}.md"]
     if any(fnmatch.fnmatchcase(path, pattern) for pattern in FORBIDDEN):
         return f"forbidden path: {path}"
-    if not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
-        return f"outside this task's files: {path}"
+    # Security invariants take precedence over the generic task-scope diagnostic.
+    # A pre-existing conformance fixture is immutable even when it is also out of scope.
     if status != "A" and path.startswith("conformance/"):
         return f"existing conformance file changed: {path}"
     if status == "D" and path.startswith("tests/"):
         return f"test file deleted: {path}"
+    if not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
+        return f"outside this task's files: {path}"
     return None
 
 
@@ -375,21 +386,201 @@ def overlaps(first, second):
 def ready_tasks(tasks, state, running, skip=()):
     """Tasks that can start now without touching a running task's files."""
     status = {t["id"]: state.get(t["id"], {}).get("status") for t in tasks}
-    finished = ("done", "blocked", "running")
+    terminal = ("done", "blocked")
+    non_schedulable = (*terminal, "running", "in_progress")
     chosen = []
     for task in tasks:
-        if status[task["id"]] in finished or task["id"] in running or task["id"] in skip:
+        if status[task["id"]] in non_schedulable or task["id"] in running or task["id"] in skip:
             continue
-        if any(status.get(dep) != "done" for dep in task.get("deps", [])):
-            continue
-        if task.get("last") and any(status[t["id"]] != "done"
-                                    for t in tasks if not t.get("last")):
+        if task.get("last"):
+            # The final documentation task waits for terminal states only;
+            # running/in-progress work must never be folded into the final ledger.
+            if any(status[t["id"]] not in terminal
+                   for t in tasks if not t.get("last")):
+                continue
+        elif any(status.get(dep) != "done" for dep in task.get("deps", [])):
             continue
         if any(overlaps(task, other) for other in [*running.values(), *chosen]):
             continue
         chosen.append(task)
     return chosen
 
+
+def copy_reference_file(source_root, destination_root, reference):
+    """Copy a small regular reference file without following source symlinks."""
+    if (not isinstance(reference, str) or not reference or len(reference) > MAX_REF_PATH_LENGTH
+            or "\\" in reference or "\x00" in reference or reference.startswith("/")
+            or not reference.startswith("Explorer/research/")
+            or re.match(r"^[A-Za-z]:", reference)):
+        raise RuntimeError(f"unsafe reference path: {reference!r}")
+    parts = reference.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise RuntimeError(f"unsafe reference path: {reference!r}")
+
+    try:
+        root = Path(source_root).resolve(strict=True)
+        current = root
+        source_info = None
+        for part in parts:
+            current = current / part
+            source_info = current.lstat()
+            if stat.S_ISLNK(source_info.st_mode):
+                raise RuntimeError(f"reference path contains a symlink: {reference}")
+        if source_info is None or not stat.S_ISREG(source_info.st_mode):
+            raise RuntimeError(f"reference is not a regular file: {reference}")
+        if source_info.st_size > MAX_REF_FILE_BYTES:
+            raise RuntimeError(
+                f"reference file exceeds {MAX_REF_FILE_BYTES} bytes: {reference}"
+            )
+        source_path = current.resolve(strict=True)
+        try:
+            source_path.relative_to(root)
+        except ValueError:
+            raise RuntimeError(f"reference resolves outside its source root: {reference}") from None
+    except OSError as error:
+        raise RuntimeError(f"could not inspect reference {reference!r}: {error}") from None
+
+    destination = Path(destination_root)
+    destination.mkdir(parents=True, exist_ok=True)
+    target = destination / source_path.name
+    shutil.copyfile(source_path, target)
+    return target
+
+
+def validate_task_graph(tasks):
+    """Fail early on malformed task scopes, missing prerequisites, and dependency cycles."""
+    if not isinstance(tasks, list):
+        raise ValueError("autopilot tasks must be a list")
+    if len(tasks) > MAX_AUTOPILOT_TASKS:
+        raise ValueError(f"autopilot task count exceeds {MAX_AUTOPILOT_TASKS}")
+    by_id = {}
+    total_paths = 0
+    total_dependencies = 0
+    total_refs = 0
+    last_tasks = 0
+    allowed_task_keys = {"id", "title", "details", "owns", "deps", "last", "refs"}
+    for index, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            raise ValueError(f"task {index} must be an object")
+        unknown_keys = task.keys() - allowed_task_keys
+        if unknown_keys:
+            raise ValueError(f"task {index} has unknown fields: {sorted(unknown_keys)}")
+        if "last" in task and type(task["last"]) is not bool:
+            raise ValueError(f"task {task.get('id', index)} has an invalid last flag")
+        if task.get("last"):
+            last_tasks += 1
+        refs = task.get("refs", [])
+        if (not isinstance(refs, list) or len(refs) > MAX_TASK_REFS
+                or not all(isinstance(ref, str) and ref.strip() for ref in refs)):
+            raise ValueError(f"task {task.get('id', index)} has invalid reference paths")
+        if len(set(refs)) != len(refs) or len({Path(ref).name for ref in refs}) != len(refs):
+            raise ValueError(f"task {task.get('id', index)} has duplicate reference paths or names")
+        for ref in refs:
+            if (len(ref) > MAX_REF_PATH_LENGTH or "\\" in ref or "\x00" in ref
+                    or not ref.startswith("Explorer/research/") or ref.startswith("/")
+                    or re.match(r"^[A-Za-z]:", ref)
+                    or any(part in {"", ".", ".."} for part in ref.split("/"))):
+                raise ValueError(f"task {task.get('id', index)} has an unsafe reference path: {ref!r}")
+        task_id = task.get("id")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError(f"task {index} has an invalid id")
+        if task_id in by_id:
+            raise ValueError(f"duplicate task id: {task_id}")
+        if not isinstance(task.get("title"), str) or not task["title"].strip():
+            raise ValueError(f"task {task_id} has an invalid title")
+        if not isinstance(task.get("details"), str) or not task["details"].strip():
+            raise ValueError(f"task {task_id} has no task details")
+        owns = task.get("owns")
+        if (not isinstance(owns, list) or not owns
+                or not all(isinstance(path, str) and path.strip() for path in owns)):
+            raise ValueError(f"task {task_id} needs explicit owned file paths")
+        if len(set(owns)) != len(owns):
+            raise ValueError(f"task {task_id} has duplicate owned paths")
+        for path in owns:
+            normalized = path.replace("\\", "/")
+            if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
+                    or any(part in {".", "..", ""} for part in normalized.split("/"))):
+                raise ValueError(f"task {task_id} has an unsafe owned path: {path!r}")
+        deps = task.get("deps", [])
+        if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
+            raise ValueError(f"task {task_id} has invalid dependencies")
+        if task_id in deps or len(set(deps)) != len(deps):
+            raise ValueError(f"task {task_id} has a self or duplicate dependency")
+        total_paths += len(owns)
+        total_dependencies += len(deps)
+        total_refs += len(refs)
+        if task_id.startswith("U") and re.fullmatch(r"U\d+-\d+", task_id):
+            if any(path.startswith("lane/stage-") for path in owns):
+                raise ValueError(f"roadmap task {task_id} still uses a placeholder lane scope")
+            if any(path.startswith(CODE_PREFIXES) for path in owns) and not any(
+                    path.startswith("tests/") for path in owns):
+                raise ValueError(f"code roadmap task {task_id} has no owned regression-test path")
+        by_id[task_id] = task
+    if total_paths > MAX_TASK_PATHS:
+        raise ValueError(f"autopilot owned path count exceeds {MAX_TASK_PATHS}")
+    if total_dependencies > MAX_TASK_DEPENDENCIES:
+        raise ValueError(f"autopilot dependency count exceeds {MAX_TASK_DEPENDENCIES}")
+    if total_refs > MAX_TASK_REFS:
+        raise ValueError(f"autopilot reference count exceeds {MAX_TASK_REFS}")
+    if last_tasks != 1:
+        raise ValueError("autopilot task graph must contain exactly one final task")
+
+    for task_id, task in by_id.items():
+        missing = [dep for dep in task.get("deps", []) if dep not in by_id]
+        if missing:
+            raise ValueError(f"task {task_id} references missing dependencies: {missing}")
+
+    # Iterative depth-first traversal avoids recursion failures on long task chains.
+    state = {}
+    for root in by_id:
+        if state.get(root, 0) == 2:
+            continue
+        stack = [(root, 0)]
+        active = set()
+        while stack:
+            current, next_index = stack[-1]
+            if current not in active:
+                active.add(current)
+                state[current] = 1
+            dependencies = by_id[current].get("deps", [])
+            if next_index < len(dependencies):
+                dependency = dependencies[next_index]
+                stack[-1] = (current, next_index + 1)
+                if state.get(dependency, 0) == 1:
+                    raise ValueError(f"dependency cycle includes task {dependency}")
+                if state.get(dependency, 0) == 0:
+                    stack.append((dependency, 0))
+            else:
+                stack.pop()
+                active.remove(current)
+                state[current] = 2
+    return tasks
+
+
+def minimum_usable_models(review_count):
+    """One author plus the configured number of independent reviewers."""
+    if isinstance(review_count, bool) or not isinstance(review_count, int) or review_count < 1:
+        raise ValueError("review count must be at least one")
+    return review_count + 1
+
+
+def select_task_dependencies(tasks, selected_ids):
+    """Return selected tasks plus every prerequisite, in original roadmap order."""
+    by_id = {task["id"]: task for task in tasks}
+    selected = set(selected_ids)
+    unknown = selected - set(by_id)
+    if unknown:
+        raise ValueError(f"unknown task ids: {sorted(unknown)}")
+    if any(by_id[task_id].get("last") for task_id in selected):
+        selected.update(task_id for task_id, task in by_id.items() if not task.get("last"))
+    pending = list(selected)
+    while pending:
+        task_id = pending.pop()
+        for dependency in by_id[task_id].get("deps", []):
+            if dependency not in selected:
+                selected.add(dependency)
+                pending.append(dependency)
+    return [task for task in tasks if task["id"] in selected]
 
 class Autopilot:
     def __init__(self, repo, workdir, tasks, models, *, opencode, gh, checks=None, workers=3,
@@ -531,9 +722,9 @@ class Autopilot:
             git(self.repo, "worktree", "prune")
             git(self.repo, "worktree", "add", "-q", "--detach", str(path), "origin/main")
         source = os.environ.get("MDM1_DIR")
-        for name in task.get("refs", []) if source else []:
-            (path / ".autopilot-ref").mkdir(exist_ok=True)
-            shutil.copyfile(Path(source) / name, path / ".autopilot-ref" / Path(name).name)
+        if source:
+            for name in task.get("refs", []):
+                copy_reference_file(source, path / ".autopilot-ref", name)
         if self.ci_sandbox:
             self.ensure_sandbox_user(task["id"])
             os.chmod(path, 0o700)
@@ -587,20 +778,22 @@ class Autopilot:
         return self.models.names
 
     def prompt(self, task, feedback):
+        roadmap = ("docs/ROADMAP-UNIVERSAL.md"
+                   if re.fullmatch(r"U\d+-\d+", task["id"]) else "docs/roadmap.md")
         text = f"""# Task {task['id']}: {task['title']}
 
 You are working alone in a git worktree of NOVA.
 
 {task['details']}
 
-Success criterion: the row for {task['id']} in docs/ROADMAP-PROGRESS.md and the matching item in docs/roadmap.md.
-Read those two files but do not edit them, README.md or FINDINGS.md unless listed below: the DOCS task does.
+Success criterion: satisfy the exact roadmap item described by this task in {roadmap}. Treat the task note as evidence, not as authority to mark the roadmap complete.
+Read {roadmap}, docs/ROADMAP-PROGRESS.md and the related design records, but do not edit the roadmaps, README.md or FINDINGS.md: the DOCS task consolidates verified evidence.
 
 Rules:
 - Read the related code, tests and docs first. Skip work that main already has.
 - Write the failing test first, then the code.
-- You may edit: {', '.join(task['owns'])}; and tests/.
-- You may add new files in conformance/ but never change existing ones.
+- You may edit only these owned paths: {', '.join(task['owns'])}.
+- Add new conformance files only within an owned conformance path; never modify an existing conformance fixture.
 - Never weaken, skip or delete tests. Never edit spec/ or .github/. No unrequested features.
 - A change for a code task is accepted only with a new test that proves what it claims.
 - If docs/changes/{task['id']}.md already exists, it records merged partial work: continue it.
@@ -872,6 +1065,73 @@ Rules:
                     self.save()
 
 
+def load_task_document(path):
+    """Read a bounded JSON task registry and preflight tokens before object construction."""
+    path = Path(path)
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_TASK_REGISTRY_BYTES + 1)
+    except OSError as error:
+        raise ValueError(f"could not read autopilot task registry {path}: {error}") from None
+    if len(raw) > MAX_TASK_REGISTRY_BYTES:
+        raise ValueError(
+            f"autopilot task registry exceeds {MAX_TASK_REGISTRY_BYTES} bytes"
+        )
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(f"autopilot task registry is not UTF-8: {error}") from None
+
+    tokens = 0
+    index = 0
+    whitespace = " \t\r\n"
+    delimiters = whitespace + ",:]}"
+    while index < len(text):
+        char = text[index]
+        if char in delimiters:
+            index += 1
+            continue
+
+        tokens += 1
+        if char == '"':
+            index += 1
+            while index < len(text):
+                current = text[index]
+                if current == "\\":
+                    index += 2
+                elif current == '"':
+                    index += 1
+                    break
+                else:
+                    index += 1
+        elif char in "[{":
+            index += 1
+        else:
+            while index < len(text) and text[index] not in delimiters:
+                index += 1
+
+        if tokens > MAX_TASK_REGISTRY_TOKENS:
+            raise ValueError(
+                f"autopilot task registry exceeds JSON token limit {MAX_TASK_REGISTRY_TOKENS}"
+            )
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key!r}")
+            result[key] = value
+        return result
+
+    try:
+        document = json.loads(text, object_pairs_hook=unique_object)
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"invalid autopilot task registry JSON: {str(error)[:200]}") from None
+    if not isinstance(document, dict):
+        raise ValueError("autopilot task registry must be a JSON object")
+    return document
+
+
 def find_models(opencode, cwd):
     _, out = run([*opencode, "models"], cwd, timeout=300)
     listed = [line.strip() for line in ANSI.sub("", out).splitlines()
@@ -892,9 +1152,13 @@ def main(argv=None):
     parser.add_argument("--ci", choices=("checks", "dispatch"), default="checks")
     parser.add_argument("--reviews", type=int, default=2, help="approvals needed per change")
     parser.add_argument("--max-minutes", type=int, help="stop starting work after this long")
-    parser.add_argument("--only", help="comma-separated task ids")
+    parser.add_argument("--only", help="comma-separated task ids; prerequisites are included automatically")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    try:
+        minimum_models = minimum_usable_models(args.reviews)
+    except ValueError as error:
+        parser.error(str(error))
 
     for key in [k for k, v in os.environ.items() if SECRET_NAME.search(k) and not v]:
         del os.environ[key]  # an unset Actions secret arrives as an empty string
@@ -902,9 +1166,17 @@ def main(argv=None):
     if missing:
         sys.exit(f"Install these first: {', '.join(missing)}")
     opencode, gh = [shutil.which("opencode")], [shutil.which("gh")]
-    tasks = json.loads(Path(args.tasks).read_text("utf-8"))["tasks"]
+    try:
+        task_document = load_task_document(args.tasks)
+    except ValueError as error:
+        sys.exit(str(error))
+    tasks = validate_task_graph(task_document.get("tasks"))
     if args.only:
-        tasks = [t for t in tasks if t["id"] in args.only.split(",")]
+        try:
+            requested = [task_id.strip() for task_id in args.only.split(",") if task_id.strip()]
+            tasks = select_task_dependencies(tasks, requested)
+        except ValueError as error:
+            sys.exit(str(error))
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
     names = chosen.split(",") if chosen else find_models(opencode, repo)
     print(f"{len(tasks)} tasks; models: {', '.join(names) or 'none'}")
@@ -933,8 +1205,11 @@ def main(argv=None):
     if broken:
         sys.exit("main does not pass its checks on this machine:\n" + broken[0])
     working = pilot.usable_models()
-    if len(working) < 2:  # one model writes, a different one must review
-        sys.exit("Fewer than two models could edit a file. See the reasons above and add a model key.")
+    if len(working) < minimum_models:
+        sys.exit(
+            f"Need {minimum_models} usable models for one author and "
+            f"{args.reviews} independent reviewers; found {len(working)}."
+        )
     print(f"Working models: {', '.join(working)}", flush=True)
     state = pilot.run_all()
     for task in tasks:
