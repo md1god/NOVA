@@ -134,10 +134,15 @@ graph g {
             with self.assertRaisesRegex(NovaError, "valid Unicode scalar"):
                 parse_text("\\ud800")
 
-    def test_physical_source_line_count_is_bounded(self):
+    def test_physical_source_line_count_uses_splitlines_semantics(self):
         source = "\n" * MAX_SOURCE_LINES
+        self.assertEqual(len(source.splitlines()), MAX_SOURCE_LINES)
+        parse_text(source)  # a final line break does not create a phantom extra line
         with self.assertRaisesRegex(NovaError, "physical lines"):
-            parse_text(source)
+            parse_text(source + "\n")
+        too_many_lines = "x\n" * MAX_SOURCE_LINES + "x"
+        with self.assertRaisesRegex(NovaError, "physical lines"):
+            parse_text(too_many_lines)
 
     def test_semantic_checks_still_run_on_parsed_text(self):
         module = parse_text("graph g {\n  a: bool = const 1\n  out r = a\n}")
