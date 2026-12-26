@@ -291,6 +291,33 @@ class NovaOrchestratorTests(unittest.TestCase):
         ))
         self.assertTrue(self.mod._paths_overlap(".", "src/nova/core.py"))
 
+    def test_symlink_aliases_resolve_to_the_same_owned_file(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "src" / "nova"
+            target.mkdir(parents=True)
+            (target / "core.py").write_text("pass\\n", encoding="utf-8")
+            alias = root / "alias"
+            try:
+                alias.symlink_to(target, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not available on this runner")
+            self.assertTrue(self.mod._paths_overlap(
+                "alias/core.py", "src/nova/core.py", root=root
+            ))
+
+            outside = root.parent / (root.name + "-outside")
+            outside.mkdir()
+            external = root / "external"
+            try:
+                external.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not available on this runner")
+            self.assertFalse(self.mod._path_is_safe("external/secret.py", root=root))
+
     def test_next_never_selects_aliases_of_the_same_file_in_parallel(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
