@@ -451,7 +451,7 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             root = Path(tmp)
             (root / "valid").mkdir()
             (root / "invalid").mkdir()
-            (root / "valid" / "case.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "case.nova").write_text("graph g {}\n", encoding="utf-8")
             (root / "valid" / "case.expected.json").write_text(
                 '{"result":{"a":1,"b":2}}', encoding="utf-8"
             )
@@ -464,7 +464,7 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             (root / "valid").mkdir()
             (root / "invalid").mkdir()
             (root / "invalid" / "case.nova").write_text(
-                "# expect-error: invalid\\n# inputs: {\"a\":1,\"b\":2}\\ngraph g {}\\n",
+                "# expect-error: invalid\n# inputs: {\"a\":1,\"b\":2}\ngraph g {}\n",
                 encoding="utf-8",
             )
             with patch("nova.json_limits.MAX_JSON_TOKENS", 3):
