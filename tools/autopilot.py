@@ -57,13 +57,11 @@ MOVED = "main moved while CI ran"
 AUTHOR_TIMEOUT, REVIEW_TIMEOUT = 1800, 600  # seconds; a hung model must not hold a worker
 NO_REVIEWER = "no independent reviewer is available; nothing is merged without one"
 
-# OpenCode uses the last matching rule, so the catch-all comes first.
+# Authoring agents can edit/read files, but cannot execute arbitrary commands.
+# Provider credentials are present for model requests; denying Bash prevents
+# repository-controlled prompts from launching subprocesses to read or exfiltrate them.
 AUTHOR_PERMISSION = {"permission": {
-    "edit": "allow", "external_directory": "deny", "webfetch": "deny",
-    "bash": {"*": "allow", "git push*": "deny", "git commit*": "deny", "git reset*": "deny",
-             "git checkout*": "deny", "git clean*": "deny", "git worktree*": "deny",
-             "gh *": "deny", "rm -rf*": "deny", "rmdir*": "deny", "del *": "deny",
-             "Remove-Item*": "deny"}}}
+    "edit": "allow", "external_directory": "deny", "webfetch": "deny", "bash": "deny"}}
 REVIEW_PERMISSION = {"permission": {
     "edit": "deny", "bash": "deny", "external_directory": "deny", "webfetch": "deny"}}
 
@@ -380,9 +378,13 @@ Rules:
         return text
 
     def review(self, task, worktree, author):
-        """Empty only with an approval from at least one model other than the author."""
-        others = [m for m in self.models.names if m != author]
-        needed = min(self.reviews, len(others))
+        """Require the configured number of distinct approvals from non-author models."""
+        others = sorted(set(self.models.names) - {author})
+        needed = self.reviews
+        if needed < 1:
+            return ["review count must be at least one"]
+        if len(others) < needed:
+            return [f"need {needed} independent reviewers; only {len(others)} available"]
         used = {author}  # an author approving its own change is not a review
         approved = tries = 0
         if not others:
@@ -390,8 +392,8 @@ Rules:
         while approved < needed and tries < 2 * len(self.models.names) + needed:
             reviewer = self.models.pick(exclude=used)
             if reviewer is None:
-                if approved:  # the other reviewers are resting; one approval is enough
-                    return []
+                if approved:
+                    return [NO_REVIEWER]
                 pause = self.models.wait_seconds()
                 if self.expired() or (self.deadline and time.time() + pause >= self.deadline):
                     return [NO_REVIEWER]
