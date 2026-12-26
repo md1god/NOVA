@@ -487,13 +487,13 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 ## Autopilot gates · بوابات الأتمتة
 
-**Implemented:** `tools/autopilot.py` merges model-written changes only after deterministic gates (task-owned paths, protected `.github/`, `spec/`, `docs/spec/` and autopilot files, no lost tests or assertions, no new skips, a new test for code changes and completion claims, no secret values), local tests and conformance, model review and full CI. `tests.yml` now deploys Pages only from `main`, so a manual CI run on a side branch cannot publish it.
+**Implemented:** `tools/autopilot.py` merges model-written changes only after deterministic gates (task-owned paths, protected `.github/`, `spec/`, `docs/spec/` and autopilot files, no lost tests or assertions, no new skips, a new test for every code change and code task, no secret values), local tests and conformance, model review and full CI. `tests.yml` now deploys Pages only from `main`, so a manual CI run on a side branch cannot publish it.
 
 **Boundary:** evidence is `tests/test_autopilot.py`, which uses stand-ins for OpenCode and `gh`. The gates cannot detect a weakened assertion that keeps the same line count, or a wrong result that the tests and reviewers miss. This is not a sandbox: agents and the code they write run on the Actions runner.
 
 <div dir="rtl" lang="ar">
 
-**تم التنفيذ:** لا يدمج `tools/autopilot.py` تغييرات النماذج إلا بعد بوابات حتمية (ملفات المهمة فقط، وحماية `.github/` و`spec/` و`docs/spec/` وملفات الأتمتة، وعدم نقص الاختبارات أو التأكيدات، وعدم إضافة تخطٍّ، واشتراط اختبار جديد لتغيير الكود أو ادعاء الاكتمال، وعدم ظهور قيم سرية)، ثم الاختبارات والمطابقة ومراجعة النماذج وCI الكامل. وصار `tests.yml` ينشر على Pages من `main` فقط.
+**تم التنفيذ:** لا يدمج `tools/autopilot.py` تغييرات النماذج إلا بعد بوابات حتمية (ملفات المهمة فقط، وحماية `.github/` و`spec/` و`docs/spec/` وملفات الأتمتة، وعدم نقص الاختبارات أو التأكيدات، وعدم إضافة تخطٍّ، واشتراط اختبار جديد لكل تغيير في الكود ولكل مهمة برمجية، وعدم ظهور قيم سرية)، ثم الاختبارات والمطابقة ومراجعة النماذج وCI الكامل. وصار `tests.yml` ينشر على Pages من `main` فقط.
 
 **الحدود:** الدليل هو `tests/test_autopilot.py` ببدائل عن OpenCode و`gh`. لا تكشف البوابات تأكيدًا أُضعف مع بقاء عدد الأسطر، ولا نتيجة خاطئة تفوت الاختبارات والمراجعين. وهذا ليس صندوق عزل: الوكلاء وكودهم يعملون على مشغّل Actions.
 

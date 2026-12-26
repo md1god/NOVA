@@ -141,9 +141,8 @@ def gate_changes(worktree, task):
         problems.append("the number of tests went down")
     elif after == before:
         code_changed = any(r.split("\t", 1)[1].startswith(CODE_PREFIXES) for r in rows)
-        claimed = (STATUS.findall(text)[-1:] == ["complete"]
-                   and any(p.startswith(CODE_PREFIXES) for p in task["owns"]))
-        if code_changed or claimed:
+        code_task = any(p.startswith(CODE_PREFIXES) for p in task["owns"])
+        if code_changed or code_task:  # a note alone is not progress on a code task
             problems.append("a new test is required to prove this change")
     if count_lines(worktree, ASSERT_LINE) < count_lines(worktree, ASSERT_LINE, base):
         problems.append("assertions were removed from tests")
@@ -306,7 +305,8 @@ Rules:
 - You may edit: {', '.join(task['owns'])}; and tests/.
 - You may add new files in conformance/ but never change existing ones.
 - Never weaken, skip or delete tests. Never edit spec/ or .github/. No unrequested features.
-- A code task may claim `STATUS: complete` only with a new test that proves it.
+- A change for a code task is accepted only with a new test that proves what it claims.
+- If docs/changes/{task['id']}.md already exists, it records merged partial work: continue it.
 - Unsupported backends must keep rejecting what they do not support.
 - Do not commit, push or open pull requests. The autopilot does that.
 - Run `python -m unittest discover -s tests` before you finish.

@@ -132,19 +132,22 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(pilot.gate_changes(self.repo, TASK),
                          ["a new test is required to prove this change"])
 
-    def test_claiming_complete_without_a_test_is_refused(self):
+    def test_a_note_alone_is_refused_on_a_code_task(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
         self.assertEqual(pilot.gate_changes(self.repo, TASK),
                          ["a new test is required to prove this change"])
         self.write("docs/changes/T1.md", "STATUS: partial\n")
-        self.assertEqual(pilot.gate_changes(self.repo, TASK), [])
+        self.assertEqual(pilot.gate_changes(self.repo, TASK),
+                         ["a new test is required to prove this change"])
+        self.assertEqual(pilot.gate_changes(self.repo, dict(TASK, owns=["docs/x.md"])), [])
 
     def test_removed_assertions_are_refused(self):
         self.write("tests/test_value.py", "def test_value():\n    assert 1\n")
         self.git(self.repo, "add", "-A")
         self.git(self.repo, "commit", "-qm", "assertion")
         self.git(self.repo, "push", "-q", "origin", "HEAD:main")
-        self.write("tests/test_value.py", "def test_value():\n    pass\n")
+        self.write("tests/test_value.py",
+                   "def test_value():\n    pass\ndef test_more():\n    pass\n")
         self.write("docs/changes/T1.md", "STATUS: partial\n")
         self.assertEqual(pilot.gate_changes(self.repo, TASK),
                          ["assertions were removed from tests"])
@@ -161,6 +164,7 @@ class AutopilotTests(unittest.TestCase):
             self.assertIn("DEMO_API_KEY", agent)
             self.assertNotIn("GH_TOKEN", agent)
             self.write("docs/changes/T1.md", "s3cret-value\nSTATUS: partial\n")
+            self.write("tests/test_secret.py", "def test_secret():\n    pass\n")
             self.assertEqual(pilot.gate_changes(self.repo, TASK),
                              ["a secret value appears in the change"])
 
