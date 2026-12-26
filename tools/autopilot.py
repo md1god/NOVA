@@ -9,9 +9,10 @@ A green run is evidence, not proof that the code has no errors.
 
 On GitHub Actions, each task's agent and test commands run under a separate,
 unprivileged OS identity so they cannot read the runner process environment through
-same-UID process inspection. This is a defense-in-depth boundary, not a container or
-VM: local runs still execute as the invoking user, and CI agents can access only the
-task worktree and the explicitly supplied model-provider credentials.
+same-UID process inspection. This is a defense-in-depth boundary, not a container or VM: local runs still
+execute as the invoking user. CI task identities do not inherit the runner's process
+environment, but this does not provide complete filesystem, network, or resource
+isolation; OpenCode permissions remain an additional, separate restriction.
 
     python tools/autopilot.py            # run until every task is done or blocked
     python tools/autopilot.py --dry-run  # show tasks and models, change nothing
