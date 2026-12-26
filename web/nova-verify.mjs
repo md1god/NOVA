@@ -11,6 +11,8 @@
 // What "verified" means: the claimed result is reproducible from the embedded program and
 // inputs. It does not say who made the receipt or that the program tests the right claim.
 
+export const MAX_RECEIPT_TEXT_BYTES = 64 * 1024 * 1024;
+
 const FORMAT = "nova.receipt/0.1";
 const FORMAT_V2 = "nova.receipt/0.2";
 const FORMAT_V3 = "nova.receipt/0.3";
@@ -1150,8 +1152,31 @@ export async function verifyReceipt(receipt) {
   return { status: problems.length ? "failed" : "verified", problems, contracts: problems.length ? "none" : outcome };
 }
 
+function utf8ByteLengthUpTo(text, limit) {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code <= 0x7f) bytes += 1;
+    else if (code <= 0x7ff) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length &&
+             text.charCodeAt(i + 1) >= 0xdc00 && text.charCodeAt(i + 1) <= 0xdfff) {
+      bytes += 4;
+      i += 1;
+    } else bytes += 3;
+    if (bytes > limit) return bytes;
+  }
+  return bytes;
+}
+
 /** Verify receipt text exactly as stored. f64 receipts need this entry point, not verifyReceipt. */
 export async function verifyReceiptText(text) {
+  if (typeof text === "string" && utf8ByteLengthUpTo(text, MAX_RECEIPT_TEXT_BYTES) > MAX_RECEIPT_TEXT_BYTES) {
+    return {
+      status: "unsupported",
+      problems: [`Receipt text exceeds the ${MAX_RECEIPT_TEXT_BYTES}-byte verifier limit.`],
+      contracts: "none",
+    };
+  }
   let receipt;
   try {
     receipt = parseReceipt(text);
