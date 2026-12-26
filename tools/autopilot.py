@@ -38,7 +38,8 @@ FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/te
 PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
              "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
              "openrouter/cohere/north-mini-code:free",
-             "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b")
+             "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b",
+             "mistral/devstral-medium-latest", "mistral/codestral-latest")
 SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
 QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
                    r"insufficient (balance|credit)|resource.?exhausted", re.I)
