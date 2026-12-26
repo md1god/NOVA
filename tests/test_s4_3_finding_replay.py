@@ -104,10 +104,10 @@ def experiment_doc(alpha=0.05, correction="bonferroni"):
     }
 
 
-def build_archived_finding(alpha=0.05, correction="bonferroni"):
+def build_archived_finding(alpha=0.05, correction="bonferroni", module=None, data_sha=None):
     archive_bytes = encode(base_archive())
     execution = execute_archive_graph(
-        archive_bytes, MODULE, "obs-1",
+        archive_bytes, module or MODULE, "obs-1",
         {
             "x": {"path": ["raw", "x"], "shape": [5]},
             "y": {"path": ["raw", "y"], "shape": [5]},
@@ -118,6 +118,8 @@ def build_archived_finding(alpha=0.05, correction="bonferroni"):
     )
     record_id = read_archive(exported)["observations"][-1]["id"]
     experiment = experiment_doc(alpha=alpha, correction=correction)
+    if data_sha:
+        experiment["data"][0]["sha256"] = data_sha
     result = execution["receipt"]["result"]
     finding = derive_finding(experiment, {
         "mean-diff": result["p_diff"],
@@ -145,7 +147,7 @@ class ArchiveFindingReplayTests(unittest.TestCase):
         self.assertEqual(replayed["experiment"], experiment)
         self.assertEqual(replayed["digest"], canonical_digest(finding))
 
-    def test_inconclusive_finding_is_derived_from_preregistered_alpha(self):
+    def test_no_significant_result_is_inconclusive_not_refuted(self):
         exported, experiment, finding, bindings, _ = build_archived_finding(alpha=0.0001)
         self.assertEqual(finding["status"], "inconclusive")
         archive_bytes = finding_to_archive(
@@ -265,9 +267,9 @@ class ArchiveFindingReplayTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             replay_archive_finding(archive_bytes, "missing-record-id")
 
-    def test_unreviewed_findings_are_unsupported_for_replay(self):
+    def test_unreviewed_and_refuted_findings_are_unsupported_for_replay(self):
         exported, experiment, finding, bindings, _ = build_archived_finding()
-        for status in ("unreviewed",):
+        for status in ("unreviewed", "refuted"):
             bad = copy.deepcopy(finding)
             bad["status"] = status
             with self.subTest(status=status), self.assertRaises(NovaError):
@@ -275,6 +277,56 @@ class ArchiveFindingReplayTests(unittest.TestCase):
                     exported, experiment, bad, bindings,
                     "Unsupported status", "2026-12-25T18:27:00Z",
                 )
+
+    def assert_not_evidence(self, message, **changes):
+        exported, experiment, finding, bindings, _ = build_archived_finding(**changes)
+        with self.assertRaisesRegex(NovaError, message):
+            finding_to_archive(exported, experiment, finding, bindings, "x", "2026-12-26T00:00:00Z")
+
+    def test_constants_are_not_evidence(self):
+        fake = parse_text("""module fake
+graph main {
+ input x: f64[]
+ input y: f64[]
+ p: f64 = const 0.001
+ out p_diff = p
+ out p_corr = p
+}
+""")
+        self.assert_not_evidence("statistics test", module=fake)
+
+    def test_data_digest_must_match_the_observation(self):
+        self.assert_not_evidence("preregistered data", data_sha="a" * 64)
+
+    def test_test_data_cannot_be_written_in_the_program(self):
+        text = """module m
+graph main {
+ input x: f64[]
+ input y: f64[]
+ a: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0]
+ b: f64[] = const [11.0, 12.0, 13.0, 14.0, 15.0]
+ permutations: i32 = const 999
+ seed: i32 = const 42
+ p_diff: f64 = core.stats.permutation_test.mean_diff(x: a, y: b, permutations: permutations, seed: seed)
+ p_corr: f64 = core.stats.permutation_test.corr(x: a, y: b, permutations: permutations, seed: seed)
+ out p_diff = p_diff
+ out p_corr = p_corr
+}
+"""
+        self.assert_not_evidence("bound from the archived observation", module=parse_text(text))
+
+    def test_seed_must_match_the_preregistration(self):
+        other = copy.deepcopy(MODULE)
+        next(n for n in other["graphs"][0]["nodes"] if n["id"] == "seed")["attributes"]["value"] = 7
+        self.assert_not_evidence("seed differs", module=other)
+
+    def test_one_result_cannot_serve_two_comparisons(self):
+        exported, experiment, _, bindings, _ = build_archived_finding()
+        bindings["corr"] = bindings["mean-diff"]
+        p = read_archive(exported)["observations"][-1]["analysis"]["receipt"]["result"]["p_diff"]
+        finding = derive_finding(experiment, {"mean-diff": p, "corr": p})
+        with self.assertRaisesRegex(NovaError, "two comparisons"):
+            finding_to_archive(exported, experiment, finding, bindings, "x", "2026-12-26T00:00:00Z")
 
 
 if __name__ == "__main__":
