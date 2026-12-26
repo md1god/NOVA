@@ -401,6 +401,49 @@ class IndependentVerifierTests(unittest.TestCase):
         self.assertTrue(problems)
         self.assertTrue(any("assumptions" in p.lower() for p in problems), problems)
 
+    def test_failed_requires_never_verify_as_a_receipt(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "module": "failed_require",
+            "graphs": [{
+                "name": "main",
+                "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "valid", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                ],
+                "outputs": {"value": "x.value"},
+                "requires": ["valid"],
+            }],
+        }
+        receipt = make_receipt(module, "main", {"x": 7})
+        receipt["module"]["graphs"][0]["nodes"][1]["attributes"]["value"] = False
+        receipt["digests"]["module"] = V.digest(receipt["module"])
+        problems = V.verify_receipt(receipt)
+        self.assertTrue(any("Precondition failed" in problem for problem in problems), problems)
+
+    def test_v01_receipt_with_ensures_is_rejected(self):
+        receipt = make_i32_binop_receipt("core.i32.eq", 5, 5)
+        receipt["module"]["graphs"][0]["ensures"] = ["r"]
+        receipt["digests"]["module"] = V.digest(receipt["module"])
+        problems = V.verify_receipt(receipt)
+        self.assertTrue(any("0.1 receipt cannot certify" in problem for problem in problems), problems)
+
+    def test_v03_contract_verdicts_are_compared_not_only_outcome(self):
+        bad = make_trace_contract_receipt_v03(2)
+        bad["contracts"]["verdicts"]["positive"] = False
+        bad["digests"]["contracts"] = V.digest(bad["contracts"])
+        problems = V.verify_receipt(bad)
+        self.assertTrue(any("ensure verdicts" in problem.lower() for problem in problems), problems)
+
+    def test_v03_contract_ensure_list_is_compared(self):
+        bad = make_trace_contract_receipt_v03(2)
+        bad["contracts"]["ensures"] = []
+        bad["digests"]["contracts"] = V.digest(bad["contracts"])
+        problems = V.verify_receipt(bad)
+        self.assertTrue(any("ensure declarations" in problem.lower() for problem in problems), problems)
+
     def test_v03_trace_contract_holds_and_violated(self):
         holds = make_trace_contract_receipt_v03(2)
         violated = make_trace_contract_receipt_v03(-2)
