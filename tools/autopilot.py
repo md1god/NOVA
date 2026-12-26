@@ -519,8 +519,8 @@ def validate_task_graph(tasks):
         raise ValueError(f"autopilot dependency count exceeds {MAX_TASK_DEPENDENCIES}")
     if total_refs > MAX_TASK_REFS:
         raise ValueError(f"autopilot reference count exceeds {MAX_TASK_REFS}")
-    if last_tasks > 1:
-        raise ValueError("autopilot task graph may contain only one final task")
+    if last_tasks != 1:
+        raise ValueError("autopilot task graph must contain exactly one final task")
 
     for task_id, task in by_id.items():
         missing = [dep for dep in task.get("deps", []) if dep not in by_id]
