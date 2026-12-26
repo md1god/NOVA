@@ -115,6 +115,11 @@ def run_backend(root: Path | str, backend: str, *, verbose: bool = False) -> dic
 
     cases = load_cases(root)
     report["counts"]["total"] = len(cases)
+    if not cases:
+        report["fixture_error"] = f"No conformance fixtures found under {root}."
+        report["error"] = report["fixture_error"]
+        report["failures"] = []
+        return report
     failures: list[dict[str, str]] = []
     for case in sorted(cases, key=lambda c: (c.kind, c.name)):
         entry = {"name": case.name, "kind": case.kind, "status": "passed"}
@@ -147,14 +152,16 @@ def run_matrix(root: Path | str, backends: list[str] | tuple[str, ...], *, verbo
     reports = [run_backend(root, b, verbose=verbose) for b in backends]
     total_failures = sum(r["counts"]["failed"] for r in reports)
     unavailable = [r["backend"] for r in reports if not r["available"]]
+    fixture_errors = [r["backend"] for r in reports if r.get("fixture_error")]
     return {
         "schema": SCHEMA,
         "mode": "matrix",
         "root": root.as_posix(),
         "backends": [r["backend"] for r in reports],
-        "ok": total_failures == 0,
+        "ok": total_failures == 0 and not fixture_errors,
         "all_available": len(unavailable) == 0,
         "unavailable_backends": unavailable,
+        "fixture_errors": fixture_errors,
         "summary": [
             {
                 "backend": r["backend"],
@@ -226,8 +233,17 @@ def compare_backends(root: Path | str, left: str, right: str) -> dict[str, Any]:
         "root": root.as_posix(),
         "left": left_report["backend"],
         "right": right_report["backend"],
-        "ok": available and left_report["counts"]["failed"] == 0 and right_report["counts"]["failed"] == 0,
+        "ok": (
+            available
+            and left_report["counts"]["failed"] == 0
+            and right_report["counts"]["failed"] == 0
+            and not left_report.get("fixture_error")
+            and not right_report.get("fixture_error")
+        ),
         "available": available,
+        "fixture_errors": [
+            report["backend"] for report in (left_report, right_report) if report.get("fixture_error")
+        ],
         "counts": {
             "total": len(comparisons),
             "same": len(comparisons) - len(differences),
@@ -253,6 +269,9 @@ def _print_run_report(report: dict[str, Any], *, verbose: bool = False) -> None:
     backend = report["backend"]
     if not report["available"]:
         print(f"backend={backend} unavailable: {report.get('error', 'unknown reason')}")
+        return
+    if report.get("fixture_error"):
+        print(f"backend={backend} invalid suite: {report['fixture_error']}")
         return
     for case in report["cases"]:
         status = case["status"]
@@ -356,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
             _print_run_report(report, verbose=args.verbose)
         if not report["available"]:
             return 2
-        return 1 if report["counts"]["failed"] else 0
+        return 1 if report["counts"]["failed"] or report.get("fixture_error") else 0
 
     if args.command == "matrix":
         backends = [b.strip() for b in args.backends.split(",") if b.strip()]
@@ -365,7 +384,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         report = run_matrix(args.root, backends, verbose=args.verbose)
         # --require-all makes unavailable backends count as failure for exit code.
-        case_failures_ok = sum(r["counts"]["failed"] for r in report["reports"]) == 0
+        case_failures_ok = (
+            sum(r["counts"]["failed"] for r in report["reports"]) == 0
+            and not report["fixture_errors"]
+        )
         ok = (case_failures_ok and report["all_available"]) if args.require_all else case_failures_ok
         report["ok"] = ok
         report["require_all"] = args.require_all
@@ -387,6 +409,8 @@ def main(argv: list[str] | None = None) -> int:
         print(text)
         if not report["available"]:
             return 2
+        if report["fixture_errors"]:
+            return 1
         has_failures = bool(report["counts"]["left"]["failed"] or report["counts"]["right"]["failed"])
         if has_failures:
             return 1
