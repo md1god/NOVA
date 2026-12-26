@@ -121,6 +121,23 @@ class ConformanceDifferential(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is not installed")
 class WasmBatchResponseTests(unittest.TestCase):
+    def test_batch_translates_node_timeout_and_launch_failures(self):
+        program = wasm.compile_graph(parse_text("""graph main {
+  value: i32 = const 1
+  out value = value
+}
+"""), "main")
+        cases = (
+            (subprocess.TimeoutExpired("node", 300), "Node timed out"),
+            (OSError("executable missing"), "Could not start Node"),
+        )
+        for failure, message in cases:
+            with self.subTest(failure=type(failure).__name__), \
+                    patch.object(wasm, "node_path", return_value="node"), \
+                    patch.object(wasm.subprocess, "run", side_effect=failure):
+                with self.assertRaisesRegex(NovaError, message):
+                    wasm.run_batch([(program, {})])
+
     def test_batch_returns_runtime_errors_for_their_own_jobs(self):
         module = parse_text("graph main {\n  one: i32 = const 1\n  out result = one\n}\n")
         program = wasm.compile_graph(module, "main")
