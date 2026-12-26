@@ -641,8 +641,15 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
                         "outs": [t for _, t in prog.outputs]})
         slots.append(i)
     if payload:
-        proc = subprocess.run([node, "-e", _NODE_RUNNER], input=json.dumps(payload), capture_output=True,
-                              text=True, timeout=300)
+        try:
+            proc = subprocess.run(
+                [node, "-e", _NODE_RUNNER], input=json.dumps(payload), capture_output=True,
+                text=True, timeout=300,
+            )
+        except subprocess.TimeoutExpired:
+            raise NovaError("Node timed out while running the WebAssembly batch.") from None
+        except OSError as exc:
+            raise NovaError(f"Could not start Node for WebAssembly execution: {exc}") from None
         if proc.returncode != 0:
             raise NovaError(f"Node failed: {proc.stderr.strip()[:300]}")
         try:
