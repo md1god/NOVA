@@ -237,6 +237,41 @@ class Models:
             return max(1, min((u for u in self.until.values() if u > now), default=now) - now)
 
 
+STATE_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
+
+
+def validate_state(state):
+    """Reject malformed persisted state rather than silently restarting completed work."""
+    if not isinstance(state, dict):
+        raise ValueError("autopilot state must be a JSON object")
+    for task_id, entry in state.items():
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("autopilot state task IDs must be non-empty strings")
+        if not isinstance(entry, dict):
+            raise ValueError(f"autopilot state entry for {task_id!r} must be an object")
+        if "status" in entry and entry["status"] not in STATE_STATUSES:
+            raise ValueError(f"autopilot state entry for {task_id!r} has an invalid status")
+        rounds = entry.get("rounds", 0)
+        if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 0:
+            raise ValueError(f"autopilot state entry for {task_id!r} has invalid rounds")
+    return state
+
+
+def load_state(path):
+    """Load and validate persisted state; never discard it and restart silently."""
+    try:
+        raw = path.read_text("utf-8")
+    except FileNotFoundError:
+        return {}
+    except OSError as exc:
+        raise ValueError(f"cannot read autopilot state {path}: {exc}") from exc
+    try:
+        state = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"invalid JSON in autopilot state {path}: {exc}") from exc
+    return validate_state(state)
+
+
 def overlaps(first, second):
     return any(fnmatch.fnmatchcase(a, b) or fnmatch.fnmatchcase(b, a)
                for a in first["owns"] for b in second["owns"])
@@ -277,7 +312,7 @@ class Autopilot:
         self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
         (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
         self.state_file = self.workdir / "state.json"
-        self.state = json.loads(self.state_file.read_text("utf-8")) if self.state_file.exists() else {}
+        self.state = load_state(self.state_file)
         common = Path(git(self.repo, "rev-parse", "--git-common-dir"))
         exclude = (common if common.is_absolute() else self.repo / common) / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)
@@ -556,9 +591,17 @@ Rules:
         return "blocked"
 
     def save(self):
+        validate_state(self.state)
         temporary = self.state_file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(self.state, indent=2), "utf-8")
-        temporary.replace(self.state_file)
+        try:
+            with temporary.open("w", encoding="utf-8") as stream:
+                json.dump(self.state, stream, indent=2)
+                stream.write("\\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            temporary.replace(self.state_file)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def run_all(self):
         self.sync_with_main()
