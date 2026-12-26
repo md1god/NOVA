@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
         execute = wasm.execute_module_wasm
     try:
         cases = load_cases(args.directory)
-    except (AssertionError, OSError, ValueError) as exc:
+    except (AssertionError, OSError, ValueError, RecursionError) as exc:
         print(f"Cannot load fixtures: {exc}")
         return 2
     if not cases:
