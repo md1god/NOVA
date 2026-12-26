@@ -336,7 +336,8 @@ def derive_finding(experiment: dict, p_values: dict) -> dict:
         raw.append(number)
     corrected = _corrected_values(raw, experiment["family"]["correction"])
     alpha = float(experiment["preregistration"]["alpha"])
-    status = "supported" if any(q <= alpha for q in corrected) else "refuted"
+    # No significant result is absence of evidence, not evidence against the hypothesis.
+    status = "supported" if any(q <= alpha for q in corrected) else "inconclusive"
     finding = {
         "format": FINDING_FORMAT,
         "experimentId": experiment["experimentId"],

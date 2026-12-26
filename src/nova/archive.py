@@ -382,6 +382,49 @@ def _result_path_tokens(path: Any, where: str) -> list[str | int]:
     return result
 
 
+# Operations whose output is a raw (uncorrected) p-value, and the inputs that carry the data.
+_P_VALUE_OPS = {
+    "core.stats.permutation_test.mean_diff": ("x", "y"),
+    "core.stats.permutation_test.corr": ("x", "y"),
+    "core.stats.permutation_test.spearman": ("x", "y"),
+    "core.stats.scan.corr.p": ("target", "matrix"),
+    "core.stats.scan.spearman.p": ("target", "matrix"),
+    "core.stats.fisher_exact": ("a", "b", "c", "d"),
+    "core.stats.chi_square": ("a", "b", "c", "d"),
+}
+
+
+def observation_data_digest(record: dict[str, Any]) -> str:
+    """The value an experiment's data[].sha256 must have for this observation record."""
+    return digest({"raw": record["raw"], "measurements": record["measurements"]})
+
+
+def _check_evidence(archive: dict[str, Any], experiment: dict[str, Any], record_id: str,
+                    receipt: dict[str, Any], path: list[str | int], where: str) -> None:
+    """A p-value counts only if a statistics test computed it from the preregistered data."""
+    records = {item["id"]: item for item in archive["observations"]}
+    source_id = records[record_id]["analysis"]["archiveBinding"]["recordId"]
+    declared = {item["id"]: item["sha256"] for item in experiment["data"]}
+    if declared.get(source_id) != observation_data_digest(records[source_id]):
+        raise NovaError(f"{where}: the source observation is not the preregistered data.")
+    graph = next(g for g in receipt["module"]["graphs"] if g["name"] == receipt["graph"])
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    ref = graph["outputs"].get(path[0]) if isinstance(path[0], str) else None
+    test = nodes.get(ref.split(".", 1)[0]) if ref else None
+    if test is None or test["op"] not in _P_VALUE_OPS:
+        raise NovaError(f"{where}: the value is not the p-value of a statistics test.")
+    producer = lambda name: nodes[test["inputs"][name].split(".", 1)[0]]
+    if any(producer(name)["op"] != "core.input" for name in _P_VALUE_OPS[test["op"]]):
+        raise NovaError(f"{where}: test data must be bound from the archived observation.")
+    for name in ("permutations", "seed"):
+        planned = experiment["preregistration"].get(name)
+        if name not in test["inputs"] or planned is None:
+            continue
+        node = producer(name)
+        if node["op"] != "core.const" or node["attributes"]["value"] != planned:
+            raise NovaError(f"{where}: {name} differs from the preregistration.")
+
+
 def _finding_bindings(experiment: dict[str, Any], bindings: Any) -> dict[str, Any]:
     expected = [item["id"] for item in experiment["family"]["comparisons"]]
     if not isinstance(bindings, dict) or len(bindings) > MAX_COMPARISONS:
@@ -432,15 +475,23 @@ def _reproduce_finding(
     expected = [item["id"] for item in experiment["family"]["comparisons"]]
     receipts: dict[str, Any] = {}
     p_values: dict[str, float] = {}
+    archive = _read_archive(archive_bytes)
+    used: set[str] = set()
     for ident in expected:
         binding = normalized[ident]
         record_id = binding["recordId"]
         if record_id not in receipts:
             replayed = replay_archive_execution(archive_bytes, record_id)
-            receipts[record_id] = replayed["receipt"]["result"]
+            receipts[record_id] = replayed["receipt"]
+        where = f"evidenceBindings[{ident!r}]"
         p_values[ident] = _result_probability(
-            receipts[record_id], binding["path"], f"evidenceBindings[{ident!r}].path",
+            receipts[record_id]["result"], binding["path"], f"{where}.path",
         )
+        _check_evidence(archive, experiment, record_id, receipts[record_id], binding["path"], where)
+        key = digest(binding)
+        if key in used:
+            raise NovaError(f"{where}: one test result cannot serve two comparisons.")
+        used.add(key)
     return derive_finding(experiment, p_values), normalized
 
 
@@ -495,8 +546,8 @@ def finding_to_archive(
         raise NovaError("exported_at must be a non-empty string.")
     validate_experiment(experiment)
     validate_finding(finding, experiment)
-    if finding["status"] not in {"supported", "refuted"}:
-        raise NovaError("Only supported or refuted Findings can be replayed from archived evidence.")
+    if finding["status"] not in {"supported", "inconclusive"}:
+        raise NovaError("Only supported or inconclusive Findings can be replayed from archived evidence.")
     reproduced, normalized = _reproduce_finding(archive_bytes, experiment, evidence_bindings)
     if canonical_digest(reproduced) != canonical_digest(finding):
         raise NovaError("Supplied Finding is not the Finding reproduced by the archived receipts.")
@@ -548,7 +599,7 @@ def finding_to_archive(
         "tags": ["nova-experiment-finding"],
         "limitations": [
             "Finding replay reproduces the archived Finding from archived receipts under the recorded NOVA executors; it does not prove truth or authorship.",
-            "Supported/refuted status is derived from the preregistered alpha and recomputed corrected p-values; unreviewed and inconclusive findings are not replayed.",
+            "Supported/inconclusive status is derived from the preregistered alpha and recomputed corrected p-values; no significant result does not refute a hypothesis.",
             "The archive digest is unkeyed integrity metadata, not a signature.",
         ],
         "provenance": {
@@ -619,8 +670,8 @@ def replay_archive_finding(archive_bytes: bytes, finding_record_id: str) -> dict
         raise NovaError("Archived experiment provenance does not match the experiment record.")
     finding = analysis["finding"]
     validate_finding(finding, experiment)
-    if finding["status"] not in {"supported", "refuted"} or not isinstance(finding["evidence"], dict):
-        raise NovaError("Replay requires a supported or refuted Finding with evidence.")
+    if finding["status"] not in {"supported", "inconclusive"} or not isinstance(finding["evidence"], dict):
+        raise NovaError("Replay requires a supported or inconclusive Finding with evidence.")
     reproduced, normalized = _reproduce_finding(
         archive_bytes, experiment, analysis["evidenceBindings"],
     )

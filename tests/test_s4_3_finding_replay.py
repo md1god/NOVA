@@ -5,6 +5,7 @@ import unittest
 from nova.archive import (
     execute_archive_graph,
     finding_to_archive,
+    observation_data_digest,
     receipt_to_archive,
     replay_archive_finding,
 )
@@ -90,7 +91,7 @@ def experiment_doc(alpha=0.05, correction="bonferroni"):
         },
         "data": [{
             "id": "obs-1",
-            "sha256": "a" * 64,
+            "sha256": observation_data_digest(base_archive()["observations"][0]),
             "reference": "archive record obs-1",
         }],
         "family": {
@@ -144,12 +145,12 @@ class ArchiveFindingReplayTests(unittest.TestCase):
         self.assertEqual(replayed["experiment"], experiment)
         self.assertEqual(replayed["digest"], canonical_digest(finding))
 
-    def test_refuted_finding_is_derived_from_preregistered_alpha(self):
+    def test_inconclusive_finding_is_derived_from_preregistered_alpha(self):
         exported, experiment, finding, bindings, _ = build_archived_finding(alpha=0.0001)
-        self.assertEqual(finding["status"], "refuted")
+        self.assertEqual(finding["status"], "inconclusive")
         archive_bytes = finding_to_archive(
             exported, experiment, finding, bindings,
-            "Refuted finding", "2026-12-25T18:21:00Z",
+            "Inconclusive finding", "2026-12-25T18:21:00Z",
         )
         archived = read_archive(archive_bytes)["observations"][-1]
         replayed = replay_archive_finding(archive_bytes, archived["id"])
@@ -229,9 +230,9 @@ class ArchiveFindingReplayTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             replay_archive_finding(archive_bytes, "missing-record-id")
 
-    def test_unreviewed_and_inconclusive_findings_are_unsupported_for_replay(self):
+    def test_unreviewed_findings_are_unsupported_for_replay(self):
         exported, experiment, finding, bindings, _ = build_archived_finding()
-        for status in ("unreviewed", "inconclusive"):
+        for status in ("unreviewed",):
             bad = copy.deepcopy(finding)
             bad["status"] = status
             with self.subTest(status=status), self.assertRaises(NovaError):
