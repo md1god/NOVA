@@ -38,6 +38,10 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 | Seeded property laws for all 44 operations registered in `nova.numeric.NUM_OPS` (algebraic identities, interval bounds, symmetry/antisymmetry, permutation invariance, interval/ordering invariants, deterministic resampling, p-value resolution, split partition completeness) · قوانين خصائص مبذورة لجميع العمليات العددية الـ44 | `tests/test_numeric_properties.py` (22 tests, including a coverage guard that fails when a registered operation has no mapped property law); finite sampled evidence, not formal proof. |
 | Worked finite-range identity examples: `examples/odd_square_identity.nova` checks 1+3+...+(2k-1)=k^2 and `examples/gauss_sum_identity.nova` checks 1+2+...+k=k(k+1)/2 for k=1..10000 with `core.loop.fold`, `i64`, and `ensure`; receipts replay, and a mutated relation is refuted in each test · مثالان عمليان لتحقق هويات على مدى محدود | `examples/odd_square_identity.nova`, `examples/gauss_sum_identity.nova`, `tests/test_finite_identity_examples.py` (4 tests; finite range only, not a proof for all k) |
 
+## Queued, not implemented · في الطابور وليس منفّذًا
+
+(2026-12-26) the 111 open items of the universal roadmap are autopilot tasks `U0-1` … `U18-6`; none is complete yet, and each is ticked only from a change note with `STATUS: complete` and evidence. · البنود الـ111 المفتوحة في الخارطة الشاملة صارت مهام للـautopilot؛ لم يكتمل أيٌّ منها بعد، ولا يُعلَّم إلا من ملاحظة تغيير فيها `STATUS: complete` مع دليل.
+
 ## Rattle research · أبحاث Rattle
 
 Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics/rattle) on 2026-12-24. The useful design lessons for NOVA are proof-oriented function contracts, explicit proof obligations over an intermediate representation, independently checked lowering stages, and a documented trusted base. Rattle is a research preview, not maintained or accepting contributions, and its own README warns that it is unaudited and has known gaps. NOVA records these as research inputs only; no Rattle proof capability, compiler guarantee, or AnTT dependency is claimed. See `docs/LANGUAGE-RESEARCH-MATRIX.md`.
