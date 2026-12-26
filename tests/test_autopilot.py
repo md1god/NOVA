@@ -40,9 +40,18 @@ else:
 FAKE_GH = r'''
 import os, subprocess, sys
 if sys.argv[1:3] == ["run", "list"]:
-    print(7)
+    query = sys.argv[sys.argv.index("--jq") + 1]
+    if query.endswith("// 0"):
+        print(os.environ.get("FAKE_PREVIOUS_RUN", "0"))
+    else:
+        print(os.environ.get("FAKE_RUN_ID", "7"))
 elif sys.argv[1:3] == ["run", "watch"]:
     sys.exit(int(os.environ.get("FAKE_CI", "0")))
+elif sys.argv[1:3] == ["run", "view"]:
+    sha = os.environ.get("FAKE_CI_SHA")
+    if not sha:
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    print(sha + "\\tsuccess")
 elif sys.argv[1:3] == ["pr", "merge"]:
     subprocess.check_call(["git", "push", "-q", "origin", "HEAD:main"])
 '''
@@ -195,6 +204,18 @@ class AutopilotTests(unittest.TestCase):
         state = self.autopilot(ci="dispatch").run_all()
         self.assertEqual(state["T1"]["status"], "done")
         self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 2\n")
+
+    def test_dispatch_refuses_to_merge_when_ci_tested_a_different_sha(self):
+        with mock.patch.dict(os.environ, {"FAKE_CI_SHA": "deadbeef"}):
+            state = self.autopilot(ci="dispatch", max_attempts=1).run_all()
+        self.assertEqual(state["T1"]["status"], "blocked")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\\n")
+
+    def test_dispatch_does_not_reuse_an_older_successful_run(self):
+        with mock.patch.dict(os.environ, {"FAKE_PREVIOUS_RUN": "7", "FAKE_RUN_ID": "7"}):
+            state = self.autopilot(ci="dispatch", max_attempts=1).run_all()
+        self.assertEqual(state["T1"]["status"], "blocked")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\\n")
 
     def test_a_fresh_machine_learns_finished_work_from_main(self):
         self.autopilot().run_all()
