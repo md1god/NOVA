@@ -73,6 +73,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           MINUTES: ${{ inputs.minutes || '60' }}
           PYTHONUNBUFFERED: "1"
+          NOVA_AUTOPILOT_ISOLATION: "1"
         run: |
           gh auth setup-git
           python tools/autopilot.py --ci dispatch --workers 6 --reviews 2 --max-minutes "$MINUTES" \
