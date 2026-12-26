@@ -43,6 +43,43 @@ def _unsupported(what: str) -> WasmUnsupported:
     return WasmUnsupported(f"unsupported by the wasm backend: {what}.")
 
 
+def _worst_case_region_work(graphs: Mapping[str, dict[str, Any]], entry: str) -> int:
+    """Conservative upper bound of selected-region node visits for one run.
+
+    Each conditional executes exactly one branch, so use the more expensive branch.
+    A bounded loop can execute its body max_iters times and one final time to observe
+    termination, so multiply its body-region cost by max_iters + 1.
+    """
+    cache: dict[str, int] = {}
+    visiting: set[str] = set()
+
+    def graph_cost(name: str) -> int:
+        if name in cache:
+            return cache[name]
+        if name in visiting:
+            raise _unsupported(f"recursive graph reference while estimating region work at {name}")
+        visiting.add(name)
+        graph = graphs[name]
+        total = 0
+        for node in graph["nodes"]:
+            op = node["op"]
+            if op == regions.IF_OP:
+                attrs = node["attributes"]
+                branch_cost = max(
+                    len(graphs[attrs[key]]["nodes"]) + graph_cost(attrs[key])
+                    for key in ("then", "else")
+                )
+                total += branch_cost
+            elif op == loops.LOOP_OP:
+                attrs = node["attributes"]
+                total += (attrs["max_iters"] + 1) * graph_cost(attrs["body"])
+        visiting.remove(name)
+        cache[name] = total
+        return total
+
+    return graph_cost(entry)
+
+
 # ------------------------------------------------------------------ binary encoder ---------------
 
 def _uleb(n: int) -> bytes:
@@ -481,6 +518,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     if selected not in graphs:
         raise NovaError(f"Unknown graph {selected!r}.")
     graph = graphs[selected]
+    effective_limits = limits or core.DEFAULT_LIMITS
+    estimated_region_work = _worst_case_region_work(graphs, selected)
+    if estimated_region_work > effective_limits.max_region_work:
+        raise _unsupported(
+            f"conditional-region worst-case work {estimated_region_work} exceeds "
+            f"the limit of {effective_limits.max_region_work}"
+        )
     low = _Lowering(module, orders, selected)
     low.check_graph(graph, True)
 
@@ -546,6 +590,36 @@ def node_path() -> str | None:
     return shutil.which("node")
 
 
+def _decode_wasm_output(value: Any, value_type: str) -> Any:
+    """Validate and decode one textual scalar returned by the Node WASM runner."""
+    if not isinstance(value, str):
+        raise NovaError("Node returned a non-string WebAssembly output.")
+    if value_type == "bool":
+        if value not in {"0", "1"}:
+            raise NovaError("Node returned an invalid WebAssembly bool output.")
+        return value == "1"
+    try:
+        parsed = int(value, 10)
+    except (ValueError, OverflowError):
+        raise NovaError("Node returned a non-integer WebAssembly output.") from None
+    if str(parsed) != value:
+        raise NovaError("Node returned a non-canonical WebAssembly integer output.")
+    if value_type == "i32":
+        if not I32_MIN <= parsed <= I32_MAX:
+            raise NovaError("Node returned an out-of-range i32 WebAssembly output.")
+        return parsed
+    if value_type == "i64":
+        if not I64_MIN <= parsed <= I64_MAX:
+            raise NovaError("Node returned an out-of-range i64 WebAssembly output.")
+        return parsed
+    if value_type == "u64":
+        # The WASM ABI stores u64 in an i64 global; high-bit values arrive signed.
+        if not I64_MIN <= parsed <= I64_MAX:
+            raise NovaError("Node returned an out-of-range u64 WebAssembly output.")
+        return parsed & U64_MAX
+    raise NovaError(f"Node returned an unsupported WebAssembly output type {value_type!r}.")
+
+
 def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[str, Any] | NovaError]:
     """Run several (program, inputs) jobs in ONE Node process. Inputs are bound and checked with the
     interpreter's own rules. Returns, per job, the result dict or the NovaError the interpreter would raise."""
@@ -567,21 +641,45 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
                         "outs": [t for _, t in prog.outputs]})
         slots.append(i)
     if payload:
-        proc = subprocess.run([node, "-e", _NODE_RUNNER], input=json.dumps(payload), capture_output=True,
-                              text=True, timeout=300)
+        try:
+            proc = subprocess.run(
+                [node, "-e", _NODE_RUNNER], input=json.dumps(payload), capture_output=True,
+                text=True, timeout=300,
+            )
+        except subprocess.TimeoutExpired:
+            raise NovaError("Node timed out while running the WebAssembly batch.") from None
+        except OSError as exc:
+            raise NovaError(f"Could not start Node for WebAssembly execution: {exc}") from None
         if proc.returncode != 0:
             raise NovaError(f"Node failed: {proc.stderr.strip()[:300]}")
-        for slot, raw in zip(slots, json.loads(proc.stdout)):
+        try:
+            decoded = json.loads(proc.stdout)
+        except (ValueError, RecursionError) as exc:
+            raise NovaError(f"Node returned invalid batch JSON: {str(exc)[:200]}") from None
+        if not isinstance(decoded, list) or len(decoded) != len(slots):
+            count = len(decoded) if isinstance(decoded, list) else "a non-list response"
+            raise NovaError(f"Node returned {count} results for {len(slots)} jobs.")
+        for slot, raw in zip(slots, decoded):
             prog = jobs[slot][0]
+            if not isinstance(raw, dict):
+                raise NovaError("Node returned a malformed batch result.")
             if "error" in raw:
-                raise NovaError(f"WebAssembly runtime error: {raw['error'][:200]}")
-            if raw["status"] != 0:
-                results[slot] = NovaError(prog.sites[raw["status"] - 1])
+                if not isinstance(raw["error"], str):
+                    raise NovaError("Node returned a malformed runtime error.")
+                results[slot] = NovaError(f"WebAssembly runtime error: {raw['error'][:200]}")
                 continue
+            status = raw.get("status")
+            if type(status) is not int or status < 0 or status > len(prog.sites):
+                raise NovaError("Node returned an invalid WebAssembly status code.")
+            if status != 0:
+                results[slot] = NovaError(prog.sites[status - 1])
+                continue
+            outs = raw.get("outs")
+            if (not isinstance(outs, list) or len(outs) != len(prog.outputs)
+                    or not all(isinstance(value, str) for value in outs)):
+                raise NovaError("Node returned a malformed WebAssembly output vector.")
             results[slot] = {
-                name: (raw["outs"][k] == "1" if t == "bool"
-                       else (int(raw["outs"][k]) & U64_MAX) if t == "u64"
-                       else int(raw["outs"][k]))
+                name: _decode_wasm_output(outs[k], t)
                 for k, (name, t) in enumerate(prog.outputs)
             }
     return results

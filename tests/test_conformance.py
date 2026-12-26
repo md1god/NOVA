@@ -1,10 +1,56 @@
+import io
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
+from nova import conformance
 from nova.conformance import load_cases, run_case
 
 ROOT = Path(__file__).resolve().parent.parent / "conformance"
 CASES = load_cases(ROOT)
+
+
+class ConformanceFixtureInputLimitTests(unittest.TestCase):
+    def test_valid_expected_sidecar_is_bounded_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            source = root / "valid" / "case.nova"
+            source.write_text("graph main {\n}\n", encoding="utf-8")
+            source.with_suffix(".expected.json").write_bytes(b" " * 17)
+            with patch("nova.conformance.MAX_FIXTURE_FILE_BYTES", 16):
+                with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
+                    load_cases(root)
+
+    def test_cli_validates_fixtures_before_reporting_unavailable_wasm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "valid" / "missing-sidecar.nova").write_text(
+                "graph g {}\\n", encoding="utf-8"
+            )
+            output = io.StringIO()
+            with patch("nova.wasm.node_path", return_value=None):
+                with redirect_stdout(output):
+                    status = conformance.main(["--backend", "wasm", str(root)])
+            self.assertEqual(status, 2)
+            self.assertIn("Cannot load fixtures", output.getvalue())
+            self.assertIn("missing missing-sidecar.expected.json", output.getvalue())
+            self.assertNotIn("needs Node.js", output.getvalue())
+
+    def test_invalid_fixture_source_is_bounded_before_text_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "invalid" / "case.nova").write_bytes(b"x" * 17)
+            with patch("nova.conformance.MAX_FIXTURE_FILE_BYTES", 16):
+                with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
+                    load_cases(root)
 
 
 class ConformanceSuite(unittest.TestCase):
@@ -12,6 +58,23 @@ class ConformanceSuite(unittest.TestCase):
         kinds = {case.kind for case in CASES}
         self.assertEqual(kinds, {"valid", "invalid"})
         self.assertGreaterEqual(len(CASES), 40)
+
+    def test_cli_reports_recursion_error_from_deep_fixture_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "valid" / "deep.nova").write_text("graph g {}\n", encoding="utf-8")
+            nested = "[" * 2000 + "0" + "]" * 2000
+            (root / "valid" / "deep.expected.json").write_text(
+                '{"result": ' + nested + "}", encoding="utf-8"
+            )
+            output = io.StringIO()
+            with redirect_stdout(output):
+                status = conformance.main([str(root)])
+            self.assertEqual(status, 2)
+            self.assertIn("Cannot load fixtures", output.getvalue())
+            self.assertNotIn("Traceback", output.getvalue())
 
     def test_runner_detects_nonconformance(self):
         from nova.conformance import Case

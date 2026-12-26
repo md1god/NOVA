@@ -400,8 +400,9 @@ def observation_data_digest(record: dict[str, Any]) -> str:
 
 
 def _check_evidence(archive: dict[str, Any], experiment: dict[str, Any], record_id: str,
-                    receipt: dict[str, Any], path: list[str | int], where: str) -> None:
-    """A p-value counts only if a statistics test computed it from the preregistered data."""
+                    receipt: dict[str, Any], path: list[str | int], where: str
+                    ) -> tuple[str, tuple[str | int, ...]]:
+    """Validate evidence and return its canonical producer identity and selectors."""
     records = {item["id"]: item for item in archive["observations"]}
     source_id = records[record_id]["analysis"]["archiveBinding"]["recordId"]
     declared = {item["id"]: item["sha256"] for item in experiment["data"]}
@@ -413,6 +414,7 @@ def _check_evidence(archive: dict[str, Any], experiment: dict[str, Any], record_
     test = nodes.get(ref.split(".", 1)[0]) if ref else None
     if test is None or test["op"] not in _P_VALUE_OPS:
         raise NovaError(f"{where}: the value is not the p-value of a statistics test.")
+    producer_id = test["id"]
     producer = lambda name: nodes[test["inputs"][name].split(".", 1)[0]]
     if any(producer(name)["op"] != "core.input" for name in _P_VALUE_OPS[test["op"]]):
         raise NovaError(f"{where}: test data must be bound from the archived observation.")
@@ -423,6 +425,10 @@ def _check_evidence(archive: dict[str, Any], experiment: dict[str, Any], record_
         node = producer(name)
         if node["op"] != "core.const" or node["attributes"]["value"] != planned:
             raise NovaError(f"{where}: {name} differs from the preregistration.")
+    # The first path token selects a graph output name, not a distinct test.
+    # Different aliases may point to the same producer; later tokens select an
+    # element (for example a separate scan column) and remain part of identity.
+    return producer_id, tuple(path[1:])
 
 
 def _finding_bindings(experiment: dict[str, Any], bindings: Any) -> dict[str, Any]:
@@ -476,7 +482,7 @@ def _reproduce_finding(
     receipts: dict[str, Any] = {}
     p_values: dict[str, float] = {}
     archive = _read_archive(archive_bytes)
-    used: set[str] = set()
+    used: set[tuple[str, str, tuple[str | int, ...]]] = set()
     for ident in expected:
         binding = normalized[ident]
         record_id = binding["recordId"]
@@ -487,8 +493,10 @@ def _reproduce_finding(
         p_values[ident] = _result_probability(
             receipts[record_id]["result"], binding["path"], f"{where}.path",
         )
-        _check_evidence(archive, experiment, record_id, receipts[record_id], binding["path"], where)
-        key = digest(binding)
+        producer_id, selectors = _check_evidence(
+            archive, experiment, record_id, receipts[record_id], binding["path"], where
+        )
+        key = (record_id, producer_id, selectors)
         if key in used:
             raise NovaError(f"{where}: one test result cannot serve two comparisons.")
         used.add(key)

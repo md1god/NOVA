@@ -128,6 +128,25 @@ graph main {
         with self.assertRaises(NovaError):
             make_receipt(self.module, inputs={"x": 2**31 - 1, "y": 1})
 
+    def test_receipt_cli_rejects_oversized_file_before_json_parse(self):
+        import tempfile
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from pathlib import Path
+        from unittest.mock import patch
+        from nova.receipt import main as receipt_main
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "oversized.receipt.json"
+            path.write_bytes(b" " * 18)
+            stderr = StringIO()
+            with patch.object(receipt_module, "MAX_RECEIPT_BYTES", 16):
+                with redirect_stderr(stderr):
+                    status = receipt_main(["verify", str(path)])
+        self.assertEqual(status, 2)
+        self.assertIn("Receipt file exceeds 16 bytes.", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
+
     def test_receipt_cli_rejects_duplicate_json_keys(self):
         import tempfile
         from contextlib import redirect_stderr

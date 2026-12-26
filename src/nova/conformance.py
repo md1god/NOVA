@@ -24,6 +24,21 @@ from typing import Any, Callable
 
 from .core import Capability, NovaError, execute_module, load_module
 
+MAX_FIXTURE_FILE_BYTES = 64 * 1024 * 1024
+
+
+def _read_fixture_text(path: Path) -> str:
+    """Read one fixture file with a byte cap before UTF-8 decoding."""
+    with path.open("rb") as handle:
+        data = handle.read(MAX_FIXTURE_FILE_BYTES + 1)
+    if len(data) > MAX_FIXTURE_FILE_BYTES:
+        raise ValueError(f"{path.name}: fixture file exceeds {MAX_FIXTURE_FILE_BYTES} bytes")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"{path.name}: fixture file is not valid UTF-8") from None
+
+
 class Skipped(Exception):
     """The backend declares the case outside its supported subset (counted separately, never a pass)."""
 
@@ -46,17 +61,36 @@ def load_cases(root: Path | str) -> list[Case]:
         sidecar = source.with_suffix(".expected.json")
         if not sidecar.exists():
             raise AssertionError(f"{source.name}: missing {sidecar.name}")
-        cases.append(Case(source.stem, "valid", source, json.loads(sidecar.read_text(encoding="utf-8"))))
+        expected = json.loads(_read_fixture_text(sidecar))
+        if not isinstance(expected, dict):
+            raise ValueError(f"{sidecar.name}: expected JSON object")
+        if not isinstance(expected.get("result"), dict):
+            raise ValueError(f"{sidecar.name}: 'result' must be a JSON object")
+        if "graph" in expected and not isinstance(expected["graph"], str):
+            raise ValueError(f"{sidecar.name}: 'graph' must be a string")
+        for field in ("grants", "inputs"):
+            if field in expected and (
+                not isinstance(expected[field], dict)
+                or not all(isinstance(key, str) for key in expected[field])
+                or (field == "grants" and not all(isinstance(value, str) for value in expected[field].values()))
+            ):
+                raise ValueError(f"{sidecar.name}: '{field}' must be a JSON object with string keys"
+                                 + (" and values" if field == "grants" else ""))
+        if "trace" in expected and not isinstance(expected["trace"], list):
+            raise ValueError(f"{sidecar.name}: 'trace' must be a JSON array")
+        cases.append(Case(source.stem, "valid", source, expected))
     for source in sorted((root / "invalid").glob("*.nova")):
-        text = source.read_text(encoding="utf-8")
+        text = _read_fixture_text(source)
         match = re.search(r"^#\s*expect-error:\s*(.+?)\s*$", text, re.MULTILINE)
         if not match:
             raise AssertionError(f"{source.name}: missing '# expect-error:' header")
         grants = dict(m.groups() for m in re.finditer(r"^#\s*grant:\s*(\w+)=(\S+)\s*$", text, re.MULTILINE))
         raw_inputs = re.search(r"^#\s*inputs:\s*(.+?)\s*$", text, re.MULTILINE)
+        inputs = json.loads(raw_inputs.group(1)) if raw_inputs else {}
+        if not isinstance(inputs, dict):
+            raise ValueError(f"{source.name}: '# inputs:' must contain a JSON object")
         cases.append(Case(source.stem, "invalid", source, {
-            "error": match.group(1), "grants": grants,
-            "inputs": json.loads(raw_inputs.group(1)) if raw_inputs else {}}))
+            "error": match.group(1), "grants": grants, "inputs": inputs}))
     return cases
 
 
@@ -72,6 +106,15 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.directory).is_dir():
         print(f"Fixture directory not found: {args.directory}")
         return 2
+    try:
+        cases = load_cases(args.directory)
+    except (AssertionError, OSError, ValueError, RecursionError) as exc:
+        print(f"Cannot load fixtures: {exc}")
+        return 2
+    if not cases:
+        print(f"No fixtures found under {args.directory}")
+        return 2
+
     execute: Executor = execute_module
     if args.backend == "python":
         from .pybackend import execute_module_compiled as execute
@@ -81,14 +124,6 @@ def main(argv: list[str] | None = None) -> int:
             print("The wasm backend needs Node.js (`node`) on PATH.")
             return 2
         execute = wasm.execute_module_wasm
-    try:
-        cases = load_cases(args.directory)
-    except (AssertionError, OSError, ValueError) as exc:
-        print(f"Cannot load fixtures: {exc}")
-        return 2
-    if not cases:
-        print(f"No fixtures found under {args.directory}")
-        return 2
     failures = skipped = 0
     for case in cases:
         try:

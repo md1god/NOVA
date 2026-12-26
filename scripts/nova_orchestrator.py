@@ -16,6 +16,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+REGISTRY_SCHEMA = "nova-orchestrator-task-registry/1"
+MAX_REGISTRY_BYTES = 16 * 1024 * 1024
 ALLOWED_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
 REQUIRED_FIELDS = (
     "id",
@@ -36,16 +38,29 @@ def _err(errors: list[dict[str, str]], code: str, message: str, task_id: str | N
     errors.append(item)
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key {key!r}")
+        result[key] = value
+    return result
+
+
 def load_registry(path: Path) -> dict[str, Any]:
     try:
-        text = path.read_text(encoding="utf-8")
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_REGISTRY_BYTES + 1)
     except FileNotFoundError as exc:
         raise SystemExit(f"registry not found: {path}") from exc
     except OSError as exc:
         raise SystemExit(f"cannot read registry: {path}: {exc}") from exc
+    if len(raw) > MAX_REGISTRY_BYTES:
+        raise SystemExit(f"registry exceeds {MAX_REGISTRY_BYTES} bytes: {path}")
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
+        text = raw.decode("utf-8")
+        data = json.loads(text, object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise SystemExit(f"invalid JSON in {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise SystemExit("registry root must be a JSON object")
@@ -67,31 +82,60 @@ def _tasks(data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, s
     return out, errors
 
 
-def _normalize_path(value: str) -> str:
-    # Normalize to repo-relative forward-slash form for deterministic prefix checks.
+def _normalize_path(value: str, root: Path | None = None) -> str:
+    """Return a canonical repo-relative path; reject absolute or root-escaping paths.
+
+    Resolve the complete path before comparing ownership. Do not collapse parent
+    directory components lexically before resolving symlinks: a symlink followed
+    by a parent component can resolve somewhere different from its lexical form.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("path must be a non-empty string")
     p = value.strip().replace("\\", "/")
-    while p.startswith("./"):
-        p = p[2:]
-    while "//" in p:
-        p = p.replace("//", "/")
-    if p != "/" and p.endswith("/"):
-        p = p[:-1]
-    return p
+    if p.startswith("/") or (len(p) >= 2 and p[1] == ":" and p[0].isalpha()):
+        raise ValueError("path must be repository-relative")
+    repo_root = (root if root is not None else Path(__file__).resolve().parents[1]).resolve()
+    candidate = repo_root.joinpath(p).resolve(strict=False)
+    try:
+        relative = candidate.relative_to(repo_root)
+    except ValueError:
+        raise ValueError("path resolves outside the repository root") from None
+    return relative.as_posix() or "."
 
 
-def _paths_overlap(a: str, b: str) -> bool:
-    aa = _normalize_path(a)
-    bb = _normalize_path(b)
-    if not aa or not bb:
+def _path_is_safe(value: Any, root: Path | None = None) -> bool:
+    try:
+        _normalize_path(value, root)
+    except (OSError, RuntimeError, ValueError):
         return False
-    if aa == bb:
+    return True
+
+
+def _paths_overlap(a: str, b: str, root: Path | None = None) -> bool:
+    try:
+        aa = _normalize_path(a, root)
+        bb = _normalize_path(b, root)
+    except (OSError, RuntimeError, ValueError):
+        # Invalid ownership declarations fail closed instead of bypassing a conflict.
+        return True
+    if aa == "." or bb == "." or aa == bb:
         return True
     # Boundary-aware prefix overlap in either direction.
     return bb.startswith(aa + "/") or aa.startswith(bb + "/")
 
 
 def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
-    tasks, errors = _tasks(data)
+    if not isinstance(data, dict):
+        return [{"code": "bad_registry", "message": "registry root must be an object"}]
+    errors: list[dict[str, str]] = []
+    if data.get("schema") != REGISTRY_SCHEMA:
+        _err(
+            errors,
+            "invalid_schema",
+            f"registry schema must be {REGISTRY_SCHEMA!r}",
+        )
+    tasks, task_errors = _tasks(data)
+    errors.extend(task_errors)
     seen: dict[str, int] = {}
 
     for i, task in enumerate(tasks):
@@ -119,9 +163,9 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
             )
 
         for list_field in ("depends_on", "paths", "evidence"):
-            value = task.get(list_field)
-            if value is None:
-                continue
+            if list_field not in task:
+                continue  # missing_field was already recorded above
+            value = task[list_field]
             if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
                 _err(
                     errors,
@@ -129,11 +173,21 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                     f"'{list_field}' must be a list of strings",
                     task_id=tid if isinstance(tid, str) else None,
                 )
+                continue
+            if list_field == "paths":
+                for path in value:
+                    if not _path_is_safe(path):
+                        _err(
+                            errors,
+                            "invalid_path",
+                            f"task path {path!r} must be repository-relative and remain inside the repository",
+                            task_id=tid if isinstance(tid, str) else None,
+                        )
 
         for str_field in ("title", "owner", "blocked_reason"):
-            value = task.get(str_field)
-            if value is None:
-                continue
+            if str_field not in task:
+                continue  # missing_field was already recorded above
+            value = task[str_field]
             if not isinstance(value, str):
                 _err(
                     errors,
@@ -159,6 +213,51 @@ def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
                 continue
             if dep not in known_ids:
                 _err(errors, "missing_dep", f"depends_on references missing task '{dep}'", task_id=tid)
+
+    # Reject self-dependencies and longer dependency cycles explicitly.
+    dependency_map: dict[str, list[str]] = {}
+    for task in tasks:
+        tid = task.get("id")
+        deps = task.get("depends_on")
+        if isinstance(tid, str) and isinstance(deps, list):
+            dependency_map[tid] = [dep for dep in deps if isinstance(dep, str) and dep in known_ids]
+
+    state: dict[str, int] = {}  # 0/unseen, 1/active, 2/complete
+    reported_cycles: set[tuple[str, ...]] = set()
+    for root in sorted(dependency_map):
+        if state.get(root, 0) != 0:
+            continue
+        stack: list[tuple[str, int]] = [(root, 0)]
+        active_path: list[str] = []
+        active_positions: dict[str, int] = {}
+        while stack:
+            current, next_index = stack[-1]
+            if current not in active_positions:
+                active_positions[current] = len(active_path)
+                active_path.append(current)
+                state[current] = 1
+            dependencies = dependency_map.get(current, [])
+            if next_index < len(dependencies):
+                dependency = dependencies[next_index]
+                stack[-1] = (current, next_index + 1)
+                dependency_state = state.get(dependency, 0)
+                if dependency_state == 0:
+                    stack.append((dependency, 0))
+                elif dependency_state == 1:
+                    cycle = tuple(sorted(active_path[active_positions[dependency]:]))
+                    if cycle not in reported_cycles:
+                        reported_cycles.add(cycle)
+                        _err(
+                            errors,
+                            "dependency_cycle",
+                            "dependency cycle detected among tasks: " + ", ".join(cycle),
+                            task_id=cycle[0],
+                        )
+            else:
+                stack.pop()
+                active_path.pop()
+                active_positions.pop(current, None)
+                state[current] = 2
 
     # Ownership conflicts among non-DONE tasks.
     active = []
@@ -215,6 +314,25 @@ def compute_status(data: dict[str, Any]) -> dict[str, Any]:
 
 def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
     tasks, structural = _tasks(data)
+    # Scheduling must fail closed on malformed registries. Ownership overlaps are
+    # intentionally excluded here: the resource-aware selector below resolves
+    # those conflicts by selecting only a non-overlapping subset.
+    validation_errors = validate_registry(data)
+    blocking_errors = [error for error in validation_errors if error["code"] != "ownership_conflict"]
+    if blocking_errors:
+        return {
+            "command": "next",
+            "max_agents": max_agents,
+            "ready_count": 0,
+            "selected_count": 0,
+            "selected": [],
+            "ready": [],
+            "blocked_by_deps": [],
+            "blocked_by_paths": [],
+            "blocked_by_resources": [],
+            "structural_errors": blocking_errors,
+        }
+
     by_id: dict[str, dict[str, Any]] = {}
     for task in tasks:
         tid = task.get("id")
@@ -223,13 +341,14 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
 
     ready: list[dict[str, Any]] = []
     blocked_by_deps: list[dict[str, Any]] = []
+    blocked_by_paths: list[dict[str, Any]] = []
     for task in tasks:
         tid = task.get("id")
         status = task.get("status")
         deps = task.get("depends_on")
         if not isinstance(tid, str) or not isinstance(status, str):
             continue
-        if status in {"done", "blocked", "in_progress"}:
+        if status not in {"ready", "partial"}:
             continue
         if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
             blocked_by_deps.append({"id": tid, "reason": "invalid depends_on"})
@@ -239,6 +358,14 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         if missing or unmet:
             blocked_by_deps.append({"id": tid, "missing_deps": missing, "unmet_deps": unmet})
             continue
+        paths = task.get("paths")
+        if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
+            blocked_by_paths.append({"id": tid, "reason": "paths must be a list of strings"})
+            continue
+        invalid_paths = [path for path in paths if not _path_is_safe(path)]
+        if invalid_paths:
+            blocked_by_paths.append({"id": tid, "invalid_paths": invalid_paths})
+            continue
         ready.append(
             {
                 "id": tid,
@@ -246,7 +373,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
                 "status": status,
                 "owner": task.get("owner"),
                 "depends_on": deps,
-                "paths": task.get("paths", []),
+                "paths": paths,
             }
         )
 
@@ -285,6 +412,7 @@ def compute_next(data: dict[str, Any], max_agents: int) -> dict[str, Any]:
         "selected": selected,
         "ready": ready,
         "blocked_by_deps": blocked_by_deps,
+        "blocked_by_paths": blocked_by_paths,
         "blocked_by_resources": blocked_by_resources,
         "structural_errors": structural,
     }

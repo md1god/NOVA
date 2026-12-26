@@ -38,6 +38,46 @@ class AdjustedOnlyTests(unittest.TestCase):
     def test_without_the_declaration_raw_p_is_allowed(self):
         validate_module(parse_text(HEAD.replace("  adjusted_only\n", "") + "  out p = p\n}\n"))
 
+    def test_fisher_and_chi_square_outputs_are_raw_p_values(self):
+        for op in ("core.stats.fisher_exact", "core.stats.chi_square"):
+            source = f"""module raw_p
+graph main {{
+  adjusted_only
+  a: i32 = const 1
+  b: i32 = const 9
+  c: i32 = const 9
+  d: i32 = const 1
+  p: f64 = {op}(a: a, b: b, c: c, d: d)
+  out p = p
+}}
+"""
+            with self.subTest(op=op), self.assertRaisesRegex(NovaError, "unadjusted p-value"):
+                validate_module(parse_text(source))
+
+    def test_raw_p_value_cannot_escape_through_a_conditional_region(self):
+        source = """module region_raw_p
+graph raw_branch {
+  a: i32 = const 1
+  b: i32 = const 9
+  c: i32 = const 9
+  d: i32 = const 1
+  p: f64 = core.stats.fisher_exact(a: a, b: b, c: c, d: d)
+  out value = p
+}
+graph clean_branch {
+  value: f64 = const 0.5
+  out value = value
+}
+graph main {
+  adjusted_only
+  choose: bool = const false
+  result: f64 = core.region.if(condition: choose, @then: raw_branch, @else: clean_branch)
+  out result = result
+}
+"""
+        with self.assertRaisesRegex(NovaError, "unadjusted p-value"):
+            validate_module(parse_text(source))
+
     def test_value_must_be_true(self):
         module = parse_text(HEAD + "  out p = p\n}\n")
         module["graphs"][0]["adjusted_only"] = False

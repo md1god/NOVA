@@ -108,6 +108,94 @@ class ConformanceRunReportTests(unittest.TestCase):
         )
         self.assertTrue(report["ok"])
 
+    def test_empty_fixture_suite_is_not_reported_as_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "empty-conformance"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+
+            single = SUITE.run_backend(root, "interpreter")
+            self.assertTrue(single["available"])
+            self.assertFalse(single["ok"])
+            self.assertEqual(single["counts"]["total"], 0)
+            self.assertIn("fixture_error", single)
+
+            matrix = SUITE.run_matrix(root, ["interpreter", "python"])
+            self.assertFalse(matrix["ok"])
+            self.assertEqual(matrix["fixture_errors"], ["interpreter", "python"])
+            self.assertTrue(matrix["all_available"])
+
+            diff = SUITE.compare_backends(root, "interpreter", "python")
+            self.assertFalse(diff["ok"])
+            self.assertEqual(diff["fixture_errors"], ["interpreter", "python"])
+
+            run_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "run", "--backend", "interpreter", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(run_proc.returncode, 1)
+            self.assertIn("invalid suite", run_proc.stdout)
+
+            matrix_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "matrix", "--backends", "interpreter,python",
+                 "--root", str(root), "--json"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(matrix_proc.returncode, 1)
+            self.assertFalse(json.loads(matrix_proc.stdout)["ok"])
+
+            diff_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "diff", "--left", "interpreter", "--right", "python",
+                 "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(diff_proc.returncode, 1)
+            self.assertEqual(json.loads(diff_proc.stdout)["fixture_errors"], ["interpreter", "python"])
+
+    def test_malformed_fixture_files_are_reported_without_tracebacks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "malformed-conformance"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+            source = root / "valid" / "arith.nova"
+            source.write_text("graph g {\n  x: i32 = const 1\n}\n", encoding="utf-8")
+
+            missing_sidecar = SUITE.run_backend(root, "interpreter")
+            self.assertTrue(missing_sidecar["available"])
+            self.assertFalse(missing_sidecar["ok"])
+            self.assertIn("missing arith.expected.json", missing_sidecar["fixture_error"])
+
+            # Fixture loading is checked even when the selected backend is unavailable.
+            original = SUITE._resolve_backend
+            SUITE._resolve_backend = lambda _name: ("wasm", None, "node is not installed")
+            try:
+                unavailable = SUITE.run_backend(root, "wasm")
+            finally:
+                SUITE._resolve_backend = original
+            self.assertIn("fixture_error", unavailable)
+
+            sidecar = root / "valid" / "arith.expected.json"
+            sidecar.write_text("{not valid json", encoding="utf-8")
+            malformed_json = SUITE.run_backend(root, "interpreter")
+            self.assertIn("fixture_error", malformed_json)
+            self.assertIn("JSONDecodeError", malformed_json["fixture_error"])
+
+            manifest_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(manifest_proc.returncode, 2)
+            self.assertNotIn("Traceback", manifest_proc.stderr)
+            self.assertIn("Cannot build conformance manifest", manifest_proc.stderr)
+
+            run_proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "run", "--backend", "interpreter", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(run_proc.returncode, 1)
+            self.assertNotIn("Traceback", run_proc.stdout + run_proc.stderr)
+            self.assertIn("invalid suite", run_proc.stdout)
+
     def test_unknown_backend_rejected(self):
         with self.assertRaises(ValueError):
             SUITE.run_backend(CONFORMANCE_ROOT, "nope")
@@ -353,6 +441,87 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
         self.assertEqual(diff["left"]["status"], "passed")
         self.assertEqual(diff["right"]["status"], "unsupported")
         self.assertEqual(diff["difference_kind"], "status")
+
+
+    def test_manifest_rejects_valid_json_with_invalid_fixture_schema(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bad-sidecar"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+            (root / "valid" / "bad.nova").write_text("graph g {}\n", encoding="utf-8")
+            (root / "valid" / "bad.expected.json").write_text("[]", encoding="utf-8")
+
+            report = SUITE.run_backend(root, "interpreter")
+            self.assertFalse(report["ok"])
+            self.assertIn("fixture_error", report)
+            self.assertIn("expected JSON object", report["fixture_error"])
+
+            with self.assertRaisesRegex(ValueError, "expected JSON object"):
+                SUITE.build_manifest(root)
+
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(root)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("Cannot build conformance manifest", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+    def test_invalid_fixture_inputs_must_be_json_objects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            invalid = root / "invalid"
+            invalid.mkdir()
+            (invalid / "bad.nova").write_text(
+                "# expect-error: invalid\n# inputs: []\ngraph g {}\n", encoding="utf-8"
+            )
+            report = SUITE.run_backend(root, "interpreter")
+            self.assertFalse(report["ok"])
+            self.assertIn("fixture_error", report)
+            self.assertIn("must contain a JSON object", report["fixture_error"])
+
+
+    def test_manifest_rejects_an_empty_or_missing_fixture_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty"
+            (empty / "valid").mkdir(parents=True)
+            (empty / "invalid").mkdir(parents=True)
+
+            with self.assertRaisesRegex(ValueError, "No conformance fixtures found"):
+                SUITE.build_manifest(empty)
+
+            missing = Path(tmp) / "missing"
+            with self.assertRaisesRegex(ValueError, "No conformance fixtures found"):
+                SUITE.build_manifest(missing)
+
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(empty)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("Cannot build conformance manifest", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+
+
+    def test_report_output_failures_are_clean_cli_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fixtures"
+            (root / "valid").mkdir(parents=True)
+            (root / "invalid").mkdir(parents=True)
+            (root / "valid" / "one.nova").write_text("graph g {}\n", encoding="utf-8")
+            (root / "valid" / "one.expected.json").write_text('{"result": {}}', encoding="utf-8")
+            output_dir = Path(tmp) / "existing-directory"
+            output_dir.mkdir()
+
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "manifest", "--root", str(root),
+                 "--output", str(output_dir)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("Cannot write report", proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ import time
 import unittest
 from pathlib import Path
 
-from nova import DEFAULT_LIMITS, Limits, NovaError, execute_module, validate_module
+from nova import DEFAULT_LIMITS, Limits, NovaError, execute_module, load_module, validate_module
 from nova.pybackend import compile_graph
 from nova.text import parse_text
 
@@ -74,6 +74,27 @@ class LimitTests(unittest.TestCase):
             execute_module(m, limits=tight)
         with self.assertRaises(NovaError):
             compile_graph(m, limits=tight)
+
+
+class ModuleInputSizeTests(unittest.TestCase):
+    def test_path_and_inline_module_inputs_are_bounded_before_parsing(self):
+        from unittest.mock import patch
+
+        with patch("nova.core.MAX_MODULE_BYTES", 16):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "large.json"
+                path.write_bytes(b" " * 17)
+                with self.assertRaisesRegex(NovaError, "Module file exceeds 16 bytes"):
+                    load_module(path)
+            with self.assertRaisesRegex(NovaError, "Inline NOVA module exceeds 16 bytes"):
+                load_module(" " * 17)
+
+    def test_module_path_rejects_invalid_utf8_with_nova_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.json"
+            path.write_bytes(bytes([255]))
+            with self.assertRaisesRegex(NovaError, "not valid UTF-8"):
+                load_module(path)
 
 
 class HostileLiteralTests(unittest.TestCase):

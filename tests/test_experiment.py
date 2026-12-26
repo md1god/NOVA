@@ -205,6 +205,21 @@ class FindingSchemaTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_finding(doc, exp)
 
+    def test_inconclusive_with_no_significant_corrected_pvalue_is_valid(self):
+        exp = experiment_doc()
+        doc = finding_doc(
+            exp, status="inconclusive", raw=(0.30, 0.40), corrected=(0.60, 0.80)
+        )
+        self.assertIs(validate_finding(doc, exp), doc)
+
+    def test_inconclusive_must_not_have_significant_corrected_pvalue(self):
+        exp = experiment_doc()
+        doc = finding_doc(
+            exp, status="inconclusive", raw=(0.01, 0.20), corrected=(0.02, 0.40)
+        )
+        with self.assertRaisesRegex(NovaError, "inconclusive finding must not contain"):
+            validate_finding(doc, exp)
+
     def test_refuted_must_not_have_significant_corrected_pvalue(self):
         exp = experiment_doc()
         doc = finding_doc(exp, status="refuted", raw=(0.01, 0.20))
@@ -277,6 +292,18 @@ class FindingSchemaTests(unittest.TestCase):
         exp = experiment_doc()
         doc = finding_doc(exp)
         doc["evidence"]["tests"][0]["comparison"] = "other"
+        with self.assertRaises(NovaError):
+            validate_finding(doc, exp)
+
+    def test_unhashable_enum_values_are_rejected_as_nova_errors(self):
+        exp = experiment_doc()
+        exp["family"]["correction"] = []
+        with self.assertRaises(NovaError):
+            validate_experiment(exp)
+
+        exp = experiment_doc()
+        doc = finding_doc(exp)
+        doc["status"] = []
         with self.assertRaises(NovaError):
             validate_finding(doc, exp)
 

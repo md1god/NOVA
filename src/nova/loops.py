@@ -11,8 +11,9 @@ forward unchanged. Semantics (identical in every executor):
             (the iteration limit is never a silent truncation); else update only supplied next values.
 
 So a loop performs at most ``max_iters`` advances, always terminates, and fails closed. Body graphs may not
-declare capabilities or contracts, contain loops, or produce array values. Only scalar bool/i32/i64/f64 values
-are allowed, keeping each body node's work bounded and making the interpreter's per-node loop budget meaningful.
+declare capabilities or contracts, contain loops, or reach array/statistical operations (including through
+nested conditional regions). Only scalar bool/i32/i64/f64 values are allowed, keeping each body node's work
+bounded and making the interpreter's per-node loop budget meaningful.
 """
 from __future__ import annotations
 
@@ -55,10 +56,49 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
                  f"{where}: every loop body node must have a non-empty id.")
         _require(isinstance(body_node.get("op"), str),
                  f"{where}: every loop body node must have an operation name.")
+        _require(not body_node["op"].startswith(("core.stats.", "core.f64a.", "core.tensor.", "core.stream.")),
+                 f"{where}: loop bodies may not contain array or statistical operations "
+                 f"(node {body_node['id']} uses {body_node['op']}).")
         _require(isinstance(body_node.get("outputs"), dict)
                  and isinstance(body_node["outputs"].get("value"), str),
                  f"{where}: every loop body node must declare a value output.")
     _require(all(n.get("op") != LOOP_OP for n in body_nodes), f"{where}: loops cannot be nested.")
+
+    # A conditional node inside a loop executes one of its region graphs on every
+    # iteration. Inspect the transitive region DAG as well: otherwise a scalar-output
+    # statistical operation could be hidden one level below the loop body.
+    checked_regions: set[str] = set()
+
+    def check_region_graph(graph_name: str) -> None:
+        if graph_name in checked_regions:
+            return
+        checked_regions.add(graph_name)
+        region = graphs.get(graph_name)
+        _require(isinstance(region, dict) and isinstance(region.get("nodes"), list),
+                 f"{where}: conditional region {graph_name!r} is missing or malformed.")
+        _require(not region.get("capabilities") and not region.get("requires") and not region.get("ensures"),
+                 f"{where}: conditional regions inside a loop may not declare capabilities or contracts.")
+        for region_node in region["nodes"]:
+            _require(isinstance(region_node, dict) and isinstance(region_node.get("op"), str),
+                     f"{where}: conditional region {graph_name!r} contains a malformed node.")
+            region_op = region_node["op"]
+            _require(not region_op.startswith(("core.stats.", "core.f64a.", "core.tensor.", "core.stream.")),
+                     f"{where}: loop bodies may not reach array or statistical operations "
+                     f"(region {graph_name!r}, node {region_node.get('id')!r} uses {region_op}).")
+            if region_op == "core.region.if":
+                attrs = region_node.get("attributes")
+                _require(isinstance(attrs, dict) and all(isinstance(attrs.get(k), str) for k in ("then", "else")),
+                         f"{where}: conditional region {graph_name!r} has malformed branch references.")
+                check_region_graph(attrs["then"])
+                check_region_graph(attrs["else"])
+
+    for body_node in body_nodes:
+        if body_node.get("op") == "core.region.if":
+            region_attrs = body_node.get("attributes")
+            _require(isinstance(region_attrs, dict) and all(isinstance(region_attrs.get(k), str) for k in ("then", "else")),
+                     f"{where}: loop body has malformed conditional branch references.")
+            check_region_graph(region_attrs["then"])
+            check_region_graph(region_attrs["else"])
     _require(all(n["outputs"]["value"] in STATE_TYPES for n in body_nodes),
              f"{where}: loop bodies may only use scalar values (bool, i32, i64 or f64).")
     _require(state_types and set(state_types.values()) <= STATE_TYPES,

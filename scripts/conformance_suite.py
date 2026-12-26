@@ -54,6 +54,8 @@ def _relpath(path: Path, root: Path) -> str:
 def build_manifest(root: Path | str) -> dict[str, Any]:
     root = Path(root)
     cases = load_cases(root)
+    if not cases:
+        raise ValueError(f"No conformance fixtures found under {root}.")
     entries = []
     for case in cases:
         entries.append(
@@ -109,12 +111,24 @@ def run_backend(root: Path | str, backend: str, *, verbose: bool = False) -> dic
         "counts": {"total": 0, "passed": 0, "unsupported": 0, "failed": 0},
         "cases": [],
     }
+    # Validate fixture files even when a backend is unavailable. Otherwise an
+    # unavailable backend could hide an empty or malformed suite in a matrix.
+    try:
+        cases = load_cases(root)
+    except (AssertionError, OSError, ValueError, RecursionError) as exc:
+        report["fixture_error"] = f"Cannot load conformance fixtures ({type(exc).__name__}): {exc}"
+        report["error"] = report["fixture_error"]
+        report["failures"] = []
+        return report
+    report["counts"]["total"] = len(cases)
+    if not cases:
+        report["fixture_error"] = f"No conformance fixtures found under {root}."
+        report["error"] = report["fixture_error"]
+        report["failures"] = []
+        return report
     if unavailable is not None:
         report["error"] = unavailable
         return report
-
-    cases = load_cases(root)
-    report["counts"]["total"] = len(cases)
     failures: list[dict[str, str]] = []
     for case in sorted(cases, key=lambda c: (c.kind, c.name)):
         entry = {"name": case.name, "kind": case.kind, "status": "passed"}
@@ -147,14 +161,16 @@ def run_matrix(root: Path | str, backends: list[str] | tuple[str, ...], *, verbo
     reports = [run_backend(root, b, verbose=verbose) for b in backends]
     total_failures = sum(r["counts"]["failed"] for r in reports)
     unavailable = [r["backend"] for r in reports if not r["available"]]
+    fixture_errors = [r["backend"] for r in reports if r.get("fixture_error")]
     return {
         "schema": SCHEMA,
         "mode": "matrix",
         "root": root.as_posix(),
         "backends": [r["backend"] for r in reports],
-        "ok": total_failures == 0,
+        "ok": total_failures == 0 and not fixture_errors,
         "all_available": len(unavailable) == 0,
         "unavailable_backends": unavailable,
+        "fixture_errors": fixture_errors,
         "summary": [
             {
                 "backend": r["backend"],
@@ -226,8 +242,17 @@ def compare_backends(root: Path | str, left: str, right: str) -> dict[str, Any]:
         "root": root.as_posix(),
         "left": left_report["backend"],
         "right": right_report["backend"],
-        "ok": available and left_report["counts"]["failed"] == 0 and right_report["counts"]["failed"] == 0,
+        "ok": (
+            available
+            and left_report["counts"]["failed"] == 0
+            and right_report["counts"]["failed"] == 0
+            and not left_report.get("fixture_error")
+            and not right_report.get("fixture_error")
+        ),
         "available": available,
+        "fixture_errors": [
+            report["backend"] for report in (left_report, right_report) if report.get("fixture_error")
+        ],
         "counts": {
             "total": len(comparisons),
             "same": len(comparisons) - len(differences),
@@ -251,6 +276,9 @@ def _format_counts(counts: dict[str, int]) -> str:
 
 def _print_run_report(report: dict[str, Any], *, verbose: bool = False) -> None:
     backend = report["backend"]
+    if report.get("fixture_error"):
+        print(f"backend={backend} invalid suite: {report['fixture_error']}")
+        return
     if not report["available"]:
         print(f"backend={backend} unavailable: {report.get('error', 'unknown reason')}")
         return
@@ -285,6 +313,17 @@ def _print_matrix_report(report: dict[str, Any]) -> None:
         print("matrix: PASS")
     else:
         print("matrix: FAIL")
+
+
+def _write_output(path: Path, content: str) -> bool:
+    """Write a report and convert filesystem failures into a concise CLI error."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content.rstrip("\n") + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(f"Cannot write report to {path}: {exc}", file=sys.stderr)
+        return False
+    return True
 
 
 def _emit_json(payload: dict[str, Any]) -> None:
@@ -337,26 +376,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "manifest":
-        manifest = build_manifest(args.root)
+        try:
+            manifest = build_manifest(args.root)
+        except (AssertionError, OSError, ValueError, RecursionError) as exc:
+            print(f"Cannot build conformance manifest ({type(exc).__name__}): {exc}", file=sys.stderr)
+            return 2
         text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(text + "\n", encoding="utf-8")
+        if args.output and not _write_output(args.output, text):
+            return 2
         print(text)
         return 0
 
     if args.command == "run":
         report = run_backend(args.root, args.backend, verbose=args.verbose)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        if args.output and not _write_output(
+            args.output, json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
+        ):
+            return 2
         if args.json:
             _emit_json(report)
         else:
             _print_run_report(report, verbose=args.verbose)
         if not report["available"]:
             return 2
-        return 1 if report["counts"]["failed"] else 0
+        return 1 if report["counts"]["failed"] or report.get("fixture_error") else 0
 
     if args.command == "matrix":
         backends = [b.strip() for b in args.backends.split(",") if b.strip()]
@@ -365,13 +408,17 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         report = run_matrix(args.root, backends, verbose=args.verbose)
         # --require-all makes unavailable backends count as failure for exit code.
-        case_failures_ok = sum(r["counts"]["failed"] for r in report["reports"]) == 0
+        case_failures_ok = (
+            sum(r["counts"]["failed"] for r in report["reports"]) == 0
+            and not report["fixture_errors"]
+        )
         ok = (case_failures_ok and report["all_available"]) if args.require_all else case_failures_ok
         report["ok"] = ok
         report["require_all"] = args.require_all
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        if args.output and not _write_output(
+            args.output, json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
+        ):
+            return 2
         if args.json:
             _emit_json(report)
         else:
@@ -381,12 +428,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "diff":
         report = compare_backends(args.root, args.left, args.right)
         text = json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(text + "\n", encoding="utf-8")
+        if args.output and not _write_output(args.output, text):
+            return 2
         print(text)
         if not report["available"]:
             return 2
+        if report["fixture_errors"]:
+            return 1
         has_failures = bool(report["counts"]["left"]["failed"] or report["counts"]["right"]["failed"])
         if has_failures:
             return 1

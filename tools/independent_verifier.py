@@ -252,8 +252,10 @@ def _replay_graph(graph: dict[str, Any], inputs: dict[str, Any]) -> tuple[dict[s
             val = env[node_ref]["value"]
             if not isinstance(val, bool):
                 return None, [f"Contract node {node_ref!r} is not boolean."], []
-            # The receipt records contract verdicts; replay just needs to compute outcome.
-            # We don't raise here; caller compares contracts.
+            if key == "requires" and not val:
+                # A failed precondition aborts execution; no receipt can certify a result.
+                return None, [f"Precondition failed for node {node_ref!r}."], []
+            # Ensure failures are recorded as verdicts in v0.2/v0.3 receipts.
 
     result: dict[str, Any] = {}
     for name, ref in outputs.items():
@@ -506,18 +508,23 @@ def _verify_receipt_impl(receipt: Any) -> tuple[list[str], list[str]]:
     if problems or graph is None:
         return problems, notes
 
-    # Contract presence rules for 0.3 (based on graph having ensures).
+    # Contract presence is driven by ensures, since receipt contract blocks record
+    # ensure verdicts. Requires are preconditions and a failed require aborts replay.
     graph_has_ensures = isinstance(graph.get("ensures"), list) and len(graph.get("ensures", [])) > 0
-    graph_has_requires = isinstance(graph.get("requires"), list) and len(graph.get("requires", [])) > 0
-    graph_has_contracts = graph_has_ensures or graph_has_requires
+    if fmt == "nova.receipt/0.1" and graph_has_ensures:
+        return ["A 0.1 receipt cannot certify a graph with ensures; use nova.receipt/0.2."], notes
+    if fmt == "nova.receipt/0.2" and not graph_has_ensures:
+        return ["A 0.2 receipt requires a graph with ensures."], notes
     if fmt == "nova.receipt/0.3":
-        if has_contracts and not graph_has_contracts:
+        # v0.3 contracts serialize ensure verdicts only. A requires-only graph
+        # can validly have no contracts block: requires still abort execution.
+        if has_contracts and not graph_has_ensures:
             return ["A 0.3 receipt may carry contracts only for a graph with ensures."], notes
-        if graph_has_contracts and not has_contracts:
+        if graph_has_ensures and not has_contracts:
             return ["A 0.3 receipt for a graph with ensures must carry contracts."], notes
     if fmt == "nova.receipt/0.2":
-        if graph_has_contracts and not has_contracts:
-            problems.append("A 0.2 receipt for a graph with contracts must carry contracts.")
+        if graph_has_ensures and not has_contracts:
+            problems.append("A 0.2 receipt for a graph with ensures must carry contracts.")
             return problems, notes
 
     # Replay (tiny subset). If unsupported, we skip replay but keep digest/structure
@@ -552,15 +559,30 @@ def _verify_receipt_impl(receipt: Any) -> tuple[list[str], list[str]]:
             return problems, []
         # If recomputed exists, compare conservatively.
         if recomputed is not None:
-            # Compare outcome if present.
-            if "outcome" in contracts and recomputed.get("outcome") != contracts.get("outcome"):
+            expected_contract_keys = {"ensures", "verdicts", "outcome"}
+            if set(contracts) != expected_contract_keys:
+                problems.append("Receipt contracts must contain exactly ensures, verdicts, and outcome.")
+                return problems, []
+            expected_ensures = graph.get("ensures", [])
+            if contracts.get("ensures") != expected_ensures:
+                problems.append("Replay ensure declarations do not match receipt contracts.")
+                return problems, []
+            expected_verdicts = recomputed.get("ensures", {})
+            actual_verdicts = contracts.get("verdicts")
+            if (not _is_object(actual_verdicts)
+                    or any(type(value) is not bool for value in actual_verdicts.values())
+                    or actual_verdicts != expected_verdicts):
+                problems.append("Replay ensure verdicts do not match receipt contracts.")
+                return problems, []
+            if contracts.get("outcome") != recomputed.get("outcome"):
                 problems.append("Replay contract outcome does not match receipt.")
                 return problems, []
 
     # Assumption consistency for 0.3: recomputed assumptions must match exactly.
     if fmt == "nova.receipt/0.3":
-        # Only compare when we actually saw trace assumptions or none.
-        # Our replay emits assumptions for trace nodes in execution order.
+        # Receipts canonically sort declared effect assumptions by node ID.
+        # Replay visits nodes in dependency order, which need not be lexical order.
+        assumptions_seen.sort(key=lambda item: item["node"])
         if assumptions_seen != receipt.get("assumptions"):
             # This can also catch tampering that kept digest consistent? no, digest checked above.
             # But it catches semantic inconsistency.

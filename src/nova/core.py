@@ -18,9 +18,10 @@ from .errors import ErrorCategory, ErrorCode, NovaError
 
 @dataclass(frozen=True)
 class Limits:
-    """Resource limits enforced by the validator before any expensive work.
+    """Validation and selected-region execution limits for one NOVA module.
 
-    Defaults are generous for legitimate programs and exist to bound the cost of hostile ones.
+    Defaults are generous for legitimate programs and exist to bound hostile inputs.
+    ``max_region_work`` is a cumulative per-run cap on selected conditional-region node visits.
     Pass a custom instance to ``validate_module``/``execute_module`` to tighten or relax them.
     """
     max_graphs: int = 64
@@ -33,6 +34,7 @@ class Limits:
     max_permutations: int = 100_000
     max_permutation_work: int = 20_000_000  # permutations x sample size
     max_matrix_work: int = 20_000_000  # transpose cells or matrix multiply scalar products
+    max_region_work: int = 5_000_000  # cumulative selected conditional-region node visits per run
 
 
 DEFAULT_LIMITS = Limits()
@@ -55,7 +57,8 @@ GRAPH_KEYS = {"name", "nodes", "outputs", "capabilities", "requires", "ensures",
 # Operations whose result is an unadjusted p-value, and operations that turn p-values into adjusted ones.
 RAW_P_OPS = {"core.stats.permutation_test.corr", "core.stats.permutation_test.mean_diff",
              "core.stats.permutation_test.spearman",
-             "core.stats.scan.corr.p", "core.stats.scan.spearman.p"}
+             "core.stats.scan.corr.p", "core.stats.scan.spearman.p",
+             "core.stats.fisher_exact", "core.stats.chi_square"}
 ADJUSTING_OPS = {"core.stats.p_adjust.bonferroni", "core.stats.p_adjust.bh", "core.stats.confirm.bh"}
 NODE_KEYS = {"id", "op", "version", "inputs", "outputs", "attributes", "capability"}
 
@@ -217,12 +220,25 @@ def normalize_arabic(text: str, form: str = ARABIC_NORMALIZATION_FORM) -> str:
     return "".join(ch for ch in mapped if ord(ch) not in _ARABIC_DIACRITICS)
 
 
+MAX_MODULE_BYTES = 64 * 1024 * 1024
+
+
 def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
-    """Load a NOVA JSON interchange module from a path, JSON string, or dict."""
+    """Load a bounded NOVA module from a path, JSON string, or already-parsed dict."""
     if isinstance(source, dict):
         return source
     if isinstance(source, Path):
-        raw = source.read_text(encoding="utf-8")
+        try:
+            with source.open("rb") as handle:
+                raw_bytes = handle.read(MAX_MODULE_BYTES + 1)
+        except OSError:
+            raise
+        if len(raw_bytes) > MAX_MODULE_BYTES:
+            raise NovaError(f"Module file exceeds {MAX_MODULE_BYTES} bytes.")
+        try:
+            raw = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise NovaError(f"Module file is not valid UTF-8: {str(exc)[:120]}") from None
         if source.suffix == ".nova":
             from .text import parse_text  # local import: text.py imports NovaError from here
             return parse_text(raw)
@@ -236,6 +252,12 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             # maximum filename length. Failed path probing must not block parsing.
             pass
         raw = source
+        try:
+            raw_size = len(raw.encode("utf-8"))
+        except UnicodeEncodeError:
+            raise NovaError("Inline NOVA module is not valid UTF-8 text.") from None
+        if raw_size > MAX_MODULE_BYTES:
+            raise NovaError(f"Inline NOVA module exceeds {MAX_MODULE_BYTES} bytes.")
     try:
         data = json.loads(raw, object_pairs_hook=_unique_json_object)
     except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
@@ -586,24 +608,59 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
         if "adjusted_only" in graph:
             _require(graph["adjusted_only"] is True,
                      f"Graph {name}: adjusted_only must be true when present.")
-            tainted: set[str] = set()
-            for node_id in order:
-                node_op = by_id[node_id]["op"]
-                if node_op in RAW_P_OPS:
-                    tainted.add(node_id)
-                elif node_op in ADJUSTING_OPS:
-                    continue
-                elif any(_split_ref(ref, node_id)[0] in tainted
-                         for ref in by_id[node_id].get("inputs", {}).values()):
-                    tainted.add(node_id)
-            for output_name, ref in graph_outputs.items():
-                _require(_split_ref(ref, f"graph output {output_name}")[0] not in tainted,
-                         f"Graph {name}: adjusted_only: output {output_name} carries an unadjusted p-value.")
         orders[name] = order
 
-    # Run graph-reference cycle/depth analysis only after per-graph and total-node
-    # limits have been enforced, so hostile oversized modules cannot bypass them.
+    # Conditional branches form a DAG. Validate that graph before recursively
+    # propagating adjusted-only taint through each selected region's result.
     regions.validate_graph_nesting(graphs_by_name)
+
+    taint_cache: dict[str, set[str]] = {}
+
+    def tainted_nodes(graph_name: str) -> set[str]:
+        cached = taint_cache.get(graph_name)
+        if cached is not None:
+            return cached
+        current_graph = graphs_by_name[graph_name]
+        current_nodes = {node["id"]: node for node in current_graph["nodes"]}
+        tainted: set[str] = set()
+        for current_id in orders[graph_name]:
+            current_node = current_nodes[current_id]
+            current_op = current_node["op"]
+            if current_op in RAW_P_OPS:
+                tainted.add(current_id)
+                continue
+            if current_op in ADJUSTING_OPS:
+                continue
+            if current_op == regions.IF_OP:
+                attrs = current_node["attributes"]
+                branch_is_tainted = False
+                for branch_key in ("then", "else"):
+                    branch_name = attrs[branch_key]
+                    branch = graphs_by_name[branch_name]
+                    branch_producer = _split_ref(
+                        branch["outputs"]["value"], f"Graph {branch_name} output value"
+                    )[0]
+                    if branch_producer in tainted_nodes(branch_name):
+                        branch_is_tainted = True
+                        break
+                if branch_is_tainted or any(
+                    _split_ref(ref, current_id)[0] in tainted
+                    for ref in current_node.get("inputs", {}).values()
+                ):
+                    tainted.add(current_id)
+                continue
+            if any(_split_ref(ref, current_id)[0] in tainted
+                   for ref in current_node.get("inputs", {}).values()):
+                tainted.add(current_id)
+        taint_cache[graph_name] = tainted
+        return tainted
+
+    for graph_name, current_graph in graphs_by_name.items():
+        if current_graph.get("adjusted_only") is True:
+            current_taint = tainted_nodes(graph_name)
+            for output_name, ref in current_graph.get("outputs", {}).items():
+                _require(_split_ref(ref, f"graph output {output_name}")[0] not in current_taint,
+                         f"Graph {graph_name}: adjusted_only: output {output_name} carries an unadjusted p-value.")
     return orders
 
 
@@ -662,13 +719,38 @@ class Budget:
 
 @dataclass
 class _ExecutionBudgetState:
-    """Mutable step/work counters shared by recursively executed graphs in one run."""
+    """Mutable execution counters shared by recursively executed graphs in one run."""
     steps: int = 0
     work: int = 0
+    region_work: int = 0
+
+
+def _charge_region_work(
+    node_id: str,
+    branch_name: str,
+    node_count: int,
+    state: _ExecutionBudgetState,
+    limits: Limits,
+) -> None:
+    """Charge selected conditional-region nodes cumulatively across one complete run."""
+    projected = state.region_work + node_count
+    _require(
+        projected <= limits.max_region_work,
+        f"Node {node_id}: conditional-region work {projected} exceeds the limit of {limits.max_region_work}.",
+        code=ErrorCode.WORK_BUDGET_EXCEEDED,
+        category=ErrorCategory.RESOURCE,
+        payload={
+            "where": f"Node {node_id}",
+            "limit": limits.max_region_work,
+            "kind": "region_work",
+            "graph": branch_name,
+        },
+    )
+    state.region_work = projected
 
 
 _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutation_test.corr": 2, "core.stats.permutation_test.mean_diff": 2,
-               "core.stats.bootstrap_ci.mean": 1,
+               "core.stats.bootstrap_ci.mean": 1, "core.stats.bootstrap_ci.median": 1,
                "core.stats.bootstrap_ci.corr": 2, "core.stats.bootstrap_ci.mean_diff": 2,
                "core.stats.scan.corr.p": 3, "core.stats.scan.spearman.p": 3}
 
@@ -839,6 +921,9 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
         elif op == regions.IF_OP:
             condition = values[_split_ref(node["inputs"]["condition"], node_id)]
             branch_name = attrs["then"] if condition else attrs["else"]
+            _charge_region_work(
+                node_id, branch_name, len(graphs[branch_name]["nodes"]), budget_state, limits
+            )
             branch_budget = budget
             if budget is not None and budget.max_cells is not None:
                 branch_budget = Budget(

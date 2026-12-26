@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -282,6 +283,101 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertIn("T2", conflicts[0]["message"])
         self.assertNotIn("T3", conflicts[0]["message"])
 
+    def test_path_overlap_normalizes_dot_and_parent_segments(self):
+        self.assertTrue(self.mod._paths_overlap(
+            "src/nova/../nova/core.py", "src/nova/core.py"
+        ))
+        self.assertTrue(self.mod._paths_overlap(
+            "src/./nova/core.py", "src/nova/core.py"
+        ))
+        self.assertTrue(self.mod._paths_overlap(".", "src/nova/core.py"))
+
+    def test_symlink_aliases_resolve_to_the_same_owned_file(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            target = root / "src" / "nova"
+            target.mkdir(parents=True)
+            (target / "core.py").write_text("pass\\n", encoding="utf-8")
+            (root / "src" / "core.py").write_text("pass\\n", encoding="utf-8")
+            alias = root / "alias"
+            try:
+                alias.symlink_to(target, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not available on this runner")
+            self.assertTrue(self.mod._paths_overlap(
+                "alias/core.py", "src/nova/core.py", root=root
+            ))
+            # Preserve filesystem semantics when a parent component follows a symlink.
+            self.assertEqual(
+                self.mod._normalize_path("alias/../core.py", root=root),
+                "src/core.py",
+            )
+
+            outside = Path(tmp) / "outside"
+            outside.mkdir()
+            external = root / "external"
+            try:
+                external.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not available on this runner")
+            self.assertFalse(self.mod._path_is_safe("external/secret.py", root=root))
+
+    def test_next_never_selects_aliases_of_the_same_file_in_parallel(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A", "title": "Alias path", "status": "ready", "owner": "one",
+                    "depends_on": [], "paths": ["src/nova/../nova/core.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "B", "title": "Canonical path", "status": "ready", "owner": "two",
+                    "depends_on": [], "paths": ["src/nova/core.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "C", "title": "Independent", "status": "ready", "owner": "three",
+                    "depends_on": [], "paths": ["src/nova/other.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+            ],
+        }
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual([task["id"] for task in result["selected"]], ["A", "C"])
+        self.assertEqual(result["blocked_by_resources"][0]["id"], "B")
+
+    def test_unsafe_paths_are_reported_and_not_scheduled(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": "A", "title": "Escapes repository", "status": "ready", "owner": "one",
+                    "depends_on": [], "paths": ["../../outside.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+                {
+                    "id": "B", "title": "Absolute path", "status": "ready", "owner": "two",
+                    "depends_on": [], "paths": ["/tmp/outside.py"],
+                    "blocked_reason": "", "evidence": [],
+                },
+            ],
+        }
+        result = self.mod.compute_next(reg, max_agents=2)
+        self.assertEqual(result["selected"], [])
+        # Invalid paths are registry-level validation failures, so scheduling
+        # stops before per-task path classification and reports structural errors.
+        self.assertEqual(result["blocked_by_paths"], [])
+        invalid = {item["task_id"] for item in result["structural_errors"]
+                   if item["code"] == "invalid_path"}
+        self.assertEqual(invalid, {"A", "B"})
+        codes = {item["code"] for item in self.mod.validate_registry(reg)}
+        self.assertIn("invalid_path", codes)
+
     def test_validate_requires_reason_for_blocked(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
@@ -301,6 +397,25 @@ class NovaOrchestratorTests(unittest.TestCase):
         errors = self.mod.validate_registry(reg)
         codes = {e["code"] for e in errors}
         self.assertIn("blocked_missing_reason", codes)
+
+    def test_load_registry_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "duplicate.json"
+            path.write_text(
+                '{"schema":"nova-orchestrator-task-registry/1",'
+                '"schema":"nova-orchestrator-task-registry/2","tasks":[]}',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(SystemExit, "duplicate JSON object key 'schema'"):
+                self.mod.load_registry(path)
+
+    def test_load_registry_rejects_oversized_files_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "oversized.json"
+            path.write_bytes(b" " * 17)
+            with patch.object(self.mod, "MAX_REGISTRY_BYTES", 16):
+                with self.assertRaisesRegex(SystemExit, "registry exceeds 16 bytes"):
+                    self.mod.load_registry(path)
 
     def test_cli_validate_real_registry(self):
         proc = run_cli("--registry", "docs/orchestration/task-registry.json", "validate")
@@ -336,6 +451,83 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         payload = json.loads(proc.stdout)
         self.assertFalse(payload["ok"])
+
+
+    def test_next_rejects_missing_or_unknown_registry_schema(self):
+        for schema in (None, "nova-orchestrator-task-registry/2"):
+            reg = self.sample_registry()
+            if schema is None:
+                reg.pop("schema")
+            else:
+                reg["schema"] = schema
+            with self.subTest(schema=schema):
+                errors = self.mod.validate_registry(reg)
+                self.assertIn("invalid_schema", {error["code"] for error in errors})
+                result = self.mod.compute_next(reg, max_agents=3)
+                self.assertEqual(result["selected"], [])
+                self.assertIn(
+                    "invalid_schema",
+                    {error["code"] for error in result["structural_errors"]},
+                )
+
+    def test_next_fails_closed_when_any_task_has_an_unknown_status(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["status"] = "unexpected"
+
+        result = self.mod.compute_next(reg, max_agents=3)
+
+        self.assertEqual(result["selected"], [])
+        self.assertEqual(result["ready"], [])
+        self.assertIn("invalid_status", {error["code"] for error in result["structural_errors"]})
+
+    def test_required_list_fields_reject_null_and_prevent_scheduling(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["paths"] = None
+
+        errors = self.mod.validate_registry(reg)
+        self.assertIn("bad_field_type", {error["code"] for error in errors})
+
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual(result["selected"], [])
+        self.assertEqual(result["ready"], [])
+        self.assertIn("bad_field_type", {error["code"] for error in result["structural_errors"]})
+
+    def test_next_fails_closed_on_missing_dependencies(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["depends_on"] = ["DOES_NOT_EXIST"]
+
+        result = self.mod.compute_next(reg, max_agents=3)
+
+        self.assertEqual(result["selected"], [])
+        self.assertEqual(result["ready"], [])
+        self.assertIn("missing_dep", {error["code"] for error in result["structural_errors"]})
+
+
+    def test_required_string_fields_reject_null_values(self):
+        reg = self.sample_registry()
+        reg["tasks"][1]["owner"] = None
+
+        errors = self.mod.validate_registry(reg)
+        self.assertIn("bad_field_type", {error["code"] for error in errors})
+
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual(result["selected"], [])
+        self.assertIn("bad_field_type", {error["code"] for error in result["structural_errors"]})
+
+    def test_dependency_cycles_and_self_dependencies_are_rejected(self):
+        reg = self.sample_registry()
+        reg["tasks"][0]["depends_on"] = ["B"]
+        errors = self.mod.validate_registry(reg)
+        self.assertIn("dependency_cycle", {error["code"] for error in errors})
+        result = self.mod.compute_next(reg, max_agents=3)
+        self.assertEqual(result["selected"], [])
+
+        self_cycle = self.sample_registry()
+        self_cycle["tasks"][1]["depends_on"] = ["B"]
+        self.assertIn(
+            "dependency_cycle",
+            {error["code"] for error in self.mod.validate_registry(self_cycle)},
+        )
 
 
 if __name__ == "__main__":

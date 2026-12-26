@@ -1,11 +1,15 @@
 """Differential tests of the experimental WebAssembly backend against the reference interpreter."""
+import json
 import random
+import subprocess
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 from nova import wasm
 from nova.conformance import Skipped, load_cases, run_case
-from nova.core import NovaError, execute_module, load_module
+from nova.core import Limits, NovaError, execute_module, load_module
 from nova.text import parse_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -117,6 +121,75 @@ class ConformanceDifferential(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+class WasmBatchResponseTests(unittest.TestCase):
+    def test_batch_translates_node_timeout_and_launch_failures(self):
+        program = wasm.compile_graph(parse_text("""graph main {
+  value: i32 = const 1
+  out value = value
+}
+"""), "main")
+        cases = (
+            (subprocess.TimeoutExpired("node", 300), "Node timed out"),
+            (OSError("executable missing"), "Could not start Node"),
+        )
+        for failure, message in cases:
+            with self.subTest(failure=type(failure).__name__), \
+                    patch.object(wasm, "node_path", return_value="node"), \
+                    patch.object(wasm.subprocess, "run", side_effect=failure):
+                with self.assertRaisesRegex(NovaError, message):
+                    wasm.run_batch([(program, {})])
+
+    def test_batch_returns_runtime_errors_for_their_own_jobs(self):
+        module = parse_text("graph main {\n  one: i32 = const 1\n  out result = one\n}\n")
+        program = wasm.compile_graph(module, "main")
+        response = '[{"error": "synthetic failure"}, {"status": 0, "outs": ["2"]}]'
+        fake = SimpleNamespace(returncode=0, stdout=response, stderr="")
+        with patch.object(wasm, "node_path", return_value="node"):
+            with patch.object(wasm.subprocess, "run", return_value=fake):
+                results = wasm.run_batch([(program, {}), (program, {})])
+        self.assertEqual(len(results), 2)
+        self.assertIsInstance(results[0], NovaError)
+        self.assertIn("synthetic failure", str(results[0]))
+        self.assertEqual(results[1], {"result": 2})
+
+    def test_batch_rejects_noncanonical_scalar_output_values(self):
+        cases = (
+            ("i32", "not-an-integer", "non-integer"),
+            ("bool", "2", "invalid WebAssembly bool"),
+            ("i32", str(2**31), "out-of-range i32"),
+        )
+        for value_type, output, expected in cases:
+            source = f"""graph main {{
+  value: {value_type} = const {("true" if value_type == "bool" else "1")}
+  out result = value
+}}
+"""
+            program = wasm.compile_graph(parse_text(source), "main")
+            fake = SimpleNamespace(
+                returncode=0, stdout=json.dumps([{"status": 0, "outs": [output]}]), stderr=""
+            )
+            with self.subTest(value_type=value_type, output=output), \
+                    patch.object(wasm, "node_path", return_value="node"), \
+                    patch.object(wasm.subprocess, "run", return_value=fake):
+                with self.assertRaisesRegex(NovaError, expected):
+                    wasm.run_batch([(program, {})])
+
+    def test_batch_rejects_missing_or_extra_node_results(self):
+        module = parse_text("graph main {\n  one: i32 = const 1\n  out result = one\n}\n")
+        program = wasm.compile_graph(module, "main")
+        cases = (
+            ("[]", "0 results for 1 jobs"),
+            ('[{"status": 0, "outs": ["1"]}, {"status": 0, "outs": ["2"]}]',
+             "2 results for 1 jobs"),
+        )
+        for response, expected in cases:
+            fake = SimpleNamespace(returncode=0, stdout=response, stderr="")
+            with self.subTest(response=response), patch.object(wasm, "node_path", return_value="node"), \
+                    patch.object(wasm.subprocess, "run", return_value=fake):
+                with self.assertRaisesRegex(NovaError, expected):
+                    wasm.run_batch([(program, {})])
+
+
 class RandomDifferential(unittest.TestCase):
     def test_random_i32_i64_graphs_match_the_interpreter(self):
         rng = random.Random(20261223)
@@ -297,6 +370,43 @@ def conditional_depth_module(region_count: int) -> dict:
 
 @unittest.skipUnless(NODE, "node is not installed")
 class ConditionalRegionTests(unittest.TestCase):
+    def test_region_work_limit_uses_worst_case_selected_branch_cost(self):
+        module = conditional_depth_module(0)
+        with self.assertRaisesRegex(wasm.WasmUnsupported, "worst-case work"):
+            wasm.compile_graph(module, "main", Limits(max_region_work=0))
+        wasm.compile_graph(module, "main", Limits(max_region_work=1))
+
+    def test_region_work_limit_multiplies_conditional_cost_inside_loop(self):
+        module = parse_text("""module conditional_loop
+graph then_region {
+  input x: i64
+  out value = x
+}
+graph else_region {
+  input x: i64
+  out value = x
+}
+graph body {
+  input choose: bool
+  input x: i64
+  stop: bool = const false
+  value: i64 = core.region.if(condition: choose, x: x, @then: then_region, @else: else_region)
+  out continue = stop
+  out next_x = value
+}
+graph main {
+  input choose: bool
+  input start: i64
+  result: i64 = core.loop.fold(choose: choose, x: start, @body: body, @max_iters: 2, @result: x)
+  out result = result
+}
+""")
+        # The body can be evaluated max_iters + 1 times. Each evaluation selects
+        # one one-node region, so the conservative upper bound is three visits.
+        with self.assertRaisesRegex(wasm.WasmUnsupported, "worst-case work 3"):
+            wasm.compile_graph(module, "main", Limits(max_region_work=2))
+        wasm.compile_graph(module, "main", Limits(max_region_work=3))
+
     def test_nested_conditional_example_matches_reference(self):
         module = load_module(ROOT / "examples" / "nested_conditional_region.nova")
         cases = (

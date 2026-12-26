@@ -177,7 +177,8 @@ def _validate_data(value: Any) -> None:
 
 def _validate_family(value: Any) -> None:
     _keys(value, _FAMILY_KEYS, "experiment.family")
-    if value["correction"] not in CORRECTIONS:
+    correction = value["correction"]
+    if not isinstance(correction, str) or correction not in CORRECTIONS:
         raise NovaError("experiment.family.correction must be 'bonferroni' or 'benjamini-hochberg'.")
     comparisons = value["comparisons"]
     if not isinstance(comparisons, list) or not 1 <= len(comparisons) <= MAX_COMPARISONS:
@@ -285,7 +286,7 @@ def validate_finding(document: Any, experiment: dict | None = None) -> dict:
     _text(document["experimentId"], "finding.experimentId")
     _hex_digest(document["experimentDigest"], "finding.experimentDigest")
     status = document["status"]
-    if status not in FINDING_STATUSES:
+    if not isinstance(status, str) or status not in FINDING_STATUSES:
         raise NovaError("finding.status must be unreviewed, supported, refuted, or inconclusive.")
     if experiment is not None:
         if document["experimentId"] != experiment["experimentId"]:
@@ -309,6 +310,8 @@ def validate_finding(document: Any, experiment: dict | None = None) -> dict:
                 raise NovaError("A supported finding requires at least one corrected p-value at or below alpha.")
             if status == "refuted" and significant:
                 raise NovaError("A refuted finding must not contain a corrected p-value at or below alpha.")
+            if status == "inconclusive" and significant:
+                raise NovaError("An inconclusive finding must not contain a corrected p-value at or below alpha.")
     elif status != "unreviewed":
         raise NovaError("A reviewed finding must be validated against its preregistered experiment.")
     return document
