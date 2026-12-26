@@ -156,6 +156,20 @@ class RoadmapTaskGraphTests(unittest.TestCase):
     def test_task_registry_is_well_formed_and_acyclic(self):
         self.assertIs(pilot.validate_task_graph(TASKS), TASKS)
 
+    def test_final_docs_task_runs_after_all_work_is_terminal(self):
+        tasks = [
+            {"id": "A", "title": "A", "details": "A", "owns": ["src/a.py", "tests/a.py"]},
+            {"id": "B", "title": "B", "details": "B", "owns": ["src/b.py", "tests/b.py"], "deps": ["A"]},
+            {"id": "DOCS", "title": "Docs", "details": "Docs", "owns": ["README.md", "FINDINGS.md"], "last": True},
+        ]
+        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [])
+        ready = pilot.ready_tasks(
+            tasks,
+            {"A": {"status": "blocked"}, "B": {"status": "done"}},
+            {},
+        )
+        self.assertEqual([task["id"] for task in ready], ["DOCS"])
+
     def test_review_quorum_requires_one_author_plus_independent_reviewers(self):
         self.assertEqual(pilot.minimum_usable_models(1), 2)
         self.assertEqual(pilot.minimum_usable_models(2), 3)
