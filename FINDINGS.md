@@ -534,3 +534,22 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **السرعة بدل التكرار، 2026-12-26:** يطلب الـworkflow الآن موافقة مستقلة واحدة بدل اثنتين. لا يزال الكاتب لا يراجع نفسه، ولم تتغير الاختبارات والمطابقة وCI الكامل.
 
 </div>
+
+## Observation archive pre-parse resource bounds · حدود موارد أرشيف الملاحظات قبل التحليل
+
+**Finding and correction; CI pending.** The reader previously called `json.loads` on an archive up to 64 MiB and only afterwards enforced the 1 MiB per-record and depth-24 limits. A wide array of short JSON values could therefore expand into a large number of Python objects before the record checks rejected it. The old iterative depth checker also pushed every child onto a temporary list, making its extra memory proportional to container width. The reader now counts JSON lexical tokens before object construction (maximum 500,000), skips quoted-string contents and escaped characters correctly, and walks container contents lazily with temporary memory proportional to nesting depth. Non-`bytes` inputs are rejected as `NovaError` instead of leaking a host exception.
+
+**Regression evidence:** `tests/test_obs_resource_limits.py` verifies rejection before `json.loads` is called, delimiters and escaped characters inside strings, clean rejection of `str`/`bytearray`/`memoryview` inputs, and traversal of a wide shallow list. The existing 64 MiB archive, 10,000-record, 1 MiB-record, and 24-level depth limits remain in force.
+
+**Boundary:** the token budget is a structural bound, not a full memory/RSS guarantee; parsed values, strings, and per-record validation still consume memory. This validator remains a data reader, not an execution sandbox or authenticity mechanism.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح؛ وCI لم يُحسم بعد.** كان القارئ يستدعي `json.loads` على أرشيف يصل إلى 64 MiB، ثم يفرض حدود 1 MiB للسجل و24 مستوى للتداخل بعد إنشاء الكائنات. لذلك كان يمكن لمصفوفة عريضة من قيم JSON القصيرة أن تتحول إلى عدد كبير من كائنات Python قبل أن ترفضها فحوص السجل. وكان فاحص العمق السابق يضع جميع أبناء الحاوية في قائمة مؤقتة، فتتناسب ذاكرته الإضافية مع عرض الحاوية. أصبح القارئ الآن يعد رموز JSON المعجمية قبل إنشاء الكائنات (بحد أقصى 500,000)، ويتجاوز محتوى النصوص المقتبسة والمحارف المهروبة على نحو صحيح، ويفحص الأبناء تدريجياً بذاكرة مؤقتة تتناسب مع عمق التداخل. كما تُرفض المدخلات التي ليست `bytes` عبر `NovaError` بدلاً من تسريب استثناء من لغة المضيف.
+
+**دليل الانحدار:** يتحقق `tests/test_obs_resource_limits.py` من الرفض قبل استدعاء `json.loads`، ومن تجاهل الفواصل والأقواس داخل النصوص والمحارف المهروبة، ومن رفض `str` و`bytearray` و`memoryview` بصورة مضبوطة، ومن اجتياز قائمة عريضة منخفضة العمق. وتظل الحدود القائمة سارية: 64 MiB للأرشيف، و10,000 سجل، و1 MiB للسجل، و24 مستوى للتداخل.
+
+**الحدود:** ميزانية الرموز قيد بنيوي وليست ضماناً كاملاً لاستهلاك الذاكرة أو RSS؛ فالكائنات والنصوص وفحوص كل سجل ما زالت تستهلك الذاكرة. يظل هذا القارئ أداة لقراءة البيانات، وليس صندوق تنفيذ معزولاً أو آلية لإثبات أصالة المصدر.
+
+</div>
+
