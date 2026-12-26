@@ -301,6 +301,7 @@ class NovaOrchestratorTests(unittest.TestCase):
             target = root / "src" / "nova"
             target.mkdir(parents=True)
             (target / "core.py").write_text("pass\\n", encoding="utf-8")
+            (root / "src" / "core.py").write_text("pass\\n", encoding="utf-8")
             alias = root / "alias"
             try:
                 alias.symlink_to(target, target_is_directory=True)
@@ -309,6 +310,11 @@ class NovaOrchestratorTests(unittest.TestCase):
             self.assertTrue(self.mod._paths_overlap(
                 "alias/core.py", "src/nova/core.py", root=root
             ))
+            # Preserve filesystem semantics when a parent component follows a symlink.
+            self.assertEqual(
+                self.mod._normalize_path("alias/../core.py", root=root),
+                "src/core.py",
+            )
 
             outside = Path(tmp) / "outside"
             outside.mkdir()
