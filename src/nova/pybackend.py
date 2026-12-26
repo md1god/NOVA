@@ -18,7 +18,8 @@ from typing import Any, Callable, Mapping
 from . import bytes as bytes_mod, int64, loops, numeric, regions, uint64
 from .core import (
     ARABIC_NORMALIZATION_FORM, default_graph_name,
-    DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError, _split_ref, bind_inputs,
+    DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError,
+    _ExecutionBudgetState, _charge_region_work, _split_ref, bind_inputs,
     i32_div, i32_rem, normalize_arabic, validate_module, wrap_i32,
 )
 from .errors import ErrorCategory, ErrorCode
@@ -79,6 +80,7 @@ class CompiledGraph:
     folds: Mapping[str, Any] = field(default_factory=dict)
     limits: Any = field(default=None, compare=False)
     conditionals: Mapping[str, tuple["CompiledGraph", "CompiledGraph"]] = field(default_factory=dict, kw_only=True)
+    node_count: int = field(default=0, kw_only=True, compare=False)
     _run: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -97,19 +99,29 @@ class CompiledGraph:
         object.__setattr__(self, "_run", namespace["run"])
 
     def _fold(self, node_id: str, state: dict,
-              cancelled: Callable[[], bool] | None = None) -> Any:
+              cancelled: Callable[[], bool] | None = None,
+              region_state: _ExecutionBudgetState | None = None) -> Any:
         attrs, body = self.folds[node_id]
         where = f"Node {node_id}"
         return loops.run(
-            attrs, state, lambda st: body.run({}, st, cancelled=cancelled), lambda: None, where,
+            attrs, state,
+            lambda st: body.run({}, st, cancelled=cancelled, _region_state=region_state),
+            lambda: None, where,
             cancel_check=lambda: _check_cancelled(cancelled, where),
         )
 
     def _branch(self, node_id: str, condition: bool, inputs: Mapping[str, Any],
-                cancelled: Callable[[], bool] | None = None) -> Any:
+                cancelled: Callable[[], bool] | None = None,
+                region_state: _ExecutionBudgetState | None = None) -> Any:
         then_graph, else_graph = self.conditionals[node_id]
         selected = then_graph if condition else else_graph
-        return selected.run({}, inputs, cancelled=cancelled)["value"]
+        if region_state is None:
+            region_state = _ExecutionBudgetState()
+        _charge_region_work(
+            node_id, selected.name, selected.node_count, region_state,
+            self.limits or DEFAULT_LIMITS,
+        )
+        return selected.run({}, inputs, cancelled=cancelled, _region_state=region_state)["value"]
 
     def _bind(self, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
         stub = {"name": self.name, "nodes": [
@@ -119,8 +131,10 @@ class CompiledGraph:
 
     def run(self, capabilities: Mapping[str, Capability] | None = None,
             inputs: Mapping[str, Any] | None = None,
-            cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
-        return self._run(dict(capabilities or {}), inputs, cancelled)
+            cancelled: Callable[[], bool] | None = None,
+            *, _region_state: _ExecutionBudgetState | None = None) -> dict[str, Any]:
+        region_state = _region_state if _region_state is not None else _ExecutionBudgetState()
+        return self._run(dict(capabilities or {}), inputs, cancelled, region_state)
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None,
@@ -158,7 +172,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
 
     folds: dict[str, Any] = {}
     conditionals: dict[str, tuple[CompiledGraph, CompiledGraph]] = {}
-    lines = ["def run(grants, inputs, cancelled):", "    bound = _bind(inputs)"]
+    lines = ["def run(grants, inputs, cancelled, region_state):", "    bound = _bind(inputs)"]
     for cap_name, authority in graph.get("capabilities", {}).items():
         lines.append(f"    _grant(grants, {cap_name!r}, {authority!r}, {('Graph ' + selected)!r})")
     for node_id in orders[selected]:
@@ -190,13 +204,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                 f"{key!r}: {ref(raw, node_id)}"
                 for key, raw in node["inputs"].items() if key != "condition"
             )
-            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}}, cancelled)")
+            lines.append(f"    {target} = _branch({node_id!r}, {condition}, {{{pairs}}}, cancelled, region_state)")
             contract(node_id, target)
             continue
         if op == loops.LOOP_OP:
             folds[node_id] = (node["attributes"], compile_graph(module, node["attributes"]["body"], limits))
             pairs = ", ".join(f"{key!r}: {ref(raw, node_id)}" for key, raw in node["inputs"].items())
-            lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}}, cancelled)")
+            lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}}, cancelled, region_state)")
             contract(node_id, target)
             continue
         args = [ref(node["inputs"][key], node_id) for key in OPS[op][0]]
@@ -261,7 +275,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
     compiled = CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits,
-                              conditionals=conditionals)
+                              conditionals=conditionals, node_count=len(graph["nodes"]))
     cache[selected] = compiled
     return compiled
 
