@@ -206,12 +206,19 @@ class RoadmapTaskGraphTests(unittest.TestCase):
     def test_validator_rejects_missing_dependencies_and_cycles(self):
         base = [
             {"id": "A", "title": "A", "details": "A", "owns": ["docs/a.md"], "deps": ["B"]},
-            {"id": "B", "title": "B", "details": "B", "owns": ["docs/b.md"], "deps": ["A"]},
+            {"id": "B", "title": "B", "details": "B", "owns": ["docs/b.md"], "deps": ["A"], "last": True},
         ]
         with self.assertRaisesRegex(ValueError, "dependency cycle"):
             pilot.validate_task_graph(base)
         base[1]["deps"] = ["MISSING"]
         with self.assertRaisesRegex(ValueError, "missing dependencies"):
+            pilot.validate_task_graph(base)
+
+    def test_registry_requires_exactly_one_final_task(self):
+        base = [
+            {"id": "A", "title": "A", "details": "A", "owns": ["docs/a.md"], "deps": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "exactly one final task"):
             pilot.validate_task_graph(base)
 
     def test_registry_rejects_unsafe_reference_paths_and_unknown_fields(self):
