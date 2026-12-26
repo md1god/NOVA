@@ -43,6 +43,43 @@ def _unsupported(what: str) -> WasmUnsupported:
     return WasmUnsupported(f"unsupported by the wasm backend: {what}.")
 
 
+def _worst_case_region_work(graphs: Mapping[str, dict[str, Any]], entry: str) -> int:
+    """Conservative upper bound of selected-region node visits for one run.
+
+    Each conditional executes exactly one branch, so use the more expensive branch.
+    A bounded loop can execute its body max_iters times and one final time to observe
+    termination, so multiply its body-region cost by max_iters + 1.
+    """
+    cache: dict[str, int] = {}
+    visiting: set[str] = set()
+
+    def graph_cost(name: str) -> int:
+        if name in cache:
+            return cache[name]
+        if name in visiting:
+            raise _unsupported(f"recursive graph reference while estimating region work at {name}")
+        visiting.add(name)
+        graph = graphs[name]
+        total = 0
+        for node in graph["nodes"]:
+            op = node["op"]
+            if op == regions.IF_OP:
+                attrs = node["attributes"]
+                branch_cost = max(
+                    len(graphs[attrs[key]]["nodes"]) + graph_cost(attrs[key])
+                    for key in ("then", "else")
+                )
+                total += branch_cost
+            elif op == loops.LOOP_OP:
+                attrs = node["attributes"]
+                total += (attrs["max_iters"] + 1) * graph_cost(attrs["body"])
+        visiting.remove(name)
+        cache[name] = total
+        return total
+
+    return graph_cost(entry)
+
+
 # ------------------------------------------------------------------ binary encoder ---------------
 
 def _uleb(n: int) -> bytes:
@@ -481,6 +518,13 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     if selected not in graphs:
         raise NovaError(f"Unknown graph {selected!r}.")
     graph = graphs[selected]
+    effective_limits = limits or core.DEFAULT_LIMITS
+    estimated_region_work = _worst_case_region_work(graphs, selected)
+    if estimated_region_work > effective_limits.max_region_work:
+        raise _unsupported(
+            f"conditional-region worst-case work {estimated_region_work} exceeds "
+            f"the limit of {effective_limits.max_region_work}"
+        )
     low = _Lowering(module, orders, selected)
     low.check_graph(graph, True)
 
