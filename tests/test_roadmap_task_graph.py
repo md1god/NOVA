@@ -221,6 +221,9 @@ class RoadmapTaskGraphTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "unsafe reference path"):
             pilot.validate_task_graph(base)
+        base[0]["refs"] = [".git/config"]
+        with self.assertRaisesRegex(ValueError, "unsafe reference path"):
+            pilot.validate_task_graph(base)
         base[0]["refs"] = ["Explorer/research/data.js"]
         base[0]["unexpected"] = True
         with self.assertRaisesRegex(ValueError, "unknown fields"):
