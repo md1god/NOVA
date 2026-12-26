@@ -95,6 +95,21 @@ def run(cmd, cwd, env=None, timeout=3600, input_text=None):
         return 124, out + "\n[autopilot] timed out"
 
 
+def procfs_isolation_probe():
+    """Return a Python program that checks cross-UID /proc environment access."""
+    return (
+        "import os\\n"
+        "pid = int(os.environ['PROBE_PARENT_PID'])\\n"
+        "try:\\n"
+        "    with open(f'/proc/{pid}/environ', 'rb') as stream:\\n"
+        "        stream.read(1)\\n"
+        "except (PermissionError, FileNotFoundError):\\n"
+        "    print('runner process environment is not readable')\\n"
+        "else:\\n"
+        "    raise SystemExit('isolated user can read runner process environment')\\n"
+    )
+
+
 def run_as_user(cmd, cwd, env, user, timeout=3600):
     """Run untrusted code as a distinct OS user on GitHub-hosted Linux runners.
 
@@ -433,17 +448,7 @@ class Autopilot:
 
     def verify_process_isolation(self, username):
         """Prove this OS identity cannot inspect the runner's /proc environment."""
-        probe = (
-            "import os, sys\\n"
-            "pid = int(os.environ['PROBE_PARENT_PID'])\\n"
-            "try:\\n"
-            "    with open(f'/proc/{pid}/environ', 'rb') as stream:\\n"
-            "        stream.read(1)\\n"
-            "except (PermissionError, FileNotFoundError):\\n"
-            "    print('runner process environment is not readable')\\n"
-            "else:\\n"
-            "    raise SystemExit('isolated user can read runner process environment')\\n"
-        )
+        probe = procfs_isolation_probe()
         code, out = run_as_user(
             [sys.executable, "-c", probe],
             Path("/tmp"),
