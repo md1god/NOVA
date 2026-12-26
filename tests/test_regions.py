@@ -242,6 +242,42 @@ graph main {
             {"result": 1},
         )
 
+    def test_region_work_limit_is_shared_across_loop_body_iterations(self):
+        module = parse_text("""module loop_region_work
+graph branch {
+  input x: i32
+  out value = x
+}
+graph body {
+  input x: i32
+  input i: i32
+  input limit: i32
+  choose: bool = const true
+  carried: i32 = core.region.if(condition: choose, x: x, @then: branch, @else: branch)
+  one: i32 = const 1
+  next_i: i32 = core.i32.add.checked(left: i, right: one)
+  more: bool = core.i32.lt(left: next_i, right: limit)
+  out continue = more
+  out next_i = next_i
+  out next_x = carried
+}
+graph main {
+  input limit: i32
+  zero: i32 = const 0
+  start: i32 = const 42
+  result: i32 = core.loop.fold(x: start, i: zero, limit: limit, @body: body, @max_iters: 2, @result: x)
+  out result = result
+}
+""")
+        inputs = {"limit": 3}
+        for execute in (execute_module, execute_module_compiled):
+            with self.assertRaisesRegex(NovaError, "conditional-region work"):
+                execute(module, "main", {}, inputs, limits=Limits(max_region_work=2))
+            self.assertEqual(
+                execute(module, "main", {}, inputs, limits=Limits(max_region_work=3)),
+                {"result": 42},
+            )
+
     def test_shared_region_execution_has_cumulative_work_limit_on_both_python_backends(self):
         module = parse_text("""module repeated_regions
 graph branch {
