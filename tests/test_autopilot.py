@@ -1,0 +1,209 @@
+"""The autopilot must merge good work by itself and refuse everything else."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("autopilot", ROOT / "tools" / "autopilot.py")
+pilot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pilot)
+
+# Stands in for `opencode run`: writes the change as author, answers as reviewer.
+FAKE_OPENCODE = r'''
+import os, pathlib, sys
+if "autopilot-review" in sys.argv[-1]:
+    print("VERDICT: " + os.environ.get("FAKE_VERDICT", "APPROVE"))
+else:
+    pathlib.Path(os.environ.get("FAKE_FILE", "src/lane.py")).write_text("VALUE = 2\n")
+    pathlib.Path("docs/changes").mkdir(parents=True, exist_ok=True)
+    pathlib.Path("tests/test_new.py").write_text("def test_value():\n    pass\n")
+    pathlib.Path("docs/changes/T1.md").write_text("changed\nSTATUS: complete\n")
+'''
+# Stands in for `gh`: a merge moves main in the local bare remote.
+FAKE_GH = r'''
+import os, subprocess, sys
+if sys.argv[1:3] == ["run", "list"]:
+    print(7)
+elif sys.argv[1:3] == ["run", "watch"]:
+    sys.exit(int(os.environ.get("FAKE_CI", "0")))
+elif sys.argv[1:3] == ["pr", "merge"]:
+    subprocess.check_call(["git", "push", "-q", "origin", "HEAD:main"])
+'''
+TASK = {"id": "T1", "title": "demo", "owns": ["src/lane.py"], "details": "demo"}
+
+
+class AutopilotTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = mock.patch.dict(os.environ, {
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.origin, self.repo = self.root / "origin.git", self.root / "repo"
+        self.git(self.root, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self.git(self.root, "clone", "-q", str(self.origin), str(self.repo))
+        self.write("src/lane.py", "VALUE = 1\n")
+        self.write("tests/test_lane.py", "def test_one():\n    pass\n")
+        self.write("conformance/case.json", "{}\n")
+        self.git(self.repo, "add", "-A")
+        self.git(self.repo, "commit", "-qm", "base")
+        self.git(self.repo, "push", "-q", "origin", "HEAD:main")
+        (self.root / "opencode.py").write_text(FAKE_OPENCODE)
+        (self.root / "gh.py").write_text(FAKE_GH)
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
+                              text=True).stdout
+
+    def write(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def autopilot(self, **options):
+        options.setdefault("checks", [[sys.executable, "-c", "pass"]])
+        return pilot.Autopilot(
+            self.repo, self.root / "work", [TASK], pilot.Models(["a/one", "b/two"]),
+            opencode=[sys.executable, str(self.root / "opencode.py")],
+            gh=[sys.executable, str(self.root / "gh.py")],
+            sleep=lambda _: None, log=lambda _: None, **options)
+
+    def remote_file(self, name):
+        return self.git(self.root, "--git-dir", str(self.origin), "show", f"main:{name}")
+
+    def test_good_change_is_merged_without_a_human(self):
+        state = self.autopilot().run_all()
+        self.assertEqual(state["T1"]["status"], "done")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 2\n")
+        saved = json.loads((self.root / "work" / "state.json").read_text())
+        self.assertEqual(saved["T1"]["status"], "done")
+
+    def assert_nothing_merged(self, environment, **options):
+        with mock.patch.dict(os.environ, environment):
+            auto = self.autopilot(max_attempts=1, **options)
+            state = auto.run_all()
+        self.assertEqual(state["T1"]["status"], "blocked")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
+
+    def test_reviewer_rejection_blocks_the_merge(self):
+        self.assert_nothing_merged({"FAKE_VERDICT": "REJECT wrong"})
+
+    def test_missing_verdict_blocks_the_merge(self):
+        self.assert_nothing_merged({"FAKE_VERDICT": "looks fine"})
+
+    def test_failing_checks_block_the_merge(self):
+        self.assert_nothing_merged({}, checks=[[sys.executable, "-c", "raise SystemExit(1)"]])
+
+    def test_change_outside_the_lane_blocks_the_merge(self):
+        self.assert_nothing_merged({"FAKE_FILE": "src/other.py"})
+
+    def test_actions_mode_merges_only_after_ci(self):
+        with mock.patch.dict(os.environ, {"FAKE_CI": "1"}):
+            state = self.autopilot(ci="dispatch", max_attempts=1).run_all()
+        self.assertEqual(state["T1"]["status"], "blocked")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
+        (self.root / "work" / "state.json").unlink()
+        state = self.autopilot(ci="dispatch").run_all()
+        self.assertEqual(state["T1"]["status"], "done")
+        self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 2\n")
+
+    def test_a_fresh_machine_learns_finished_work_from_main(self):
+        self.autopilot().run_all()
+        (self.root / "work" / "state.json").unlink()
+        auto = self.autopilot()
+        auto.sync_with_main()
+        self.assertEqual(auto.state["T1"]["status"], "done")
+
+    def test_code_without_a_new_test_is_refused(self):
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.write("src/lane.py", "VALUE = 2\n")
+        self.assertEqual(pilot.gate_changes(self.repo, TASK),
+                         ["a new test is required to prove this change"])
+
+    def test_claiming_complete_without_a_test_is_refused(self):
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.assertEqual(pilot.gate_changes(self.repo, TASK),
+                         ["a new test is required to prove this change"])
+        self.write("docs/changes/T1.md", "STATUS: partial\n")
+        self.assertEqual(pilot.gate_changes(self.repo, TASK), [])
+
+    def test_removed_assertions_are_refused(self):
+        self.write("tests/test_value.py", "def test_value():\n    assert 1\n")
+        self.git(self.repo, "add", "-A")
+        self.git(self.repo, "commit", "-qm", "assertion")
+        self.git(self.repo, "push", "-q", "origin", "HEAD:main")
+        self.write("tests/test_value.py", "def test_value():\n    pass\n")
+        self.write("docs/changes/T1.md", "STATUS: partial\n")
+        self.assertEqual(pilot.gate_changes(self.repo, TASK),
+                         ["assertions were removed from tests"])
+
+    def test_docs_task_waits_until_every_other_task_is_done(self):
+        tasks = [{"id": "A", "owns": ["a"]}, {"id": "DOCS", "owns": ["d"], "last": True}]
+        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "blocked"}}, {}), [])
+        self.assertEqual(pilot.ready_tasks(tasks, {"A": {"status": "done"}}, {}), [tasks[1]])
+
+    def test_secrets_stay_out_of_tests_and_commits(self):
+        with mock.patch.dict(os.environ, {"DEMO_API_KEY": "s3cret-value", "GH_TOKEN": "gh-token-value"}):
+            self.assertNotIn("DEMO_API_KEY", pilot.child_env(self.repo))
+            agent = pilot.child_env(self.repo, pilot.AUTHOR_PERMISSION)
+            self.assertIn("DEMO_API_KEY", agent)
+            self.assertNotIn("GH_TOKEN", agent)
+            self.write("docs/changes/T1.md", "s3cret-value\nSTATUS: partial\n")
+            self.assertEqual(pilot.gate_changes(self.repo, TASK),
+                             ["a secret value appears in the change"])
+
+    def test_gates_refuse_weakened_evidence(self):
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.write("conformance/case.json", '{"changed": true}\n')
+        (self.repo / "tests" / "test_lane.py").unlink()
+        self.write(".github/workflows/x.yml", "on: push\n")
+        problems = "\n".join(pilot.gate_changes(self.repo, TASK))
+        for expected in ("existing conformance file changed", "test file deleted",
+                         "forbidden path", "number of tests went down"):
+            self.assertIn(expected, problems)
+
+    def test_new_skip_is_refused(self):
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.write("tests/test_lane.py",
+                   "import unittest\n@unittest.skip('no')\ndef test_one():\n    pass\n"
+                   "def test_two():\n    pass\n")
+        self.assertEqual(pilot.gate_changes(self.repo, TASK), ["new skipped tests"])
+
+    def test_tasks_sharing_a_file_do_not_run_together(self):
+        tasks = json.loads((ROOT / "tools" / "autopilot_tasks.json").read_text("utf-8"))["tasks"]
+        chosen = pilot.ready_tasks(tasks, {}, {})
+        for index, first in enumerate(chosen):
+            for second in chosen[index + 1:]:
+                self.assertFalse(pilot.overlaps(first, second), (first["id"], second["id"]))
+        ids = {task["id"] for task in chosen}
+        self.assertNotIn("DOCS", ids)
+        self.assertNotIn("S6-1", ids)
+
+    def test_models_rest_after_a_limit(self):
+        now = [0]
+        models = pilot.Models(["a/one", "b/two"], clock=lambda: now[0])
+        models.rest("a/one", 60)
+        self.assertEqual(models.pick(), "b/two")
+        models.rest("b/two", 30)
+        self.assertIsNone(models.pick())
+        self.assertEqual(models.wait_seconds(), 30)
+        now[0] = 45
+        self.assertEqual(models.pick(), "b/two")
+        models.rest("b/two", 100)
+        self.assertEqual(models.wait_seconds(), 15)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,72 @@
+name: NOVA autopilot
+
+# Runs the roadmap tasks in tools/autopilot_tasks.json with OpenCode and merges
+# the ones that pass every gate. To stop it: Actions -> NOVA autopilot -> Disable workflow.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Comma-separated task ids (empty = all)"
+        required: false
+        default: ""
+      minutes:
+        description: "Stop starting new work after this many minutes"
+        required: false
+        default: "300"
+
+concurrency:
+  group: nova-autopilot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+  checks: read
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read-only copy of the Explorer reference files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: md1god/MDM1.org
+          path: .mdm1
+          sparse-checkout: Explorer/research
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Install OpenCode
+        run: npm install -g opencode-ai@1.19.6
+      - name: Run the autopilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          AUTOPILOT_MODELS: ${{ vars.AUTOPILOT_MODELS }}
+          MDM1_DIR: ${{ github.workspace }}/.mdm1
+          GIT_AUTHOR_NAME: nova-autopilot
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: nova-autopilot
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          ONLY: ${{ inputs.only }}
+          MINUTES: ${{ inputs.minutes || '300' }}
+        run: |
+          gh auth setup-git
+          python tools/autopilot.py --ci dispatch --max-minutes "$MINUTES" \
+            --workdir "$RUNNER_TEMP/nova-autopilot" ${ONLY:+--only "$ONLY"}

@@ -1,0 +1,564 @@
+#!/usr/bin/env python3
+"""NOVA autopilot: run roadmap tasks with OpenCode and merge them without manual steps.
+
+For each task: fresh git worktree -> agent -> deterministic gates -> tests and
+conformance -> review by other models -> CI -> merge. No step asks a human.
+--ci checks (local machine) merges through a pull request. --ci dispatch (GitHub
+Actions) runs tests.yml on the branch, then fast-forwards main to the tested commit.
+A green run is evidence, not proof that the code has no errors.
+
+This is not a sandbox: agents and the code they write run as the current user.
+Use a virtual machine if you need isolation.
+
+    python tools/autopilot.py            # run until every task is done or blocked
+    python tools/autopilot.py --dry-run  # show tasks and models, change nothing
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from pathlib import Path
+
+AGENT_MESSAGE = "Read the file .autopilot-task.md in this folder and do exactly what it says."
+REVIEW_MESSAGE = "Read the file .autopilot-review.md in this folder and do exactly what it says."
+SCRATCH = (".autopilot-task.md", ".autopilot-review.md", ".autopilot-diff.patch", ".autopilot-ref/")
+FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/test_autopilot.py")
+PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
+             "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+             "openrouter/cohere/north-mini-code:free",
+             "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b")
+SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
+QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
+                   r"insufficient (balance|credit)|resource.?exhausted", re.I)
+STATUS = re.compile(r"^STATUS:\s*(complete|partial)\s*$", re.M)
+VERDICT = re.compile(r"^\W*VERDICT:\s*(APPROVE|REJECT)\b(.*)$", re.M)
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+TEST_LINE = r"^[[:space:]]*(async )?def test_|^[[:space:]]*test\("
+SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
+ASSERT_LINE = r"assert|self\.fail"
+CODE_PREFIXES = ("src/", "web/")
+NOTHING = "no files changed"
+CONFLICT = "rebase conflict with main; start again from the new main"
+
+# OpenCode uses the last matching rule, so the catch-all comes first.
+AUTHOR_PERMISSION = {"permission": {
+    "edit": "allow", "external_directory": "deny", "webfetch": "deny",
+    "bash": {"*": "allow", "git push*": "deny", "git commit*": "deny", "git reset*": "deny",
+             "git checkout*": "deny", "git clean*": "deny", "git worktree*": "deny",
+             "gh *": "deny", "rm -rf*": "deny", "rmdir*": "deny", "del *": "deny",
+             "Remove-Item*": "deny"}}}
+REVIEW_PERMISSION = {"permission": {
+    "edit": "deny", "bash": "deny", "external_directory": "deny", "webfetch": "deny"}}
+
+
+def run(cmd, cwd, env=None, timeout=3600):
+    """Run a command and return (exit code, output). A timeout kills the process tree."""
+    options = {} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            encoding="utf-8", errors="replace", **options)
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, out
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+        out, _ = proc.communicate()
+        return 124, out + "\n[autopilot] timed out"
+
+
+def git(cwd, *args, check=True):
+    """Run git. Return stdout, or (exit code, stdout) when check is False."""
+    done = subprocess.run(["git", "-c", f"core.hooksPath={os.devnull}", *args],
+                          cwd=str(cwd), capture_output=True,
+                          encoding="utf-8", errors="replace", timeout=900)
+    if not check:
+        return done.returncode, done.stdout.strip()
+    if done.returncode:
+        raise RuntimeError(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout.strip()
+
+
+def fork_point(worktree):
+    return git(worktree, "merge-base", "HEAD", "origin/main")
+
+
+def count_lines(worktree, pattern, revision=None):
+    args = ["grep", "-hE", pattern, revision] if revision else ["grep", "--cached", "-hE", pattern]
+    code, out = git(worktree, *args, "--", "tests", check=False)
+    return len(out.splitlines()) if code == 0 else 0
+
+
+def secret_values():
+    return [v for k, v in os.environ.items() if SECRET_NAME.search(k) and len(v) >= 8]
+
+
+def redact(text):
+    for value in secret_values():
+        text = text.replace(value, "***")
+    return text
+
+
+def gate_changes(worktree, task):
+    """Stage everything and return the rule violations (empty list means accepted)."""
+    worktree = Path(worktree)
+    base = fork_point(worktree)
+    git(worktree, "add", "-A")
+    rows = git(worktree, "diff", "--cached", "--name-status", "--no-renames", base).splitlines()
+    if not rows:
+        return [NOTHING]
+    note = f"docs/changes/{task['id']}.md"
+    allowed = [*task["owns"], "tests/*", "conformance/*", note]
+    problems = []
+    for row in rows:
+        status, path = row.split("\t", 1)
+        if any(fnmatch.fnmatchcase(path, pattern) for pattern in FORBIDDEN):
+            problems.append(f"forbidden path: {path}")
+        elif not any(fnmatch.fnmatchcase(path, pattern) for pattern in allowed):
+            problems.append(f"outside this task's files: {path}")
+        elif status != "A" and path.startswith("conformance/"):
+            problems.append(f"existing conformance file changed: {path}")
+        elif status == "D" and path.startswith("tests/"):
+            problems.append(f"test file deleted: {path}")
+    note_file = worktree / note
+    text = note_file.read_text("utf-8", errors="replace") if note_file.is_file() else ""
+    if not STATUS.search(text):
+        problems.append(f"{note} must exist and have a line 'STATUS: complete' or 'STATUS: partial'")
+    before, after = count_lines(worktree, TEST_LINE, base), count_lines(worktree, TEST_LINE)
+    if after < before:
+        problems.append("the number of tests went down")
+    elif after == before:
+        code_changed = any(r.split("\t", 1)[1].startswith(CODE_PREFIXES) for r in rows)
+        claimed = (STATUS.findall(text)[-1:] == ["complete"]
+                   and any(p.startswith(CODE_PREFIXES) for p in task["owns"]))
+        if code_changed or claimed:
+            problems.append("a new test is required to prove this change")
+    if count_lines(worktree, ASSERT_LINE) < count_lines(worktree, ASSERT_LINE, base):
+        problems.append("assertions were removed from tests")
+    patch = git(worktree, "diff", "--cached", base)
+    if any(value in patch for value in secret_values()):
+        problems.append("a secret value appears in the change")
+    if count_lines(worktree, SKIP_LINE) > count_lines(worktree, SKIP_LINE, base):
+        problems.append("new skipped tests")
+    return problems
+
+
+def default_checks():
+    python = sys.executable
+    conformance = [python, "-m", "nova.conformance", "conformance"]
+    return [[python, "-m", "unittest", "discover", "-s", "tests"], conformance,
+            [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
+
+
+def child_env(worktree, permission=None):
+    """Agents keep the model keys but no GitHub token. Tests get no secret at all."""
+    hidden = re.compile(r"^(GH|GITHUB)_TOKEN$") if permission else SECRET_NAME
+    env = {k: v for k, v in os.environ.items() if not hidden.search(k)}
+    env.update(PYTHONPATH=str(Path(worktree) / "src"), PYTHONUTF8="1")
+    if permission:
+        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(permission)
+    return env
+
+
+class Models:
+    """Rotate between models and rest the ones that hit a limit."""
+
+    def __init__(self, names, clock=time.time):
+        self.names, self.clock = list(names), clock
+        self.until, self.turn, self.lock = {}, 0, threading.Lock()
+
+    def pick(self, exclude=()):
+        with self.lock:
+            choices = [m for m in self.names
+                       if m not in exclude and self.until.get(m, 0) <= self.clock()]
+            if not choices:
+                return None
+            self.turn += 1
+            return choices[self.turn % len(choices)]
+
+    def rest(self, name, seconds):
+        with self.lock:
+            self.until[name] = self.clock() + seconds
+
+    def wait_seconds(self):
+        with self.lock:
+            now = self.clock()
+            return max(1, min((u for u in self.until.values() if u > now), default=now) - now)
+
+
+def overlaps(first, second):
+    return any(fnmatch.fnmatchcase(a, b) or fnmatch.fnmatchcase(b, a)
+               for a in first["owns"] for b in second["owns"])
+
+
+def ready_tasks(tasks, state, running):
+    """Tasks that can start now without touching a running task's files."""
+    status = {t["id"]: state.get(t["id"], {}).get("status") for t in tasks}
+    finished = ("done", "blocked")
+    chosen = []
+    for task in tasks:
+        if status[task["id"]] in finished or task["id"] in running:
+            continue
+        if any(status.get(dep) != "done" for dep in task.get("deps", [])):
+            continue
+        if task.get("last") and any(status[t["id"]] != "done"
+                                    for t in tasks if not t.get("last")):
+            continue
+        if any(overlaps(task, other) for other in [*running.values(), *chosen]):
+            continue
+        chosen.append(task)
+    return chosen
+
+
+class Autopilot:
+    def __init__(self, repo, workdir, tasks, models, *, opencode, gh, checks=None, workers=3,
+                 max_attempts=6, max_rounds=5, sleep=time.sleep, log=print,
+                 reviews=2, ci="checks", max_minutes=None):
+        self.repo, self.workdir = Path(repo), Path(workdir)
+        self.tasks, self.models = tasks, models
+        self.opencode, self.gh = list(opencode), list(gh)
+        self.checks = default_checks() if checks is None else checks
+        self.workers, self.max_attempts, self.max_rounds = workers, max_attempts, max_rounds
+        self.sleep, self.log = sleep, log
+        self.reviews, self.ci = reviews, ci
+        self.deadline = time.time() + max_minutes * 60 if max_minutes else None
+        self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
+        (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
+        self.state_file = self.workdir / "state.json"
+        self.state = json.loads(self.state_file.read_text("utf-8")) if self.state_file.exists() else {}
+        common = Path(git(self.repo, "rev-parse", "--git-common-dir"))
+        exclude = (common if common.is_absolute() else self.repo / common) / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        known = exclude.read_text("utf-8") if exclude.exists() else ""
+        missing = [name for name in SCRATCH if name not in known]
+        if missing:
+            exclude.write_text(known + "\n" + "\n".join(missing) + "\n", "utf-8")
+
+    def say(self, task, message):
+        self.log(f"{time.strftime('%H:%M:%S')} [{task['id']}] {message}")
+
+    def expired(self):
+        return self.deadline is not None and time.time() >= self.deadline
+
+    def sync_with_main(self):
+        """A task whose change note on main says complete is done."""
+        git(self.repo, "fetch", "-q", "origin", "main")
+        for task in self.tasks:
+            note = f"origin/main:docs/changes/{task['id']}.md"
+            code, text = git(self.repo, "show", note, check=False)
+            if code == 0 and STATUS.findall(text)[-1:] == ["complete"]:
+                self.state[task["id"]] = {"status": "done", "rounds": 0}
+
+    def new_worktree(self, task):
+        path = self.workdir / "wt" / task["id"]
+        with self.git_lock:
+            git(self.repo, "fetch", "-q", "origin", "main")
+            if path.exists():
+                git(self.repo, "worktree", "remove", "--force", str(path), check=False)
+                shutil.rmtree(path, ignore_errors=True)
+            git(self.repo, "worktree", "prune")
+            git(self.repo, "worktree", "add", "-q", "--detach", str(path), "origin/main")
+        source = os.environ.get("MDM1_DIR")
+        for name in task.get("refs", []) if source else []:
+            (path / ".autopilot-ref").mkdir(exist_ok=True)
+            shutil.copyfile(Path(source) / name, path / ".autopilot-ref" / Path(name).name)
+        return path
+
+    def run_checks(self, worktree):
+        for command in self.checks:
+            code, out = run(command, worktree, child_env(worktree))
+            if code:
+                return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
+        return []
+
+    def agent(self, task, worktree, model, message, permission):
+        code, out = run([*self.opencode, "run", "--auto", "-m", model, message],
+                        worktree, child_env(worktree, permission), timeout=2700)
+        name = f"{task['id']}-{time.time_ns()}.log"
+        (self.workdir / "logs" / name).write_text(
+            redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
+        return ANSI.sub("", out)
+
+    def prompt(self, task, feedback):
+        text = f"""# Task {task['id']}: {task['title']}
+
+You are working alone in a git worktree of NOVA.
+
+{task['details']}
+
+Success criterion: the row for {task['id']} in docs/ROADMAP-PROGRESS.md and the matching item in docs/roadmap.md.
+
+Rules:
+- Read the related code, tests and docs first. Skip work that main already has.
+- Write the failing test first, then the code.
+- You may edit: {', '.join(task['owns'])}; and tests/.
+- You may add new files in conformance/ but never change existing ones.
+- Never weaken, skip or delete tests. Never edit spec/ or .github/. No unrequested features.
+- A code task may claim `STATUS: complete` only with a new test that proves it.
+- Unsupported backends must keep rejecting what they do not support.
+- Do not commit, push or open pull requests. The autopilot does that.
+- Run `python -m unittest discover -s tests` before you finish.
+- Finish by writing docs/changes/{task['id']}.md: what changed, commands and results, limits
+  (English and Arabic), with one line `STATUS: complete` or `STATUS: partial`.
+"""
+        if feedback:
+            text += f"\nThe previous attempt was rejected. Fix this:\n\n{feedback}\n"
+        return text
+
+    def review(self, task, worktree, author):
+        others = [m for m in self.models.names if m != author]
+        needed = min(self.reviews, max(1, len(others)))
+        used = {author} if others else set()
+        approved = tries = 0
+        while approved < needed and tries < 2 * len(self.models.names) + needed:
+            reviewer = self.models.pick(exclude=used)
+            if reviewer is None:
+                if self.expired():
+                    return ["time budget ended before review"]
+                self.sleep(self.models.wait_seconds())
+                continue
+            tries += 1
+            diff = git(worktree, "diff", "--cached", fork_point(worktree))
+            (worktree / ".autopilot-diff.patch").write_text(diff + "\n", "utf-8")
+            (worktree / ".autopilot-review.md").write_text(
+                f"Review .autopilot-diff.patch as an adversary. Task {task['id']}: {task['title']}.\n"
+                f"{task['details']}\n\n"
+                "Reject wrong results, accepted invalid input, weakened or removed assertions,\n"
+                "backends that disagree instead of rejecting, unrelated changes, and a change note\n"
+                "that claims STATUS: complete when the task above is not fully met. Ignore style.\n"
+                "Do not edit files. End with exactly one line, either\n"
+                "VERDICT: APPROVE\nor\nVERDICT: REJECT followed by the reason.\n", "utf-8")
+            out = self.agent(task, worktree, reviewer, REVIEW_MESSAGE, REVIEW_PERMISSION)
+            verdicts = VERDICT.findall(out)
+            if verdicts:
+                kind, reason = verdicts[-1]
+                if kind == "APPROVE":
+                    approved += 1
+                    used.add(reviewer)
+                    continue
+                return [f"reviewer {reviewer} rejected: {reason.strip()}\n{out[-2000:]}"]
+            if QUOTA.search(out):
+                self.models.rest(reviewer, 3600)
+        return [] if approved >= needed else ["no reviewer returned a verdict"]
+
+    def ship(self, task, worktree):
+        """Commit, update to main, open the pull request, wait for CI and merge."""
+        with self.merge_lock:
+            if git(worktree, "diff", "--cached", "--quiet", check=False)[0]:
+                git(worktree, "commit", "-q", "-m", f"auto({task['id']}): {task['title']}")
+            git(worktree, "fetch", "-q", "origin", "main")
+            if fork_point(worktree) != git(worktree, "rev-parse", "origin/main"):
+                if git(worktree, "rebase", "-q", "origin/main", check=False)[0]:
+                    git(worktree, "rebase", "--abort", check=False)
+                    return [CONFLICT]
+                problems = self.run_checks(worktree)
+                if problems:
+                    return problems
+            changed = git(worktree, "diff", "--name-only", "origin/main", "HEAD").splitlines()
+            branch = f"auto/{task['id'].lower()}-{time.time_ns()}"
+            git(worktree, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+            if self.ci == "dispatch":
+                problems = self.dispatch_and_merge(worktree, branch)
+            else:
+                docs_only = all(p.endswith(".md") or p.startswith("docs/") for p in changed)
+                problems = self.merge_pr(task, worktree, branch, docs_only)
+                if problems:
+                    run([*self.gh, "pr", "close", branch], worktree)
+            git(worktree, "push", "-q", "origin", "--delete", branch, check=False)
+            return problems
+
+    def merge_pr(self, task, worktree, branch, docs_only):
+        body = f"Automated change for roadmap item {task['id']}. See docs/changes/{task['id']}.md."
+        code, out = run([*self.gh, "pr", "create", "--base", "main", "--head", branch,
+                         "--title", f"auto({task['id']}): {task['title']}", "--body", body], worktree)
+        if code:
+            return [f"gh pr create failed: {out[-2000:]}"]
+        if not docs_only:  # CI is configured to skip documentation-only changes.
+            for _ in range(120):
+                code, out = run([*self.gh, "pr", "checks", branch], worktree)
+                if code == 0:
+                    break
+                if code != 8 and "no checks reported" not in out:
+                    return [f"CI failed:\n{out[-3000:]}"]
+                self.sleep(30)
+            else:
+                return ["CI did not finish in 60 minutes"]
+        code, out = run([*self.gh, "pr", "merge", branch, "--squash"], worktree)
+        return [f"merge failed: {out[-2000:]}"] if code else []
+
+    def dispatch_and_merge(self, worktree, branch):
+        """Run CI on the branch, then fast-forward main to exactly that commit."""
+        code, out = run([*self.gh, "workflow", "run", "tests.yml", "--ref", branch], worktree)
+        if code:
+            return [f"could not start CI: {out[-2000:]}"]
+        for _ in range(60):
+            code, out = run([*self.gh, "run", "list", "--workflow", "tests.yml", "--branch", branch,
+                             "--json", "databaseId", "--jq", ".[0].databaseId"], worktree)
+            if code == 0 and out.strip().isdigit():
+                break
+            self.sleep(10)
+        else:
+            return ["CI run did not appear"]
+        code, out = run([*self.gh, "run", "watch", out.strip(), "--exit-status",
+                         "--interval", "30"], worktree)
+        if code:
+            return [f"CI failed:\n{out[-3000:]}"]
+        if git(worktree, "push", "-q", "origin", "HEAD:main", check=False)[0]:
+            return [CONFLICT]
+        # A push made with the Actions token starts no workflow, so ask for the main run.
+        run([*self.gh, "workflow", "run", "tests.yml", "--ref", "main"], worktree)
+        return []
+
+    def do_task(self, task):
+        """Return 'done', 'partial' or 'blocked'."""
+        worktree, feedback, failures = None, "", 0
+        while failures < self.max_attempts:
+            if self.expired():
+                return "ready"
+            model = self.models.pick()
+            if model is None:
+                pause = self.models.wait_seconds()
+                if self.deadline:
+                    pause = min(pause, max(1, self.deadline - time.time()))
+                self.say(task, f"all models resting, waiting {int(pause / 60) + 1} min")
+                self.sleep(pause)
+                continue
+            if worktree is None:
+                worktree = self.new_worktree(task)
+            (worktree / ".autopilot-task.md").write_text(self.prompt(task, feedback), "utf-8")
+            self.say(task, f"attempt {failures + 1} with {model}")
+            out = self.agent(task, worktree, model, AGENT_MESSAGE, AUTHOR_PERMISSION)
+            problems = gate_changes(worktree, task)
+            if problems == [NOTHING]:
+                limited = bool(QUOTA.search(out))
+                self.models.rest(model, 3600 if limited else 600)
+                failures += 0 if limited else 1
+                self.say(task, f"{model}: {'limit reached' if limited else 'changed nothing'}")
+                continue
+            problems = problems or self.run_checks(worktree) or self.review(task, worktree, model)
+            if not problems:
+                note = (worktree / "docs" / "changes" / f"{task['id']}.md").read_text("utf-8")
+                problems = self.ship(task, worktree)
+                if not problems:
+                    result = "done" if STATUS.findall(note)[-1] == "complete" else "partial"
+                    self.say(task, f"merged ({result})")
+                    return result
+            failures += 1
+            feedback = "\n".join(problems)
+            self.say(task, "rejected: " + feedback.splitlines()[0][:160])
+            if problems == [CONFLICT]:
+                worktree = None
+        return "blocked"
+
+    def save(self):
+        temporary = self.state_file.with_suffix(".tmp")
+        temporary.write_text(json.dumps(self.state, indent=2), "utf-8")
+        temporary.replace(self.state_file)
+
+    def run_all(self):
+        self.sync_with_main()
+        with ThreadPoolExecutor(self.workers) as pool:
+            running = {}
+            while True:
+                active = {task["id"]: task for task in running.values()}
+                free = 0 if self.expired() else self.workers - len(running)
+                for task in ready_tasks(self.tasks, self.state, active)[:free]:
+                    running[pool.submit(self.do_task, task)] = task
+                if not running:
+                    return self.state
+                finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    task = running.pop(future)
+                    try:
+                        result = future.result()
+                    except Exception as error:  # one broken task must not stop the others
+                        self.say(task, f"error: {error}")
+                        result = "blocked"
+                    entry = self.state.setdefault(task["id"], {"rounds": 0})
+                    if result == "partial":
+                        entry["rounds"] += 1
+                        result = "blocked" if entry["rounds"] >= self.max_rounds else "ready"
+                    entry["status"] = result
+                    self.save()
+
+
+def find_models(opencode, cwd):
+    _, out = run([*opencode, "models"], cwd, timeout=300)
+    listed = [line.strip() for line in ANSI.sub("", out).splitlines()
+              if re.fullmatch(r"[\w.-]+/[\w.:-]+", line.strip())]
+    return [m for m in PREFERRED if m in listed] + [
+        m for m in listed
+        if m.startswith("opencode/") and (m.endswith("-free") or m == "opencode/big-pickle")]
+
+
+def main(argv=None):
+    repo = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--models", help="comma-separated provider/model list")
+    parser.add_argument("--workdir", default=str(repo.parent / "nova-autopilot"))
+    parser.add_argument("--tasks", default=str(repo / "tools" / "autopilot_tasks.json"))
+    parser.add_argument("--retry-blocked", action="store_true")
+    parser.add_argument("--ci", choices=("checks", "dispatch"), default="checks")
+    parser.add_argument("--reviews", type=int, default=2, help="approvals needed per change")
+    parser.add_argument("--max-minutes", type=int, help="stop starting work after this long")
+    parser.add_argument("--only", help="comma-separated task ids")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+
+    for key in [k for k, v in os.environ.items() if SECRET_NAME.search(k) and not v]:
+        del os.environ[key]  # an unset Actions secret arrives as an empty string
+    missing = [name for name in ("git", "gh", "opencode", "node") if not shutil.which(name)]
+    if missing:
+        sys.exit(f"Install these first: {', '.join(missing)}")
+    opencode, gh = [shutil.which("opencode")], [shutil.which("gh")]
+    tasks = json.loads(Path(args.tasks).read_text("utf-8"))["tasks"]
+    if args.only:
+        tasks = [t for t in tasks if t["id"] in args.only.split(",")]
+    chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
+    names = chosen.split(",") if chosen else find_models(opencode, repo)
+    print(f"{len(tasks)} tasks; models: {', '.join(names) or 'none'}")
+    if not names:
+        sys.exit("No model found. Run 'opencode auth login' or pass --models.")
+    if args.dry_run:
+        for task in tasks:
+            print(f"  {task['id']:6} {task['title']}")
+        return 0
+    if run([*gh, "auth", "status"], repo)[0]:
+        sys.exit("Run 'gh auth login' first.")
+
+    pilot = Autopilot(repo, args.workdir, tasks, Models(names), opencode=opencode, gh=gh,
+                      workers=args.workers, reviews=args.reviews, ci=args.ci,
+                      max_minutes=args.max_minutes)
+    if args.retry_blocked:
+        for entry in pilot.state.values():
+            if entry.get("status") == "blocked":
+                entry.update(status="ready", rounds=0)
+    pilot.sync_with_main()
+    if not ready_tasks(tasks, pilot.state, {}):
+        print("Nothing left to run.")
+        return 0
+    print("Checking that main passes before spending any model quota...")
+    broken = pilot.run_checks(pilot.new_worktree({"id": "preflight"}))
+    if broken:
+        sys.exit("main does not pass its checks on this machine:\n" + broken[0])
+    state = pilot.run_all()
+    for task in tasks:
+        print(f"  {task['id']:6} {state.get(task['id'], {}).get('status', 'waiting')}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

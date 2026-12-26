@@ -122,7 +122,7 @@ jobs:
         run: python tests/generate_f64_oracle_vectors.py | node tests/js/test_f64_oracle.mjs
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [test, f64-portability]
     runs-on: ubuntu-latest
     timeout-minutes: 15
