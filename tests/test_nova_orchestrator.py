@@ -289,6 +289,32 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["selected"], [])
         self.assertIn("registry_limit", {error["code"] for error in result["structural_errors"]})
 
+    def test_ownership_conflict_reports_are_bounded(self):
+        reg = {
+            "schema": "nova-orchestrator-task-registry/1",
+            "tasks": [
+                {
+                    "id": f"T{i}", "title": f"Task {i}", "status": "ready", "owner": "agent",
+                    "depends_on": [], "paths": ["src/shared.py"],
+                    "blocked_reason": "", "evidence": [],
+                }
+                for i in range(6)
+            ],
+        }
+        with patch.object(self.mod, "MAX_OWNERSHIP_CONFLICTS", 2):
+            errors = self.mod.validate_registry(reg)
+            result = self.mod.compute_next(reg, max_agents=10)
+        self.assertEqual(
+            sum(error["code"] == "ownership_conflict" for error in errors),
+            2,
+        )
+        self.assertIn("registry_limit", {error["code"] for error in errors})
+        self.assertEqual(result["selected"], [])
+        self.assertIn(
+            "registry_limit",
+            {error["code"] for error in result["structural_errors"]},
+        )
+
     def test_validate_normalizes_each_distinct_owned_path_only_once(self):
         reg = {
             "schema": "nova-orchestrator-task-registry/1",
