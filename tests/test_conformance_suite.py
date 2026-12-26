@@ -476,8 +476,10 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             (invalid / "bad.nova").write_text(
                 "# expect-error: invalid\n# inputs: []\ngraph g {}\n", encoding="utf-8"
             )
-            with self.assertRaisesRegex(ValueError, "must contain a JSON object"):
-                SUITE.run_backend(root, "interpreter")
+            report = SUITE.run_backend(root, "interpreter")
+            self.assertFalse(report["ok"])
+            self.assertIn("fixture_error", report)
+            self.assertIn("must contain a JSON object", report["fixture_error"])
 
 
     def test_manifest_rejects_an_empty_or_missing_fixture_root(self):
