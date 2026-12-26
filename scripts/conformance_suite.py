@@ -54,6 +54,8 @@ def _relpath(path: Path, root: Path) -> str:
 def build_manifest(root: Path | str) -> dict[str, Any]:
     root = Path(root)
     cases = load_cases(root)
+    if not cases:
+        raise ValueError(f"No conformance fixtures found under {root}.")
     entries = []
     for case in cases:
         entries.append(
