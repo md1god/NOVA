@@ -51,11 +51,11 @@ The inspected `tools/autopilot.py` contains:
 - A PR path that invokes `gh pr merge <branch> --squash` after its configured checks.
 - A dispatch path described as fast-forwarding `main` to the tested commit after CI completes.
 
-This conflicts with the Cyber Guardian governance requirement that **no PR be merged without the repository owner's explicit approval**. This is a governance/policy mismatch, not evidence that an attacker has exploited the workflow.
+This is an existing NOVA automation behavior, not by itself evidence of a vulnerability or an instruction to disable Autopilot. The Cyber Guardian requirement is separation of authority: Guardian scanners and remediation agents must not receive merge permissions or alter this workflow. NOVA's existing Autopilot must continue operating as configured unless the owner separately requests a change.
 
 Important mitigating detail: `child_env()` explicitly removes `GH_TOKEN` and `GITHUB_TOKEN` from the OpenCode agent subprocess environment. The workflow still retains the token in the orchestrator process, which performs GitHub operations.
 
-**Required follow-up:** review and separately change the autopilot merge behavior only after explicit owner approval. Cyber Guardian must not inherit or reuse this autonomous-merge behavior.
+**Required follow-up:** preserve the current Autopilot behavior. Review its execution boundaries for security, but do not disable, pause, gate, or rewrite its automatic merge path as part of Cyber Guardian. Keep Guardian's own scan/remediation identity separate and without merge or Actions-management permissions.
 
 ## Items not verified
 
@@ -70,7 +70,7 @@ Absence of a workflow file is not proof that a GitHub security feature is unavai
 
 ## Prioritized remediation plan
 
-1. **P0 — Human-controlled merges:** ensure every security-fix PR remains open for owner review; do not grant the security agent merge permission.
+1. **P0 — Authority separation:** keep NOVA Autopilot operating as configured; do not grant the Cyber Guardian scanner/remediation agent merge or Actions-management permissions, and do not let Guardian block the existing automation.
 2. **P1 — Branch governance:** enable a ruleset for `main` requiring pull requests and required CI checks; block force pushes and deletion. Confirm the owner can still administer the rule.
 3. **P1 — Code scanning:** enable CodeQL for the Python codebase and publish SARIF results to GitHub code scanning.
 4. **P1 — Secret protection:** verify Secret Scanning and Push Protection; rotate any credential found in repository history before merely closing an alert.
@@ -87,7 +87,7 @@ Absence of a workflow file is not proof that a GitHub security feature is unavai
 - Security findings include severity, affected path, scanner, and remediation guidance.
 - Automated fixes are committed only to a dedicated branch and opened as a draft PR.
 - The PR must pass the existing NOVA test/conformance matrix and the security scans.
-- No workflow or bot may merge the PR or push to `main`.
+- Cyber Guardian components may not merge PRs or push to `main`; NOVA's pre-existing Autopilot workflow remains separate and unchanged.
 - No production secrets are exposed to scanners or AI agents.
 - The baseline report distinguishes verified results from settings that remain unverified.
 
