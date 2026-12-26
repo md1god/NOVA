@@ -477,6 +477,13 @@ def validate_task_graph(tasks):
     return tasks
 
 
+def minimum_usable_models(review_count):
+    """One author plus the configured number of independent reviewers."""
+    if isinstance(review_count, bool) or not isinstance(review_count, int) or review_count < 1:
+        raise ValueError("review count must be at least one")
+    return review_count + 1
+
+
 def select_task_dependencies(tasks, selected_ids):
     """Return selected tasks plus every prerequisite, in original roadmap order."""
     by_id = {task["id"]: task for task in tasks}
@@ -1001,6 +1008,10 @@ def main(argv=None):
     parser.add_argument("--only", help="comma-separated task ids; prerequisites are included automatically")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    try:
+        minimum_models = minimum_usable_models(args.reviews)
+    except ValueError as error:
+        parser.error(str(error))
 
     for key in [k for k, v in os.environ.items() if SECRET_NAME.search(k) and not v]:
         del os.environ[key]  # an unset Actions secret arrives as an empty string
@@ -1046,8 +1057,11 @@ def main(argv=None):
     if broken:
         sys.exit("main does not pass its checks on this machine:\n" + broken[0])
     working = pilot.usable_models()
-    if len(working) < 2:  # one model writes, a different one must review
-        sys.exit("Fewer than two models could edit a file. See the reasons above and add a model key.")
+    if len(working) < minimum_models:
+        sys.exit(
+            f"Need {minimum_models} usable models for one author and "
+            f"{args.reviews} independent reviewers; found {len(working)}."
+        )
     print(f"Working models: {', '.join(working)}", flush=True)
     state = pilot.run_all()
     for task in tasks:
