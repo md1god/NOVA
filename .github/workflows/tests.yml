@@ -152,3 +152,16 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         with:
           artifact_name: nova-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
+  trigger-autopilot:
+    name: Trigger autopilot after successful main CI
+    if: ${{ github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.f64-portability.result == 'success' && needs.deploy.result == 'success' }}
+    needs: [test, f64-portability, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch autopilot on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run autopilot.yml --repo "$GITHUB_REPOSITORY" --ref main --field minutes=60
