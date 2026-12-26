@@ -448,7 +448,7 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             root = Path(tmp) / "bad-sidecar"
             (root / "valid").mkdir(parents=True)
             (root / "invalid").mkdir(parents=True)
-            (root / "valid" / "bad.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "bad.nova").write_text("graph g {}\n", encoding="utf-8")
             (root / "valid" / "bad.expected.json").write_text("[]", encoding="utf-8")
 
             report = SUITE.run_backend(root, "interpreter")
@@ -474,7 +474,7 @@ class ConformanceDifferenceDetectionTests(unittest.TestCase):
             invalid = root / "invalid"
             invalid.mkdir()
             (invalid / "bad.nova").write_text(
-                "# expect-error: invalid\\n# inputs: []\\ngraph g {}\\n", encoding="utf-8"
+                "# expect-error: invalid\n# inputs: []\ngraph g {}\n", encoding="utf-8"
             )
             with self.assertRaisesRegex(ValueError, "must contain a JSON object"):
                 SUITE.run_backend(root, "interpreter")
