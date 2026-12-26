@@ -73,6 +73,30 @@ def _error(line_no: int, message: str) -> NovaError:
     return NovaError(f"NOVA Text line {line_no}: {message}")
 
 
+def _utf8_within_limit(source: str, limit: int) -> bool | None:
+    """Count UTF-8 bytes without allocating an encoded copy of the source.
+
+    Return None for lone surrogate code points, False when the limit is crossed,
+    and True when the complete source fits.
+    """
+    total = 0
+    for char in source:
+        codepoint = ord(char)
+        if 0xD800 <= codepoint <= 0xDFFF:
+            return None
+        if codepoint <= 0x7F:
+            total += 1
+        elif codepoint <= 0x7FF:
+            total += 2
+        elif codepoint <= 0xFFFF:
+            total += 3
+        else:
+            total += 4
+        if total > limit:
+            return False
+    return True
+
+
 def _literal(raw: str, line_no: int, depth: int = 0) -> Any:
     if depth > MAX_LITERAL_DEPTH:
         raise _error(line_no, f"literal nesting exceeds {MAX_LITERAL_DEPTH} levels.")
@@ -221,11 +245,10 @@ def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
         raise NovaError("NOVA Text source must be a string.")
-    try:
-        source_bytes = len(source.encode("utf-8"))
-    except UnicodeEncodeError:
-        raise NovaError("NOVA Text source must contain valid Unicode scalar values.") from None
-    if source_bytes > MAX_TEXT_SOURCE_BYTES:
+    utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
+    if utf8_ok is None:
+        raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
+    if not utf8_ok:
         raise NovaError(f"NOVA Text source exceeds {MAX_TEXT_SOURCE_BYTES} bytes.")
     physical_lines = 1 + sum(
         1 for _ in re.finditer(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", source)
