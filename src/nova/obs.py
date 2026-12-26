@@ -151,6 +151,8 @@ def _record(record: Any, where: str) -> None:
 
 def read_archive(data: bytes) -> dict:
     """Parse and validate one archive. Raises ``NovaError``; never returns a partial result."""
+    if type(data) is not bytes:
+        raise NovaError("Archive input must be bytes.")
     if len(data) > MAX_ARCHIVE_BYTES:
         raise NovaError(f"Archive exceeds {MAX_ARCHIVE_BYTES} bytes.")
     try:
