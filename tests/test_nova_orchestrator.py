@@ -296,7 +296,8 @@ class NovaOrchestratorTests(unittest.TestCase):
         from pathlib import Path
 
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp) / "repo"
+            root.mkdir()
             target = root / "src" / "nova"
             target.mkdir(parents=True)
             (target / "core.py").write_text("pass\\n", encoding="utf-8")
@@ -309,7 +310,7 @@ class NovaOrchestratorTests(unittest.TestCase):
                 "alias/core.py", "src/nova/core.py", root=root
             ))
 
-            outside = root.parent / (root.name + "-outside")
+            outside = Path(tmp) / "outside"
             outside.mkdir()
             external = root / "external"
             try:
