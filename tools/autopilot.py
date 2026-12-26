@@ -489,7 +489,7 @@ Rules:
         # Record the newest existing run first. A delayed workflow dispatch must not
         # accidentally watch an older successful run for the same branch name.
         code, out = run([*self.gh, "run", "list", "--workflow", "tests.yml", "--branch", branch,
-                         "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId // empty"], worktree)
+                         "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId // 0"], worktree)
         if code:
             return [f"could not inspect previous CI runs: {out[-2000:]}"]
         previous_run = out.strip() if out.strip().isdigit() else ""
@@ -512,14 +512,14 @@ Rules:
         code, out = run([*self.gh, "run", "watch", run_id, "--exit-status",
                          "--interval", "30"], worktree)
         if code:
-            return [f"CI failed:\\n{out[-3000:]}"]
+            return [f"CI failed:\n{out[-3000:]}"]
 
         # A successful run is not enough: bind its head SHA to the commit we will push.
         code, out = run([*self.gh, "run", "view", run_id, "--json", "headSha,conclusion",
                          "--jq", "[.headSha, .conclusion] | @tsv"], worktree)
         if code:
             return [f"could not verify CI commit: {out[-2000:]}"]
-        run_fields = out.strip().split("\\t")
+        run_fields = out.strip().split("\t")
         if len(run_fields) != 2 or run_fields[0] != expected_sha or run_fields[1] != "success":
             return [f"CI result does not match commit to merge (expected {expected_sha}; got {out.strip()!r})"]
 
