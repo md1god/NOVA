@@ -370,6 +370,7 @@ def _parse_input(item: str):
     if raw in ("true", "false"):
         return name, raw == "true"
     try:
+        preflight_json_tokens(raw, f"--input {name}")
         return name, json.loads(raw, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
     except (ValueError, RecursionError):
         raise NovaError(f"Invalid --input value {raw[:40]!r}.") from None
