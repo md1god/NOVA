@@ -61,6 +61,9 @@ TEST_LINE = r"^[[:space:]]*(async )?def test_|^[[:space:]]*test\("
 SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
 ASSERT_LINE = r"assert|self\.fail"
 CODE_PREFIXES = ("src/", "web/", "tools/", "native/", "kernel/", "bootstrap/", "targets/", "implementations/", "hardware/", "templates/", "examples/")
+MAX_AUTOPILOT_TASKS = 256
+MAX_TASK_PATHS = 4096
+MAX_TASK_DEPENDENCIES = 8192
 SHARED_DOCS = ("README.md", "FINDINGS.md", "docs/ROADMAP-PROGRESS.md", "docs/roadmap.md", "docs/ROADMAP-UNIVERSAL.md", "docs/ROADMAP-UNIVERSAL.ar.md")
 NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
@@ -392,10 +395,14 @@ def ready_tasks(tasks, state, running, skip=()):
 
 
 def validate_task_graph(tasks):
-    """Fail early on ambiguous task scopes, missing prerequisites, and dependency cycles."""
+    """Fail early on malformed task scopes, missing prerequisites, and dependency cycles."""
     if not isinstance(tasks, list):
         raise ValueError("autopilot tasks must be a list")
+    if len(tasks) > MAX_AUTOPILOT_TASKS:
+        raise ValueError(f"autopilot task count exceeds {MAX_AUTOPILOT_TASKS}")
     by_id = {}
+    total_paths = 0
+    total_dependencies = 0
     for index, task in enumerate(tasks):
         if not isinstance(task, dict):
             raise ValueError(f"task {index} must be an object")
@@ -412,39 +419,61 @@ def validate_task_graph(tasks):
         if (not isinstance(owns, list) or not owns
                 or not all(isinstance(path, str) and path.strip() for path in owns)):
             raise ValueError(f"task {task_id} needs explicit owned file paths")
+        if len(set(owns)) != len(owns):
+            raise ValueError(f"task {task_id} has duplicate owned paths")
+        for path in owns:
+            normalized = path.replace("\\", "/")
+            if (normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized)
+                    or any(part in {".", "..", ""} for part in normalized.split("/"))):
+                raise ValueError(f"task {task_id} has an unsafe owned path: {path!r}")
         deps = task.get("deps", [])
         if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
             raise ValueError(f"task {task_id} has invalid dependencies")
         if task_id in deps or len(set(deps)) != len(deps):
             raise ValueError(f"task {task_id} has a self or duplicate dependency")
-        if task_id.startswith("U") and re.fullmatch(r"U\d+-\d+", task_id):
+        total_paths += len(owns)
+        total_dependencies += len(deps)
+        if task_id.startswith("U") and re.fullmatch(r"U\\d+-\\d+", task_id):
             if any(path.startswith("lane/stage-") for path in owns):
                 raise ValueError(f"roadmap task {task_id} still uses a placeholder lane scope")
             if any(path.startswith(CODE_PREFIXES) for path in owns) and not any(
                     path.startswith("tests/") for path in owns):
                 raise ValueError(f"code roadmap task {task_id} has no owned regression-test path")
         by_id[task_id] = task
+    if total_paths > MAX_TASK_PATHS:
+        raise ValueError(f"autopilot owned path count exceeds {MAX_TASK_PATHS}")
+    if total_dependencies > MAX_TASK_DEPENDENCIES:
+        raise ValueError(f"autopilot dependency count exceeds {MAX_TASK_DEPENDENCIES}")
 
     for task_id, task in by_id.items():
         missing = [dep for dep in task.get("deps", []) if dep not in by_id]
         if missing:
             raise ValueError(f"task {task_id} references missing dependencies: {missing}")
 
-    visiting, visited = set(), set()
-
-    def visit(task_id):
-        if task_id in visited:
-            return
-        if task_id in visiting:
-            raise ValueError(f"dependency cycle includes task {task_id}")
-        visiting.add(task_id)
-        for dependency in by_id[task_id].get("deps", []):
-            visit(dependency)
-        visiting.remove(task_id)
-        visited.add(task_id)
-
-    for task_id in by_id:
-        visit(task_id)
+    # Iterative depth-first traversal avoids recursion failures on long task chains.
+    state = {}
+    for root in by_id:
+        if state.get(root, 0) == 2:
+            continue
+        stack = [(root, 0)]
+        active = set()
+        while stack:
+            current, next_index = stack[-1]
+            if current not in active:
+                active.add(current)
+                state[current] = 1
+            dependencies = by_id[current].get("deps", [])
+            if next_index < len(dependencies):
+                dependency = dependencies[next_index]
+                stack[-1] = (current, next_index + 1)
+                if state.get(dependency, 0) == 1:
+                    raise ValueError(f"dependency cycle includes task {dependency}")
+                if state.get(dependency, 0) == 0:
+                    stack.append((dependency, 0))
+            else:
+                stack.pop()
+                active.remove(current)
+                state[current] = 2
     return tasks
 
 
@@ -455,6 +484,8 @@ def select_task_dependencies(tasks, selected_ids):
     unknown = selected - set(by_id)
     if unknown:
         raise ValueError(f"unknown task ids: {sorted(unknown)}")
+    if any(by_id[task_id].get("last") for task_id in selected):
+        selected.update(task_id for task_id, task in by_id.items() if not task.get("last"))
     pending = list(selected)
     while pending:
         task_id = pending.pop()
@@ -463,7 +494,6 @@ def select_task_dependencies(tasks, selected_ids):
                 selected.add(dependency)
                 pending.append(dependency)
     return [task for task in tasks if task["id"] in selected]
-
 
 class Autopilot:
     def __init__(self, repo, workdir, tasks, models, *, opencode, gh, checks=None, workers=3,
@@ -966,7 +996,7 @@ def main(argv=None):
     parser.add_argument("--ci", choices=("checks", "dispatch"), default="checks")
     parser.add_argument("--reviews", type=int, default=2, help="approvals needed per change")
     parser.add_argument("--max-minutes", type=int, help="stop starting work after this long")
-    parser.add_argument("--only", help="comma-separated task ids")
+    parser.add_argument("--only", help="comma-separated task ids; prerequisites are included automatically")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
@@ -977,6 +1007,8 @@ def main(argv=None):
         sys.exit(f"Install these first: {', '.join(missing)}")
     opencode, gh = [shutil.which("opencode")], [shutil.which("gh")]
     task_document = json.loads(Path(args.tasks).read_text("utf-8"))
+    if not isinstance(task_document, dict):
+        sys.exit("autopilot task registry must be a JSON object")
     tasks = validate_task_graph(task_document.get("tasks"))
     if args.only:
         try:
