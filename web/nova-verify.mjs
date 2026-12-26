@@ -55,7 +55,7 @@ function preflightJsonTokens(text) {
       while (index < text.length) {
         const current = text[index];
         if (current === "\\") index += 2;
-        if (current === "\\") index += 2;
+        else if (current === '"') { index++; break; }
         else index++;
       }
     } else if (ch === "{" || ch === "[") {
@@ -64,7 +64,7 @@ function preflightJsonTokens(text) {
       while (index < text.length && !delimiters.has(text[index])) index++;
     }
     if (tokens > MAX_JSON_TOKENS)
-      unsupported(`Receipt exceeds the ${MAX_JSON_TOKENS}-token JSON verifier limit.`);
+      unsupported(\`Receipt exceeds the \${MAX_JSON_TOKENS}-token JSON verifier limit.\`);
   }
 }
 
