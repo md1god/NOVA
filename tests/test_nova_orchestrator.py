@@ -428,6 +428,23 @@ class NovaOrchestratorTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
 
 
+    def test_next_rejects_missing_or_unknown_registry_schema(self):
+        for schema in (None, "nova-orchestrator-task-registry/2"):
+            reg = self.sample_registry()
+            if schema is None:
+                reg.pop("schema")
+            else:
+                reg["schema"] = schema
+            with self.subTest(schema=schema):
+                errors = self.mod.validate_registry(reg)
+                self.assertIn("invalid_schema", {error["code"] for error in errors})
+                result = self.mod.compute_next(reg, max_agents=3)
+                self.assertEqual(result["selected"], [])
+                self.assertIn(
+                    "invalid_schema",
+                    {error["code"] for error in result["structural_errors"]},
+                )
+
     def test_next_fails_closed_when_any_task_has_an_unknown_status(self):
         reg = self.sample_registry()
         reg["tasks"][1]["status"] = "unexpected"
