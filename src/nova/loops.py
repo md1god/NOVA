@@ -11,8 +11,9 @@ forward unchanged. Semantics (identical in every executor):
             (the iteration limit is never a silent truncation); else update only supplied next values.
 
 So a loop performs at most ``max_iters`` advances, always terminates, and fails closed. Body graphs may not
-declare capabilities or contracts, contain loops, or produce array values. Only scalar bool/i32/i64/f64 values
-are allowed, keeping each body node's work bounded and making the interpreter's per-node loop budget meaningful.
+declare capabilities or contracts, contain loops, or reach array/statistical operations (including through
+nested conditional regions). Only scalar bool/i32/i64/f64 values are allowed, keeping each body node's work
+bounded and making the interpreter's per-node loop budget meaningful.
 """
 from __future__ import annotations
 
