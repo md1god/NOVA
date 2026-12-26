@@ -112,6 +112,7 @@ jobs:
                 ["Merged PR branches deleted", String(deleted)],
                 ["Already absent / unavailable", String(alreadyGone)],
                 ["Changed/recreated branches preserved", String(preservedChanged)],
-                ["Open PR branches preserved", String(preservedOpen + openHeads.size)]
+                ["Open PR branches in initial snapshot", String(openHeads.size)],
+                ["Open PR branches found at delete time", String(preservedOpen)]
               ])
               .write();
