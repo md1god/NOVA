@@ -26,16 +26,24 @@ jobs:
               github.rest.actions.listWorkflowRuns,
               { owner, repo, workflow_id: "tests.yml", branch: "main", per_page: 100 }
             );
-            const stale = runs.filter(run =>
+            // Cancel superseded revisions and same-SHA runs that have exceeded
+            // the CI job's 20-minute timeout plus a small runner-finalization margin.
+            // This catches orphaned Actions runs whose status never leaves in_progress.
+            const maxSameShaAgeMs = 25 * 60 * 1000;
+            const now = Date.now();
+            const active = runs.filter(run =>
               run.id !== Number(context.runId) &&
-              run.head_sha !== currentMainSha &&
               ["queued", "in_progress", "pending"].includes(run.status)
             );
-            const preserved = runs.filter(run =>
-              run.head_sha === currentMainSha &&
-              ["queued", "in_progress", "pending"].includes(run.status)
-            );
-            core.info(`Current main is ${currentMainSha}; cancelling ${stale.length} stale runs and preserving ${preserved.length} run(s) for current main.`);
+            const stale = active.filter(run => {
+              if (run.head_sha !== currentMainSha) return true;
+              if (run.status !== "in_progress") return false;
+              const startedAt = Date.parse(run.run_started_at || run.created_at);
+              return Number.isFinite(startedAt) && now - startedAt > maxSameShaAgeMs;
+            });
+            const staleIds = new Set(stale.map(run => run.id));
+            const preserved = active.filter(run => !staleIds.has(run.id));
+            core.info(`Current main is ${currentMainSha}; cancelling ${stale.length} superseded/over-age runs and preserving ${preserved.length} active run(s).`);
             for (const run of stale) {
               try {
                 await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
