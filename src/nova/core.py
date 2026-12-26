@@ -220,12 +220,25 @@ def normalize_arabic(text: str, form: str = ARABIC_NORMALIZATION_FORM) -> str:
     return "".join(ch for ch in mapped if ord(ch) not in _ARABIC_DIACRITICS)
 
 
+MAX_MODULE_BYTES = 64 * 1024 * 1024
+
+
 def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
-    """Load a NOVA JSON interchange module from a path, JSON string, or dict."""
+    """Load a bounded NOVA module from a path, JSON string, or already-parsed dict."""
     if isinstance(source, dict):
         return source
     if isinstance(source, Path):
-        raw = source.read_text(encoding="utf-8")
+        try:
+            with source.open("rb") as handle:
+                raw_bytes = handle.read(MAX_MODULE_BYTES + 1)
+        except OSError:
+            raise
+        if len(raw_bytes) > MAX_MODULE_BYTES:
+            raise NovaError(f"Module file exceeds {MAX_MODULE_BYTES} bytes.")
+        try:
+            raw = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise NovaError(f"Module file is not valid UTF-8: {str(exc)[:120]}") from None
         if source.suffix == ".nova":
             from .text import parse_text  # local import: text.py imports NovaError from here
             return parse_text(raw)
@@ -239,6 +252,12 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             # maximum filename length. Failed path probing must not block parsing.
             pass
         raw = source
+        try:
+            raw_size = len(raw.encode("utf-8"))
+        except UnicodeEncodeError:
+            raise NovaError("Inline NOVA module is not valid UTF-8 text.") from None
+        if raw_size > MAX_MODULE_BYTES:
+            raise NovaError(f"Inline NOVA module exceeds {MAX_MODULE_BYTES} bytes.")
     try:
         data = json.loads(raw, object_pairs_hook=_unique_json_object)
     except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
