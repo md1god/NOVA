@@ -1,7 +1,14 @@
-import { verifyReceiptText } from "./nova-verify.mjs";
+import { MAX_RECEIPT_TEXT_BYTES, verifyReceiptText } from "./nova-verify.mjs";
 
 const $ = (id) => document.getElementById(id);
 const labels = { verified: "VERIFIED", failed: "FAILED", unsupported: "UNSUPPORTED" };
+
+function showTooLarge() {
+  const box = $("result");
+  box.className = "unsupported";
+  box.textContent = labels.unsupported + "\nReceipt exceeds the " +
+    MAX_RECEIPT_TEXT_BYTES + "-byte verifier limit.";
+}
 
 async function run() {
   const box = $("result");
@@ -13,7 +20,14 @@ async function run() {
 $("verify").addEventListener("click", run);
 $("file").addEventListener("change", async (e) => {
   const f = e.target.files[0];
-  if (f) { $("text").value = await f.text(); run(); }
+  if (!f) return;
+  if (f.size > MAX_RECEIPT_TEXT_BYTES) {
+    $("text").value = "";
+    showTooLarge();
+    return;
+  }
+  $("text").value = await f.text();
+  run();
 });
 $("sample").addEventListener("click", async () => {
   $("text").value = await (await fetch("sample-receipt.json")).text();
