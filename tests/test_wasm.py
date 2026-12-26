@@ -1,6 +1,8 @@
 """Differential tests of the experimental WebAssembly backend against the reference interpreter."""
 import random
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 from nova import wasm
@@ -117,6 +119,23 @@ class ConformanceDifferential(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node is not installed")
+class WasmBatchResponseTests(unittest.TestCase):
+    def test_batch_rejects_missing_or_extra_node_results(self):
+        module = parse_text("graph main {\n  one: i32 = const 1\n  out result = one\n}\n")
+        program = wasm.compile_graph(module, "main")
+        cases = (
+            ("[]", "0 results for 1 jobs"),
+            ('[{"status": 0, "outs": ["1"]}, {"status": 0, "outs": ["2"]}]',
+             "2 results for 1 jobs"),
+        )
+        for response, expected in cases:
+            fake = SimpleNamespace(returncode=0, stdout=response, stderr="")
+            with self.subTest(response=response), patch.object(wasm, "node_path", return_value="node"), \
+                    patch.object(wasm.subprocess, "run", return_value=fake):
+                with self.assertRaisesRegex(NovaError, expected):
+                    wasm.run_batch([(program, {})])
+
+
 class RandomDifferential(unittest.TestCase):
     def test_random_i32_i64_graphs_match_the_interpreter(self):
         rng = random.Random(20261223)
