@@ -47,17 +47,53 @@ jobs:
               if (pr.head.repo?.full_name !== `${owner}/${repo}`) continue;
               const branch = pr.head.ref;
               if (!branch || branch === defaultBranch || openHeads.has(branch)) continue;
-              candidates.set(branch, pr.number);
+              const previous = candidates.get(branch);
+              if (!previous || Date.parse(pr.merged_at) > Date.parse(previous.mergedAt)) {
+                candidates.set(branch, {
+                  prNumber: pr.number,
+                  headSha: pr.head.sha,
+                  mergedAt: pr.merged_at,
+                });
+              }
             }
 
             let deleted = 0;
             let alreadyGone = 0;
-            for (const [branch, prNumber] of candidates) {
+            let preservedChanged = 0;
+            let preservedOpen = 0;
+            for (const [branch, candidate] of candidates) {
               try {
+                const { data: current } = await github.rest.repos.getBranch({ owner, repo, branch });
+                if (current.commit.sha !== candidate.headSha) {
+                  core.info(`Preserved ${branch}: its head changed since merged PR #${candidate.prNumber}.`);
+                  preservedChanged++;
+                  continue;
+                }
+
+                // Refresh open PRs immediately before deletion; the first snapshot is
+                // only an early filter and must not authorize deleting a reused branch.
+                const latestOpen = await github.paginate(github.rest.pulls.list, {
+                  owner, repo, state: "open", per_page: 100
+                });
+                if (latestOpen.some(pr =>
+                  pr.head.repo?.full_name === `${owner}/${repo}` && pr.head.ref === branch
+                )) {
+                  core.info(`Preserved ${branch}: an open pull request now uses it.`);
+                  preservedOpen++;
+                  continue;
+                }
+
+                // Re-read the ref after the PR check to narrow the branch-recreation race.
+                const { data: confirmed } = await github.rest.repos.getBranch({ owner, repo, branch });
+                if (confirmed.commit.sha !== candidate.headSha) {
+                  core.info(`Preserved ${branch}: its head changed before deletion.`);
+                  preservedChanged++;
+                  continue;
+                }
                 await github.rest.git.deleteRef({
                   owner, repo, ref: `heads/${branch}`
                 });
-                core.info(`Deleted ${branch} (merged PR #${prNumber})`);
+                core.info(`Deleted ${branch} (merged PR #${candidate.prNumber}, unchanged head).`);
                 deleted++;
               } catch (error) {
                 if (error.status === 404 || error.status === 422) {
@@ -75,6 +111,7 @@ jobs:
                 [{data: "Metric", header: true}, {data: "Count", header: true}],
                 ["Merged PR branches deleted", String(deleted)],
                 ["Already absent / unavailable", String(alreadyGone)],
-                ["Open PR branches protected", String(openHeads.size)]
+                ["Changed/recreated branches preserved", String(preservedChanged)],
+                ["Open PR branches preserved", String(preservedOpen + openHeads.size)]
               ])
               .write();
