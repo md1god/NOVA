@@ -77,7 +77,7 @@ jobs:
         run: |
           gh auth setup-git
           python tools/autopilot.py --ci dispatch --workers 6 --reviews 2 --max-minutes "$MINUTES" \
-            --workdir "$RUNNER_TEMP/nova-autopilot" ${ONLY:+--only "$ONLY"}
+            --workdir "/tmp/nova-autopilot" ${ONLY:+--only "$ONLY"}
       # Chain: start the next run right after one that merged something. A run that merged
       # nothing never starts another, so a failing task cannot loop; the hourly schedule
       # above is only the slow retry.
