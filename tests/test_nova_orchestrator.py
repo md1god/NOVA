@@ -369,7 +369,12 @@ class NovaOrchestratorTests(unittest.TestCase):
         }
         result = self.mod.compute_next(reg, max_agents=2)
         self.assertEqual(result["selected"], [])
-        self.assertEqual({item["id"] for item in result["blocked_by_paths"]}, {"A", "B"})
+        # Invalid paths are registry-level validation failures, so scheduling
+        # stops before per-task path classification and reports structural errors.
+        self.assertEqual(result["blocked_by_paths"], [])
+        invalid = {item["task_id"] for item in result["structural_errors"]
+                   if item["code"] == "invalid_path"}
+        self.assertEqual(invalid, {"A", "B"})
         codes = {item["code"] for item in self.mod.validate_registry(reg)}
         self.assertIn("invalid_path", codes)
 
