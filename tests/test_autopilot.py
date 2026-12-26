@@ -340,6 +340,42 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("/proc/{pid}/environ", source)
         self.assertIn("runner process environment is not readable", source)
 
+    @unittest.skipUnless(os.name == "posix" and os.environ.get("GITHUB_ACTIONS") == "true",
+                         "requires a GitHub-hosted Linux runner")
+    def test_distinct_os_user_cannot_read_runner_process_environment(self):
+        sudo = pilot.shutil.which("sudo")
+        if not sudo:
+            self.skipTest("sudo is unavailable")
+        privilege = subprocess.run([sudo, "-n", "true"], capture_output=True, text=True)
+        if privilege.returncode:
+            self.skipTest("current process is already unprivileged")
+
+        username = f"nova-probe-{os.getpid()}"
+        subprocess.run(
+            [sudo, "-n", pilot.shutil.which("useradd"), "--system", "--no-create-home",
+             "--user-group", "--shell", "/usr/sbin/nologin", username],
+            check=True, capture_output=True, text=True,
+        )
+        try:
+            code, output = pilot.run_as_user(
+                [sys.executable, "-c", pilot.procfs_isolation_probe()],
+                Path(tempfile.gettempdir()),
+                {
+                    "PATH": os.environ.get("PATH", os.defpath),
+                    "HOME": tempfile.gettempdir(),
+                    "PROBE_PARENT_PID": str(os.getpid()),
+                },
+                username,
+                timeout=30,
+            )
+            self.assertEqual(code, 0, output)
+            self.assertIn("runner process environment is not readable", output)
+        finally:
+            subprocess.run([sudo, "-n", "userdel", username], check=True,
+                           capture_output=True, text=True)
+            subprocess.run([sudo, "-n", "groupdel", username], check=False,
+                           capture_output=True, text=True)
+
     def test_ci_sandbox_keeps_model_keys_out_of_sudo_environment_and_argv(self):
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "PATH": "/usr/bin:/bin"}):
             with mock.patch.object(pilot.shutil, "which",
