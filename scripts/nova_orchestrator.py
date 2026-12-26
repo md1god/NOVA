@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+REGISTRY_SCHEMA = "nova-orchestrator-task-registry/1"
 ALLOWED_STATUSES = {"done", "partial", "blocked", "ready", "in_progress"}
 REQUIRED_FIELDS = (
     "id",
@@ -110,7 +111,17 @@ def _paths_overlap(a: str, b: str, root: Path | None = None) -> bool:
 
 
 def validate_registry(data: dict[str, Any]) -> list[dict[str, str]]:
-    tasks, errors = _tasks(data)
+    if not isinstance(data, dict):
+        return [{"code": "bad_registry", "message": "registry root must be an object"}]
+    errors: list[dict[str, str]] = []
+    if data.get("schema") != REGISTRY_SCHEMA:
+        _err(
+            errors,
+            "invalid_schema",
+            f"registry schema must be {REGISTRY_SCHEMA!r}",
+        )
+    tasks, task_errors = _tasks(data)
+    errors.extend(task_errors)
     seen: dict[str, int] = {}
 
     for i, task in enumerate(tasks):
