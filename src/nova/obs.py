@@ -16,11 +16,11 @@ import sys
 from typing import Any
 
 from .errors import NovaError
+from .json_limits import MAX_JSON_TOKENS, preflight_json_tokens
 
 ARCHIVE_FORMAT = "NOVA-OBS-ARCHIVE/0.1"
 RECORD_FORMAT = "NOVA-OBS/0.1"
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
-MAX_JSON_TOKENS = 500_000
 MAX_RECORD_BYTES = 1024 * 1024
 MAX_RECORDS = 10_000
 MAX_DEPTH = 24
@@ -95,42 +95,8 @@ def _depth(value: Any, where: str) -> None:
 
 
 def _preflight_json_tokens(text: str) -> None:
-    """Bound JSON value/token count before json.loads constructs Python objects."""
-    tokens = 0
-    index = 0
-    length = len(text)
-    whitespace = " \t\r\n"
-    delimiters = whitespace + ",:]}"
-
-    while index < length:
-        char = text[index]
-        if char in delimiters:
-            index += 1
-            continue
-
-        tokens += 1
-        if char == '"':
-            index += 1
-            while index < length:
-                current = text[index]
-                if current == "\\":
-                    # Skip the escaped character; malformed escapes remain json.loads' job.
-                    index += 2
-                elif current == '"':
-                    index += 1
-                    break
-                else:
-                    index += 1
-        elif char in "[{":
-            index += 1
-        else:
-            while index < length and text[index] not in delimiters:
-                index += 1
-
-        if tokens > MAX_JSON_TOKENS:
-            raise NovaError(
-                f"archive exceeds maximum JSON token count {MAX_JSON_TOKENS}."
-            )
+    """Backward-compatible archive-specific wrapper around the shared JSON guard."""
+    preflight_json_tokens(text, "archive")
 
 
 def _record(record: Any, where: str) -> None:
