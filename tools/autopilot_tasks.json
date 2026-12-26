@@ -5,7 +5,9 @@
       "title": "replay reproduces the identical Finding",
       "owns": [
         "src/nova/archive.py",
-        "src/nova/experiment.py"
+        "src/nova/experiment.py",
+        "tests/test_s4_3_finding_replay.py",
+        "tests/test_evidence_gaps.py"
       ],
       "details": "PR #207 replays execution receipts only. Make an independent replay from the archive alone reproduce the identical Finding."
     },
@@ -13,7 +15,10 @@
       "id": "S1-4",
       "title": "matrix operations in WASM",
       "owns": [
-        "src/nova/wasm.py"
+        "src/nova/wasm.py",
+        "tests/test_matrix_runtime.py",
+        "tests/test_matrix_oracle.py",
+        "tests/test_wasm.py"
       ],
       "details": "Add transpose and matmul to the WASM backend with a documented array and f64 ABI and memory bounds. Results must match the interpreter exactly, otherwise keep rejecting them."
     },
@@ -22,7 +27,9 @@
       "title": "remaining statistics in the browser verifier",
       "owns": [
         "web/nova-verify.mjs",
-        "src/nova/numeric.py"
+        "src/nova/numeric.py",
+        "tests/test_browser_verifier.py",
+        "tests/test_stats_fisher_exact.py"
       ],
       "details": "Finish the S2-3 statistics and their browser support. Branch origin/feat/s2-3-browser-fisher-exact (PR #208) already adds Fisher exact to the browser verifier: if main lacks it, reuse it (see `git diff origin/main...origin/feat/s2-3-browser-fisher-exact`) instead of writing another."
     },
@@ -31,7 +38,9 @@
       "title": "power and MDE parity and calibration",
       "owns": [
         "web/nova-verify.mjs",
-        "src/nova/numeric.py"
+        "src/nova/numeric.py",
+        "tests/test_s2_5_power.py",
+        "tests/test_browser_verifier.py"
       ],
       "details": "Browser support for two-proportion power and MDE, matching Python on shared vectors, plus calibration coverage against the independent oracle."
     },
@@ -42,7 +51,9 @@
         "src/nova/numeric.py",
         "src/nova/core.py",
         "src/nova/pybackend.py",
-        "tools/make_explorer_*"
+        "tools/make_explorer_*",
+        "tests/test_explorer_conformance.py",
+        "tests/test_numeric.py"
       ],
       "refs": [
         "Explorer/research/text-observatory-structural-test.js",
@@ -58,7 +69,9 @@
         "src/nova/numeric.py",
         "src/nova/core.py",
         "src/nova/pybackend.py",
-        "src/nova/text.py"
+        "src/nova/text.py",
+        "tests/test_signal.py",
+        "tests/test_numeric_properties.py"
       ],
       "details": "Follow docs/spec/s3-1-fft-filter-ngram-contract.md. Do n-gram and frequency first, then FFT and filters. No libm transcendental calls."
     },
@@ -71,7 +84,9 @@
         "src/nova/text.py",
         "src/nova/cli.py",
         "src/nova/pybackend.py",
-        "src/nova/errors.py"
+        "src/nova/errors.py",
+        "tests/test_file_audio_effects.py",
+        "tests/test_effects.py"
       ],
       "details": "Follow docs/spec/s3-2-file-audio-capability-contract.md. Access only through explicit host grants; reject path traversal and symlink escapes. File.Read first."
     },
@@ -80,7 +95,8 @@
       "title": "value and resource lifetime management",
       "owns": [
         "src/nova/core.py",
-        "docs/LIFETIME-AND-RESOURCE-CLEANUP.md"
+        "docs/LIFETIME-AND-RESOURCE-CLEANUP.md",
+        "tests/test_lifetime.py"
       ],
       "details": "Implement the runtime gaps listed in docs/LIFETIME-AND-RESOURCE-CLEANUP.md with tests: deterministic release, cancellation cleanup, closing external resources."
     },
@@ -88,7 +104,8 @@
       "id": "S0-2",
       "title": "exact control-flow, memory, error and serialization rules",
       "owns": [
-        "docs/S0-2-EXACT-RULES.md"
+        "docs/S0-2-EXACT-RULES.md",
+        "tests/test_s0_2_exact_rules.py"
       ],
       "details": "Document the rules as implemented, with one test per rule. Report mismatches; do not change runtime behavior."
     },
@@ -96,7 +113,8 @@
       "id": "S1-3",
       "title": "units and uncertainty library",
       "owns": [
-        "src/nova/units.py"
+        "src/nova/units.py",
+        "tests/test_units.py"
       ],
       "details": "Implement units of measure and uncertainty in the library layer as ADR-0016 says: dimensional algebra, conversion and uncertainty propagation."
     },
@@ -104,7 +122,9 @@
       "id": "X-3",
       "title": "typed tensor and stream operations",
       "owns": [
-        "src/nova/tensor.py"
+        "src/nova/tensor.py",
+        "tests/test_tensor_runtime.py",
+        "tests/test_x3_tensor_contract.py"
       ],
       "details": "Follow docs/spec/typed-stream-tensor-contract.md. Keep provenance and fail closed on bad shapes."
     },
@@ -112,7 +132,8 @@
       "id": "S4-2",
       "title": "executable archives, remaining conversion",
       "owns": [
-        "src/nova/archive.py"
+        "src/nova/archive.py",
+        "tests/test_archive_bridge.py"
       ],
       "deps": [
         "S4-3",
@@ -125,7 +146,8 @@
       "title": "machine-readable operation catalog",
       "owns": [
         "src/nova/catalog.py",
-        "tools/op_catalog*"
+        "tools/op_catalog*",
+        "tests/test_operation_catalog.py"
       ],
       "deps": [
         "S4-3"
