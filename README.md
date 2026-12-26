@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: Autopilot runs now stop starting new work after 60 minutes (was 300) so logs appear sooner; a run that merged something chains into the next one at once. A 5 h run was found stuck on old code and was cancelled.
+- 2026-12-26: تتوقف تشغيلات الـautopilot عن بدء عمل جديد بعد 60 دقيقة (كانت 300) لتظهر السجلات أسرع؛ والتشغيل الذي دمج شيئًا يتسلسل فورًا إلى التالي. وُجد تشغيل عالق 5 ساعات بكود قديم فأُلغي.
 - 2026-12-26: Faster autopilot: six tasks in parallel, one independent approval instead of two, shorter model timeouts (30 min to write, 10 to review), and a push race re-runs CI instead of rewriting the work.
 - 2026-12-26: تسريع الـautopilot: ست مهام بالتوازي، وموافقة مستقلة واحدة بدل اثنتين، ومهلة أقصر للنماذج (30 دقيقة للكتابة و10 للمراجعة)، وتعارض الدفع يعيد CI بدل إعادة كتابة العمل.
 - 2026-12-26: The autopilot no longer merges unreviewed changes (reverses the `[unreviewed]` path from #219): it waits for a model other than the author, or leaves the task for a later run.
