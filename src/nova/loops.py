@@ -55,6 +55,9 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
                  f"{where}: every loop body node must have a non-empty id.")
         _require(isinstance(body_node.get("op"), str),
                  f"{where}: every loop body node must have an operation name.")
+        _require(not body_node["op"].startswith(("core.stats.", "core.f64a.", "core.tensor.", "core.stream.")),
+                 f"{where}: loop bodies may not contain array or statistical operations "
+                 f"(node {body_node['id']} uses {body_node['op']}).")
         _require(isinstance(body_node.get("outputs"), dict)
                  and isinstance(body_node["outputs"].get("value"), str),
                  f"{where}: every loop body node must declare a value output.")
