@@ -48,11 +48,12 @@ class SharedJsonPreflightTests(unittest.TestCase):
 
     def test_main_cli_json_input_rejects_before_json_loads(self):
         stderr = io.StringIO()
-        with mock.patch("nova.json_limits.MAX_JSON_TOKENS", 3), \\
-                mock.patch("sys.argv", [
-                    "nova", "examples/inputs.nova", "--input", "x=[1,2,3]"
-                ]), redirect_stderr(stderr):
-            status = nova_cli.main()
+        with mock.patch("nova.json_limits.MAX_JSON_TOKENS", 3):
+            with mock.patch("sys.argv", [
+                "nova", "examples/inputs.nova", "--input", "x=[1,2,3]"
+            ]):
+                with redirect_stderr(stderr):
+                    status = nova_cli.main()
         self.assertEqual(status, 2)
         self.assertIn("JSON token count", stderr.getvalue())
 
