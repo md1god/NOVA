@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from nova.core import NovaError, execute_module, load_module
-from nova.text import parse_text
+from nova.text import MAX_LITERAL_ELEMENTS, MAX_NODE_ARGUMENTS, MAX_SOURCE_LINES, parse_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -99,6 +99,35 @@ graph g {
             "}\n"
         )
         with self.assertRaisesRegex(NovaError, r"line 2:.*max_iters"):
+            parse_text(source)
+
+    def test_array_literal_element_limit_is_checked_before_split(self):
+        values = ",".join("0" for _ in range(MAX_LITERAL_ELEMENTS + 1))
+        source = (
+            "graph g {\\n"
+            f"  values: f64[] = const [{values}]\\n"
+            "}\\n"
+        )
+        with self.assertRaisesRegex(NovaError, "array literal exceeds"):
+            parse_text(source)
+
+    def test_nested_array_literal_is_rejected_without_recursion(self):
+        with self.assertRaisesRegex(NovaError, "nested array literals"):
+            parse_text("graph g {\\n  values: f64[] = const [[1], [2]]\\n}\\n")
+
+    def test_node_argument_count_is_bounded_before_split(self):
+        arguments = ", ".join(f"arg{i}: value" for i in range(MAX_NODE_ARGUMENTS + 1))
+        source = (
+            "graph g {\\n"
+            f"  result: i32 = core.i32.add.checked({arguments})\\n"
+            "}\\n"
+        )
+        with self.assertRaisesRegex(NovaError, "more than 64 arguments"):
+            parse_text(source)
+
+    def test_physical_source_line_count_is_bounded(self):
+        source = "\\n" * MAX_SOURCE_LINES
+        with self.assertRaisesRegex(NovaError, "physical lines"):
             parse_text(source)
 
     def test_semantic_checks_still_run_on_parsed_text(self):
