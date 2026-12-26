@@ -214,6 +214,33 @@ class RoadmapTaskGraphTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing dependencies"):
             pilot.validate_task_graph(base)
 
+    def test_registry_rejects_unsafe_reference_paths_and_unknown_fields(self):
+        base = [
+            {"id": "A", "title": "A", "details": "A", "owns": ["docs/a.md"],
+             "refs": ["../secret.txt"], "deps": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "unsafe reference path"):
+            pilot.validate_task_graph(base)
+        base[0]["refs"] = ["Explorer/research/data.js"]
+        base[0]["unexpected"] = True
+        with self.assertRaisesRegex(ValueError, "unknown fields"):
+            pilot.validate_task_graph(base)
+
+    def test_registry_allows_only_one_boolean_final_task(self):
+        base = [
+            {"id": "A", "title": "A", "details": "A", "owns": ["docs/a.md"],
+             "last": "yes", "deps": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "invalid last flag"):
+            pilot.validate_task_graph(base)
+        base[0]["last"] = True
+        base.append(
+            {"id": "B", "title": "B", "details": "B", "owns": ["docs/b.md"],
+             "last": True, "deps": []}
+        )
+        with self.assertRaisesRegex(ValueError, "only one final task"):
+            pilot.validate_task_graph(base)
+
     def test_validator_rejects_placeholder_roadmap_scopes(self):
         bad = [
             {"id": "U0-1", "title": "A", "details": "A",
