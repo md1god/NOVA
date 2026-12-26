@@ -116,7 +116,12 @@ graph main {
   out p = p
 }
 """)
-        receipt = make_receipt(module, inputs={"a": 1, "b": 0, "c": 2, "d": 0})
+        # Build a legitimate receipt first, then forge only the inputs and their digest.
+        # make_receipt correctly rejects the invalid margins, so it cannot be used to create
+        # the deliberately malformed receipt that the browser verifier must reject.
+        receipt = make_receipt(module, inputs={"a": 1, "b": 1, "c": 2, "d": 1})
+        receipt["inputs"] = {"a": 1, "b": 0, "c": 2, "d": 0}
+        receipt["digests"]["inputs"] = digest(receipt["inputs"])
         self.assertEqual(run_js({"invalid": receipt}), {"invalid": "failed"})
 
     def test_edge_arithmetic_matches(self):
