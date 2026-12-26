@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from nova.core import load_module
+from nova import cli as nova_cli
 from nova.errors import NovaError
 from nova.experiment import parse_json as parse_experiment_json
 from nova.json_limits import MAX_JSON_TOKENS
@@ -44,6 +45,16 @@ class SharedJsonPreflightTests(unittest.TestCase):
         from nova.receipt import _parse_input
         with self.assertRaisesRegex(NovaError, "JSON token count"):
             _parse_input("value=" + over_budget_json())
+
+    def test_main_cli_json_input_rejects_before_json_loads(self):
+        stderr = io.StringIO()
+        with mock.patch("nova.json_limits.MAX_JSON_TOKENS", 3), \\
+                mock.patch("sys.argv", [
+                    "nova", "examples/inputs.nova", "--input", "x=[1,2,3]"
+                ]), redirect_stderr(stderr):
+            status = nova_cli.main()
+        self.assertEqual(status, 2)
+        self.assertIn("JSON token count", stderr.getvalue())
 
     def test_experiment_parser_rejects_before_json_loads(self):
         payload = over_budget_json().encode("utf-8")
