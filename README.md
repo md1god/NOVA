@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-26: Autopilot chaining fix: the next run now starts only if the autopilot itself merged (commits by `nova-autopilot`), not whenever `main` moved for any reason; a cancelled run had chained itself because other PRs moved `main`.
+- 2026-12-26: إصلاح التسلسل: التشغيل التالي لا يبدأ إلا إذا دمج الـautopilot نفسه (التزامات `nova-autopilot`) وليس كلما تحرّك `main` لأي سبب؛ تشغيل ملغى كان قد سلسل نفسه لأن PRs أخرى حرّكت `main`.
 - 2026-12-26: Correction: the autopilot schedule is now hourly (it had been lengthened to 12 h by mistake). Inside a run the next task starts the moment a worker is free; after a run that merged something the next run starts at once; the hourly schedule only retries when nothing merged (e.g. quotas reset).
 - 2026-12-26: تصحيح: جدولة الـautopilot صارت كل ساعة (كانت قد طُوّلت إلى 12 ساعة بالخطأ). داخل التشغيل تبدأ المهمة التالية فور فراغ أي عامل؛ وبعد تشغيل دمج شيئًا يبدأ التالي فورًا؛ والجدولة الساعية لا تُعيد المحاولة إلا حين لم يُدمج شيء (مثل تجدد الحصص).
 - 2026-12-26: Autopilot also uses Mistral (`MISTRAL_API_KEY` secret; models devstral/codestral are probed like the others and dropped if unavailable). Cerebras is not added: it asked for a payment card.

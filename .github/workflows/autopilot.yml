@@ -87,9 +87,9 @@ jobs:
           BEFORE: ${{ steps.before.outputs.sha }}
         run: |
           git fetch -q origin main
-          if [ "$(git rev-parse origin/main)" != "$BEFORE" ]; then
+          if [ -n "$(git log --author=nova-autopilot --format=%h "$BEFORE"..origin/main)" ]; then
             gh workflow run autopilot.yml --ref main
-            echo "main moved: next run started."
+            echo "the autopilot merged something: next run started."
           else
             echo "Nothing merged: not chaining."
           fi
