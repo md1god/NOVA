@@ -415,9 +415,10 @@ def main(argv: list[str] | None = None) -> int:
         ok = (case_failures_ok and report["all_available"]) if args.require_all else case_failures_ok
         report["ok"] = ok
         report["require_all"] = args.require_all
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        if args.output and not _write_output(
+            args.output, json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True)
+        ):
+            return 2
         if args.json:
             _emit_json(report)
         else:
