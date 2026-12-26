@@ -4,10 +4,10 @@ name: NOVA autopilot
 # the ones that pass every gate. To stop it: Actions -> NOVA autopilot -> Disable workflow.
 
 on:
-  # A successful main push (including an Autopilot fast-forward) starts the next
-  # bounded run. The concurrency group keeps runs serial and retains only the
-  # newest pending run if several tasks merge during one execution.
-  push:
+  # Start only after the main branch's full CI workflow has succeeded.
+  workflow_run:
+    workflows: ["NOVA tests and Pages deploy"]
+    types: [completed]
     branches: [main]
   schedule:
     - cron: "17 * * * *"
@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   run:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success') || (github.event_name != 'workflow_run' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
