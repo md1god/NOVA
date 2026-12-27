@@ -662,3 +662,12 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 Merged branch `fix/browser-dot-parity` is already absent from the remote branch list; `fix/archive-path-token-bound` is also absent. No branch deletion was needed or performed in this batch. The two remaining `test/*` branches are closed/unmerged, not merged branches, so they are explicitly retained rather than silently discarded.
 
 **Next:** do not open a branch. Confirm the final main CI run for the ledger head, then continue only with the next explicitly authorized scope.
+
+
+## Main-only execution checkpoint · نقطة تحقق main فقط (2026-12-27)
+
+**Observed before any new source edits:** remote branch inventory returned exactly one branch, `main`, at `c35088034c1abe97da8e9a885633a1ff2a30be87`. The user confirmed that `test/browser-dot-parity` and `test/archive-path-token-bound` were manually deleted; the live GitHub branch listing independently confirms neither exists. Open pull requests: none (GitHub `pulls?state=open` returned an empty list). No side branch or PR was created by this session.
+
+**CI state observed before new source edits:** workflow run `52063618298` (`tests.yml`, code/test head `7fefa6bc1d16c57834017ebbda5d6eae631aa76e`) is still `in_progress`. Jobs: Python 3.10 SUCCESS, Python 3.12 SUCCESS, Python 3.13 IN_PROGRESS; Ubuntu x64 and ARM64 f64 oracle jobs SUCCESS. Thus the 3.13 matrix result is not yet established. On the current ledger head `c35088034c1abe97da8e9a885633a1ff2a30be87`, the latest workflow listing also shows scheduled NOVA autopilot run `52064381488` as PENDING with no jobs returned yet. No other open PR checks were reported because there are no open PRs. Do not describe the pending/in-progress jobs as passed.
+
+**Scope boundary:** this checkpoint records the actual GitHub branch/PR inventory and observed CI states only. It is not a claim that the repository is complete or that the pending CI has passed. Next action: recheck run `52063618298` until Python 3.13 reaches a terminal result, and inspect the pending scheduled run if it starts; then select one independently confirmed code issue for the next small batch.
