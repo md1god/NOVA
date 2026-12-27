@@ -118,8 +118,8 @@ class BrowserArrays(unittest.TestCase):
 
     def test_dot_browser_rejects_resealed_invalid_operands(self):
         dot = parse_text(
-            "module m\\ngraph g {\\n input left: f64[]\\n input right: f64[]\\n"
-            " r: f64 = core.f64a.dot(left: left, right: right)\\n out r = r\\n}\\n"
+            "module m\ngraph g {\n input left: f64[]\n input right: f64[]\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\n out r = r\n}\n"
         )
         mismatched = make_receipt(dot, inputs={"left": [1.0], "right": [1.0]})
         mismatched["inputs"]["right"] = [1.0, 2.0]
