@@ -165,7 +165,7 @@ class AutopilotTests(unittest.TestCase):
         ])
 
     def test_codex_jsonl_parser_ignores_non_object_and_malformed_lines(self):
-        output = "[]\\nnot-json\\n" + json.dumps({
+        output = "[]\nnot-json\n" + json.dumps({
             "type": "item.completed",
             "item": {"type": "agent_message", "text": "VERDICT: APPROVE"},
         })
