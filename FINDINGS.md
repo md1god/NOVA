@@ -795,14 +795,14 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 
 ## Autopilot: silent provider failures · فشل صامت للمزوّدين
 
-**Finding.** Run 52108611487 dropped 18 of 19 models, most with only the `> build · model` header, and stopped for lack of three models. With OpenCode 1.19.6 and a provider answering 429, the same output appears and the process waits until killed; `--print-logs --log-level ERROR` shows the reason.
+**Finding.** Run 52108611487 enumerated 18 candidate models: 17 failed the filesystem-edit probe and only one passed, below the required three-model quorum. The 17 failures comprised nine build-only responses, seven upstream server errors, and one model that claimed to create the file but did not. A separate OpenCode 1.19.6 reproduction with a provider returning 429 waited silently until timeout; `--print-logs --log-level ERROR` exposed the provider error.
 
-**Limits.** That the providers were at their quota in that run is the likely cause, not a proven one: the run kept no error log.
+**Limits.** The original run did not retain provider error details, so rate limiting is not proven as its cause; the observed failures also included upstream server errors and an NVIDIA function/account error.
 
 <div dir="rtl" lang="ar">
 
-**الخلل.** التشغيل 52108611487 أسقط 18 من 19 نموذجًا، معظمها بسطر `> build` وحده، وتوقف لعدم توفر ثلاثة. مع OpenCode 1.19.6 ومزوّد يرد 429 يظهر الناتج نفسه وتبقى العملية حتى تُقتل، و`--print-logs --log-level ERROR` يُظهر السبب.
+**الخلل.** فحص التشغيل 52108611487 ثمانية عشر نموذجًا مرشحًا؛ فشل سبعة عشر في اختبار إنشاء الملف ولم ينجح إلا نموذج واحد، دون النصاب المطلوب وهو ثلاثة. شملت الإخفاقات تسع استجابات لم تتجاوز ترويسة build، وسبعة أخطاء خادم من المزوّدين، ونموذجًا ادّعى إنشاء الملف دون إنشائه. وفي إعادة إنتاج منفصلة على OpenCode 1.19.6 مع مزوّد يرد 429، انتظر التشغيل بصمت حتى انتهاء المهلة؛ وأظهر `--print-logs --log-level ERROR` الخطأ.
 
-**الحدود.** أن المزوّدين كانوا عند حد الحصة في ذلك التشغيل هو السبب المرجّح لا المثبت: لم يحفظ التشغيل سجل أخطاء.
+**الحدود.** لم يحفظ التشغيل الأصلي تفاصيل أخطاء المزوّد، لذلك لا يمكن إثبات أن حد الحصة كان سببه؛ وشملت الأخطاء المرصودة أيضًا أخطاء خادم وخطأ وظيفة/حساب NVIDIA.
 
 </div>
