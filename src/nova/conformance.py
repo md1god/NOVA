@@ -110,7 +110,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backend", choices=("interpreter", "python", "wasm"), default="interpreter")
     parser.add_argument("-v", "--verbose", action="store_true", help="List every case, not only failures")
     args = parser.parse_args(argv)
-    if not Path(args.directory).is_dir():
+    try:
+        fixture_directory_exists = Path(args.directory).is_dir()
+    except (OSError, ValueError) as exc:
+        print(f"Cannot inspect fixture directory: {exc}")
+        return 2
+    if not fixture_directory_exists:
         print(f"Fixture directory not found: {args.directory}")
         return 2
     try:

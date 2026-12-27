@@ -164,9 +164,22 @@ class LoadModuleSourceTests(unittest.TestCase):
             p.write_text(json.dumps(data), encoding="utf-8")
             self.assertEqual(load_module(str(p)), data)
 
+    def test_path_object_with_nul_raises_structured_nova_error(self):
+        from pathlib import Path
+        with self.assertRaisesRegex(NovaError, "Invalid module path"):
+            load_module(Path("not\x00a\x00path"))
+
     def test_invalid_path_probe_falls_back_to_json_error_for_nul_text(self):
         with self.assertRaisesRegex(NovaError, "Invalid NOVA JSON"):
             load_module("not\x00a\x00path")
+
+    def test_whitespace_prefixed_json_bypasses_path_probe(self):
+        import json
+        from unittest.mock import patch
+        data = {"format": "nova.graph/0.1", "graphs": []}
+        raw = "  " + json.dumps(data)
+        with patch("pathlib.Path.exists", side_effect=AssertionError("unexpected path probe")):
+            self.assertEqual(load_module(raw), data)
 
     def test_json_object_text_is_parsed_as_json_even_if_file_with_that_name_exists(self):
         import os

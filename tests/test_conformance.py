@@ -25,6 +25,15 @@ class ConformanceFixtureInputLimitTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
                     load_cases(root)
 
+    def test_cli_normalizes_invalid_directory_path_probe(self):
+        output = io.StringIO()
+        with patch("nova.conformance.Path.is_dir", side_effect=ValueError("embedded null byte")):
+            with redirect_stdout(output):
+                status = conformance.main(["bad\x00path"])
+        self.assertEqual(status, 2)
+        self.assertIn("Cannot inspect fixture directory", output.getvalue())
+        self.assertNotIn("Traceback", output.getvalue())
+
     def test_cli_validates_fixtures_before_reporting_unavailable_wasm(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
