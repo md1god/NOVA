@@ -1,0 +1,12 @@
+# Codex CLI backend for the NOVA autopilot
+
+STATUS: partial
+
+- Added the official OpenAI Codex CLI alongside the existing OpenCode CLI in the manual GitHub Actions workflow. Codex CLI is pinned to `@openai/codex@0.180.0`; OpenCode remains pinned to `opencode-ai@1.19.6`.
+- Added Codex model IDs under the `codex/` namespace. The default candidates are `gpt-5.3-codex`, `gpt-5.2-codex`, and `gpt-5.1-codex-mini`; configure `CODEX_AUTOPILOT_MODELS` as a repository variable to select a different list. Each candidate must pass the existing real-file edit probe before it can author or review.
+- Codex runs through `codex exec --json` with `workspace-write`, approvals disabled for unattended execution, and sandbox network access explicitly disabled. The structured JSONL result is parsed for the final agent message. OpenCode's existing permission model and provider list remain intact.
+- The workflow accepts either `OPENAI_API_KEY` or a ChatGPT-plan CLI auth file supplied as the `CODEX_AUTH_JSON` repository secret (the contents of the authenticated CLI `auth.json`). The secret is written to each isolated task user's private Codex home; it is not passed as an environment variable to the agent. Nested token strings are included in log redaction.
+- Existing configured `AUTOPILOT_MODELS` are preserved and Codex candidates are appended, rather than the configured OpenCode list suppressing Codex discovery. The default execution budget remains 300 minutes.
+- Merge remains gated by main checks, the real edit probe, two distinct model reviewers, task-scope checks, and the existing CI commit identity check. The reviewer quorum has not been relaxed.
+
+Validation pending: GitHub Actions CI for this PR. A Codex account credential must be configured in GitHub repository secrets before Codex candidates can pass preflight. This repository change does not inspect or alter repository secrets.
