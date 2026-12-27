@@ -179,6 +179,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("--sandbox", command)
         self.assertEqual(command[command.index("--sandbox") + 1], "workspace-write")
         self.assertIn("--ask-for-approval", command)
+        self.assertIn("sandbox_workspace_write.network_access=false", command)
         self.assertEqual(command[command.index("--model") + 1], "gpt-5.3-codex")
         self.assertEqual(output, "VERDICT: APPROVE")
 
@@ -411,6 +412,22 @@ class AutopilotTests(unittest.TestCase):
             "NOVA_AUTOPILOT_ISOLATION": "1",
         }, clear=True):
             self.assertEqual(self.autopilot().ci_sandbox, os.name != "nt")
+
+    def test_codex_auth_file_is_selected_without_exporting_its_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_home = Path(tmp) / ".codex"
+            codex_home.mkdir()
+            (codex_home / "auth.json").write_text('{"tokens":{"access_token":"private"}}')
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true",
+                                              "NOVA_AUTOPILOT_ISOLATION": "1"}, clear=True):
+                child = pilot.child_env(self.repo, pilot.AUTHOR_PERMISSION, home=tmp)
+        self.assertEqual(child["CODEX_HOME"], str(codex_home))
+        self.assertNotIn("CODEX_AUTH_JSON", child)
+
+    def test_codex_auth_json_is_redacted_from_logs(self):
+        with mock.patch.dict(os.environ, {"CODEX_AUTH_JSON": '{"access_token":"secret-auth-value"}'}):
+            self.assertEqual(pilot.redact("response secret-auth-value"),
+                             "response ***")
 
     def test_ci_children_receive_only_allowlisted_model_credentials(self):
         with mock.patch.dict(os.environ, {
