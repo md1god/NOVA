@@ -806,3 +806,10 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 **الحدود.** لم يحفظ التشغيل الأصلي تفاصيل أخطاء المزوّد، لذلك لا يمكن إثبات أن حد الحصة كان سببه؛ وشملت الأخطاء المرصودة أيضًا أخطاء خادم وخطأ وظيفة/حساب NVIDIA.
 
 </div>
+
+## Autopilot provider preflight retry — run 52113914486
+
+- The fresh dispatch on main reached provider preflight and then exited before starting any task: only 1 of 18 candidate models passed the filesystem-edit probe, below the configured quorum of 3 (one author plus two independent reviewers).
+- Captured failures now distinguish several external causes: upstream server errors from multiple providers, Gemini high-demand response, OpenCode free-usage limits, an NVIDIA function/account binding error, and a model response that claimed to create the probe file but did not satisfy the actual probe.
+- This run confirms the provider diagnostics from PR #281 are visible and useful. It does not establish one universal root cause, and no model quorum or independent-review safeguard was weakened.
+- No roadmap task was started or merged by this run. Retry only after provider availability/configuration is corrected; do not spin repeated runs against the same failing provider pool.
