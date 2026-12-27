@@ -87,6 +87,29 @@ graph main {
         with self.assertRaises(NovaError):
             mde_two_proportion(0.2, 0.8, 12, 120, 17, 0.05, "reserved-budget", limits)
 
+    def test_oversized_integer_inputs_fail_as_nova_errors(self):
+        huge = 10 ** 400
+        for control, treatment, alpha in (
+            (huge, 0.5, 0.05),
+            (0.2, huge, 0.05),
+            (0.2, 0.5, huge),
+        ):
+            with self.subTest(control=type(control).__name__,
+                              treatment=type(treatment).__name__, alpha=type(alpha).__name__):
+                with self.assertRaises(NovaError):
+                    power_two_proportion(control, treatment, 12, 120, 17,
+                                         alpha, "oversized", DEFAULT_LIMITS)
+
+        with self.assertRaises(NovaError):
+            mde_two_proportion(huge, 0.8, 12, 120, 17, 0.05,
+                               "oversized-control", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
+            mde_two_proportion(0.2, huge, 12, 120, 17, 0.05,
+                               "oversized-target", DEFAULT_LIMITS)
+        with self.assertRaises(NovaError):
+            mde_two_proportion(0.2, 0.8, 12, 120, 17, huge,
+                               "oversized-alpha", DEFAULT_LIMITS)
+
     def test_unattainable_mde_is_not_reported_as_a_number(self):
         with self.assertRaises(NovaError):
             mde_two_proportion(0.2, 0.999, 2, 20, 17, 0.05, "unattainable", DEFAULT_LIMITS)
