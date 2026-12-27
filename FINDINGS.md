@@ -589,3 +589,17 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود.** سقف الرموز حد بنيوي للموارد، وليس ضماناً كاملاً لاستهلاك الذاكرة أو صندوق عزل. فالكائنات والنصوص والتحقق اللاحق تستهلك الذاكرة، كما أن إثبات الأصالة والثقة بالمصدر مسألتان منفصلتان.
 
 </div>
+
+## Autopilot stall under CI isolation · توقف الـautopilot مع العزل
+
+**Finding.** After agents moved to separate Linux users, the timeout's `killpg` from the runner could not signal them. A hung model held the run until it gave up by itself: in runs 52025512617 and 52032061270 the model probes ended after about 2 h and 68 min, past `--max-minutes 60`, so 125 tasks stayed waiting, nothing was attempted, and the job was green. Reproduced locally: a 3 s limit returned after 25 s; after the fix it returns after 3 s.
+
+**Limit.** This restores scheduling; it does not show that any model can complete a given task.
+
+<div dir="rtl" lang="ar">
+
+**الخلل.** بعد نقل الوكلاء إلى مستخدمين منفصلين، لم يعد `killpg` من المشغّل يصل إليهم. فظل النموذج المعلّق يحجز التشغيل حتى يستسلم من نفسه: في التشغيلين 52025512617 و52032061270 انتهى فحص النماذج بعد نحو ساعتين و68 دقيقة، متجاوزًا `--max-minutes 60`، فبقيت المهام الـ125 منتظرة، ولم تُحاوَل أي مهمة، وظهرت الوظيفة خضراء. أُعيد إنتاج الخلل محليًا: مهلة 3 ثوانٍ عادت بعد 25 ثانية، وبعد الإصلاح تعود بعد 3 ثوانٍ.
+
+**الحدود.** هذا يعيد الجدولة إلى العمل، ولا يثبت أن أي نموذج قادر على إنجاز مهمة بعينها.
+
+</div>

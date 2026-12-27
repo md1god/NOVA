@@ -100,8 +100,15 @@ def run(cmd, cwd, env=None, timeout=3600, input_text=None):
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
         else:
-            os.killpg(proc.pid, signal.SIGKILL)
-        out, _ = proc.communicate()
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (PermissionError, ProcessLookupError):
+                proc.kill()
+        try:
+            out, _ = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:  # a process we may not kill still holds the pipe
+            proc.stdout.close()
+            out = ""
         return 124, out + "\n[autopilot] timed out"
 
 
@@ -118,6 +125,13 @@ def procfs_isolation_probe():
         "else:\n"
         "    raise SystemExit('isolated user can read runner process environment')\n"
     )
+
+
+def kill_user_processes(user):
+    """Stop everything a task identity left behind; only root can signal another user."""
+    sudo, pkill = shutil.which("sudo"), shutil.which("pkill")
+    if sudo and pkill and user.startswith("nova"):  # never a shared account
+        subprocess.run([sudo, "-n", pkill, "-KILL", "-u", user], capture_output=True, timeout=60)
 
 
 def run_as_user(cmd, cwd, env, user, timeout=3600):
@@ -147,13 +161,19 @@ def run_as_user(cmd, cwd, env, user, timeout=3600):
     }, ensure_ascii=False)
     # Never place model or GitHub credentials in the sudo process environment.
     sudo_env = {"PATH": os.environ.get("PATH", os.defpath), "LANG": "C.UTF-8"}
-    return run(
-        [sudo, "-n", "-u", user, "--", sys.executable, "-c", launcher],
-        Path(cwd).parent,
-        env=sudo_env,
-        timeout=timeout,
-        input_text=payload,
-    )
+    # The limit is enforced as the task user: the runner cannot kill that user's
+    # processes, so a hung model once held a run for an hour past its timeout.
+    try:
+        return run(
+            [sudo, "-n", "-u", user, "--", "timeout", "--kill-after=10", str(int(timeout)),
+             sys.executable, "-c", launcher],
+            Path(cwd).parent,
+            env=sudo_env,
+            timeout=timeout + 60,
+            input_text=payload,
+        )
+    finally:
+        kill_user_processes(user)
 
 
 def git(cwd, *args, check=True):
@@ -593,8 +613,9 @@ class Autopilot:
         self.workers, self.max_attempts, self.max_rounds = workers, max_attempts, max_rounds
         self.sleep, self.log = sleep, log
         self.reviews, self.ci = reviews, ci
+        self.max_minutes = max_minutes
         self.deadline = time.time() + max_minutes * 60 if max_minutes else None
-        self.merged = 0
+        self.merged = self.attempts = 0
         self.ci_sandbox = (os.name != "nt" and os.environ.get("GITHUB_ACTIONS") == "true"
                            and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1")
         self.sandbox_users, self.sandbox_homes = {}, {}
@@ -759,7 +780,7 @@ class Autopilot:
             redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
         return ANSI.sub("", out)
 
-    def usable_models(self, timeout=300):
+    def usable_models(self, timeout=180):
         """Try each model on a tiny edit. OpenCode exits 0 on errors, so only the file counts."""
         def works(item):
             probe = {"id": f"probe-{item[0]}"}
@@ -987,6 +1008,7 @@ Rules:
             if worktree is None:
                 worktree = self.new_worktree(task)
             (worktree / ".autopilot-task.md").write_text(self.prompt(task, feedback), "utf-8")
+            self.attempts += 1
             self.say(task, f"attempt {failures + 1} with {model}")
             out = self.agent(task, worktree, model, AGENT_MESSAGE, AUTHOR_PERMISSION)
             problems = gate_changes(worktree, task)
@@ -1036,6 +1058,8 @@ Rules:
 
     def run_all(self):
         self.sync_with_main()
+        if self.max_minutes:  # setup (checks and model probes) is not part of the work budget
+            self.deadline = time.time() + self.max_minutes * 60
         deferred = set()  # no reviewer: try again in a later run, not in a loop now
         with ThreadPoolExecutor(self.workers) as pool:
             running = {}
@@ -1214,6 +1238,9 @@ def main(argv=None):
     state = pilot.run_all()
     for task in tasks:
         print(f"  {task['id']:6} {state.get(task['id'], {}).get('status', 'waiting')}")
+    if not pilot.attempts:
+        print("Tasks were ready but none was attempted; see the log above.")
+        return 1
     # A run that merged nothing and gave up on something must not look green.
     blocked = any(entry.get("status") == "blocked" for entry in state.values())
     return 1 if blocked and not pilot.merged else 0
