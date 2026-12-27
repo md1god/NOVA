@@ -5,8 +5,10 @@ Safety rules:
   branch starts with ``dependabot/github_actions/`` are considered.
 - A PR is superseded only when every action version bumped by its added workflow lines
   is already met or exceeded by an action version pinned on the current default branch.
-- Open superseded PRs are closed first; merged PR branches are left to the merged-branch
-  pruning workflow. ``--dry-run`` reports candidates without changing anything.
+- A branch is preserved if its current SHA differs from the PR head or another open PR
+  uses it; both conditions are rechecked after closing an open superseded PR.
+- Merged PR branches are left to the merged-branch pruning workflow. ``--dry-run``
+  reports candidates without changing anything.
 """
 from __future__ import annotations
 
@@ -173,6 +175,25 @@ class GitHub:
         self.request("POST", f"/repos/{self.repo}/issues/{number}/comments", {"body": reason})
         self.request("PATCH", f"/repos/{self.repo}/pulls/{number}", {"state": "closed"})
 
+    def open_prs_for_branch(self, branch: str) -> list[dict]:
+        """Refresh open PR usage before deleting a potentially reused branch."""
+        return [
+            pr for pr in self.paginate(f"/repos/{self.repo}/pulls", {"state": "open"})
+            if (pr.get("head") or {}).get("ref") == branch
+            and ((pr.get("head") or {}).get("repo") or {}).get("full_name") == self.repo
+        ]
+
+    def branch_sha(self, branch: str) -> str | None:
+        """Read the current branch tip; missing refs are already safe from deletion."""
+        ref = urllib.parse.quote(branch, safe="/")
+        try:
+            data = self.get(f"/repos/{self.repo}/git/ref/heads/{ref}")
+        except RuntimeError as exc:
+            if "failed with 404" in str(exc):
+                return None
+            raise
+        return (data.get("object") or {}).get("sha")
+
     def delete_branch(self, branch: str) -> bool:
         ref = urllib.parse.quote(branch, safe="/")
         try:
@@ -222,6 +243,32 @@ def run(github: GitHub, dry_run: bool) -> list[dict]:
             results.append(record)
             continue
         record["targets"] = {action: ".".join(map(str, version)) for action, version in targets.items()}
+        # A branch name can be reused by another PR. Never delete a ref that
+        # currently backs a different open PR, even if this older PR is superseded.
+        other_open = [
+            item for item in github.open_prs_for_branch(branch)
+            if item.get("number") != number
+        ]
+        if other_open:
+            record["reason"] = "branch is still used by another open pull request"
+            results.append(record)
+            continue
+
+        expected_sha = head.get("sha")
+        if not isinstance(expected_sha, str) or not expected_sha:
+            record["reason"] = "pull request head SHA is unavailable; preserving branch"
+            results.append(record)
+            continue
+        observed_sha = github.branch_sha(branch)
+        if observed_sha is None:
+            record["reason"] = "branch is already absent"
+            results.append(record)
+            continue
+        if observed_sha != expected_sha:
+            record["reason"] = "branch head changed since the pull request snapshot; preserving branch"
+            results.append(record)
+            continue
+
         if dry_run:
             record["action"] = "would-close-and-delete" if pr.get("state") == "open" else "would-delete"
             results.append(record)
@@ -235,9 +282,18 @@ def run(github: GitHub, dry_run: bool) -> list[dict]:
             )
             record["closed"] = True
         try:
-            github.delete_branch(branch)
-            record["deleted"] = True
-            record["action"] = "closed-and-deleted" if record.get("closed") else "deleted"
+            # Recheck both branch ownership and ref identity after closing the PR.
+            # GitHub's delete-ref endpoint has no expected-SHA compare-and-delete.
+            if github.open_prs_for_branch(branch):
+                record["action"] = "preserved"
+                record["reason"] = "an open pull request now uses this branch"
+            elif github.branch_sha(branch) != observed_sha:
+                record["action"] = "preserved"
+                record["reason"] = "branch head changed before deletion"
+            else:
+                github.delete_branch(branch)
+                record["deleted"] = True
+                record["action"] = "closed-and-deleted" if record.get("closed") else "deleted"
         except RuntimeError as exc:
             record["action"] = "delete-failed"
             record["reason"] = str(exc)
