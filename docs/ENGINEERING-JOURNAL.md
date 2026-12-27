@@ -28,6 +28,8 @@
 | #267 | Reconcile threat-model claims with receipt v0.3 and current browser array/matrix support; add documentation regression tests. | CI run 52071754522 passed before merge. |
 | #268 | Move `unittest.main()` after test definitions in ten test modules; add a repository-wide entry-point-order regression test. | CI run 52073139130: 1,135 unit tests on Python 3.10/3.12/3.13 (5 skipped per run); interpreter/Python 140/140; WASM 97/140 (43 unsupported, 0 failed); reproducibility 20/20; x64 and ARM64 f64 oracles passed. |
 | #269 | Normalize invalid filesystem-path errors across loader, CLI, conformance, and contracts entry points; protect large and whitespace-prefixed inline JSON from path probing. | CI run 52074040806: 1,141 unit tests on Python 3.10/3.12/3.13 (5 skipped per run); interpreter/Python 140/140; WASM 97/140 (43 unsupported, 0 failed); reproducibility 20/20; x64 and ARM64 f64 oracles passed. |
+| #272 | Require exact recomputation of corrected p-values before alpha-based Finding decisions; prevent tolerance-based threshold crossing. | CI run 52078167553: 1,147 unit tests per Python 3.10/3.12/3.13 (5 skipped); interpreter/Python 140/140; WASM 97 supported + 43 explicitly unsupported, 0 failed; x64/ARM64 f64 oracles, read-only audit, and GitGuardian passed. |
+| #273 | Make Dimension exponent storage immutable, fix immutable-value deletion errors, and preserve pickle compatibility. | CI run 52079834217: 1,150 unit tests per Python 3.10/3.12/3.13 (5 skipped); interpreter/Python 140/140; WASM 97 supported + 43 explicitly unsupported, 0 failed; x64/ARM64 f64 oracles, read-only audit, and GitGuardian passed. Merged as `61f3c85bc5ec8c42f51f73efc64d9046154f6bed`. |
 
 For PR #269, the read-only security audit completed with actionlint and zizmor successful and Trivy reporting no HIGH/CRITICAL findings; GitGuardian also passed. The separate write-capable “Security and quality audit” job is intentionally skipped on pull-request events, so its result must not be described as a completed full write-capable audit.
 
@@ -67,12 +69,12 @@ Resume from the next inspection target above. Update this journal only with veri
 - **Archive/receipt/experiment validators:** `src/nova/obs.py`, `src/nova/receipt.py`, `src/nova/experiment.py`, and their direct test suites. Confirmed the archive parser's preflight token guard, duplicate-key rejection, bounded depth/record/archive sizes, receipt v0.3 assumption validation, and experiment/finding schema checks.
 - **Entry points and shared JSON guard:** `src/nova/cli.py`, `src/nova/json_limits.py`, `pyproject.toml`, and relevant CLI/preflight tests. Confirmed repeatable input duplicate checks, inline JSON path-probe bypass, and shared token-count preflight before JSON object construction.
 
-### Confirmed issue under repair
+### Confirmed issue resolved in PR #272
 
 - `src/nova/experiment.py::_same_float` accepted corrected p-values within an absolute tolerance of `1e-12`. Since `validate_finding` used the supplied corrected values for the alpha decision, a Bonferroni result of `0.0500000000005` could be supplied as `0.05` and incorrectly validate a `supported` finding at alpha `0.05`.
-- The current repair removes the tolerance and requires exact binary64 equality with the recomputed correction. `tests/test_experiment.py` adds a regression for the threshold-crossing case and confirms an exact-alpha result remains valid. CI validation is pending on this checkpoint; no passing result is claimed here.
+- PR #272 removed the tolerance and requires exact binary64 equality with the recomputed correction. `tests/test_experiment.py` covers the threshold-crossing case and preserves an exact-alpha positive case. PR #272's complete Python 3.10/3.12/3.13, x64/ARM64, read-only security, and GitGuardian checks succeeded before merge; post-merge main CI run `52079403910` completed SUCCESS.
 
-- **External AI workflow boundary:** `.github/workflows/autopilot.yml` is manual-only, requires both `vars.NOVA_AUTOPILOT_ENABLED == 'true'` and `inputs.enable_external_provider == true`, and defaults that input to false. The hourly schedule and main-CI dispatch were removed. Pre-existing runs `52075897294` (active) and `52077656026` (queued) were created by the old workflow before this change; cancellation is not available through the connected GitHub actions.
+- **External AI workflow boundary:** `.github/workflows/autopilot.yml` is manual-only, requires both `vars.NOVA_AUTOPILOT_ENABLED == 'true'` and `inputs.enable_external_provider == true`, and defaults that input to false. The hourly schedule and main-CI dispatch were removed. Pre-existing runs `52075897294` and `52077656026` were active/queued at the time of this earlier checkpoint; PR #274's cleanup later cancelled both (see the verified run evidence below).
 
 ### Current integration state at checkpoint creation
 
@@ -91,7 +93,7 @@ Resume from the next inspection target above. Update this journal only with veri
 
 ## Follow-up checkpoint — 2026-12-27 (post-PR #272)
 
-**Main commit:** `06784ae008c26bba146e42a0c67d4fef5a2bb1f8`. PR #272 is verified merged. Its p-value correction regression, Python 3.10/3.12/3.13 suites, x64/ARM64 numeric oracles, read-only PR security audit, and GitGuardian checks all succeeded before merge. Post-merge main CI run `52079403910` was in progress at this checkpoint; recheck its terminal result before reporting main fully verified.
+**Main commit at this checkpoint:** `06784ae008c26bba146e42a0c67d4fef5a2bb1f8`. PR #272 was merged. Its post-merge main CI run `52079403910` subsequently completed SUCCESS, including Python 3.10/3.12/3.13 and Pages deployment. PR #273 then merged the Dimension immutability repair at `61f3c85bc5ec8c42f51f73efc64d9046154f6bed`; see the follow-up checkpoint below.
 
 ### Additional source/call-path inspection
 
@@ -100,17 +102,34 @@ Resume from the next inspection target above. Update this journal only with veri
 - Reviewed `src/nova/text.py` against `tests/test_text.py`: UTF-8 source-byte and physical-line caps, bounded repeat expansion/work/depth, bounded array literal and argument counts, string-aware comment stripping, and semantic validation delegation to Core.
 - Reviewed `src/nova/errors.py`, `src/nova/units.py`, `pyproject.toml`, and `tests/test_units.py`. Units remain a library layer and are not Core graph operations.
 
-### Confirmed issue under repair
+### Confirmed issue resolved in PR #273
 
 - `Dimension` claimed immutability but stored exponents in a mutable private dict. Mutating `dimension._exponents` changed equality/hash state after construction, violating the class's own immutable-value invariant. The shared `_Immutable.__delattr__ = __setattr__` alias also had the wrong call signature, leaking `TypeError` rather than the intended `AttributeError` on deletion.
-- Current repair branch: `fix/immutable-dimension-storage`. It wraps exponents in `MappingProxyType`, gives deletion its own correctly shaped method, and adds regressions for hash stability and deletion across Dimension/Quantity/Measurement. Await CI before merge.
+- PR #273 stores exponents in `MappingProxyType`, gives deletion its own correctly shaped method, and adds hash/equality stability, deletion, and pickle round-trip regressions across Dimension, Unit, Quantity, and Measurement. It is merged at `61f3c85bc5ec8c42f51f73efc64d9046154f6bed`; full PR CI passed as detailed below.
 
-### Automation caveat
+### Automation follow-up
 
-- PR #272's merge removed the open PR; the merged source branch may remain until the repository's pruning workflow completes.
-- Legacy OpenCode runs `52075897294` (still reported in progress) and `52077656026` (pending) predate the manual-only/two-opt-in workflow gate. Available GitHub connector actions are read-only for workflow-run resources and do not expose cancellation. No provider credentials were read or used in this session; continue monitoring the legacy run states and do not claim they were cancelled.
+- PR #272's merge removed its open PR and its merged branch was subsequently pruned.
+- Legacy OpenCode runs `52075897294` and `52077656026` were created before the manual-only/two-opt-in gate. PR #274 adds repository-native cleanup; verified workflow run `52080106395` explicitly cancelled both superseded runs, and fresh REST reads confirmed both are `completed/cancelled`. No provider credentials were read or used.
 
 ### Coverage status and next targets
 
 - Coverage remains partial. No claim of complete repository understanding or production security sign-off is made.
-- Next inspect `src/nova/units.py` callers and pickle/serialization behavior after the immutability fix; then continue through the remaining Core validation/region/loop and backend call paths, CI/deployment surfaces, and stale roadmap reconciliation.
+- Next inspect `src/nova/contracts.py` recursive constraint extraction for stack-depth and repeated-DAG work amplification; then reconcile the stale roadmap ledger and continue through remaining Core/backend/deployment call paths.
+
+
+## Follow-up checkpoint — PR #273 merge and PR #274 validation
+
+- PR #273 is merged at `61f3c85bc5ec8c42f51f73efc64d9046154f6bed`. Its final PR CI run `52079834217` completed SUCCESS: Python 3.10, 3.12, and 3.13 each ran 1,150 tests (5 optional skips); interpreter and Python backend each passed 140/140; WASM passed 97 supported cases, 43 explicitly unsupported cases were skipped, and 0 failed; x64/ARM64 f64 oracles, read-only PR security audit, and GitGuardian succeeded. The write-capable security/quality audit was skipped on the PR event and is not claimed as run.
+- The Dimension fix wraps internal exponents in `MappingProxyType`, fixes the shared immutable deletion hook, and adds hash/equality stability, deletion, and pickle round-trip tests. The public `exponents` property remains a defensive dict copy; `Dimension.__reduce__` preserves serialization.
+- Post-merge main CI run `52081061327` completed SUCCESS on the PR #273 merge commit: Python 3.10/3.12/3.13 each ran 1,150 tests (5 optional skips); interpreter/Python each 140/140; WASM 97 supported + 43 explicitly unsupported + 0 failed; x64/ARM64 f64 oracles passed; Pages deploy completed successfully.
+- PR #274's original head `5ae5092df78088539d8f032bda08994545d6cc3d` passed CI run `52080225200`: 1,148 unit tests on each Python 3.10/3.12/3.13 (5 optional skips), interpreter/Python 140/140, WASM 97 supported + 43 explicitly unsupported + 0 failed, and both x64/ARM64 oracles. Read-only security audit and GitGuardian passed. These results predate the base update and are not substituted for checks on the refreshed head.
+- PR #274 was rebased onto current main `61f3c85bc5ec8c42f51f73efc64d9046154f6bed` by rebuilding its tree and moving the branch ref with an expected-SHA lease. The docs were reconciled with PR #273 and the final branch head is `e1c06807532b830ff238d048a227357d24bfa906`; compare is ahead 1 / behind 0 and GitHub reports mergeable true. Current-head CI run `52081612172` completed SUCCESS: Python 3.10/3.12/3.13 each ran 1,151 tests (5 optional skips); interpreter/Python each 140/140; WASM 97 supported + 43 explicitly unsupported + 0 failed; x64/ARM64 f64 oracles passed. Read-only security audit run `52081612600` and GitGuardian passed; the write-capable security/quality audit was skipped by its PR-event condition.
+- The PR #274 workflow change already executed successfully on branch push in run `52080106395` and cancelled both stale pre-gate Autopilot runs. Current-main manual runs remain preserved by the SHA check and two explicit opt-ins.
+
+### Next verified work
+
+1. Recheck PR #274's current head/check-run state, then merge it; all required CI and read-only security checks have passed on the docs-synced head.
+2. Continue the untrusted-input review of `src/nova/contracts.py`: its recursive constraint extraction can exceed Python's recursion limit on a valid deeply nested boolean precondition. Replace recursion with a bounded/visited iterative traversal and add a regression test before merge.
+3. Reconcile `docs/ROADMAP-PROGRESS.md` against current main; its 2026-12-25 snapshot is stale.
+4. Continue the remaining file-by-file inspection; coverage is still partial and no production security sign-off is claimed.
