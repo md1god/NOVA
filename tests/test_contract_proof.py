@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import nova.contracts as contracts_module
 from nova.contracts import contract_report, main
-from unittest.mock import patch
 from nova.text import parse_text
 
 
@@ -204,7 +204,9 @@ class StaticContractProof(unittest.TestCase):
             })
             roots.append(node_id)
         graph["requires"] = roots
-        with patch("nova.contracts._apply_constraint", wraps=contracts_module._apply_constraint) as apply_constraint:
+        with patch(
+            "nova.contracts._apply_constraint", wraps=contracts_module._apply_constraint
+        ) as apply_constraint:
             got = contract_report(module)[0]
         self.assertEqual(apply_constraint.call_count, 1)
         self.assertEqual(got["proof"]["status"], "proven")
