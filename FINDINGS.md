@@ -777,3 +777,17 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 دُمج الطلب بنجاح في `be1b3fd709ad314fe53cd612a834f7bfe1febdd8`. نجحت 1,131 وحدة اختبار على Python 3.10 و3.12 و3.13 (مع تخطي خمسة اختبارات اختيارية)، ونجحت مطابقة المفسّر وPython في 140/140، ونجح WASM في 97 حالة مدعومة دون إخفاقات. نجحت فحوص f64 على x64 وARM64 وفحوص الأمان.
 
 </div>
+
+## Autopilot: a new task broke the running ones · مهمة جديدة تعطّل الجارية
+
+**Finding.** In the runs of 2026-12-27 (for example 52055336932) finished attempts ended with `git merge-base HEAD origin/main: fatal: gitfile does not point to a valid repository`. A running task's worktree is owned by its own user with mode 0700; `git worktree prune`, run when another worker started a task, could not see it and deleted its registration. Reproduced with real isolated users and by `test_a_new_worktree_does_not_break_another_tasks_worktree`; both failed before the fix.
+
+**Limits.** No autopilot run has exercised the fix: external-provider execution is manual-only since #272.
+
+<div dir="rtl" lang="ar">
+
+**الخلل.** في تشغيلات 2026-12-27 (مثل 52055336932) انتهت المحاولات بخطأ `gitfile does not point to a valid repository`. مساحة عمل المهمة الجارية ملك مستخدمها بصلاحية 0700، فحين يبدأ عامل آخر مهمة لا يراها `git worktree prune` ويحذف تسجيلها. أُعيد إنتاجه بمستخدمين معزولين حقيقيين وباختبار يفشل قبل الإصلاح.
+
+**الحدود.** لم يجرّب أي تشغيل للطيار الآلي هذا الإصلاح بعد: تشغيل المزوّدين الخارجيين يدوي فقط منذ #272.
+
+</div>

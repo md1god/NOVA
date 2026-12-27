@@ -738,10 +738,14 @@ class Autopilot:
             if path.exists():
                 if self.ci_sandbox:
                     self.change_owner(path, f"{os.getuid()}:{os.getgid()}")
-                git(self.repo, "worktree", "remove", "--force", str(path), check=False)
+                git(self.repo, "worktree", "remove", "--force", "--force", str(path), check=False)
                 shutil.rmtree(path, ignore_errors=True)
-            git(self.repo, "worktree", "prune")
-            git(self.repo, "worktree", "add", "-q", "--detach", str(path), "origin/main")
+            # Never `git worktree prune` here: a running task's worktree belongs to
+            # its own user (mode 0700), so prune takes it for deleted and breaks it.
+            # The lock keeps any other prune away; the two --force re-register a
+            # path whose directory is gone, locked or not.
+            git(self.repo, "worktree", "add", "-q", "--force", "--force", "--lock",
+                "--detach", str(path), "origin/main")
         source = os.environ.get("MDM1_DIR")
         if source:
             for name in task.get("refs", []):

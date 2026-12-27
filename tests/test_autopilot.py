@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -108,6 +109,21 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 2\n")
         saved = json.loads((self.root / "work" / "state.json").read_text())
         self.assertEqual(saved["T1"]["status"], "done")
+
+    def test_a_new_worktree_does_not_break_another_tasks_worktree(self):
+        # In CI a running task's worktree belongs to another user with mode 0700,
+        # so the runner cannot stat it. Hiding the directory has the same effect.
+        auto = self.autopilot()
+        first = auto.new_worktree({"id": "T1"})
+        hidden = first.with_name("T1.hidden")
+        first.rename(hidden)
+        auto.new_worktree({"id": "T2"})
+        hidden.rename(first)
+        self.assertEqual(pilot.fork_point(first), pilot.git(self.repo, "rev-parse", "origin/main"))
+        # and a retry of the same task still gets a fresh worktree, locked or not
+        shutil.rmtree(first)
+        self.assertTrue((auto.new_worktree({"id": "T1"}) / "src" / "lane.py").is_file())
+        self.assertTrue((auto.new_worktree({"id": "T1"}) / "src" / "lane.py").is_file())
 
     def assert_nothing_merged(self, environment, **options):
         with mock.patch.dict(os.environ, environment):
