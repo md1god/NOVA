@@ -1332,7 +1332,7 @@ def find_models(opencode, cwd, codex=None):
         configured = os.environ.get("CODEX_AUTOPILOT_MODELS", "")
         models = ([item.strip() for item in configured.split(",") if item.strip()]
                   if configured else [
-                      "gpt-5.3-codex", "gpt-5.2-codex", "gpt-5.1-codex-mini"])
+                      "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"])
         names.extend(f"codex/{model}" for model in models)
     return list(dict.fromkeys(names))
 
