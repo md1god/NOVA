@@ -26,16 +26,25 @@ for _name in _COMPARE:
 U64_OPS["core.i64.to_u64.checked"] = (("value",), ("i64",), "u64")
 U64_OPS["core.u64.to_i64.checked"] = (("value",), ("u64",), "i64")
 
+
 def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
     if op == "core.i64.to_u64.checked":
         if not 0 <= args[0] <= U64_MAX:
-            raise NovaError(f"{where}: value does not fit in u64.",
-                            code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)
+            raise NovaError(
+                f"{where}: value does not fit in u64.",
+                code=ErrorCode.OVERFLOW,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where, "op": op},
+            )
         return args[0]
     if op == "core.u64.to_i64.checked":
         if not I64_MIN <= args[0] <= I64_MAX:
-            raise NovaError(f"{where}: value does not fit in i64.",
-                            code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)
+            raise NovaError(
+                f"{where}: value does not fit in i64.",
+                code=ErrorCode.OVERFLOW,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where, "op": op},
+            )
         return args[0]
     kind = op.rsplit(".", 2)[1] if op.endswith(".checked") else op.rsplit(".", 1)[1]
     if kind in _COMPARE:
@@ -43,13 +52,21 @@ def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
     a, b = args
     if kind in ("div", "rem"):
         if b == 0:
-            raise NovaError(f"{where}: division by zero.",
-                            code=ErrorCode.DIVIDE_BY_ZERO, category=ErrorCategory.EXECUTION)
+            raise NovaError(
+                f"{where}: division by zero.",
+                code=ErrorCode.DIVIDE_BY_ZERO,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where, "op": op},
+            )
         q = a // b
         result = q if kind == "div" else a - q * b
     else:
         result = a + b if kind == "add" else a - b if kind == "sub" else a * b
     if not U64_MIN <= result <= U64_MAX:
-        raise NovaError(f"{where}: checked arithmetic overflow.",
-                        code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)
+        raise NovaError(
+            f"{where}: checked arithmetic overflow.",
+            code=ErrorCode.OVERFLOW,
+            category=ErrorCategory.EXECUTION,
+            payload={"where": where, "op": op},
+        )
     return result
