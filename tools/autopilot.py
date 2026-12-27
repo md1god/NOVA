@@ -235,7 +235,7 @@ def codex_config(home, worktree):
     """Restrict Codex tools to the task worktree and keep its credential home private."""
     home, worktree = Path(home).resolve(), Path(worktree).resolve()
     quote = lambda value: json.dumps(str(value), ensure_ascii=True)
-    return "\\n".join((
+    return "\n".join((
         'default_permissions = "nova_autopilot"',
         "",
         "[shell_environment_policy]",
