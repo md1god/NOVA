@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -446,6 +447,47 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(payload["env"]["OPENROUTER_API_KEY"], "model-key-value")
         self.assertEqual(payload["cmd"], [sys.executable, "-c", "pass"])
         self.assertIn("os.execvpe", command[-1])
+
+    def test_a_hung_isolated_command_is_bounded_and_its_leftovers_killed(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "PATH": "/usr/bin:/bin"}):
+            with mock.patch.object(pilot.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}"):
+                with mock.patch.object(pilot, "run", return_value=(124, "")) as mocked_run:
+                    with mock.patch.object(pilot.subprocess, "run") as cleanup:
+                        pilot.run_as_user([sys.executable, "-c", "pass"], self.repo, {},
+                                          "nova123", timeout=180)
+
+        command = mocked_run.call_args.args[0]
+        self.assertEqual(command[5:8], ["timeout", "--kill-after=10", "180"])
+        self.assertGreater(mocked_run.call_args.kwargs["timeout"], 180)
+        self.assertEqual(cleanup.call_args.args[0],
+                         ["/usr/bin/sudo", "-n", "/usr/bin/pkill", "-KILL", "-u", "nova123"])
+
+    @unittest.skipUnless(os.name == "posix" and os.environ.get("GITHUB_ACTIONS") == "true",
+                         "requires a GitHub-hosted Linux runner")
+    def test_a_hung_command_of_another_user_really_stops(self):
+        sudo = pilot.shutil.which("sudo")
+        if not sudo or subprocess.run([sudo, "-n", "true"], capture_output=True).returncode:
+            self.skipTest("sudo is unavailable")
+        username = f"nova-hang-{os.getpid()}"
+        subprocess.run([sudo, "-n", pilot.shutil.which("useradd"), "--system", "--no-create-home",
+                        "--user-group", "--shell", "/usr/sbin/nologin", username],
+                       check=True, capture_output=True)
+        try:
+            started = time.time()
+            code, output = pilot.run_as_user(["sleep", "120"], Path(tempfile.gettempdir()),
+                                             {"PATH": os.environ.get("PATH", os.defpath)},
+                                             username, timeout=3)
+            self.assertLess(time.time() - started, 45, output)
+            self.assertEqual(code, 124, output)
+        finally:
+            subprocess.run([sudo, "-n", "userdel", username], check=True, capture_output=True)
+            subprocess.run([sudo, "-n", "groupdel", username], check=False, capture_output=True)
+
+    def test_setup_time_does_not_consume_the_work_budget(self):
+        auto = self.autopilot(max_minutes=5)
+        auto.deadline = time.time() - 1  # slow preflight and model probes used it all
+        auto.run_all()
+        self.assertEqual((auto.attempts, auto.merged), (1, 1))
 
     def test_ci_untrusted_execution_fails_closed_without_a_task_identity(self):
         auto = self.autopilot()
