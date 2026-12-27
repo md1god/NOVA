@@ -40,7 +40,7 @@ AGENT_MESSAGE = "Read the file .autopilot-task.md in this folder and do exactly 
 REVIEW_MESSAGE = "Read the file .autopilot-review.md in this folder and do exactly what it says."
 PROBE_TASK = ("Create a file named probe.txt in this folder containing the single word ready. "
               "Do not change anything else.\n")
-SCRATCH = (".autopilot-task.md", ".autopilot-review.md", ".autopilot-diff.patch", ".autopilot-ref/")
+SCRATCH = (".autopilot-task.md", ".autopilot-review.md", ".autopilot-diff.patch", ".autopilot-ref/", ".autopilot-home/", ".autopilot-tmp/")
 FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/test_autopilot.py")
 PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
              "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -51,7 +51,7 @@ SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
 MODEL_API_KEYS = (
     "OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY",
     "GOOGLE_GENERATIVE_AI_API_KEY", "DEEPSEEK_API_KEY",
-    "MISTRAL_API_KEY", "OPENCODE_API_KEY",
+    "MISTRAL_API_KEY", "OPENCODE_API_KEY", "OPENAI_API_KEY",
 )
 QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
                    r"insufficient (balance|credit)|resource.?exhausted", re.I)
@@ -203,13 +203,111 @@ def count_lines(worktree, pattern, revision=None):
 
 
 def secret_values():
-    return [v for k, v in os.environ.items() if SECRET_NAME.search(k) and len(v) >= 8]
+    values = []
+    for name, value in os.environ.items():
+        if SECRET_NAME.search(name) and len(value) >= 8:
+            values.append(value)
+        elif name == "CODEX_AUTH_JSON" and value:
+            values.append(value)
+            try:
+                document = json.loads(value)
+            except (TypeError, ValueError):
+                continue
+            pending = [document]
+            while pending:
+                current = pending.pop()
+                if isinstance(current, dict):
+                    pending.extend(current.values())
+                elif isinstance(current, list):
+                    pending.extend(current)
+                elif isinstance(current, str) and len(current) >= 8:
+                    values.append(current)
+    return list(dict.fromkeys(values))
 
 
 def redact(text):
     for value in secret_values():
         text = text.replace(value, "***")
     return text
+
+
+def codex_config(home, worktree):
+    """Restrict Codex tools to the task worktree and keep its credential home private."""
+    home, worktree = Path(home).resolve(), Path(worktree).resolve()
+    quote = lambda value: json.dumps(str(value), ensure_ascii=True)
+    return "\n".join((
+        'default_permissions = "nova_autopilot"',
+        "",
+        "[shell_environment_policy]",
+        "ignore_default_excludes = false",
+        'exclude = ["CODEX_HOME", "CODEX_AUTH_JSON"]',
+        "set = { HOME = " + quote(worktree / ".autopilot-home")
+        + ", TMPDIR = " + quote(worktree / ".autopilot-tmp") + " }",
+        "",
+        "[permissions.nova_autopilot.filesystem]",
+        '":minimal" = "read"',
+        quote(worktree) + ' = "write"',
+        quote(home) + ' = "deny"',
+        "",
+        "[permissions.nova_autopilot.network]",
+        "enabled = false",
+        "",
+    ))
+
+
+def write_codex_home(home, worktree, auth_json):
+    """Write Codex config/auth without following attacker-controlled symlinks."""
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise RuntimeError("safe Codex credential storage requires POSIX no-follow file APIs")
+    try:
+        auth = json.loads(auth_json)
+    except (TypeError, ValueError, RecursionError):
+        raise RuntimeError("CODEX_AUTH_JSON must contain a valid JSON object") from None
+    if not isinstance(auth, dict):
+        raise RuntimeError("CODEX_AUTH_JSON must contain a JSON object")
+
+    home, worktree = Path(home), Path(worktree)
+    if home.is_symlink():
+        raise RuntimeError("refusing a symlinked Codex credential home")
+    for name in (".autopilot-home", ".autopilot-tmp"):
+        path = worktree / name
+        if path.is_symlink():
+            raise RuntimeError(f"refusing a symlinked Codex scratch directory: {name}")
+        path.mkdir(mode=0o700, exist_ok=True)
+
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        home_fd = os.open(home, directory_flags)
+    except OSError:
+        raise RuntimeError("refusing an unsafe Codex credential home") from None
+    try:
+        try:
+            os.mkdir(".codex", mode=0o700, dir_fd=home_fd)
+        except FileExistsError:
+            pass
+        try:
+            codex_fd = os.open(".codex", directory_flags, dir_fd=home_fd)
+        except OSError:
+            raise RuntimeError("refusing a symlinked or non-directory Codex home") from None
+        try:
+            os.fchmod(codex_fd, 0o700)
+            files = {
+                "config.toml": codex_config(home, worktree),
+                "auth.json": auth_json,
+            }
+            for name, content in files.items():
+                flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+                try:
+                    fd = os.open(name, flags, 0o600, dir_fd=codex_fd)
+                except OSError:
+                    raise RuntimeError(f"refusing an unsafe Codex credential file: {name}") from None
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    os.fchmod(stream.fileno(), 0o600)
+                    stream.write(content)
+        finally:
+            os.close(codex_fd)
+    finally:
+        os.close(home_fd)
 
 
 def tail(text, lines=4):
@@ -303,8 +401,8 @@ def default_checks(ci="checks"):
     return [*local, [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
 
 
-def child_env(worktree, permission=None, home=None):
-    """Build a minimal child environment; CI passes only explicitly required values."""
+def child_env(worktree, permission=None, home=None, codex=False):
+    """Build a minimal child environment; Codex receives no provider credentials."""
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
         env = {
             "PATH": os.environ.get("PATH", os.defpath),
@@ -314,7 +412,12 @@ def child_env(worktree, permission=None, home=None):
             "PYTHONUTF8": "1",
             "PWD": str(worktree),
         }
-        if permission:
+        if permission and codex:
+            codex_home = Path(home or "/tmp") / ".codex"
+            if not (codex_home / "config.toml").is_file() or not (codex_home / "auth.json").is_file():
+                raise RuntimeError("Codex credential and sandbox configuration are unavailable")
+            env["CODEX_HOME"] = str(codex_home)
+        elif permission:
             for name in MODEL_API_KEYS:
                 value = os.environ.get(name)
                 if value:
@@ -322,6 +425,8 @@ def child_env(worktree, permission=None, home=None):
             env["OPENCODE_CONFIG_CONTENT"] = json.dumps(permission)
         return env
 
+    if codex:
+        raise RuntimeError("Codex CLI execution is restricted to the isolated GitHub Actions sandbox")
     hidden = re.compile(r"^(GH|GITHUB)_TOKEN$") if permission else SECRET_NAME
     env = {k: v for k, v in os.environ.items() if not hidden.search(k)}
     env.update(PYTHONPATH=str(Path(worktree) / "src"), PYTHONUTF8="1", PWD=str(worktree))
@@ -613,12 +718,13 @@ def select_task_dependencies(tasks, selected_ids):
     return [task for task in tasks if task["id"] in selected]
 
 class Autopilot:
-    def __init__(self, repo, workdir, tasks, models, *, opencode, gh, checks=None, workers=3,
+    def __init__(self, repo, workdir, tasks, models, *, opencode, gh, codex=None, checks=None, workers=3,
                  max_attempts=6, max_rounds=5, sleep=time.sleep, log=print,
                  reviews=2, ci="checks", max_minutes=None):
         self.repo, self.workdir = Path(repo), Path(workdir)
         self.tasks, self.models = tasks, models
         self.opencode, self.gh = list(opencode), list(gh)
+        self.codex = list(codex or [])
         self.checks = default_checks(ci) if checks is None else checks
         self.workers, self.max_attempts, self.max_rounds = workers, max_attempts, max_rounds
         self.sleep, self.log = sleep, log
@@ -678,6 +784,9 @@ class Autopilot:
             raise RuntimeError("refusing a symlinked CI sandbox home")
         home.mkdir(parents=True, exist_ok=True)
         os.chmod(home, 0o700)
+        codex_auth = os.environ.get("CODEX_AUTH_JSON")
+        if self.codex and codex_auth:
+            write_codex_home(home, self.workdir / "wt" / task_id, codex_auth)
         self.change_owner(home, username)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
@@ -779,22 +888,57 @@ class Autopilot:
                 return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
         return []
 
+    @staticmethod
+    def codex_message(output):
+        """Extract final assistant text from Codex CLI JSONL, retaining diagnostics on failure."""
+        messages = []
+        for line in output.splitlines():
+            try:
+                event = json.loads(line)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(event, dict):
+                continue
+            item = event.get("item", {})
+            if (event.get("type") == "item.completed" and isinstance(item, dict)
+                    and item.get("type") == "agent_message" and isinstance(item.get("text"), str)):
+                messages.append(item["text"])
+        return "\n".join(messages) if messages else output
+
     def agent(self, task, worktree, model, message, permission, timeout=AUTHOR_TIMEOUT):
-        # Without its error log a rate-limited OpenCode waits silently until the timeout.
-        command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
-                   "--dir", str(worktree), "-m", model, message]
+        is_codex = model.startswith("codex/")
+        if is_codex:
+            if not self.codex:
+                code, out = 127, "[autopilot] Codex CLI is not installed"
+                command = []
+            elif not self.ci_sandbox or not os.environ.get("CODEX_AUTH_JSON"):
+                code, out = 126, "[autopilot] Codex requires the isolated CI sandbox and CODEX_AUTH_JSON"
+                command = []
+            else:
+                command = [*self.codex, "exec", "--json", "--ask-for-approval", "never",
+                           "-c", "default_permissions=nova_autopilot",
+                           "--cd", str(worktree), "--model", model[len("codex/"):], message]
+        else:
+            # Without its error log a rate-limited OpenCode waits silently until the timeout.
+            command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
+                       "--dir", str(worktree), "-m", model, message]
         try:
-            code, out = self.run_untrusted(
-                task["id"], command, worktree,
-                child_env(worktree, permission, self.sandbox_homes.get(task["id"])),
-                timeout=timeout,
-            )
+            if is_codex and (not self.codex or not self.ci_sandbox or not os.environ.get("CODEX_AUTH_JSON")):
+                pass
+            else:
+                code, out = self.run_untrusted(
+                    task["id"], command, worktree,
+                    child_env(worktree, permission, self.sandbox_homes.get(task["id"]), codex=is_codex),
+                    timeout=timeout,
+                )
+                if is_codex:
+                    out = self.codex_message(out)
         except RuntimeError as error:
             code, out = 126, f"[autopilot] refusing unisolated agent execution: {error}"
         name = f"{task['id']}-{time.time_ns()}.log"
         (self.workdir / "logs" / name).write_text(
             redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
-        return ANSI.sub("", out)
+        return redact(ANSI.sub("", out))
 
     def usable_models(self, timeout=300):
         """Try each model on a tiny edit. OpenCode exits 0 on errors, so only the file counts."""
@@ -1172,13 +1316,25 @@ def load_task_document(path):
     return document
 
 
-def find_models(opencode, cwd):
-    _, out = run([*opencode, "models"], cwd, timeout=300)
-    listed = [line.strip() for line in ANSI.sub("", out).splitlines()
-              if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
-    return [m for m in PREFERRED if m in listed] + [
-        m for m in listed
-        if m.startswith("opencode/") and (m.endswith("-free") or m == "opencode/big-pickle")]
+def find_models(opencode, cwd, codex=None):
+    """Discover OpenCode models and Codex CLI models when a credential is configured."""
+    names = []
+    if opencode:
+        _, out = run([*opencode, "models"], cwd, timeout=300)
+        listed = [line.strip() for line in ANSI.sub("", out).splitlines()
+                  if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
+        names.extend(m for m in PREFERRED if m in listed)
+        names.extend(m for m in listed if m.startswith("opencode/")
+                     and (m.endswith("-free") or m == "opencode/big-pickle"))
+    if (codex and os.environ.get("GITHUB_ACTIONS") == "true"
+            and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1"
+            and os.environ.get("CODEX_AUTH_JSON")):
+        configured = os.environ.get("CODEX_AUTOPILOT_MODELS", "")
+        models = ([item.strip() for item in configured.split(",") if item.strip()]
+                  if configured else [
+                      "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"])
+        names.extend(f"codex/{model}" for model in models)
+    return list(dict.fromkeys(names))
 
 
 def main(argv=None):
@@ -1202,10 +1358,13 @@ def main(argv=None):
 
     for key in [k for k, v in os.environ.items() if SECRET_NAME.search(k) and not v]:
         del os.environ[key]  # an unset Actions secret arrives as an empty string
-    missing = [name for name in ("git", "gh", "opencode", "node") if not shutil.which(name)]
+    missing = [name for name in ("git", "gh", "node") if not shutil.which(name)]
     if missing:
         sys.exit(f"Install these first: {', '.join(missing)}")
-    opencode, gh = [shutil.which("opencode")], [shutil.which("gh")]
+    opencode_path, codex_path = shutil.which("opencode"), shutil.which("codex")
+    opencode = [opencode_path] if opencode_path else []
+    codex = [codex_path] if codex_path else []
+    gh = [shutil.which("gh")]
     try:
         task_document = load_task_document(args.tasks)
     except ValueError as error:
@@ -1218,10 +1377,14 @@ def main(argv=None):
         except ValueError as error:
             sys.exit(str(error))
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
-    names = chosen.split(",") if chosen else find_models(opencode, repo)
+    if chosen:
+        names = [item.strip() for item in chosen.split(",") if item.strip()]
+        names.extend(name for name in find_models([], repo, codex) if name not in names)
+    else:
+        names = find_models(opencode, repo, codex)
     print(f"{len(tasks)} tasks; models: {', '.join(names) or 'none'}")
     if not names:
-        sys.exit("No model found. Run 'opencode auth login' or pass --models.")
+        sys.exit("No authenticated model found. Configure OpenCode or Codex CLI credentials, or pass --models.")
     if args.dry_run:
         for task in tasks:
             print(f"  {task['id']:6} {task['title']}")
@@ -1229,7 +1392,7 @@ def main(argv=None):
     if run([*gh, "auth", "status"], repo)[0]:
         sys.exit("Run 'gh auth login' first.")
 
-    pilot = Autopilot(repo, args.workdir, tasks, Models(names), opencode=opencode, gh=gh,
+    pilot = Autopilot(repo, args.workdir, tasks, Models(names), opencode=opencode, codex=codex, gh=gh,
                       workers=args.workers, reviews=args.reviews, ci=args.ci,
                       max_minutes=args.max_minutes)
     if args.retry_blocked:
