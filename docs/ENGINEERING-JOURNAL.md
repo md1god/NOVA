@@ -133,3 +133,19 @@ Resume from the next inspection target above. Update this journal only with veri
 2. Continue the untrusted-input review of `src/nova/contracts.py`: its recursive constraint extraction can exceed Python's recursion limit on a valid deeply nested boolean precondition. Replace recursion with a bounded/visited iterative traversal and add a regression test before merge.
 3. Reconcile `docs/ROADMAP-PROGRESS.md` against current main; its 2026-12-25 snapshot is stale.
 4. Continue the remaining file-by-file inspection; coverage is still partial and no production security sign-off is claimed.
+
+
+## Follow-up checkpoint — PR #274 merged and contract proof hardening
+
+- PR #274 merged to `main` as `567a8154d11f9578e8c2966be97319d342602b5e`. It adds a repository-native stale-autopilot drain that cancels only queued/active runs on superseded main SHAs and preserves current-main manual runs behind both explicit opt-ins. Verified both legacy runs `52075897294` and `52077656026` completed/cancelled. PR CI on head `38046ed761c40de53b37a3aa05d7ca8e104a1455` passed Python 3.10/3.12/3.13, x64/ARM64 f64 oracles, read-only security audit, and GitGuardian. The write-capable audit and deploy were skipped on the PR event; no claim is made that they ran.
+
+### Confirmed contract-analysis defect under repair
+
+- `src/nova/contracts.py::_extract_constraints` recursively follows `not`, positive `and`, and negative `or` precondition nodes. The graph validator already enforces acyclicity and node limits, but a valid deep boolean chain can exceed Python's recursion limit. Shared boolean DAG nodes can also be revisited exponentially.
+- Repair on branch `fix/iterative-contract-constraint-walk`: replace recursion with an explicit stack and a visited set keyed by `(node_id, polarity)`. This preserves polarity-sensitive sound constraint extraction while bounding traversal by the validated graph's nodes/edges. Regression tests cover a 1,200-node NOT chain and an 80-level shared AND DAG.
+
+### Next unresolved work
+
+1. Run focused contract tests and full CI on the iterative traversal change; inspect the exact diff before merge.
+2. Reconcile `docs/ROADMAP-PROGRESS.md` against current main; its baseline SHA and 2026-12-25 snapshot are stale.
+3. Continue the remaining untrusted-input review, including graph/region nesting and CLI/file boundaries. Repository coverage remains partial.
