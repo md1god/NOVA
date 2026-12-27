@@ -27,6 +27,7 @@ from .receipt import digest, make_receipt, verify_receipt
 _PATH_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _FORBIDDEN = {"__proto__", "prototype", "constructor"}
 MAX_BINDINGS = 256
+MAX_PATH_KEY_LENGTH = 256
 ARCHIVE_EXECUTION_FORMAT = "nova.archive-execution/0.1"
 EXPERIMENT_RECORD_KIND = "nova-experiment"
 FINDING_RECORD_KIND = "nova-experiment-finding"
@@ -44,7 +45,7 @@ def _path_tokens(path: Any, where: str) -> list[str | int]:
         raise NovaError(f"{where}: path must contain 1..32 tokens.")
     result: list[str | int] = []
     for index, token in enumerate(path):
-        if isinstance(token, str) and token not in _FORBIDDEN and _PATH_KEY.fullmatch(token):
+        if isinstance(token, str) and len(token) <= MAX_PATH_KEY_LENGTH and token not in _FORBIDDEN and _PATH_KEY.fullmatch(token):
             result.append(token)
         elif type(token) is int and 0 <= token <= tensor.MAX_TENSOR_CELLS:
             result.append(token)
@@ -373,7 +374,7 @@ def _result_path_tokens(path: Any, where: str) -> list[str | int]:
         raise NovaError(f"{where}: path must contain 1..32 tokens.")
     result: list[str | int] = []
     for index, token in enumerate(path):
-        if isinstance(token, str) and token not in _FORBIDDEN and _PATH_KEY.fullmatch(token):
+        if isinstance(token, str) and len(token) <= MAX_PATH_KEY_LENGTH and token not in _FORBIDDEN and _PATH_KEY.fullmatch(token):
             result.append(token)
         elif type(token) is int and 0 <= token <= tensor.MAX_TENSOR_CELLS:
             result.append(token)
