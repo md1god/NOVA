@@ -180,3 +180,30 @@ Resume from the next inspection target above. Update this journal only with veri
 1. Verify main CI run `52107871550` on the post-#277 main commit, including Pages deployment; record exact results.
 2. Continue the untrusted-input and concurrency review of `tools/autopilot.py`, especially task-user worktree ownership, cancellation, retry, cleanup, and the manual-only external-provider boundary.
 3. Continue file-by-file source/test/dependency inspection; repository coverage remains partial and no production security sign-off is claimed.
+
+
+## Follow-up checkpoint — preserve Autopilot runs and extend the execution window
+
+- Current main at the start of this change: `65dc4fbfaabd613ca120f4b1ff7f4fe43ab553b1` (PR #278 documentation reconciliation merged as that commit).
+- **Confirmed root cause of repeated Autopilot cancellations:** PR #274 added a section to `.github/workflows/drain-stale-tests.yml` that listed `autopilot.yml` runs and cancelled every active run whose `head_sha` differed from current `main`. That condition is invalid for a long-lived multi-task workflow: successful task merges advance `main` while other isolated tasks are still working. The drain job log for run `52080106395` explicitly records cancelling runs `52077656026` and `52075897294` as superseded; both became `completed/cancelled`. This is the precise mechanism, not a speculative diagnosis.
+- Removed all Autopilot enumeration/cancellation from the test-run janitor. The janitor now targets only `tests.yml`; its existing stale-test cleanup behavior is unchanged. Autopilot's own `concurrency.group: nova-autopilot` retains `cancel-in-progress: false`.
+- Extended the manual Autopilot workflow's default work budget from 60 to 300 minutes, within its 355-minute job timeout. Existing six workers and two independent reviews remain unchanged; no unmeasured concurrency increase was introduced. The two independent opt-ins for external-provider execution remain intact; this change does not weaken the provider-credential/security gate.
+- Updated `tests/test_autopilot_workflow_gate.py` to guard the janitor scope, current-SHA replacement-run check, `cancel-in-progress: false`, 300-minute default, and the unchanged dual opt-in.
+- No Autopilot workflow run was active at inspection time. The workflow is enabled, but its current policy is manual dispatch plus `NOVA_AUTOPILOT_ENABLED=true` and `enable_external_provider=true`. The available GitHub connector does not expose a workflow-dispatch or repository-variable write action, so no new Autopilot run is claimed or fabricated here. No active run was cancelled during this work.
+- Main CI run `52107871550` was still running at the checkpoint; x64 and ARM64 oracle jobs had passed, Python 3.12 had passed, and Python 3.10/3.13 unit-test jobs were still running. PR CI must validate this workflow/test change before merge.
+
+### Next actions
+
+1. Finish PR CI and read-only security review for the Autopilot preservation fix; merge only after required checks pass.
+2. Verify the main CI run `52107871550` and Pages deployment.
+3. Continue roadmap tasks in dependency order; current task registry contains 125 tasks. Do not cancel Autopilot runs merely because main advances.
+
+
+- **Additional CI-janitor correction found during validation:** main run `52107871550` was cancelled by janitor run `52108556425` after PR #278 advanced `main` with documentation-only changes. Because `tests.yml` intentionally ignores Markdown-only changes, no replacement test run existed for the new main SHA. Updated the janitor to cancel a superseded test run only when a non-cancelled run for the current main SHA exists; the existing 25-minute orphan timeout remains for same-SHA runs. Added a regression assertion for this replacement-run guard. This preserves useful code-validation evidence across docs-only commits without retaining obsolete test runs after a replacement exists.
+
+
+### PR #280 CI regression correction
+
+- The first PR #280 CI run (`52108856097`) exposed one stale test, `test_stale_pre_gate_autopilot_runs_are_drained_but_current_main_is_preserved`, which still asserted that the janitor should enumerate and cancel old Autopilot runs. This expectation contradicted the newly verified root cause and the fix's safety invariant.
+- Updated `tests/test_autopilot_workflow_gate.py` to assert that the janitor targets `tests.yml`, never references `autopilot.yml`/Autopilot cancellation, and retains the current-main replacement-run guard. The independent manual boolean + repository-variable gate assertions remain unchanged.
+- CI evidence before correction: Python 3.12 had 1,156 tests with exactly this one stale assertion failing; all other unit tests passed, and both architecture oracles plus read-only security audit and GitGuardian passed. Python 3.10/3.13 were still running. The corrected PR head must receive a fresh full matrix before merge.
