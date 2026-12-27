@@ -74,8 +74,8 @@ jobs:
                   // main commit. It is safe to prune only when its current tip is
                   // already contained in main (zero commits ahead), not merely
                   // because the branch name belonged to a merged PR.
-                  const comparison = await github.rest.repos.compareCommits({
-                    owner, repo, base: defaultBranch, head: branch
+                  const comparison = await github.rest.repos.compareCommitsWithBasehead({
+                    owner, repo, basehead: `${defaultBranch}...${branch}`
                   });
                   if (comparison.data.ahead_by !== 0 ||
                       !["behind", "identical"].includes(comparison.data.status)) {
