@@ -741,3 +741,28 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 تشغيل CI على `main` بعد الدمج كان لا يزال في قائمة الانتظار وقت كتابة هذا السجل، ويجب التحقق منه منفصلاً. جرد شجرة المستودع مكتمل، لكن فحص كل ملف وكل مسار استدعاء واختبار لم يكتمل بعد.
 
 </div>
+
+
+## Oversized numeric validation hardening · 2026-12-27
+
+- Confirmed defect: `experiment._finite` called `math.isfinite(value)` directly on arbitrary in-memory `int`/ `float` values. For integers too large to convert to binary64, Python raises raw `OverflowError`, bypassing NOVA's structured validation error contract. The same leak existed in direct `power_two_proportion` and `mde_two_proportion` validation.
+- Fix merged in PR #265:
+  - `experiment._finite` now converts inside an `OverflowError` guard, checks the resulting float for finiteness, and raises `NovaError` for unrepresentable values.
+  - `numeric._is_finite_input` centralizes the overflow-safe finite predicate and is used by power/MDE probability and alpha validation.
+  - Added regression coverage for oversized in-memory experiment alpha and finding p-values, plus oversized control/treatment probabilities, target power, and alpha in direct power/MDE helpers.
+- Review scope: four-file diff, two implementation modules and their focused test suites. No dependency or workflow changes.
+- PR #265 squash-merged after all applicable checks succeeded. Merge commit: `be1b3fd709ad314fe53cd612a834f7bfe1febdd8`; PR state verified closed/merged.
+- CI on PR head `f7307f5ddff6788cb3c2ee142efc1ac187cbff72`: Python 3.10, 3.12, and 3.13 each ran 1,131 tests successfully (5 optional checks skipped); interpreter and Python backend each passed 140/140 conformance cases; WASM passed 97/140 supported cases, with 43 unsupported cases skipped and 0 failures; f64 oracle on x64 and ARM64, GitGuardian, and read-only security audit succeeded.
+- Previous merge #264's post-merge main CI was also fully successful: 1,129 tests on each Python version (5 optional skips), 140/140 interpreter and Python conformance, 97/140 WASM supported cases (43 unsupported skipped, 0 failed), both f64 oracles, and Pages deployment succeeded.
+- Branch `fix/finite-numeric-validation` is merged; merged-branch pruning workflow is queued. At this checkpoint there are no open PRs. Recheck branch inventory after pruning.
+- Remaining inspection is still in progress; inventory does not imply complete line-by-line review of every file or a production security sign-off.
+
+<div dir="rtl" lang="ar">
+
+**إصلاح التحقق العددي:** اكتُشف أن `math.isfinite` قد يرمي `OverflowError` عند تمرير عدد صحيح ضخم إلى التحقق المباشر من التجربة أو Power/MDE، بدلاً من إرجاع `NovaError`.
+
+أُصلح ذلك في PR #265: تحويل عددي محمي من overflow في `experiment.py`، وفحص finiteness آمن في `numeric.py`. أُضيفت اختبارات انحدار لحقول alpha وpValue واحتمالات Power وtarget_power.
+
+دُمج الطلب بنجاح في `be1b3fd709ad314fe53cd612a834f7bfe1febdd8`. نجحت 1,131 وحدة اختبار على Python 3.10 و3.12 و3.13 (مع تخطي خمسة اختبارات اختيارية)، ونجحت مطابقة المفسّر وPython في 140/140، ونجح WASM في 97 حالة مدعومة دون إخفاقات. نجحت فحوص f64 على x64 وARM64 وفحوص الأمان.
+
+</div>
