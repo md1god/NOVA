@@ -681,3 +681,41 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 - Branch/PR inventory remains as recorded above: only `main` is present remotely; no open PRs. No side branches or PRs were created.
 
 **Next action:** recheck Python 3.13 job `160982088893` and scheduled run `52064381488`; only then close this verification checkpoint or record the exact failure. Continue source work only when a specific defect is reproduced with a focused regression test.
+
+
+## Autonomous engineering checkpoint · نقطة تحقق هندسية مستقلة (2026-12-27)
+
+**Repository discovery**
+- Verified default branch: `main`, head before this checkpoint: `2bd546f4a115d847a3cd9336373f6ce190fe7b81`.
+- Recursive Git tree: 488 entries, 461 files, 27 directories; 139 Python files, 7 JavaScript files, 103 test files, and 66 files under `docs/`. Tree response was not truncated.
+- Root areas inventoried: `.github/`, `benchmarks/`, `conformance/`, `docs/`, `examples/`, `scripts/`, `sketches/`, `spec/`, `src/`, `tests/`, `tools/`, and `web/`.
+- Repository metadata confirms push/admin permissions for the connected account. Remote branch inventory: `main` only. Open PR inventory: zero.
+
+**Workflow inspection**
+- Read all 7 workflow files and `.github/dependabot.yml`; inspected triggers, permissions, concurrency, action pinning, checkout credential persistence, secrets exposure, CI matrix, Pages deployment gating, cleanup guards, and reusable workflow pin.
+- No workflow change was justified by the evidence in this pass.
+- Primary workflow run `52063618298` completed SUCCESS for code/test head `7fefa6bc1d16c57834017ebbda5d6eae631aa76e`: Python 3.10, 3.12, and 3.13 each ran 1,128 unit tests successfully (5 optional SciPy/NumPy reference checks skipped); interpreter and Python backend each passed 140/140 conformance cases; WASM passed 97/140 supported cases, with 43 explicitly unsupported cases skipped and 0 failures. Ubuntu x64 and ARM64 f64 oracle jobs succeeded; Pages deployment and post-CI autopilot dispatch succeeded.
+- Current `main` head `2bd546f4a115d847a3cd9336373f6ce190fe7b81` is a documentation checkpoint after that tested code head. The CI workflow ignores Markdown-only changes, so the above result is evidence for the code/test head, not a new test run on the documentation-only head.
+- Autopilot dispatch `52065114705` is PENDING with no jobs returned. Older autopilot run `52055336932` remains IN_PROGRESS and its main job's autopilot step is IN_PROGRESS; its log endpoint currently returns 404. No workflow run was cancelled because the active job may still be doing authorized work. This is an unresolved orchestration/queue observation, not a confirmed application-code defect.
+
+**Source inspection scope**
+- Inspected symbol inventories and targeted implementation/test sections in `src/nova/archive.py`, `numeric.py`, `core.py`, `wasm.py`, `receipt.py`, `conformance.py`, `units.py`, `obs.py`, `cli.py`, plus `tools/autopilot.py` and relevant tests.
+- Rechecked archive path validation and finding evidence binding, WASM batch validation/response handling, capability and child-process isolation, secret allowlisting, and Autopilot change/review gates.
+- No new defect was reproduced in this bounded pass. No source or workflow files were changed; no code change is claimed. This is not a whole-repository understanding or security sign-off.
+
+**Next verified work**
+1. Recheck the two Autopilot run states and determine whether the pending dispatch advances after the active run reaches a terminal state; inspect logs before any cancellation or workflow change.
+2. Continue source-to-caller/test tracing through remaining modules, starting with the execution validator/interpreter and numeric operations; create a focused failing regression before changing code.
+3. Keep the test result above scoped to commit `7fefa6b` and rerun the relevant checks for any subsequent source changes.
+
+<div dir="rtl" lang="ar">
+
+**نطاق الفحص:** جرى حصر شجرة المستودع ومراجعة ملفات Actions السبعة وملف Dependabot، مع فحص أجزاء محددة من الأرشفة والحسابات العددية والمفسّر وWASM والإيصالات والمطابقة والوحدات وOBS وCLI وأداة Autopilot واختباراتها.
+
+**التحقق:** نجحت جميع وظائف التشغيل الرئيسية في CI عند commit `7fefa6b`: شغّل كل إصدار Python من 3.10 و3.12 و3.13 عدد 1,128 اختبارًا بنجاح، مع تخطي خمسة اختبارات مرجعية اختيارية تعتمد على SciPy/NumPy. نجح المفسّر وPython backend في 140/140 حالة مطابقة، ونجح WASM في 97 حالة مدعومة مع تخطي 43 حالة غير مدعومة وصفر إخفاقات. نجح اختبار f64 على x64 وARM64 ونشر Pages.
+
+**النتائج غير المحسومة:** تشغيل Autopilot رقم `52065114705` ما زال PENDING بلا وظائف، بينما التشغيل الأقدم `52055336932` ما زال IN_PROGRESS. لم يُلغَ أي تشغيل لأن المهمة النشطة قد تكون ما زالت تنفذ عملاً مصرحًا به. لم يُثبت هذا الفحص وجود عيب جديد قابل لإعادة الإنتاج، ولذلك لم تُجرَ تغييرات على المصدر أو workflows.
+
+**الخطوة التالية:** إعادة فحص حالة التشغيلين وسجلاتهما، ثم متابعة تتبع المفسّر والعمليات العددية عبر المستدعين والاختبارات، وعدم تعديل المصدر قبل إثبات العيب باختبار انحدار مركز.
+
+</div>
