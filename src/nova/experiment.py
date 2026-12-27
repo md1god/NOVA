@@ -240,10 +240,6 @@ def _corrected_values(raw: list[float], correction: str) -> list[float]:
     return adjusted
 
 
-def _same_float(left: float, right: float) -> bool:
-    return abs(left - right) <= 1e-12 * max(1.0, abs(right))
-
-
 def _validate_evidence(evidence: Any, experiment: dict | None) -> None:
     _keys(evidence, _EVIDENCE_KEYS, "finding.evidence")
     count = _integer_in(evidence["testCount"], 1, MAX_COMPARISONS, "finding.evidence.testCount")
@@ -274,7 +270,7 @@ def _validate_evidence(evidence: Any, experiment: dict | None) -> None:
         correction = experiment["family"]["correction"]
         computed = _corrected_values(raw, correction)
         for index, (got, expected_q) in enumerate(zip(corrected, computed)):
-            if not _same_float(got, expected_q):
+            if got != expected_q:
                 raise NovaError(
                     f"finding.evidence.tests[{index}].correctedPValue does not match the declared "
                     f"{correction} correction."
