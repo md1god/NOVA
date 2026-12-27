@@ -670,7 +670,8 @@ class TaskGraphValidationTests(unittest.TestCase):
     def test_rejects_task_ids_that_are_not_safe_single_path_components(self):
         invalid_ids = (
             "../escape", "/tmp/escape", "C:\\temp\\escape",
-            "nested/id", "nested\\id", "bad\x00id", "x" * (pilot.MAX_TASK_ID_LENGTH + 1),
+            "nested/id", "nested\\id", "bad\x00id", "T1.", "CON", "nul", "COM1", "LPT9", "AUX.md",
+            "x" * (pilot.MAX_TASK_ID_LENGTH + 1),
         )
         for task_id in invalid_ids:
             with self.subTest(task_id=repr(task_id)):
