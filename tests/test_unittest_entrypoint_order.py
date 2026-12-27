@@ -16,7 +16,7 @@ class UnittestEntrypointOrderTests(unittest.TestCase):
             if guard < 0:
                 continue
             later_definition = re.search(
-                r"(?m)^(?:class\\s+\\w+|def\\s+test_\\w+)", source[guard:]
+                r"(?m)^(?:class\s+\w+|def\s+test_\w+)", source[guard:]
             )
             with self.subTest(path=path.name):
                 self.assertIsNone(
