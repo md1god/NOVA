@@ -74,49 +74,25 @@ class U64Tests(unittest.TestCase):
         if NODE:
             self.assertEqual(run_js({"big": r}), {"big": "verified"})
 
-
-
-    def test_u64_error_codes_and_categories(self):
-        """Verify that NovaError raises from u64 operations carry correct code/category."""
+    def test_u64_error_payloads_match_error_taxonomy(self):
+        """Every u64 execution failure supplies the known where/op payload fields."""
         from nova.errors import ErrorCode, ErrorCategory
-        import inspect
         from nova.uint64 import evaluate
 
-        # Test 1: value does not fit in u64 -> OVERFLOW, EXECUTION
-        try:
-            evaluate("core.i64.to_u64.checked", [2**64], "where")
-        except NovaError as err:
-            self.assertEqual(err.code, ErrorCode.OVERFLOW)
+        cases = (
+            ("core.i64.to_u64.checked", [2**64], ErrorCode.OVERFLOW),
+            ("core.u64.to_i64.checked", [2**63], ErrorCode.OVERFLOW),
+            ("core.u64.div.checked", [7, 0], ErrorCode.DIVIDE_BY_ZERO),
+            ("core.u64.add.checked", [2**64 - 1, 2], ErrorCode.OVERFLOW),
+        )
+        for op, args, code in cases:
+            with self.subTest(op=op), self.assertRaises(NovaError) as ctx:
+                evaluate(op, args, "where")
+            err = ctx.exception
+            self.assertEqual(err.code, code)
             self.assertEqual(err.category, ErrorCategory.EXECUTION)
-        else:
-            self.fail("Expected NovaError for u64 overflow")
+            self.assertEqual(err.payload, {"where": "where", "op": op})
 
-        # Test 2: value does not fit in i64 -> OVERFLOW, EXECUTION
-        try:
-            evaluate("core.u64.to_i64.checked", [2**63], "where")
-        except NovaError as err:
-            self.assertEqual(err.code, ErrorCode.OVERFLOW)
-            self.assertEqual(err.category, ErrorCategory.EXECUTION)
-        else:
-            self.fail("Expected NovaError for i64 overflow")
-
-        # Test 3: division by zero -> DIVIDE_BY_ZERO, EXECUTION
-        try:
-            evaluate("core.u64.div", [7, 0], "where")
-        except NovaError as err:
-            self.assertEqual(err.code, ErrorCode.DIVIDE_BY_ZERO)
-            self.assertEqual(err.category, ErrorCategory.EXECUTION)
-        else:
-            self.fail("Expected NovaError for division by zero")
-
-        # Test 4: checked arithmetic overflow -> OVERFLOW, EXECUTION
-        try:
-            evaluate("core.u64.add", [2**64 - 1, 2], "where")
-        except NovaError as err:
-            self.assertEqual(err.code, ErrorCode.OVERFLOW)
-            self.assertEqual(err.category, ErrorCategory.EXECUTION)
-        else:
-            self.fail("Expected NovaError for arithmetic overflow")
 
 if __name__ == "__main__":
     unittest.main()
