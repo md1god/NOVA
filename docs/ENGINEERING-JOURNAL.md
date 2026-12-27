@@ -200,3 +200,10 @@ Resume from the next inspection target above. Update this journal only with veri
 
 
 - **Additional CI-janitor correction found during validation:** main run `52107871550` was cancelled by janitor run `52108556425` after PR #278 advanced `main` with documentation-only changes. Because `tests.yml` intentionally ignores Markdown-only changes, no replacement test run existed for the new main SHA. Updated the janitor to cancel a superseded test run only when a non-cancelled run for the current main SHA exists; the existing 25-minute orphan timeout remains for same-SHA runs. Added a regression assertion for this replacement-run guard. This preserves useful code-validation evidence across docs-only commits without retaining obsolete test runs after a replacement exists.
+
+
+### PR #280 CI regression correction
+
+- The first PR #280 CI run (`52108856097`) exposed one stale test, `test_stale_pre_gate_autopilot_runs_are_drained_but_current_main_is_preserved`, which still asserted that the janitor should enumerate and cancel old Autopilot runs. This expectation contradicted the newly verified root cause and the fix's safety invariant.
+- Updated `tests/test_autopilot_workflow_gate.py` to assert that the janitor targets `tests.yml`, never references `autopilot.yml`/Autopilot cancellation, and retains the current-main replacement-run guard. The independent manual boolean + repository-variable gate assertions remain unchanged.
+- CI evidence before correction: Python 3.12 had 1,156 tests with exactly this one stale assertion failing; all other unit tests passed, and both architecture oracles plus read-only security audit and GitGuardian passed. Python 3.10/3.13 were still running. The corrected PR head must receive a fresh full matrix before merge.
