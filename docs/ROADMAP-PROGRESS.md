@@ -1,7 +1,7 @@
 # NOVA roadmap progress ledger
 
-**Scope:** every unchecked item in [docs/roadmap.md](roadmap.md), reconciled against `main` at `f471c915944b58f3446081c04722c9c12d647e26`.
-**Snapshot:** 2026-12-27. **Last reconciled:** after PRs #275 (iterative static-contract DAG traversal), #276 (shared precondition visit set), and #277 (isolated autopilot worktree preservation), with the preceding #272–#274 security and automation changes included in the inspected main baseline. This ledger records partial implementation honestly; merge does not imply that a roadmap item is complete.
+**Scope:** every unchecked item in [docs/roadmap.md](roadmap.md). The last full item-by-item reconciliation baseline is `f471c915944b58f3446081c04722c9c12d647e26`; later merges through PR #282 are recorded in the engineering journal but have not yet received a complete roadmap-table reconciliation.
+**Snapshot:** 2026-12-27. **Last full reconciliation:** after PRs #275–#277. This ledger records partial implementation honestly; merge does not imply that a roadmap item is complete.
 **Status vocabulary:** `DONE` (success criterion met with linked evidence), `IN_PROGRESS` (focused work started), `READY` (human decision blocker recorded as experimental and no longer blocks; queued in the implementation order below, not yet done), `BLOCKED` (external approval, deferred decision, or other named dependency prevents completion; evidence linked).
 
 ## Historical baseline verification (before the latest merges)
