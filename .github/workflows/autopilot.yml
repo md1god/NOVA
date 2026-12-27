@@ -29,7 +29,8 @@ permissions:
 
 jobs:
   run:
-    if: ${{ github.ref == 'refs/heads/main' }}
+    # External-provider execution is opt-in; ordinary NOVA CI must not require model API keys.
+    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
