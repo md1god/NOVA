@@ -302,6 +302,23 @@ class FindingSchemaTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_finding(wrong_bh, bh)
 
+    def test_corrected_pvalue_tolerance_cannot_flip_alpha_classification(self):
+        exp = experiment_doc()
+        # The exact Bonferroni result is 0.0500000000005 (> alpha), but the
+        # former 1e-12 absolute tolerance accepted 0.05 and marked it supported.
+        doc = finding_doc(
+            exp,
+            status="supported",
+            raw=(0.02500000000025, 0.20),
+            corrected=(0.05, 0.40),
+        )
+        with self.assertRaisesRegex(NovaError, "does not match the declared bonferroni correction"):
+            validate_finding(doc, exp)
+
+        # An exact boundary value remains valid and significant.
+        exact = finding_doc(exp, status="supported", raw=(0.025, 0.20), corrected=(0.05, 0.40))
+        validate_finding(exact, exp)
+
     def test_comparison_set_must_match_family(self):
         exp = experiment_doc()
         doc = finding_doc(exp)
