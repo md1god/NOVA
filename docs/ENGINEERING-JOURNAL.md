@@ -102,10 +102,10 @@ Resume from the next inspection target above. Update this journal only with veri
 - Reviewed `src/nova/text.py` against `tests/test_text.py`: UTF-8 source-byte and physical-line caps, bounded repeat expansion/work/depth, bounded array literal and argument counts, string-aware comment stripping, and semantic validation delegation to Core.
 - Reviewed `src/nova/errors.py`, `src/nova/units.py`, `pyproject.toml`, and `tests/test_units.py`. Units remain a library layer and are not Core graph operations.
 
-### Confirmed issue under repair
+### Confirmed issue resolved in PR #273
 
 - `Dimension` claimed immutability but stored exponents in a mutable private dict. Mutating `dimension._exponents` changed equality/hash state after construction, violating the class's own immutable-value invariant. The shared `_Immutable.__delattr__ = __setattr__` alias also had the wrong call signature, leaking `TypeError` rather than the intended `AttributeError` on deletion.
-- Current repair branch: `fix/immutable-dimension-storage`. It wraps exponents in `MappingProxyType`, gives deletion its own correctly shaped method, and adds regressions for hash stability and deletion across Dimension/Quantity/Measurement. Await CI before merge.
+- PR #273 stores exponents in `MappingProxyType`, gives deletion its own correctly shaped method, and adds hash/equality stability, deletion, and pickle round-trip regressions across Dimension, Unit, Quantity, and Measurement. It is merged at `61f3c85bc5ec8c42f51f73efc64d9046154f6bed`; full PR CI passed as detailed below.
 
 ### Automation follow-up
 
@@ -115,7 +115,7 @@ Resume from the next inspection target above. Update this journal only with veri
 ### Coverage status and next targets
 
 - Coverage remains partial. No claim of complete repository understanding or production security sign-off is made.
-- Next inspect `src/nova/units.py` callers and pickle/serialization behavior after the immutability fix; then continue through the remaining Core validation/region/loop and backend call paths, CI/deployment surfaces, and stale roadmap reconciliation.
+- Next inspect `src/nova/contracts.py` recursive constraint extraction for stack-depth and repeated-DAG work amplification; then reconcile the stale roadmap ledger and continue through remaining Core/backend/deployment call paths.
 
 
 ## Follow-up checkpoint — PR #273 merge and PR #274 validation
@@ -123,8 +123,9 @@ Resume from the next inspection target above. Update this journal only with veri
 - PR #273 is merged at `61f3c85bc5ec8c42f51f73efc64d9046154f6bed`. Its final PR CI run `52079834217` completed SUCCESS: Python 3.10, 3.12, and 3.13 each ran 1,150 tests (5 optional skips); interpreter and Python backend each passed 140/140; WASM passed 97 supported cases, 43 explicitly unsupported cases were skipped, and 0 failed; x64/ARM64 f64 oracles, read-only PR security audit, and GitGuardian succeeded. The write-capable security/quality audit was skipped on the PR event and is not claimed as run.
 - The Dimension fix wraps internal exponents in `MappingProxyType`, fixes the shared immutable deletion hook, and adds hash/equality stability, deletion, and pickle round-trip tests. The public `exponents` property remains a defensive dict copy; `Dimension.__reduce__` preserves serialization.
 - Post-merge main CI run `52081061327` targets the new main head and was in progress at this checkpoint; verify its terminal result before claiming the new main head fully verified.
-- PR #274's original head `5ae5092df78088539d8f032bda08994545d6cc3d` passed CI run `52080225200`: 1,148 unit tests on each Python 3.10/3.12/3.13 (5 optional skips), interpreter/Python 140/140, WASM 97 supported + 43 explicitly unsupported + 0 failed, and both x64/ARM64 oracles. Read-only security audit and GitGuardian passed. Its base was updated by PR #273, however, and GitHub reported a merge conflict in the shared docs; the branch docs are now being refreshed from current main and the checks must be rerun on the refreshed head.
-- The refreshed PR #274 branch is `ops/cancel-stale-autopilot-runs`; its workflow change has already executed successfully on branch push in run `52080106395` and cancelled both stale pre-gate Autopilot runs. Current-main manual runs remain preserved by the SHA check and two explicit opt-ins.
+- PR #274's original head `5ae5092df78088539d8f032bda08994545d6cc3d` passed CI run `52080225200`: 1,148 unit tests on each Python 3.10/3.12/3.13 (5 optional skips), interpreter/Python 140/140, WASM 97 supported + 43 explicitly unsupported + 0 failed, and both x64/ARM64 oracles. Read-only security audit and GitGuardian passed. These results predate the base update and are not substituted for checks on the refreshed head.
+- PR #274 was rebased onto current main `61f3c85bc5ec8c42f51f73efc64d9046154f6bed` by rebuilding its tree and moving the branch ref with an expected-SHA lease. New head: `ce42ef9decc773750ab77d52262e32a20d4cc448`; compare is ahead 1 / behind 0 and GitHub reports mergeable true. New CI run `52081527815` and repository-maintenance/read-only audit run `52081528058` are in progress; do not merge until they complete successfully.
+- The PR #274 workflow change already executed successfully on branch push in run `52080106395` and cancelled both stale pre-gate Autopilot runs. Current-main manual runs remain preserved by the SHA check and two explicit opt-ins.
 
 ### Next verified work
 
