@@ -33,7 +33,7 @@ For PR #269, the read-only security audit completed with actionlint and zizmor s
 
 ## Coverage inventory
 
-- Scanned the 96 `tests/test_*.py` modules for `unittest.main()` guards that appeared before later test definitions; ten affected modules were corrected and are now covered by `tests/test_unittest_entrypoint_order.py`.
+- Scanned the 96 pre-existing `tests/test_*.py` modules for `unittest.main()` guards that appeared before later test definitions; ten affected modules were corrected and are now covered by `tests/test_unittest_entrypoint_order.py`.
 - Inspected the changed source, tests, documentation, and workflow files for PRs #266–#269, including the affected call paths between the loader and CLI entry points.
 - Reviewed the workflow's read-only PR security-audit behavior and the repository's branch-pruning behavior.
 - **Not yet complete:** a full file-by-file inspection of every source module, all callers/data flows, all dependency versions, all deployment/infrastructure surfaces, and complete cross-backend call-graph analysis. Do not mark the repository as fully understood on the basis of this checkpoint.
