@@ -122,10 +122,6 @@ graph g {
         self.assertEqual(execute_module(module), {"r": 2})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class EffectHandlerFailureTests(unittest.TestCase):
     def test_handler_failure_aborts_without_rolling_back_prior_host_effects(self):
         module = parse_text("""
@@ -151,3 +147,6 @@ graph g {
                     executor(module, None, {"log": grant})
                 # Effects already performed by the host are observable and are not transactional.
                 self.assertEqual(seen, [1, 1])
+
+if __name__ == "__main__":
+    unittest.main()

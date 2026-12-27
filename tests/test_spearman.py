@@ -44,9 +44,6 @@ class SpearmanTests(unittest.TestCase):
             validate_module(parse_text(src))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ScanSpearmanTests(unittest.TestCase):
     def test_columns_match_single_tests(self):
@@ -76,3 +73,6 @@ class ScanSpearmanTests(unittest.TestCase):
         execute_module(module, None, None, inputs)
         with self.assertRaisesRegex(NovaError, "work budget"):
             execute_module(module, None, None, inputs, budget=__import__("nova.core").core.Budget(max_work=500))
+
+if __name__ == "__main__":
+    unittest.main()

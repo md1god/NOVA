@@ -182,10 +182,6 @@ class LoadModuleSourceTests(unittest.TestCase):
                 os.chdir(old)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LargeGraphPerformanceTests(unittest.TestCase):
     def test_long_dependency_chain_validates_quickly(self):
         import time
@@ -357,3 +353,6 @@ class RegisteredIntegerAndBooleanOperationTests(unittest.TestCase):
                 }
                 with self.subTest(value_type=value_type, condition=condition):
                     self.assertEqual(self.execute_both(graph), {"result": expected})
+
+if __name__ == "__main__":
+    unittest.main()

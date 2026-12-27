@@ -195,10 +195,6 @@ graph g {
         self.assertTrue(set(got.values()) <= {"verified", "failed", "unsupported"})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(NODE, "node is not installed")
 class BrowserVerifierContractTests(unittest.TestCase):
     """A receipt must never verify when the program's own contracts fail."""
@@ -581,3 +577,6 @@ class BrowserPythonWhitespaceParityTests(unittest.TestCase):
             run_js(cases),
             {name: "failed" for name in cases},
         )
+
+if __name__ == "__main__":
+    unittest.main()

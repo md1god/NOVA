@@ -414,9 +414,6 @@ class OracleToolTests(unittest.TestCase):
         self.assertEqual(v1["chi2_pearson_2x2"], v2["chi2_pearson_2x2"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class EdgeCaseTests(unittest.TestCase):
     def test_fisher_large_counts_precision(self):
         # Large but valid counts: exact Fraction must be correct (no float rounding in logic).
@@ -463,3 +460,6 @@ class EdgeCaseTests(unittest.TestCase):
         runs = [oracle.bootstrap_ci_median_reference([3, 1, 4, 1, 5, 9, 2, 6], 300, 2026, 0.05)
                 for _ in range(3)]
         self.assertEqual(len({(r["lo"], r["hi"]) for r in runs}), 1)
+
+if __name__ == "__main__":
+    unittest.main()

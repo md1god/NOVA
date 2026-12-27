@@ -395,9 +395,6 @@ class Validation(unittest.TestCase):
             execute_module(module, limits=Limits(max_array_length=2))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class CliAndExample(unittest.TestCase):
     def test_cli_runs_example_with_float_and_array_inputs(self):
@@ -595,3 +592,6 @@ class MatrixOperations(unittest.TestCase):
   out result = result
 """
         fails(self, body, {"left": [1e308, 1e308], "right": [10.0, -10.0]}, needle="not finite")
+
+if __name__ == "__main__":
+    unittest.main()
