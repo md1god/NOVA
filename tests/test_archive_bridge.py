@@ -5,7 +5,7 @@ import math
 import unittest
 from pathlib import Path
 
-from nova.archive import execute_archive_graph, receipt_to_archive
+from nova.archive import _result_path_tokens, execute_archive_graph, receipt_to_archive
 from nova.errors import NovaError
 from nova.obs import read_archive
 from nova.receipt import digest, verify_receipt
@@ -225,6 +225,26 @@ graph main {
         encoded = json.dumps(damaged, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         with self.assertRaises(NovaError):
             replay_archive_execution(encoded, damaged["observations"][-1]["id"])
+
+
+    def test_archive_binding_rejects_oversized_string_path_tokens(self):
+        source = json.loads(ARCHIVE.decode("utf-8"))
+        record = next(item for item in source["observations"] if item["id"] == NUMERIC_RECORD)
+        oversized_key = "x" * 257
+        record["raw"][oversized_key] = "value behind an oversized path token"
+        data = json.dumps(source, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        module = parse_text("""module archive_text
+graph main {
+ input value: str
+ out value = value
+}
+""")
+        with self.assertRaises(NovaError):
+            execute_archive_graph(
+                data, module, NUMERIC_RECORD, {"value": {"path": ["raw", oversized_key]}}
+            )
+        with self.assertRaises(NovaError):
+            _result_path_tokens([oversized_key], "finding path")
 
 
 if __name__ == "__main__":
