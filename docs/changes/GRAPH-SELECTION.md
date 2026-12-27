@@ -15,4 +15,4 @@ The interpreter, compiled-Python compiler, and WASM compiler selected the defaul
 - Regression is included in the standard unit-test suite.
 - Full pull-request CI and security checks are required before merge; no local test result is claimed.
 
-STATUS: awaiting CI
+STATUS: complete — PR #282 CI run 52114836314 passed.
