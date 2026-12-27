@@ -428,6 +428,8 @@ class AutopilotTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CODEX_AUTH_JSON": '{"access_token":"secret-auth-value"}'}):
             self.assertEqual(pilot.redact("response secret-auth-value"),
                              "response ***")
+            self.assertEqual(pilot.redact("token: secret-auth-value"),
+                             "token: ***")
 
     def test_ci_children_receive_only_allowlisted_model_credentials(self):
         with mock.patch.dict(os.environ, {
