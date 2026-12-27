@@ -517,7 +517,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     """Validate ``module`` (same errors as the interpreter) and lower the selected graph to wasm."""
     orders = core.validate_module(module, limits)
     graphs = {g["name"]: g for g in module["graphs"]}
-    selected = graph_name or core.default_graph_name(list(graphs))
+    selected = core.default_graph_name(list(graphs)) if graph_name is None else graph_name
     if selected not in graphs:
         raise NovaError(f"Unknown graph {selected!r}.")
     graph = graphs[selected]
