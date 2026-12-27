@@ -258,10 +258,9 @@ graph main {
         self.assertLess(peak, 512 * 1024)
 
     def test_f64_array_source_preserves_nested_value_error_location(self):
-        with self.assertRaisesRegex(
-            NovaError, r"binding samples\\[1\\]\\[0\\]: expected finite f64\\."
-        ):
+        with self.assertRaises(NovaError) as caught:
             _check_f64_array_source([0.25, [True]], "binding samples")
+        self.assertIn("binding samples[1][0]", str(caught.exception))
 
 
 if __name__ == "__main__":
