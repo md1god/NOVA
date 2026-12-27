@@ -4,8 +4,8 @@
   "source": {
     "repo": "md1god/NOVA",
     "baseline_branch": "main",
-    "baseline_commit": "7094c20412594537a3ab581a7b804083aafca51e",
-    "notes": "Full task-ID/status reconciliation against docs/ROADMAP-PROGRESS.md after PR #288 merged. PR #287 u64 error-payload fix and PR #288 Dependabot branch-pruning safety fix are on main. PR #288 validation completed on Python 3.10/3.12/3.13 and f64 x64/ARM64; PR #288 remains recorded in FINDINGS.md. Statuses remain partial unless the roadmap ledger records the acceptance criterion as DONE; S1-3 is partial (u64 slice merged, units/uncertainty outstanding). X3 was normalized to roadmap ID X-3 and dependent references updated. PR #177 orchestrator tooling is marked done."
+    "baseline_commit": "114a96d62efaddc160e775943b1e6843e607da35",
+    "notes": "Snapshot refreshed against main after PR #293. S1-4 path ownership and evidence now point to existing matrix runtime/oracle/browser/WASM tests and current specifications. The full item-by-item roadmap reconciliation remains outstanding. PR #287 u64 error-payload fix, PR #288 Dependabot branch-pruning safety fix, PR #289 task-registry reconciliation, PR #290 WASM fail-closed matmul guard, PR #291/#292 roadmap evidence, and PR #293 browser matrix documentation correction are merged. Statuses remain partial/in_progress unless the roadmap ledger records the acceptance criterion as DONE; S1-3 remains blocked/partial with units and uncertainty outstanding. X-3 is normalized to roadmap ID X-3. PR #177 orchestrator tooling is done."
   },
   "tasks": [
     {
@@ -109,16 +109,27 @@
         "S1-3"
       ],
       "paths": [
-        "src/nova/matrix.py",
-        "tests/test_matrix.py",
-        "docs/spec/matrix-contract.md"
+        "tests/test_matrix_runtime.py",
+        "tests/test_matrix_oracle.py",
+        "tests/test_browser_matrices.py",
+        "tests/test_wasm.py",
+        "tests/test_matrix_contract_doc.py",
+        "tests/test_wasm_support_docs.py",
+        "docs/spec/matrix-contract.md",
+        "docs/TYPE-OPERATION-MATRIX.md"
       ],
       "blocked_reason": "",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (S1-4 READY)",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0016/ADR-0028 accepted-experimental)",
-        "PR #149 merged (S1-4 collections/text contract spec slice; design/spec only).",
-        "PR #158 merged (bytes type and deterministic basics slice; does not complete all S1-4)."
+        "docs/ROADMAP-PROGRESS.md: S1-4 remains IN_PROGRESS (partial runtime); WASM parity and cross-backend conformance are outstanding.",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md: ADR-0016 and ADR-0028 are accepted-experimental; no independent review or frozen ABI is claimed.",
+        "src/nova/numeric.py: bounded row-major transpose/matmul with max_array_length and max_matrix_work; Python exact 2^-1074-unit accumulation.",
+        "web/nova-verify.mjs: bounded browser transpose/matmul with BigInt exact binary64-unit accumulation.",
+        "PR #192 merged (d231aaede6e2afe46874742c99538f56b690dc79): bounded matrix operations across Python and browser.",
+        "PR #290 merged (8dce8aa8bfeb17807536b2d35174c0c3a0e071c5): fail-closed WASM matmul regression guard; no WASM support added.",
+        "PR #293 merged (114a96d62efaddc160e775943b1e6843e607da35): corrected browser matrix coverage and matrix contract documentation.",
+        "tests/test_matrix_runtime.py and tests/test_matrix_oracle.py: interpreter/compiled-Python runtime, bounds, and independent exact-rational oracle coverage.",
+        "tests/test_browser_matrices.py: generated/adversarial browser matrix replay compared to the independent exact-rational oracle; malformed resealed shape rejection.",
+        "tests/test_wasm.py and tests/test_wasm_support_docs.py: WASM continues to reject f64 arrays and matrix operations fail closed."
       ]
     },
     {
