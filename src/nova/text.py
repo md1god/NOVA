@@ -163,11 +163,21 @@ def _arguments(raw: str, line_no: int) -> dict[str, str]:
     return inputs
 
 
+# Everything up to the first "#" that is outside a string literal.
+_CODE = re.compile(r'(?:[^"#]|"(?:[^"\\]|\\.)*")*')
+
+
+def _strip_comment(line: str) -> str:
+    code = _CODE.match(line).group(0)
+    # An unterminated string is left whole so that the literal parser rejects it.
+    return line if line[len(code):].startswith('"') else code
+
+
 def _expand(source: str):
     """Yield ``(original_line_no, text)`` with comments removed and ``repeat`` blocks unrolled."""
     lines = []
     for line_no, original in enumerate(source.splitlines(), start=1):
-        line = original.split("#", 1)[0].strip()
+        line = _strip_comment(original).strip()
         if line:
             lines.append((line_no, line))
     emitted = 0
