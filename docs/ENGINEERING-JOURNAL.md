@@ -149,3 +149,15 @@ Resume from the next inspection target above. Update this journal only with veri
 1. Run focused contract tests and full CI on the iterative traversal change; inspect the exact diff before merge.
 2. Reconcile `docs/ROADMAP-PROGRESS.md` against current main; its baseline SHA and 2026-12-25 snapshot are stale.
 3. Continue the remaining untrusted-input review, including graph/region nesting and CLI/file boundaries. Repository coverage remains partial.
+
+
+## Follow-up checkpoint — PR #275 merged; shared-precondition DAG optimization
+
+- PR #275 merged to `main` as `42f664edbbecb5462fe97d2ac34a9d622c05db16`. PR CI run `52104288920` passed Python 3.10/3.12/3.13 with 1,153 tests per version (5 optional skips); interpreter/Python 140/140; WASM 97 supported + 43 explicitly unsupported, 0 failed; x64/ARM64 f64 oracles; read-only security audit; and GitGuardian. The two regressions for 1,200 NOT nodes and an 80-level shared AND DAG passed on all Python versions. The PR-event write-capable audit and deploy were skipped. Post-merge main CI run `52105239885` was queued at this checkpoint and must be verified separately.
+- Follow-up inspection identified a second-order amplification case: the visited set was local to each `requires` root, so multiple preconditions sharing the same large boolean DAG could still cause repeated traversal. Branch `perf/share-contract-constraint-visits` shares one polarity-aware visited set across all precondition roots in a graph. A regression checks a shared comparison referenced by 64 distinct roots is processed once.
+
+### Next unresolved work
+
+1. Validate and merge the shared-precondition traversal optimization only after full CI and security checks pass.
+2. Reconcile the stale `docs/ROADMAP-PROGRESS.md` snapshot against the current main commit and update the S5-1 test evidence count.
+3. Continue untrusted-input and backend call-path inspection; repository coverage remains partial.
