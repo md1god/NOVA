@@ -3,7 +3,7 @@ import random
 import unittest
 
 from nova import NovaError
-from nova.receipt import make_receipt
+from nova.receipt import digest, make_receipt
 from nova.text import parse_text
 from test_browser_f64 import random_float
 from test_conformance_agreement import NODE, run_js
@@ -113,6 +113,26 @@ class BrowserArrays(unittest.TestCase):
         self.assertEqual(
             {name: result["status"] for name, result in got.items()},
             {name: "verified" for name in receipts},
+        )
+
+
+    def test_dot_browser_rejects_resealed_invalid_operands(self):
+        dot = parse_text(
+            "module m\\ngraph g {\\n input left: f64[]\\n input right: f64[]\\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\\n out r = r\\n}\\n"
+        )
+        mismatched = make_receipt(dot, inputs={"left": [1.0], "right": [1.0]})
+        mismatched["inputs"]["right"] = [1.0, 2.0]
+        mismatched["digests"]["inputs"] = digest(mismatched["inputs"])
+
+        overflowing = make_receipt(dot, inputs={"left": [1.0], "right": [1.0]})
+        overflowing["inputs"] = {"left": [1e308], "right": [1e308]}
+        overflowing["digests"]["inputs"] = digest(overflowing["inputs"])
+
+        got = run_js({"mismatched": mismatched, "overflowing": overflowing})
+        self.assertEqual(
+            {name: result["status"] for name, result in got.items()},
+            {"mismatched": "failed", "overflowing": "failed"},
         )
 
     def test_dot_rejects_different_lengths(self):
