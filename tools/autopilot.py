@@ -818,7 +818,9 @@ class Autopilot:
                 event = json.loads(line)
             except (TypeError, ValueError):
                 continue
-            item = event.get("item", {}) if isinstance(event, dict) else {}
+            if not isinstance(event, dict):
+                continue
+            item = event.get("item", {})
             if (event.get("type") == "item.completed" and isinstance(item, dict)
                     and item.get("type") == "agent_message" and isinstance(item.get("text"), str)):
                 messages.append(item["text"])
