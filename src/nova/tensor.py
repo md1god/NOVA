@@ -29,7 +29,14 @@ def _text(value: Any, where: str) -> str:
     return value
 
 
+def _limit(max_cells: Any) -> None:
+    """A caller may lower the cell limit of the tensor contract, never raise it."""
+    if type(max_cells) is not int or not 1 <= max_cells <= MAX_TENSOR_CELLS:
+        _fail("max_cells", f"must be an integer between 1 and {MAX_TENSOR_CELLS}")
+
+
 def _shape(shape: Any, max_cells: int, where: str) -> tuple[int, ...]:
+    _limit(max_cells)
     if not isinstance(shape, (list, tuple)) or not 1 <= len(shape) <= MAX_RANK:
         _fail(where, f"rank must be between 1 and {MAX_RANK}")
     dims = []
@@ -61,7 +68,7 @@ def _validate_path(path: Any, where: str) -> list[str | int]:
         _fail(where, "must contain between 1 and 32 path tokens")
     out: list[str | int] = []
     for index, token in enumerate(path):
-        if isinstance(token, str) and token not in {"__proto__", "prototype", "constructor"} and _PATH_KEY.fullmatch(token):
+        if isinstance(token, str) and token not in {"__proto__", "prototype", "constructor"} and len(token) <= _MAX_TEXT and _PATH_KEY.fullmatch(token):
             out.append(token)
         elif type(token) is int and 0 <= token <= MAX_TENSOR_CELLS:
             out.append(token)
@@ -72,8 +79,7 @@ def _validate_path(path: Any, where: str) -> list[str | int]:
 
 def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict[str, Any]:
     """Validate one strict nova.tensor-descriptor/0.1 object and return a normalized copy."""
-    if type(max_cells) is not int or max_cells < 1:
-        _fail("max_cells", "must be a positive integer")
+    _limit(max_cells)
     if not isinstance(desc, dict):
         _fail("descriptor", "must be an object")
     required = {"format", "dtype", "shape", "data"}
