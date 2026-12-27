@@ -157,6 +157,31 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
                          sorted(listed))
 
+    def test_codex_models_are_added_when_cli_and_auth_are_available(self):
+        with mock.patch.dict(os.environ, {"CODEX_AUTH_JSON": '{"tokens":{}}'}, clear=True):
+            names = pilot.find_models([], self.repo, ["codex"])
+        self.assertEqual(names, [
+            "codex/gpt-5.3-codex", "codex/gpt-5.2-codex", "codex/gpt-5.1-codex-mini"
+        ])
+
+    def test_codex_cli_exec_uses_workspace_sandbox_and_extracts_agent_text(self):
+        auto = self.autopilot()
+        auto.codex = ["/usr/bin/codex"]
+        event = json.dumps({
+            "type": "item.completed",
+            "item": {"type": "agent_message", "text": "VERDICT: APPROVE"},
+        })
+        with mock.patch.object(auto, "run_untrusted", return_value=(0, event)) as mocked:
+            output = auto.agent(TASK, self.repo, "codex/gpt-5.3-codex",
+                                "review this", pilot.REVIEW_PERMISSION)
+        command = mocked.call_args.args[1]
+        self.assertIn("exec", command)
+        self.assertIn("--sandbox", command)
+        self.assertEqual(command[command.index("--sandbox") + 1], "workspace-write")
+        self.assertIn("--ask-for-approval", command)
+        self.assertEqual(command[command.index("--model") + 1], "gpt-5.3-codex")
+        self.assertEqual(output, "VERDICT: APPROVE")
+
     def test_edits_to_shared_documents_are_dropped_not_fatal(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
         self.write("src/lane.py", "VALUE = 2\n")
@@ -393,6 +418,7 @@ class AutopilotTests(unittest.TestCase):
             "NOVA_AUTOPILOT_ISOLATION": "1",
             "PATH": "/usr/bin:/bin",
             "OPENROUTER_API_KEY": "model-key-value",
+            "OPENAI_API_KEY": "codex-api-key-value",
             "GH_TOKEN": "github-token-value",
             "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "oidc-token-value",
             "ARBITRARY_PASSWORD": "other-secret-value",
@@ -402,6 +428,7 @@ class AutopilotTests(unittest.TestCase):
             checks = pilot.child_env(self.repo, home="/tmp/nova-home")
 
         self.assertEqual(agent["OPENROUTER_API_KEY"], "model-key-value")
+        self.assertEqual(agent["OPENAI_API_KEY"], "codex-api-key-value")
         self.assertNotIn("GH_TOKEN", agent)
         self.assertNotIn("ACTIONS_ID_TOKEN_REQUEST_TOKEN", agent)
         self.assertNotIn("ARBITRARY_PASSWORD", agent)
