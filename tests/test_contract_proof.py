@@ -4,7 +4,9 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
+import nova.contracts as contracts_module
 from nova.contracts import contract_report, main
 from nova.text import parse_text
 
@@ -181,6 +183,33 @@ class StaticContractProof(unittest.TestCase):
         got = contract_report(module)[0]
         self.assertEqual(got["proof"]["status"], "proven")
         self.assertEqual(got["proof"]["requires"], {previous: "proven"})
+
+
+    def test_shared_precondition_nodes_are_processed_once_across_roots(self):
+        module = parse_text(
+            "module m\ngraph g {\n input n: i32\n zero: i32 = const 0\n"
+            " positive: bool = core.i32.gt(left: n, right: zero)\n"
+            " ge: bool = core.i32.ge(left: n, right: zero)\n ensure ge\n out r = n\n}\n"
+        )
+        graph = module["graphs"][0]
+        roots = []
+        for index in range(64):
+            node_id = f"root_{index}"
+            graph["nodes"].append({
+                "id": node_id,
+                "op": "core.bool.and",
+                "version": 1,
+                "inputs": {"left": "positive.value", "right": "positive.value"},
+                "outputs": {"value": "bool"},
+            })
+            roots.append(node_id)
+        graph["requires"] = roots
+        with patch(
+            "nova.contracts._apply_constraint", wraps=contracts_module._apply_constraint
+        ) as apply_constraint:
+            got = contract_report(module)[0]
+        self.assertEqual(apply_constraint.call_count, 1)
+        self.assertEqual(got["proof"]["status"], "proven")
 
 
 if __name__ == "__main__":
