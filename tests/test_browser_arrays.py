@@ -3,7 +3,7 @@ import random
 import unittest
 
 from nova import NovaError
-from nova.receipt import make_receipt
+from nova.receipt import digest, make_receipt
 from nova.text import parse_text
 from test_browser_f64 import random_float
 from test_conformance_agreement import NODE, run_js
@@ -80,3 +80,66 @@ class BrowserArrays(unittest.TestCase):
             {name: result["status"] for name, result in got.items()},
             {name: "verified" for name in receipts},
         )
+
+
+    def test_dot_matches_python_for_random_and_edge_arrays(self):
+        from nova import NovaError
+        rng = random.Random(0xD07)
+        cases = [
+            ([], []),
+            ([1e16, 1.0, -1e16, 1.0], [1.0, 1.0, 1.0, 1.0]),
+            ([0.1] * 10, [0.1] * 10),
+            ([5e-324] * 3, [1.0] * 3),
+            ([1e150, -1e150, 3.0], [1e-150, 1e-150, 7.0]),
+            ([-0.0, 0.0], [1.0, -1.0]),
+        ]
+        cases += [
+            ([rng.uniform(-1e4, 1e4) for _ in range(n)],
+             [rng.uniform(-1e4, 1e4) for _ in range(n)])
+            for n in range(1, 65)
+        ]
+        dot = parse_text(
+            "module m\ngraph g {\n input left: f64[]\n input right: f64[]\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\n out r = r\n}\n"
+        )
+        receipts = {}
+        for i, (left, right) in enumerate(cases):
+            try:
+                receipts[str(i)] = make_receipt(dot, inputs={"left": left, "right": right})
+            except NovaError:
+                continue
+        self.assertGreater(len(receipts), 50)
+        got = run_js(receipts)
+        self.assertEqual(
+            {name: result["status"] for name, result in got.items()},
+            {name: "verified" for name in receipts},
+        )
+
+
+    def test_dot_browser_rejects_resealed_invalid_operands(self):
+        dot = parse_text(
+            "module m\ngraph g {\n input left: f64[]\n input right: f64[]\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\n out r = r\n}\n"
+        )
+        mismatched = make_receipt(dot, inputs={"left": [1.0], "right": [1.0]})
+        mismatched["inputs"]["right"] = [1.0, 2.0]
+        mismatched["digests"]["inputs"] = digest(mismatched["inputs"])
+
+        overflowing = make_receipt(dot, inputs={"left": [1.0], "right": [1.0]})
+        overflowing["inputs"] = {"left": [1e308], "right": [1e308]}
+        overflowing["digests"]["inputs"] = digest(overflowing["inputs"])
+
+        got = run_js({"mismatched": mismatched, "overflowing": overflowing})
+        self.assertEqual(
+            {name: result["status"] for name, result in got.items()},
+            {"mismatched": "failed", "overflowing": "failed"},
+        )
+
+    def test_dot_rejects_different_lengths(self):
+        from nova import NovaError
+        dot = parse_text(
+            "module m\ngraph g {\n input left: f64[]\n input right: f64[]\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\n out r = r\n}\n"
+        )
+        with self.assertRaises(NovaError):
+            make_receipt(dot, inputs={"left": [1.0], "right": [1.0, 2.0]})

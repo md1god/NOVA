@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Browser verifier `core.f64a.dot`: validates equal-length `f64[]` operands, rejects non-finite products, and replays the exact sum of rounded products under the existing fail-closed magnitude guard; CI verification pending · دعم dot في متحقق المتصفح مع فحص الأطوال والقيم المنتهية والجمع الدقيق ضمن حدود الموارد | `web/nova-verify.mjs`, `tests/test_browser_arrays.py` |
 | Archive graph-binding path tokens now cap identifier keys at 256 characters (matching the tensor extraction contract); the same bound applies to receipt-result path tokens. Regression uses a real archive record with a 257-character key. CI verification pending · تحديد طول مفاتيح مسارات الأرشيف والنتائج بـ256 حرفًا، مع اختبار مفتاح أرشيف بطول 257 حرفًا | `src/nova/archive.py`, `tests/test_archive_bridge.py` |
 | Rank-based tools `core.f64a.rank`, `core.f64a.corr.spearman`, `core.stats.permutation_test.spearman` (ties by mean rank; matches SciPy exactly on a tied example) · أدوات الرتب | `tests/test_spearman.py`, conformance `spearman-ties`, `spearman-length-mismatch` |
 | Categorical 2x2 statistics: `core.stats.fisher_exact` (exact two-sided probability<=observed, fail-closed on binary64 underflow), `core.stats.chi_square` (Pearson df=1 upper-tail p-value via portable Decimal Q(1/2,x), no libm transcendental calls, fail-closed on underflow), and `core.stats.bootstrap_ci.median` (deterministic SplitMix64 percentile bootstrap with overflow-safe midpoint). Interpreter/Python support only; Browser/WASM remain unsupported. Independent stdlib-only oracle uses Fraction/Decimal/SplitMix64 (PR #171, 44 tests). S2-3 remains partial. · اختبارات إحصائية 2x2: فيشر وكاي-تربيع وbootstrap للوسيط؛ دعم المفسّر وPython فقط، والمتصفح وWASM غير مدعومين. المرجع المستقل يستخدم مكتبات Python القياسية. | `tests/test_stats_fisher_exact.py`, `tests/test_stats_chi_square.py`, `tests/test_stats_median_bootstrap.py`, `tests/test_stats_reference_oracle.py`, conformance `categorical-2x2`, `fisher-negative-count` |
@@ -618,3 +619,21 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود.** المساواة تسمح بتقريب 4 ulp فليست متعدية عند تلك الحافة. النتائج تظل f64، والحساب دقيق حتى تقريب واحد أخير لكل قيمة، وعدم اليقين من الرتبة الأولى ويفترض استقلال الأخطاء.
 
 </div>
+
+
+## Engineering batches · دفعات الهندسة
+
+| Batch | Files inspected | Coverage | Defects fixed | CI / security results | Last commit | Next batch |
+|---|---|---:|---|---|---|---|
+| 0 — PR #262 closure | `tests/test_browser_arrays.py`, `web/nova-verify.mjs`, `README.md`, `docs/FEATURE-STATUS.json`, `docs/support-matrix.md`, related PR diff and workflow/check definitions | 6/6 changed files in PR diff reviewed; not a whole-repository coverage claim | Corrected double-escaped NOVA Text fixture newlines in `test_dot_browser_rejects_resealed_invalid_operands`; original failure on commit `33392b5` was a parser fixture error, not a dot-verifier implementation failure | Run `52061073874`: Python 3.10/3.12/3.13, x64 and ARM64 f64 oracle all SUCCESS; run `52061074254`: read-only PR security audit SUCCESS, GitGuardian SUCCESS; quality audit skipped by workflow condition. PR #262 is mergeable/clean at head `f1c1456`. | `f1c145605f9dbed69974b5ad0571fe0f72c71523` (fixture correction); journal update pending | Merge #262 after this journal update receives required checks, then batch 1: `.github/workflows/` |
+
+
+| 1 — `.github/workflows/` | 7/7 workflow files: autopilot, stale-test drain, merged-branch prune, Dependabot prune, maintenance trigger, macOS f64 oracle, primary tests/Pages deploy | 100% of this directory's workflow files | No confirmed defect requiring a code change. Reviewed triggers, concurrency, job conditions, least-privilege permissions, pinned action SHAs, token persistence, secrets exposure, cancellation/deletion guards, test matrix, deployment gating, and external reusable workflow pin. Not changing workflow behavior without a reproducible defect. | PR-head CI after journal commit is being re-run; previous code-bearing head `f1c1456` passed full required matrix and security checks. Workflow syntax/runtime is validated by GitHub Actions execution, not by a local YAML linter in this connector session. | `4df53fba0f4b9724538622e4bf75b33099344961` (workflow review; next journal write follows) | `src/` — inspect in 15–25-file slices |
+
+### PR #262 — final state evidence · أدلة الحالة النهائية
+
+- PR: [#262](https://github.com/md1god/NOVA/pull/262), title: `feat(browser): verify f64 dot receipts`.
+- Corrected head: `f1c145605f9dbed69974b5ad0571fe0f72c71523`; base at inspection: `5400bc5e20fddce4e0782ca0bfe2758162e0060f`.
+- Earlier failed run `52060285909` was superseded by successful run `52061073874`; do not count the earlier failure as current head status.
+- Final required matrix at inspected head: Python 3.10, 3.12, 3.13 and f64 oracle Ubuntu x64/ARM64 all passed. Read-only PR security audit and GitGuardian passed. The general security/quality audit job was skipped under its workflow condition, not reported as passed.
+- No merge has been performed in this checkpoint; recheck current checks after this journal commit before merging.
