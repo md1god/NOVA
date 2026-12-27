@@ -21,6 +21,13 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
         self.assertNotIn("  trigger-autopilot:", workflow)
 
+    def test_stale_pre_gate_autopilot_runs_are_drained_but_current_main_is_preserved(self):
+        workflow = (ROOT / ".github" / "workflows" / "drain-stale-tests.yml").read_text(encoding="utf-8")
+        self.assertIn('workflow_id: "autopilot.yml"', workflow)
+        self.assertIn('run.head_sha !== currentMainSha', workflow)
+        self.assertIn('context.eventName !== "pull_request"', workflow)
+        self.assertIn("github.rest.actions.cancelWorkflowRun", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

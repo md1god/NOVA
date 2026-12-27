@@ -59,4 +59,33 @@ jobs:
                 }
               }
             }
+            // Older autopilot runs were dispatched before external-provider execution
+            // became manual-only. Drain only superseded main revisions; a current-main
+            // manual run (which still requires both explicit opt-ins) is preserved.
+            if (context.eventName !== "pull_request") {
+              const autopilotRuns = await github.paginate(
+                github.rest.actions.listWorkflowRuns,
+                { owner, repo, workflow_id: "autopilot.yml", branch: "main", per_page: 100 }
+              );
+              const activeAutopilot = autopilotRuns.filter(run =>
+                run.id !== Number(context.runId) &&
+                ["queued", "in_progress", "pending", "waiting", "requested"].includes(run.status)
+              );
+              const staleAutopilot = activeAutopilot.filter(run => run.head_sha !== currentMainSha);
+              core.info(
+                `Current main is ${currentMainSha}; cancelling ${staleAutopilot.length} superseded autopilot run(s) and preserving ${activeAutopilot.length - staleAutopilot.length} current-main run(s).`
+              );
+              for (const run of staleAutopilot) {
+                try {
+                  await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
+                  core.info(`Cancelled superseded autopilot run ${run.id} at ${run.head_sha.slice(0, 8)} (${run.status}).`);
+                } catch (error) {
+                  if ([404, 409, 422].includes(error.status)) {
+                    core.info(`Autopilot run ${run.id} already finished or cannot be cancelled (${error.status}).`);
+                  } else {
+                    throw error;
+                  }
+                }
+              }
+            }
             core.info("Stale test-run cancellation pass finished.");
