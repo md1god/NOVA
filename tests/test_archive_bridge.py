@@ -227,10 +227,6 @@ graph main {
             replay_archive_execution(encoded, damaged["observations"][-1]["id"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_archive_binding_rejects_oversized_string_path_tokens(self):
         source = json.loads(ARCHIVE.decode("utf-8"))
         record = next(item for item in source["observations"] if item["id"] == NUMERIC_RECORD)
@@ -247,3 +243,7 @@ graph main {
             execute_archive_graph(
                 data, module, NUMERIC_RECORD, {"value": {"path": ["raw", oversized_key]}}
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
