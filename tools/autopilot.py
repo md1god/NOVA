@@ -63,6 +63,9 @@ SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
 ASSERT_LINE = r"assert|self\.fail"
 CODE_PREFIXES = ("src/", "web/", "tools/", "native/", "kernel/", "bootstrap/", "targets/", "implementations/", "hardware/", "templates/", "examples/")
 MAX_AUTOPILOT_TASKS = 256
+MAX_TASK_ID_LENGTH = 64
+TASK_ID_PATTERN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?\Z")
+WINDOWS_RESERVED_TASK_ID_PATTERN = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?\Z", re.IGNORECASE)
 MAX_TASK_REGISTRY_BYTES = 16 * 1024 * 1024
 MAX_TASK_REGISTRY_TOKENS = 500_000
 MAX_TASK_PATHS = 4096
@@ -502,7 +505,9 @@ def validate_task_graph(tasks):
                     or any(part in {"", ".", ".."} for part in ref.split("/"))):
                 raise ValueError(f"task {task.get('id', index)} has an unsafe reference path: {ref!r}")
         task_id = task.get("id")
-        if not isinstance(task_id, str) or not task_id.strip():
+        if (not isinstance(task_id, str) or len(task_id) > MAX_TASK_ID_LENGTH
+                or not TASK_ID_PATTERN.fullmatch(task_id)
+                or WINDOWS_RESERVED_TASK_ID_PATTERN.fullmatch(task_id)):
             raise ValueError(f"task {index} has an invalid id")
         if task_id in by_id:
             raise ValueError(f"duplicate task id: {task_id}")
