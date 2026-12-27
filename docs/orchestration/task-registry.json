@@ -351,7 +351,6 @@
         "S4-2"
       ],
       "paths": [
-        "docs/spec/executable-archive.md",
         "tests/test_archive_replay.py"
       ],
       "blocked_reason": "",
