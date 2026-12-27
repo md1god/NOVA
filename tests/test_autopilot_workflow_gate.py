@@ -30,6 +30,10 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
         self.assertIn('run.head_sha !== currentMainSha', workflow)
         self.assertIn("github.rest.actions.cancelWorkflowRun", workflow)
 
+        autopilot = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
+        self.assertIn("cancel-in-progress: false", autopilot)
+        self.assertIn('default: "300"', autopilot)
+
 
 if __name__ == "__main__":
     unittest.main()
