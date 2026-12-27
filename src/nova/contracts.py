@@ -118,40 +118,55 @@ def _apply_constraint(bounds: dict[str, list[int]], input_id: str, op: str, valu
 
 def _extract_constraints(node_id: str, polarity: bool, nodes: dict[str, dict[str, Any]],
                          bounds: dict[str, list[int]]) -> None:
-    """Derive sound interval bounds for i32 inputs from a required boolean node."""
-    node = nodes[node_id]
-    op = node["op"]
-    inputs = node.get("inputs", {})
-    if op == "core.bool.not":
-        _extract_constraints(_producer(inputs["value"]), not polarity, nodes, bounds)
-        return
-    if op == "core.bool.and" and polarity:
-        _extract_constraints(_producer(inputs["left"]), True, nodes, bounds)
-        _extract_constraints(_producer(inputs["right"]), True, nodes, bounds)
-        return
-    if op == "core.bool.or" and not polarity:
-        _extract_constraints(_producer(inputs["left"]), False, nodes, bounds)
-        _extract_constraints(_producer(inputs["right"]), False, nodes, bounds)
-        return
-    relation = {"core.i32.gt": "gt", "core.i32.ge": "ge", "core.i32.lt": "lt",
-                "core.i32.le": "le", "core.i32.eq": "eq", "core.i32.ne": "ne"}.get(op)
-    if relation is None:
-        return
-    left_id, right_id = _producer(inputs["left"]), _producer(inputs["right"])
-    left, right = nodes[left_id], nodes[right_id]
-    if left["op"] == "core.input" and left_id in bounds and left["outputs"]["value"] == "i32" \
-            and right["op"] == "core.const" and right["outputs"]["value"] == "i32":
-        input_id, constant, relation_op = left_id, right.get("attributes", {}).get("value"), relation
-    elif right["op"] == "core.input" and right_id in bounds and right["outputs"]["value"] == "i32" \
-            and left["op"] == "core.const" and left["outputs"]["value"] == "i32":
-        input_id, constant, relation_op = right_id, left.get("attributes", {}).get("value"), _FLIP[relation]
-    else:
-        return
-    if type(constant) is not int:
-        return
-    if not polarity:
-        relation_op = _NEGATE[relation_op]
-    _apply_constraint(bounds, input_id, relation_op, constant)
+    """Derive sound i32 bounds with an iterative, polarity-aware DAG walk.
+
+    The graph validator has already enforced acyclicity and node-count limits.
+    A visited set prevents repeated expansion of shared boolean subgraphs.
+    """
+    pending = [(node_id, polarity)]
+    visited: set[tuple[str, bool]] = set()
+    relations = {"core.i32.gt": "gt", "core.i32.ge": "ge", "core.i32.lt": "lt",
+                 "core.i32.le": "le", "core.i32.eq": "eq", "core.i32.ne": "ne"}
+    while pending:
+        current_id, current_polarity = pending.pop()
+        state = (current_id, current_polarity)
+        if state in visited:
+            continue
+        visited.add(state)
+        node = nodes[current_id]
+        op = node["op"]
+        inputs = node.get("inputs", {})
+        if op == "core.bool.not":
+            pending.append((_producer(inputs["value"]), not current_polarity))
+            continue
+        if op == "core.bool.and" and current_polarity:
+            pending.append((_producer(inputs["left"]), True))
+            pending.append((_producer(inputs["right"]), True))
+            continue
+        if op == "core.bool.or" and not current_polarity:
+            pending.append((_producer(inputs["left"]), False))
+            pending.append((_producer(inputs["right"]), False))
+            continue
+        relation = relations.get(op)
+        if relation is None:
+            continue
+        left_id, right_id = _producer(inputs["left"]), _producer(inputs["right"])
+        left, right = nodes[left_id], nodes[right_id]
+        if (left["op"] == "core.input" and left_id in bounds
+                and left["outputs"]["value"] == "i32"
+                and right["op"] == "core.const" and right["outputs"]["value"] == "i32"):
+            input_id, constant, relation_op = left_id, right.get("attributes", {}).get("value"), relation
+        elif (right["op"] == "core.input" and right_id in bounds
+                and right["outputs"]["value"] == "i32"
+                and left["op"] == "core.const" and left["outputs"]["value"] == "i32"):
+            input_id, constant, relation_op = right_id, left.get("attributes", {}).get("value"), _FLIP[relation]
+        else:
+            continue
+        if type(constant) is not int:
+            continue
+        if not current_polarity:
+            relation_op = _NEGATE[relation_op]
+        _apply_constraint(bounds, input_id, relation_op, constant)
 
 
 def _eval_node(node: dict[str, Any], nodes: dict[str, dict[str, Any]], env: dict[str, Any],

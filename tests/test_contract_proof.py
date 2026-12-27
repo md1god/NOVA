@@ -136,5 +136,52 @@ class StaticContractProof(unittest.TestCase):
         self.assertIn("has-ensures proof=proven", out.getvalue())
 
 
+    def test_deep_boolean_precondition_does_not_use_python_recursion(self):
+        module = parse_text(
+            "module m\ngraph g {\n input n: i32\n zero: i32 = const 0\n"
+            " positive: bool = core.i32.gt(left: n, right: zero)\n"
+            " ge: bool = core.i32.ge(left: n, right: zero)\n ensure ge\n out r = n\n}\n"
+        )
+        graph = module["graphs"][0]
+        previous = "positive"
+        for index in range(1_200):
+            node_id = f"negate_{index}"
+            graph["nodes"].append({
+                "id": node_id,
+                "op": "core.bool.not",
+                "version": 1,
+                "inputs": {"value": f"{previous}.value"},
+                "outputs": {"value": "bool"},
+            })
+            previous = node_id
+        graph["requires"] = [previous]
+        got = contract_report(module)[0]
+        self.assertEqual(got["proof"]["status"], "proven")
+        self.assertEqual(got["proof"]["requires"], {previous: "proven"})
+
+    def test_shared_boolean_dag_is_visited_once_per_polarity(self):
+        module = parse_text(
+            "module m\ngraph g {\n input n: i32\n zero: i32 = const 0\n"
+            " positive: bool = core.i32.gt(left: n, right: zero)\n"
+            " ge: bool = core.i32.ge(left: n, right: zero)\n ensure ge\n out r = n\n}\n"
+        )
+        graph = module["graphs"][0]
+        previous = "positive"
+        for index in range(80):
+            node_id = f"shared_{index}"
+            graph["nodes"].append({
+                "id": node_id,
+                "op": "core.bool.and",
+                "version": 1,
+                "inputs": {"left": f"{previous}.value", "right": f"{previous}.value"},
+                "outputs": {"value": "bool"},
+            })
+            previous = node_id
+        graph["requires"] = [previous]
+        got = contract_report(module)[0]
+        self.assertEqual(got["proof"]["status"], "proven")
+        self.assertEqual(got["proof"]["requires"], {previous: "proven"})
+
+
 if __name__ == "__main__":
     unittest.main()
