@@ -15,8 +15,8 @@ class MergedBranchPruneWorkflowTests(unittest.TestCase):
 
     def test_changed_branch_is_deleted_only_when_tip_is_ancestor_of_main(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("github.rest.repos.compareCommits", workflow)
-        self.assertIn("base: defaultBranch, head: branch", workflow)
+        self.assertIn("github.rest.repos.compareCommitsWithBasehead", workflow)
+        self.assertIn("basehead: `${defaultBranch}...${branch}`", workflow)
         self.assertIn("comparison.data.ahead_by !== 0", workflow)
         self.assertIn('["behind", "identical"].includes(comparison.data.status)', workflow)
 
