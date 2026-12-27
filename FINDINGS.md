@@ -671,3 +671,13 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 **CI state observed before new source edits:** workflow run `52063618298` (`tests.yml`, code/test head `7fefa6bc1d16c57834017ebbda5d6eae631aa76e`) is still `in_progress`. Jobs: Python 3.10 SUCCESS, Python 3.12 SUCCESS, Python 3.13 IN_PROGRESS; Ubuntu x64 and ARM64 f64 oracle jobs SUCCESS. Thus the 3.13 matrix result is not yet established. On the current ledger head `c35088034c1abe97da8e9a885633a1ff2a30be87`, the latest workflow listing also shows scheduled NOVA autopilot run `52064381488` as PENDING with no jobs returned yet. No other open PR checks were reported because there are no open PRs. Do not describe the pending/in-progress jobs as passed.
 
 **Scope boundary:** this checkpoint records the actual GitHub branch/PR inventory and observed CI states only. It is not a claim that the repository is complete or that the pending CI has passed. Next action: recheck run `52063618298` until Python 3.13 reaches a terminal result, and inspect the pending scheduled run if it starts; then select one independently confirmed code issue for the next small batch.
+
+
+### Follow-up verification and bounded source inspection · متابعة التحقق وفحص مصدر محدود (2026-12-27)
+
+- Re-read job logs for run `52063618298`: Python 3.10 and 3.12 each completed successfully with 1,128 unit tests; both report 97/140 WASM conformance cases supported and 43 explicitly skipped as unsupported, with 0 failures. Their jobs are SUCCESS. Python 3.13 remains IN_PROGRESS on the same run; x64 and ARM64 f64 oracle jobs are SUCCESS. No claim is made for the unfinished 3.13 job.
+- The scheduled Autopilot run `52064381488` remains PENDING and currently returns no jobs. It is not a test-matrix result and has not been represented as one.
+- Scoped source inspection in this pass: `src/nova/json_limits.py` and `tests/test_json_preflight.py` only. The scanner's malformed-input handling is intentionally delegated to `json.loads`, while the preflight bounds token scanning before object construction; no reproducible correctness or security defect was established from this inspection. No source/test edits were made on that basis.
+- Branch/PR inventory remains as recorded above: only `main` is present remotely; no open PRs. No side branches or PRs were created.
+
+**Next action:** recheck Python 3.13 job `160982088893` and scheduled run `52064381488`; only then close this verification checkpoint or record the exact failure. Continue source work only when a specific defect is reproduced with a focused regression test.
