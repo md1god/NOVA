@@ -87,3 +87,30 @@ Resume from the next inspection target above. Update this journal only with veri
 3. Reconcile `docs/ROADMAP-PROGRESS.md` with the current main commit.
 4. Continue security review of the untrusted-input boundaries and external workflow/deployment configuration.
 
+
+
+## Follow-up checkpoint — 2026-12-27 (post-PR #272)
+
+**Main commit:** `06784ae008c26bba146e42a0c67d4fef5a2bb1f8`. PR #272 is verified merged. Its p-value correction regression, Python 3.10/3.12/3.13 suites, x64/ARM64 numeric oracles, read-only PR security audit, and GitGuardian checks all succeeded before merge. Post-merge main CI run `52079403910` was in progress at this checkpoint; recheck its terminal result before reporting main fully verified.
+
+### Additional source/call-path inspection
+
+- Reviewed `src/nova/numeric.py` and its core dispatch/limits in `src/nova/core.py`: finite f64 normalization, bounded arrays, deterministic SplitMix64 sampling, permutation/bootstrap work guards, exact-rational Fisher/chi-square paths, p-adjustment, and bounded matrix operations. The operation registry and interpreter dispatch route typed arguments through the shared numeric evaluator; Python compiled backend parity is covered by the corresponding suites.
+- Reviewed `src/nova/int64.py`, `src/nova/uint64.py`, and `src/nova/bytes.py` against `tests/test_i64.py`, `tests/test_u64.py`, and `tests/test_bytes.py`. Core validates operation signatures and input ranges before dispatch; arithmetic evaluators perform checked range/cast/division behavior. Bytes values normalize to immutable tuples and concat enforces the array limit; WASM rejects bytes explicitly.
+- Reviewed `src/nova/text.py` against `tests/test_text.py`: UTF-8 source-byte and physical-line caps, bounded repeat expansion/work/depth, bounded array literal and argument counts, string-aware comment stripping, and semantic validation delegation to Core.
+- Reviewed `src/nova/errors.py`, `src/nova/units.py`, `pyproject.toml`, and `tests/test_units.py`. Units remain a library layer and are not Core graph operations.
+
+### Confirmed issue under repair
+
+- `Dimension` claimed immutability but stored exponents in a mutable private dict. Mutating `dimension._exponents` changed equality/hash state after construction, violating the class's own immutable-value invariant. The shared `_Immutable.__delattr__ = __setattr__` alias also had the wrong call signature, leaking `TypeError` rather than the intended `AttributeError` on deletion.
+- Current repair branch: `fix/immutable-dimension-storage`. It wraps exponents in `MappingProxyType`, gives deletion its own correctly shaped method, and adds regressions for hash stability and deletion across Dimension/Quantity/Measurement. Await CI before merge.
+
+### Automation caveat
+
+- PR #272's merge removed the open PR; the merged source branch may remain until the repository's pruning workflow completes.
+- Legacy OpenCode runs `52075897294` (still reported in progress) and `52077656026` (pending) predate the manual-only/two-opt-in workflow gate. Available GitHub connector actions are read-only for workflow-run resources and do not expose cancellation. No provider credentials were read or used in this session; continue monitoring the legacy run states and do not claim they were cancelled.
+
+### Coverage status and next targets
+
+- Coverage remains partial. No claim of complete repository understanding or production security sign-off is made.
+- Next inspect `src/nova/units.py` callers and pickle/serialization behavior after the immutability fix; then continue through the remaining Core validation/region/loop and backend call paths, CI/deployment surfaces, and stale roadmap reconciliation.
