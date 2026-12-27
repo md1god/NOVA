@@ -15,6 +15,9 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
         self.assertIn("type: boolean", workflow)
         self.assertIn("default: false", workflow)
         self.assertIn("inputs.enable_external_provider == true", workflow)
+        self.assertIn("Validate Codex CLI subscription auth", workflow)
+        self.assertIn("CODEX_AUTH_JSON is not configured", workflow)
+        self.assertIn("credential contents were not displayed", workflow)
         self.assertNotIn("schedule:", workflow)
 
     def test_autopilot_has_no_issue_comment_trigger(self):
