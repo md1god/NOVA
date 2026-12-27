@@ -17,11 +17,10 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
         self.assertIn("inputs.enable_external_provider == true", workflow)
         self.assertNotIn("schedule:", workflow)
 
-    def test_owner_comment_is_an_explicit_opt_in_dispatch(self):
+    def test_autopilot_has_no_issue_comment_trigger(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
-        self.assertIn("issue_comment:", workflow)
-        self.assertIn("github.event.comment.body == '/run-autopilot'", workflow)
-        self.assertIn("github.event.comment.user.login == github.repository_owner", workflow)
+        self.assertNotIn("issue_comment:", workflow)
+        self.assertIn("github.event_name == 'workflow_dispatch'", workflow)
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
 
     def test_main_ci_does_not_dispatch_external_provider_autopilot(self):
