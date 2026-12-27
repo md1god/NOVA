@@ -791,16 +791,46 @@ class Autopilot:
                 return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
         return []
 
+    @staticmethod
+    def codex_message(output):
+        """Extract final assistant text from Codex CLI JSONL, retaining diagnostics on failure."""
+        messages = []
+        for line in output.splitlines():
+            try:
+                event = json.loads(line)
+            except (TypeError, ValueError):
+                continue
+            item = event.get("item", {}) if isinstance(event, dict) else {}
+            if (event.get("type") == "item.completed" and isinstance(item, dict)
+                    and item.get("type") == "agent_message" and isinstance(item.get("text"), str)):
+                messages.append(item["text"])
+        return "\n".join(messages) if messages else output
+
     def agent(self, task, worktree, model, message, permission, timeout=AUTHOR_TIMEOUT):
-        # Without its error log a rate-limited OpenCode waits silently until the timeout.
-        command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
-                   "--dir", str(worktree), "-m", model, message]
+        is_codex = model.startswith("codex/")
+        if is_codex:
+            if not self.codex:
+                code, out = 127, "[autopilot] Codex CLI is not installed"
+                command = []
+            else:
+                command = [*self.codex, "exec", "--json", "--sandbox", "workspace-write",
+                           "--ask-for-approval", "never", "--cd", str(worktree),
+                           "--model", model[len("codex/"):], message]
+        else:
+            # Without its error log a rate-limited OpenCode waits silently until the timeout.
+            command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
+                       "--dir", str(worktree), "-m", model, message]
         try:
-            code, out = self.run_untrusted(
-                task["id"], command, worktree,
-                child_env(worktree, permission, self.sandbox_homes.get(task["id"])),
-                timeout=timeout,
-            )
+            if is_codex and not self.codex:
+                pass
+            else:
+                code, out = self.run_untrusted(
+                    task["id"], command, worktree,
+                    child_env(worktree, permission, self.sandbox_homes.get(task["id"])),
+                    timeout=timeout,
+                )
+                if is_codex:
+                    out = self.codex_message(out)
         except RuntimeError as error:
             code, out = 126, f"[autopilot] refusing unisolated agent execution: {error}"
         name = f"{task['id']}-{time.time_ns()}.log"
