@@ -10,7 +10,7 @@
 | `bool` | yes | yes | yes | Supported in the implemented boolean/i32 subset |
 | `i32` | yes | yes | yes | Supported in the implemented checked/wrapping arithmetic and comparison subset |
 | `f64` | yes | yes | yes | Supported by Python implementations; browser verifier supports the documented scalar arithmetic/comparison subset |
-| `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements); its mean mirrors Python's exact-ratio fallback on fsum intermediate overflow |
+| `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports `len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements), plus bounded `core.f64m.transpose` and `core.f64m.matmul` over explicit row-major shapes; its mean mirrors Python's exact-ratio fallback on fsum intermediate overflow |
 | `i64` | yes | yes | yes | Supported by Python executors and the browser verifier (BigInt-based checked arithmetic, comparisons, and explicit casts); browser differential tests cover arithmetic/overflow, all six comparisons, and both casts |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
 | `u64` | yes | yes | yes | Scalar operations supported by Python/browser/WASM; WASM uses unsigned i64 opcodes. `u64` is not accepted as loop/region state and no `u64[]` array type is supported. |
@@ -30,7 +30,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | i32 comparisons and boolean logic/select | Implemented |
 | Capability-gated trace effect | Narrow experimental slice |
 | f64 scalar arithmetic/comparison | Implemented in Python paths; browser verifier supports the documented scalar subset |
-| f64[] array access/aggregation and selected vector operations | Implemented in Python paths; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` |
+| f64[] array access/aggregation, dot product, and selected matrix operations | Implemented in Python paths; browser verifier supports `len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, `core.f64m.transpose`, and `core.f64m.matmul` (the matrix operations use explicit row-major shapes and bounded work) |
 | Statistical operations | Implemented in Python paths: seeded permutation tests, bootstrap CI, p-value adjustment, discovery scan/split/confirmation, effect size and correlation |
 | General functions, generics, records, enums, traits/interfaces | Not implemented as a complete language feature set |
 | Bounded scalar `core.loop.fold` | Partial experimental extension: interpreter, Python backend, and browser verifier; scalar body values only; no nesting, capabilities, contracts, or arrays; browser replay capped at 5,000,000 body-node evaluations |
