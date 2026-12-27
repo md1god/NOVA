@@ -1,6 +1,10 @@
 name: Prune merged pull-request branches
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prune-merged-branches.yml'
   pull_request:
     types: [closed]
   workflow_dispatch:
@@ -15,7 +19,7 @@ concurrency:
 
 jobs:
   prune:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Delete branches whose pull requests are merged
@@ -64,10 +68,22 @@ jobs:
             for (const [branch, candidate] of candidates) {
               try {
                 const { data: current } = await github.rest.repos.getBranch({ owner, repo, branch });
-                if (current.commit.sha !== candidate.headSha) {
-                  core.info(`Preserved ${branch}: its head changed since merged PR #${candidate.prNumber}.`);
-                  preservedChanged++;
-                  continue;
+                const observedSha = current.commit.sha;
+                if (observedSha !== candidate.headSha) {
+                  // A merged branch may have been deliberately reset to an older
+                  // main commit. It is safe to prune only when its current tip is
+                  // already contained in main (zero commits ahead), not merely
+                  // because the branch name belonged to a merged PR.
+                  const comparison = await github.rest.repos.compareCommitsWithBasehead({
+                    owner, repo, basehead: `${defaultBranch}...${branch}`
+                  });
+                  if (comparison.data.ahead_by !== 0 ||
+                      !["behind", "identical"].includes(comparison.data.status)) {
+                    core.info(`Preserved ${branch}: its head is not fully contained in ${defaultBranch}.`);
+                    preservedChanged++;
+                    continue;
+                  }
+                  core.info(`Branch ${branch} points to an ancestor of ${defaultBranch}; safe to prune.`);
                 }
 
                 // Refresh open PRs immediately before deletion; the first snapshot is
@@ -85,7 +101,7 @@ jobs:
 
                 // Re-read the ref after the PR check to narrow the branch-recreation race.
                 const { data: confirmed } = await github.rest.repos.getBranch({ owner, repo, branch });
-                if (confirmed.commit.sha !== candidate.headSha) {
+                if (confirmed.commit.sha !== observedSha) {
                   core.info(`Preserved ${branch}: its head changed before deletion.`);
                   preservedChanged++;
                   continue;
