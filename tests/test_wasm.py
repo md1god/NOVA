@@ -667,6 +667,19 @@ graph main {
 }
 """, matrix=[1.0, 2.0, 3.0, 4.0])
 
+    def test_matrix_matmul_remains_unsupported(self):
+        self.check("""module m
+graph main {
+ input left: f64[]
+ input right: f64[]
+ rows: i32 = const 2
+ inner: i32 = const 2
+ columns: i32 = const 2
+ result: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+ out result = result
+}
+""", left=[1.0, 2.0, 3.0, 4.0], right=[5.0, 6.0, 7.0, 8.0])
+
     def test_f64_array(self):
         self.check("module m\ngraph main {\n  input x: f64[]\n  out x = x\n}\n", x=[1.0])
 
