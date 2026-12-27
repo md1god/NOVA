@@ -1273,7 +1273,11 @@ def main(argv=None):
         except ValueError as error:
             sys.exit(str(error))
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
-    names = chosen.split(",") if chosen else find_models(opencode, repo, codex)
+    if chosen:
+        names = [item.strip() for item in chosen.split(",") if item.strip()]
+        names.extend(name for name in find_models([], repo, codex) if name not in names)
+    else:
+        names = find_models(opencode, repo, codex)
     print(f"{len(tasks)} tasks; models: {', '.join(names) or 'none'}")
     if not names:
         sys.exit("No authenticated model found. Configure OpenCode or Codex CLI credentials, or pass --models.")
