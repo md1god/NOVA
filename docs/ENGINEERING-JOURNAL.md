@@ -161,3 +161,22 @@ Resume from the next inspection target above. Update this journal only with veri
 1. Validate and merge the shared-precondition traversal optimization only after full CI and security checks pass.
 2. Reconcile the stale `docs/ROADMAP-PROGRESS.md` snapshot against the current main commit and update the S5-1 test evidence count.
 3. Continue untrusted-input and backend call-path inspection; repository coverage remains partial.
+
+
+## Follow-up checkpoint — PRs #276 and #277 merged; roadmap reconciled
+
+- **PR #276** merged to `main` as `4cea54be7ca41bced3ba74177acec092cd7afc76`. The polarity-aware visited set is shared across every `requires` root in one graph, so common subexpressions are traversed once per state. Its regression asserts a shared input-vs-constant comparison is applied once across 64 distinct precondition roots. PR CI run `52106132840` passed Python 3.10/3.12/3.13 with 1,154 tests per version (5 optional skips); interpreter/Python 140/140; WASM 97 supported + 43 explicitly unsupported, 0 failed; x64/ARM64 oracles; read-only security audit; and GitGuardian. The initial PR attempt exposed a malformed escaped-newline fixture in the new test; this was corrected on the PR branch before the successful run. The write-capable audit and deploy were skipped on the PR event.
+- **PR #277** merged to `main` as `f471c915944b58f3446081c04722c9c12d647e26`. It removes unsafe `git worktree prune` from task creation, locks new worktrees, and uses double-force removal/re-registration for stale or locked worktree paths. The regression hides a running task's worktree, creates another task, restores the path, and verifies the original fork point and retry behavior. PR CI run `52106620648` passed Python 3.10/3.12/3.13 with 1,154 tests per version (5 optional skips); interpreter/Python 140/140; WASM 97 supported + 43 explicitly unsupported, 0 failed; x64/ARM64 oracles; read-only security audit; and GitGuardian. The write-capable audit and deploy were skipped on the PR event. This change does not re-enable the external-provider autopilot; #272's two explicit opt-ins remain required.
+- **Main CI after PR #276** run `52107438298` was cancelled when the next main commit superseded it. **Main CI after PR #277** run `52107871550` was queued at this checkpoint; its final test/deploy result must be checked separately. No main-branch post-#277 green result is claimed here.
+
+### Roadmap reconciliation
+
+- Updated `docs/ROADMAP-PROGRESS.md` scope baseline to `f471c915944b58f3446081c04722c9c12d647e26` and snapshot date to 2026-12-27.
+- S5-1 remains DONE within its documented restricted subset. `tests/test_contract_proof.py` now contains 14 tests; the prover uses iterative, polarity-aware DAG traversal and shares visited states across all precondition roots. The 1,200-NOT, 80-level shared-AND, and 64-root shared-subexpression regressions are included.
+- Repository inventory at this checkpoint: 493 Git tree entries, 22 Python files under `src/nova/`, and 107 test files. This is a discovery inventory, not evidence that every file has been deeply inspected. Overall coverage remains partial.
+
+### Next unresolved work
+
+1. Verify main CI run `52107871550` on the post-#277 main commit, including Pages deployment; record exact results.
+2. Continue the untrusted-input and concurrency review of `tools/autopilot.py`, especially task-user worktree ownership, cancellation, retry, cleanup, and the manual-only external-provider boundary.
+3. Continue file-by-file source/test/dependency inspection; repository coverage remains partial and no production security sign-off is claimed.
