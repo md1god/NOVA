@@ -1,4 +1,4 @@
-"""Cross-check browser matrix replay against the independent exact-rational oracle."""
+""""Cross-check browser matrix replay against the independent exact-rational oracle."""
 import random
 import unittest
 
@@ -16,8 +16,9 @@ graph main {
   rows: i32 = const 2
   columns: i32 = const 3
   inner: i32 = const 3
+  product_columns: i32 = const 2
   transposed: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
-  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+  product: f64[] = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: product_columns)
   out transposed = transposed
   out product = product
 }
