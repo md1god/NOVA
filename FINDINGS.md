@@ -625,15 +625,40 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 | Batch | Files inspected | Coverage | Defects fixed | CI / security results | Last commit | Next batch |
 |---|---|---:|---|---|---|---|
-| 0 — PR #262 closure | `tests/test_browser_arrays.py`, `web/nova-verify.mjs`, `README.md`, `docs/FEATURE-STATUS.json`, `docs/support-matrix.md`, related PR diff and workflow/check definitions | 6/6 changed files in PR diff reviewed; not a whole-repository coverage claim | Corrected double-escaped NOVA Text fixture newlines in `test_dot_browser_rejects_resealed_invalid_operands`; original failure on commit `33392b5` was a parser fixture error, not a dot-verifier implementation failure | Run `52061073874`: Python 3.10/3.12/3.13, x64 and ARM64 f64 oracle all SUCCESS; run `52061074254`: read-only PR security audit SUCCESS, GitGuardian SUCCESS; quality audit skipped by workflow condition. PR #262 is mergeable/clean at head `f1c1456`. | `f1c145605f9dbed69974b5ad0571fe0f72c71523` (fixture correction); journal update pending | Merge #262 after this journal update receives required checks, then batch 1: `.github/workflows/` |
+| 0 — PR #262 closure | `tests/test_browser_arrays.py`, `web/nova-verify.mjs`, `README.md`, `docs/FEATURE-STATUS.json`, `docs/support-matrix.md`, related PR diff and workflow/check definitions | 6/6 changed files in PR diff reviewed; not a whole-repository coverage claim | Corrected double-escaped NOVA Text fixture newlines in `test_dot_browser_rejects_resealed_invalid_operands`; original failure was a parser fixture error, not a verifier implementation failure | Run `52062225110` on final PR head: Python 3.10/3.12/3.13 and x64/ARM64 f64 oracle SUCCESS; read-only PR security audit and GitGuardian SUCCESS; general quality audit skipped by condition. PR #262 merged as `5614987f66ee5149a79345bb1ddbc9daa2fc3627`. | `5614987f66ee5149a79345bb1ddbc9daa2fc3627` (squash merge) | Batch 2: the two scoped `src/` defects and regression tests |
 
 
-| 1 — `.github/workflows/` | 7/7 workflow files: autopilot, stale-test drain, merged-branch prune, Dependabot prune, maintenance trigger, macOS f64 oracle, primary tests/Pages deploy | 100% of this directory's workflow files | No confirmed defect requiring a code change. Reviewed triggers, concurrency, job conditions, least-privilege permissions, pinned action SHAs, token persistence, secrets exposure, cancellation/deletion guards, test matrix, deployment gating, and external reusable workflow pin. Not changing workflow behavior without a reproducible defect. | PR-head CI after journal commit is being re-run; previous code-bearing head `f1c1456` passed full required matrix and security checks. Workflow syntax/runtime is validated by GitHub Actions execution, not by a local YAML linter in this connector session. | `4df53fba0f4b9724538622e4bf75b33099344961` (workflow review; next journal write follows) | `src/` — inspect in 15–25-file slices |
+| 1 — `.github/workflows/` | 7/7 workflow files: autopilot, stale-test drain, merged-branch prune, Dependabot prune, maintenance trigger, macOS f64 oracle, primary tests/Pages deploy | 100% of this directory's workflow files | No confirmed defect requiring a code change. Reviewed triggers, concurrency, job conditions, least-privilege permissions, pinned action SHAs, token persistence, secrets exposure, cancellation/deletion guards, test matrix, deployment gating, and external reusable workflow pin. Not changing workflow behavior without a reproducible defect. | Final PR-head run `52062225110`: Python 3.10/3.12/3.13 and x64/ARM64 f64 oracle SUCCESS; deploy and general quality audit skipped by workflow conditions. | `17f1de2a4785cd42c857e9bb104a60540638f5a4` (journal checkpoint on PR head) | Batch 2: two scoped `src/` defects |
 
 ### PR #262 — final state evidence · أدلة الحالة النهائية
 
-- PR: [#262](https://github.com/md1god/NOVA/pull/262), title: `feat(browser): verify f64 dot receipts`.
-- Corrected head: `f1c145605f9dbed69974b5ad0571fe0f72c71523`; base at inspection: `5400bc5e20fddce4e0782ca0bfe2758162e0060f`.
-- Earlier failed run `52060285909` was superseded by successful run `52061073874`; do not count the earlier failure as current head status.
-- Final required matrix at inspected head: Python 3.10, 3.12, 3.13 and f64 oracle Ubuntu x64/ARM64 all passed. Read-only PR security audit and GitGuardian passed. The general security/quality audit job was skipped under its workflow condition, not reported as passed.
-- No merge has been performed in this checkpoint; recheck current checks after this journal commit before merging.
+- PR: [#262](https://github.com/md1god/NOVA/pull/262), merged.
+- Squash merge commit: `5614987f66ee5149a79345bb1ddbc9daa2fc3627`.
+- Final required matrix on PR head: Python 3.10, 3.12, 3.13 and f64 oracle Ubuntu x64/ARM64 all SUCCESS. Read-only PR security audit and GitGuardian SUCCESS. General security/quality audit SKIPPED by workflow condition.
+- PR state was verified as `closed`, `merged=true`; no open PR remains for #262.
+
+
+## Batch 2 — scoped source fixes on main · إصلاحات المصدر المحددة
+
+**Base:** `main` at `5614987f66ee5149a79345bb1ddbc9daa2fc3627`. No new branch was created; all code and tests were committed directly to `main`.
+
+- `src/nova/conformance.py`: fixture-load error handling now catches `NovaError` from JSON token preflight, prints the controlled `Cannot load fixtures: ...` message, and returns exit status 2.
+- `tests/test_conformance.py`: regression forces `nova.json_limits.MAX_JSON_TOKENS=2` and asserts status 2, diagnostic output, and no traceback.
+- `src/nova/archive.py`: `_check_f64_array_source` now traverses lists with one iterator per nesting level rather than eagerly materializing a tuple and location string for every child. Scalar/non-list handling and `_finite_f64` validation remain intact.
+- `tests/test_archive_bridge.py`: regression bounds temporary traced allocation for a prebuilt 20,000-element list to below 512 KiB, and verifies nested invalid-value location reporting.
+
+**Code/test commits:** `768a5871cde2ec0b83c4f139b7f05cc88e033a31`, `f14f5218cfcbee396d3262f6b9175782e2d9b1f9`, `7fefa6bc1d16c57834017ebbda5d6eae631aa76e`.
+
+**CI evidence at the time of this ledger update:** run `52063618298` targets code/test commit `7fefa6b`. Both independent f64 oracle jobs (Ubuntu x64 and ARM64) completed SUCCESS; Python 3.10, 3.12 and 3.13 unit-test jobs were still IN_PROGRESS when checked. Earlier intermediate runs for superseded commits were cancelled by the subsequent direct-to-main commits and are not counted as failures of the final code/test commit. The final ledger-only commit below triggers a fresh main CI run; report its result separately rather than assuming success.
+
+### Remote branch inventory at this checkpoint
+
+| Remote branch | Head | PR state | Action |
+|---|---|---|---|
+| `main` | `7fefa6bc1d16c57834017ebbda5d6eae631aa76e` | active default branch | retained |
+| `test/archive-path-token-bound` | `5ff1875b0324bfb26640b30cb87e560869264f2c` | PR #261 closed, not merged | retained and listed as unmerged |
+| `test/browser-dot-parity` | `390c31a8f859be42bba551c718976fbd2ef78a4b` | PR #260 closed, not merged | retained and listed as unmerged |
+
+Merged branch `fix/browser-dot-parity` is already absent from the remote branch list; `fix/archive-path-token-bound` is also absent. No branch deletion was needed or performed in this batch. The two remaining `test/*` branches are closed/unmerged, not merged branches, so they are explicitly retained rather than silently discarded.
+
+**Next:** do not open a branch. Confirm the final main CI run for the ledger head, then continue only with the next explicitly authorized scope.
