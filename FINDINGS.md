@@ -719,3 +719,25 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 **الخطوة التالية:** إعادة فحص حالة التشغيلين وسجلاتهما، ثم متابعة تتبع المفسّر والعمليات العددية عبر المستدعين والاختبارات، وعدم تعديل المصدر قبل إثبات العيب باختبار انحدار مركز.
 
 </div>
+
+
+## Tensor path bound hardening · 2026-12-27
+
+- Confirmed defect: `extract_numeric_path` eagerly materialized caller-provided path sequences with `list(path)` before enforcing the 1..32 token limit. A malformed/adversarial indexable sequence could therefore trigger unbounded traversal before rejection.
+- Fix merged in PR #264: `_validate_path` now checks `len(path)` first, rejects lengths outside 1..32 before indexing, then reads only the bounded index range. It also reports a sequence that changes while being validated as a `NovaError`.
+- Regression test: `tests/test_tensor_runtime.py::test_rejects_oversized_path_sequence_before_iteration` supplies a 33-token object whose index accessor raises; the expected path-limit `NovaError` occurs without indexing it.
+- Review scope: source and focused tests inspected together; diff contained only `src/nova/tensor.py` and `tests/test_tensor_runtime.py`. Existing list/tuple path handling remains compatible.
+- PR #264 was squash-merged after all applicable PR checks succeeded. Merge commit: `60a73a2e20cc4d71db59bfd0be1a84f39b649e01`; merged PR state verified closed/merged.
+- CI on PR head `72540e7a3d0919a190b717a7e3ae6ad2de545e67`: Python 3.10, 3.12, and 3.13 each ran 1,129 unit tests successfully (5 optional checks skipped); each interpreter and Python backend passed 140/140 conformance cases; WASM passed 97/140 supported cases, with 43 explicitly unsupported cases skipped and 0 failures; x64 and ARM64 f64 oracle jobs and read-only security/GitGuardian checks succeeded. The post-merge main CI run was queued at checkpoint time and must be checked separately.
+- Branch `fix/tensor-path-bounds` was merged; repository maintenance's merged-branch pruning workflow was queued. Do not count a merged branch as an unmerged work item.
+- Remaining inspection is not complete: the 488-entry tree is inventoried, but line-by-line/caller/test coverage across every file is still in progress. No claim of full-repository understanding or production security sign-off is made.
+
+<div dir="rtl" lang="ar">
+
+**إصلاح حدود مسارات Tensor:** كان `extract_numeric_path` يحوّل Sequence إلى قائمة قبل فرض حد 32 عنصراً. أصبح يتحقق من الطول أولاً، ثم لا يقرأ إلا الفهارس ضمن الحد. أُضيف اختبار انحدار لمسار عدائي طوله 33 عنصراً يثبت الرفض قبل قراءة أي عنصر.
+
+دُمج الإصلاح عبر PR #264 بعد نجاح الفحوص. Commit الدمج: `60a73a2a20cc4d71db59bfd0be1a84f39b649e01`. نجحت 1,129 وحدة اختبار على كل إصدار من Python 3.10 و3.12 و3.13 (مع تخطي 5 اختبارات اختيارية)، ونجحت مطابقة المفسّر وPython في 140/140، ونجح WASM في 97 حالة مدعومة مع 43 حالة غير مدعومة متخطاة وصفر إخفاقات. نجحت كذلك فحوص f64 على x64 وARM64 وفحوص الأمان.
+
+تشغيل CI على `main` بعد الدمج كان لا يزال في قائمة الانتظار وقت كتابة هذا السجل، ويجب التحقق منه منفصلاً. جرد شجرة المستودع مكتمل، لكن فحص كل ملف وكل مسار استدعاء واختبار لم يكتمل بعد.
+
+</div>
