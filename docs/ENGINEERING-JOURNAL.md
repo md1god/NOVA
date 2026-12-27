@@ -55,3 +55,32 @@ For PR #269, the read-only security audit completed with actionlint and zizmor s
 ## Resume rule
 
 Resume from the next inspection target above. Update this journal only with verified findings, exact commit/run references, and explicit blockers. Keep the coverage status partial until the repository inventory and critical execution paths have actually been completed.
+## Follow-up checkpoint — 2026-12-27
+
+**Main base inspected:** `991aa8f81691ada6d39a6c49350675446b30a05e` (PR #271 merged). Coverage remains partial; no claim of complete repository understanding is made.
+
+### Additional verified inspection slices
+
+- **Archive and tensor data flow:** `src/nova/archive.py`, `src/nova/tensor.py`, `src/nova/obs.py` and `tests/test_archive_bridge.py`, `tests/test_tensor_runtime.py`, `tests/test_x3_tensor_contract.py`. Traced record parsing, duplicate/forbidden JSON keys, depth and byte caps, archive binding paths, exact f64 graph-binding checks, tensor shape/cell limits, and the documented round-to-nearest-even conversion boundary for tensor f64 values.
+- **Backend parity:** `src/nova/wasm.py`, `src/nova/pybackend.py`, `src/nova/loops.py`, `src/nova/regions.py`, plus `tests/test_wasm.py` and `tests/test_pybackend.py`. Confirmed scalar u64 WASM support via unsigned i64 opcodes; shared loop/region state sets still exclude u64. PR #271 corrected the manifest and support matrices and added `tests/test_wasm_support_docs.py`.
+- **Archive/receipt/experiment validators:** `src/nova/obs.py`, `src/nova/receipt.py`, `src/nova/experiment.py`, and their direct test suites. Confirmed the archive parser's preflight token guard, duplicate-key rejection, bounded depth/record/archive sizes, receipt v0.3 assumption validation, and experiment/finding schema checks.
+- **Entry points and shared JSON guard:** `src/nova/cli.py`, `src/nova/json_limits.py`, `pyproject.toml`, and relevant CLI/preflight tests. Confirmed repeatable input duplicate checks, inline JSON path-probe bypass, and shared token-count preflight before JSON object construction.
+
+### Confirmed issue under repair
+
+- `src/nova/experiment.py::_same_float` accepted corrected p-values within an absolute tolerance of `1e-12`. Since `validate_finding` used the supplied corrected values for the alpha decision, a Bonferroni result of `0.0500000000005` could be supplied as `0.05` and incorrectly validate a `supported` finding at alpha `0.05`.
+- The current repair removes the tolerance and requires exact binary64 equality with the recomputed correction. `tests/test_experiment.py` adds a regression for the threshold-crossing case and confirms an exact-alpha result remains valid. CI validation is pending on this checkpoint; no passing result is claimed here.
+
+### Current integration state at checkpoint creation
+
+- Main commit: `991aa8f81691ada6d39a6c49350675446b30a05e`.
+- PR #271 is merged. The branch-pruning workflow and post-merge main CI were running at checkpoint time; verify their completion separately.
+- Current repair branch: `fix/exact-finding-correction-validation` (to be followed through PR, CI, and merge).
+
+### Next unresolved work
+
+1. Complete the strict p-value correction validation PR and verify its full Python/CI matrix.
+2. Continue file-by-file inspection of remaining `src/nova/` modules and their callers/tests; current inspection is targeted, not comprehensive.
+3. Reconcile `docs/ROADMAP-PROGRESS.md` with the current main commit.
+4. Continue security review of the untrusted-input boundaries and external workflow/deployment configuration.
+
