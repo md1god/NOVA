@@ -257,9 +257,9 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
         try:
             if "\n" not in source and not source.startswith("{") and candidate.exists():
                 return load_module(candidate)
-        except OSError:
-            # A valid one-line JSON module can be longer than the platform's
-            # maximum filename length. Failed path probing must not block parsing.
+        except (OSError, ValueError):
+            # Invalid or oversized path candidates must not block JSON parsing.
+            # Path.exists() can raise ValueError for strings containing NUL bytes.
             pass
         raw = source
         try:
