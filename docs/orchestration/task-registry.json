@@ -1,11 +1,11 @@
 {
   "schema": "nova-orchestrator-task-registry/1",
-  "updated_at": "2026-12-25",
+  "updated_at": "2026-12-27",
   "source": {
     "repo": "md1god/NOVA",
     "baseline_branch": "main",
-    "baseline_commit": "da9dea9eb45ebc508276c35151c7f49352a9d3d9",
-    "notes": "Snapshot refreshed on 2026-12-25 against post-#174 main da9dea9. Merged implementation/documentation slices include #148, #149, #152, #153, #156, #158, #159, #166, #167, and #171; #174 adds the chi-square valid/invalid conformance fixtures and aligns support/docs. S2-3 remains partial: fisher_exact, chi_square, and bootstrap_ci.median are implemented and verified on interpreter/Python; browser/WASM remain unsupported; remaining statistical work is not declared complete. S0-1 remains blocked pending independent review/freeze. Superseded PRs #135 and #165 were closed after #174 merged; #160 is implemented by final PR #177 (pending merge at this snapshot)."
+    "baseline_commit": "7094c20412594537a3ab581a7b804083aafca51e",
+    "notes": "Full task-ID/status reconciliation against docs/ROADMAP-PROGRESS.md after PR #288 merged. PR #287 u64 error-payload fix and PR #288 Dependabot branch-pruning safety fix are on main. PR #288 validation completed on Python 3.10/3.12/3.13 and f64 x64/ARM64; PR #288 remains recorded in FINDINGS.md. Statuses remain partial unless the roadmap ledger records the acceptance criterion as DONE; S1-3 is partial (u64 slice merged, units/uncertainty outstanding). X3 was normalized to roadmap ID X-3 and dependent references updated. PR #177 orchestrator tooling is marked done."
   },
   "tasks": [
     {
@@ -46,6 +46,23 @@
       ]
     },
     {
+      "id": "S1-1",
+      "title": "Broader conformance corpus (Stage 1)",
+      "status": "done",
+      "owner": "tooling/conformance",
+      "depends_on": [],
+      "paths": [
+        "tests/test_numeric_properties.py",
+        "tests/test_fuzz_deterministic.py",
+        "tests/test_conformance_agreement.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "129 conformance cases (`conformance/valid`, `conformance/invalid`, 46 valid / 83 invalid); `tests/test_numeric_properties.py`, `tests/test_fuzz_deterministic.py`, `tests/test_conformance_agreement.py`, and the f64 oracles in `tests/test_f64_oracle.py` / `tests/test_sqrt_oracle.py`. |"
+      ]
+    },
+    {
       "id": "S1-2",
       "title": "Unicode strings with versioned Arabic normalization (minimal slice)",
       "status": "done",
@@ -79,13 +96,14 @@
       "evidence": [
         "PR #136",
         "commit cc39467",
-        "tests/test_u64.py"
+        "tests/test_u64.py",
+        "PR #287 merged: checked u64 errors now carry taxonomy-defined where/op payload; tests/test_u64.py"
       ]
     },
     {
       "id": "S1-4",
-      "title": "Matrices and transcendental library policy implementation",
-      "status": "ready",
+      "title": "Matrices and reproducible numeric policy (interpreter/Python/browser; WASM parity outstanding)",
+      "status": "in_progress",
       "owner": "runtime/numeric",
       "depends_on": [
         "S1-3"
@@ -183,7 +201,55 @@
       ]
     },
     {
-      "id": "X3",
+      "id": "S2-5",
+      "title": "Power and minimum-detectable-effect estimation (S2)",
+      "status": "in_progress",
+      "owner": "runtime/stats",
+      "depends_on": [],
+      "paths": [
+        "tests/test_power_mde.py",
+        "tools/power_mde_reference_oracle.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (IN_PROGRESS (partial runtime))",
+        "Adds `core.stats.power.two_proportion` and `core.stats.mde.two_proportion` for equal-sized groups using a seeded Monte Carlo two-sided Fisher exact test. MDE searches positive risk increase over baseline by deterministic 24-step bisection with common random numbers. Work is bounded; outputs are empirical estimates, not confidence intervals. Independent stdlib oracle and Python interpreter/compiled-backend tests added. Browser/WASM remain unsupported; not complete. |"
+      ]
+    },
+    {
+      "id": "X-1",
+      "title": "NOVA-side archive reader with strict schema, size, provenance validation (Explorer interoperability)",
+      "status": "done",
+      "owner": "interop/archive",
+      "depends_on": [],
+      "paths": [
+        "src/nova/obs.py",
+        "tests/test_obs.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`src/nova/obs.py` (`read_archive`, `nova-obs` CLI); `tests/test_obs.py` covers valid fixture, envelope/record violations, size/depth, duplicate keys/ids, hostile JSON; `docs/explorer-integration.md` \"NOVA-side reader\". |"
+      ]
+    },
+    {
+      "id": "X-2",
+      "title": "Round-trip fixtures exported by Explorer and validated by NOVA (Explorer interoperability)",
+      "status": "done",
+      "owner": "interop/archive",
+      "depends_on": [],
+      "paths": [
+        "tests/fixtures/explorer-archive.json",
+        "tools/make_obs_fixture.js"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`tests/fixtures/explorer-archive.json`; generator `tools/make_obs_fixture.js` calls Explorer's real `store.js` + `nova-obs.js` exporter; `tests/test_obs.py::test_explorer_export_reads_without_changing_values` verifies `read_archive` returns the document unchanged. |"
+      ]
+    },
+    {
+      "id": "X-3",
       "title": "Typed stream/tensor operations for analysis (contract draft)",
       "status": "partial",
       "owner": "runtime/tensor",
@@ -198,6 +264,44 @@
         "PR #139",
         "docs/spec/typed-stream-tensor-contract.md",
         "tests/test_x3_tensor_contract.py"
+      ]
+    },
+    {
+      "id": "S3-1",
+      "title": "FFT/filter and n-gram/frequency operations",
+      "status": "ready",
+      "owner": "runtime/signal-text",
+      "depends_on": [
+        "S1-4"
+      ],
+      "paths": [
+        "src/nova/fft.py",
+        "src/nova/ngram.py",
+        "tests/test_fft.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (S3-1 READY)",
+        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)",
+        "PR #153 merged (FFT/filter/ngram contract, design-only; runtime operations remain unimplemented)."
+      ]
+    },
+    {
+      "id": "S3-2",
+      "title": "Capability-gated File.Read / Audio.Read effects (S3)",
+      "status": "ready",
+      "owner": "runtime/effects",
+      "depends_on": [
+        "S1-2",
+        "S1-4"
+      ],
+      "paths": [
+        "docs/spec/s3-2-file-audio-capability-contract.md"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (READY)",
+        "C3/C8/C9 accepted experimentally (ADR-0016/0021/0022). Queued at implementation order 12 after S1-2/S1-4. |"
       ]
     },
     {
@@ -219,11 +323,11 @@
     },
     {
       "id": "S4-2",
-      "title": "Executable archives: observations become runnable graphs and graphs export NOVA-OBS",
-      "status": "ready",
+      "title": "Executable archive bridge (partial explicit OBS-to-graph binding and verified receipt export)",
+      "status": "in_progress",
       "owner": "runtime/archive",
       "depends_on": [
-        "X3",
+        "X-3",
         "S4-1"
       ],
       "paths": [
@@ -236,6 +340,185 @@
         "docs/ROADMAP-PROGRESS.md (S4-2 READY; depends on X-3 implementation)",
         "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0034 accepted-experimental)",
         "PR #148 merged (stream operator design-only; X3 runtime implementation remains a prerequisite)."
+      ]
+    },
+    {
+      "id": "S4-3",
+      "title": "Replay experiment from archive to identical Finding (S4)",
+      "status": "ready",
+      "owner": "runtime/archive",
+      "depends_on": [
+        "S4-2"
+      ],
+      "paths": [
+        "tests/test_archive_replay.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (READY)",
+        "Queued at implementation order 6, after S4-2; experiment archive format not yet defined in code. |"
+      ]
+    },
+    {
+      "id": "S4-4",
+      "title": "Explorer integration: submit receipt, re-execute, show verified/failed (Stage 4)",
+      "status": "blocked",
+      "owner": "interop/explorer",
+      "depends_on": [],
+      "paths": [
+        "web/explorer-receipt-ui"
+      ],
+      "blocked_reason": "Requires MDM1.org owner approval before any external integration change.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
+        "Plan prepared in `docs/explorer-integration.md` (ADR-0033); no external edit made. Needs owner approval. |"
+      ]
+    },
+    {
+      "id": "S4-5",
+      "title": "More worked examples: identity checks over a finite range (Stage 4)",
+      "status": "done",
+      "owner": "examples/verification",
+      "depends_on": [],
+      "paths": [
+        "examples/odd_square_identity.nova",
+        "examples/gauss_sum_identity.nova",
+        "tests/test_finite_identity_examples.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`examples/odd_square_identity.nova` and `examples/gauss_sum_identity.nova` check two identities for k=1..10000 with `core.loop.fold` + `ensure`; `tests/test_finite_identity_examples.py` (4 tests) verifies receipts replay and mutated relations are refuted. Finite range only, not a proof for all k. |"
+      ]
+    },
+    {
+      "id": "S4-6",
+      "title": "Optional signatures for authorship (Stage 4)",
+      "status": "blocked",
+      "owner": "security/receipts",
+      "depends_on": [],
+      "paths": [
+        "docs/receipt-signatures.md"
+      ],
+      "blocked_reason": "Optional signatures are deferred by ADR-0034; key lifecycle/security scheme is not selected.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
+        "Per maintainer instruction 2026-12-25, optional signatures are DEFERRED (ADR-0034). Receipts still do not prove authorship. |"
+      ]
+    },
+    {
+      "id": "S5-1",
+      "title": "Report declared contracts and prove contracts statically for restricted cases (S5)",
+      "status": "done",
+      "owner": "runtime/contracts",
+      "depends_on": [],
+      "paths": [
+        "src/nova/contracts.py",
+        "tests/test_contract_proof.py",
+        "tests/test_contract_report.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`src/nova/contracts.py`; `tests/test_contract_report.py`; `tests/test_contract_proof.py` (14 tests); docs/README/FINDINGS/support-matrix/FEATURE-STATUS updated. Precondition extraction is iterative and polarity-aware, with one visited `(node_id, polarity)` set shared across all `requires` roots. Regressions cover 1,200 NOT nodes, an 80-level shared AND DAG, and a shared comparison across 64 roots. Scope remains a sound incomplete abstract interpreter for pure `bool`/`i32` direct input-vs-constan"
+      ]
+    },
+    {
+      "id": "S5-2",
+      "title": "Receipts record trusted base and mark effectful steps as trusted assumptions (S5)",
+      "status": "done",
+      "owner": "runtime/receipts",
+      "depends_on": [],
+      "paths": [
+        "src/nova/receipt.py",
+        "web/nova-verify.mjs",
+        "tests/test_receipt.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`src/nova/receipt.py`, `web/nova-verify.mjs`, `tests/test_receipt.py` (`TrustedBaseReceiptTests`). Optional `nova.receipt/0.3` is used for graphs with capabilities: records `trustedBase` (validator/numericKernel/runtime identities), exact per-step `assumptions` (`core.i32.trace` -> `trace.write`, host-granted capability; external effect output outside the receipt), and optional contracts; all fields are covered by digests. v0.1/v0.2 unchanged. Browser verifier replays trace as a no-op under the "
+      ]
+    },
+    {
+      "id": "S5-3",
+      "title": "Property-based tests for every numeric operation (S5)",
+      "status": "done",
+      "owner": "testing/numeric",
+      "depends_on": [],
+      "paths": [
+        "tests/test_numeric_properties.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`tests/test_numeric_properties.py` (22 tests) covers every `nova.numeric.NUM_OPS` entry (44 ops) and has a coverage guard; README/FINDINGS/roadmap updated. Finite sampled evidence, not formal proof. |"
+      ]
+    },
+    {
+      "id": "S5-4",
+      "title": "Differential testing against independent implementations (S5)",
+      "status": "done",
+      "owner": "testing/oracles",
+      "depends_on": [],
+      "paths": [
+        "tests/test_f64_oracle.py",
+        "tests/test_sqrt_oracle.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "Exact rational arithmetic oracle (`tests/test_f64_oracle.py`) and Decimal sqrt oracle (`tests/test_sqrt_oracle.py`) with generated JavaScript checks (`tests/js/test_f64_oracle.mjs`, `tests/js/test_sqrt_oracle.mjs`); independent Spearman/bootstrap reference tests in `tests/test_spearman.py` / `tests/test_bootstrap_effects.py`. Scope limits are recorded in `FINDINGS.md` (finite evidence, not exhaustive). |"
+      ]
+    },
+    {
+      "id": "S5-5",
+      "title": "Machine-checked semantics for stable core with SMT/proof assistant (S5)",
+      "status": "blocked",
+      "owner": "formal-semantics",
+      "depends_on": [],
+      "paths": [
+        "docs/formal-semantics/smt-selection.md"
+      ],
+      "blocked_reason": "Proof assistant/SMT selection is deferred by ADR-0035; no checker/kernel selected.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
+        "Per maintainer instruction 2026-12-25, proof assistant/SMT selection is DEFERRED (ADR-0035). No tool/kernel/checker selected. |"
+      ]
+    },
+    {
+      "id": "S5-6",
+      "title": "Machine-checkable proof objects attached to findings (S5)",
+      "status": "blocked",
+      "owner": "formal-semantics",
+      "depends_on": [
+        "S5-5",
+        "S4-1"
+      ],
+      "paths": [
+        "docs/ROADMAP-PROGRESS.md"
+      ],
+      "blocked_reason": "Depends on deferred S5-5; no proof-object checker validates proof validity.",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
+        "Depends on deferred S5-5 (ADR-0035); only a draft JSON envelope schema exists and no checker verifies proof validity. |"
+      ]
+    },
+    {
+      "id": "S6-1",
+      "title": "Machine-readable catalog of experiment operations; LLM proposes and validator/replay judges (S6)",
+      "status": "ready",
+      "owner": "tooling/authoring",
+      "depends_on": [
+        "S4-3"
+      ],
+      "paths": [
+        "tools/model_proposal_policy.py"
+      ],
+      "blocked_reason": "",
+      "evidence": [
+        "docs/ROADMAP-PROGRESS.md (READY)",
+        "Model policy accepted experimentally (ADR-0032): no ambient/paid model execution, JSON proposals validated/replayed locally. Still requires S4-3 implementation; queued at implementation order 7. |"
       ]
     },
     {
@@ -271,26 +554,6 @@
         "docs/ROADMAP-PROGRESS.md (S6-3 baseline slice merged)",
         "scripts/perf_baseline.py",
         "tests/test_perf_baseline.py"
-      ]
-    },
-    {
-      "id": "S3-1",
-      "title": "FFT/filter and n-gram/frequency operations",
-      "status": "ready",
-      "owner": "runtime/signal-text",
-      "depends_on": [
-        "S1-4"
-      ],
-      "paths": [
-        "src/nova/fft.py",
-        "src/nova/ngram.py",
-        "tests/test_fft.py"
-      ],
-      "blocked_reason": "",
-      "evidence": [
-        "docs/ROADMAP-PROGRESS.md (S3-1 READY)",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md (ADR-0028/0037 accepted-experimental)",
-        "PR #153 merged (FFT/filter/ngram contract, design-only; runtime operations remain unimplemented)."
       ]
     },
     {
@@ -415,8 +678,8 @@
     },
     {
       "id": "PR160-ORCHESTRATOR",
-      "title": "Deterministic orchestrator task registry tooling (refresh against post-#174 main da9dea9)",
-      "status": "in_progress",
+      "title": "Deterministic orchestrator task registry tooling",
+      "status": "done",
       "owner": "tooling/orchestration",
       "depends_on": [],
       "paths": [
@@ -427,7 +690,8 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #177 refreshes the registry against post-#174 main da9dea9; original #160 and intermediate #173/#175/#176 retained closed as superseded."
+        "PR #177 refreshes the registry against post-#174 main da9dea9; original #160 and intermediate #173/#175/#176 retained closed as superseded.",
+        "PR #177 merged; registry tooling and snapshot validation landed."
       ]
     }
   ]
