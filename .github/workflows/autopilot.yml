@@ -20,6 +20,9 @@ on:
         required: false
         default: "300"
 
+  issue_comment:
+    types: [created]
+
 concurrency:
   group: nova-autopilot
   cancel-in-progress: false
@@ -32,8 +35,9 @@ permissions:
 
 jobs:
   run:
-    # Manual dispatch must explicitly opt in; the repository variable is a second independent gate.
-    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && inputs.enable_external_provider == true }}
+    # External calls require the repository opt-in plus either the manual boolean
+    # or an explicit /run-autopilot comment from the repository owner.
+    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.enable_external_provider == true) || (github.event_name == 'issue_comment' && github.event.comment.body == '/run-autopilot' && github.event.comment.user.login == github.repository_owner)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
