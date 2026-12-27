@@ -146,7 +146,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     orders = validate_module(module, limits) if _orders is None else _orders
     cache = {} if _cache is None else _cache
     graphs = {graph["name"]: graph for graph in module["graphs"]}
-    selected = graph_name or default_graph_name(list(graphs))
+    selected = default_graph_name(list(graphs)) if graph_name is None else graph_name
     if selected not in graphs:
         raise NovaError(f"Unknown graph {selected!r}.")
     if selected in cache:
