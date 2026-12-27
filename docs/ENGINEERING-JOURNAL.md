@@ -197,3 +197,6 @@ Resume from the next inspection target above. Update this journal only with veri
 1. Finish PR CI and read-only security review for the Autopilot preservation fix; merge only after required checks pass.
 2. Verify the main CI run `52107871550` and Pages deployment.
 3. Continue roadmap tasks in dependency order; current task registry contains 125 tasks. Do not cancel Autopilot runs merely because main advances.
+
+
+- **Additional CI-janitor correction found during validation:** main run `52107871550` was cancelled by janitor run `52108556425` after PR #278 advanced `main` with documentation-only changes. Because `tests.yml` intentionally ignores Markdown-only changes, no replacement test run existed for the new main SHA. Updated the janitor to cancel a superseded test run only when a non-cancelled run for the current main SHA exists; the existing 25-minute orphan timeout remains for same-SHA runs. Added a regression assertion for this replacement-run guard. This preserves useful code-validation evidence across docs-only commits without retaining obsolete test runs after a replacement exists.
