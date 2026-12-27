@@ -99,8 +99,8 @@ class BrowserArrays(unittest.TestCase):
             for n in range(1, 65)
         ]
         dot = parse_text(
-            "module m\\ngraph g {\\n input left: f64[]\\n input right: f64[]\\n"
-            " r: f64 = core.f64a.dot(left: left, right: right)\\n out r = r\\n}\\n"
+            "module m\ngraph g {\n input left: f64[]\n input right: f64[]\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\n out r = r\n}\n"
         )
         receipts = {}
         for i, (left, right) in enumerate(cases):
@@ -118,8 +118,8 @@ class BrowserArrays(unittest.TestCase):
     def test_dot_rejects_different_lengths(self):
         from nova import NovaError
         dot = parse_text(
-            "module m\\ngraph g {\\n input left: f64[]\\n input right: f64[]\\n"
-            " r: f64 = core.f64a.dot(left: left, right: right)\\n out r = r\\n}\\n"
+            "module m\ngraph g {\n input left: f64[]\n input right: f64[]\n"
+            " r: f64 = core.f64a.dot(left: left, right: right)\n out r = r\n}\n"
         )
         with self.assertRaises(NovaError):
             make_receipt(dot, inputs={"left": [1.0], "right": [1.0, 2.0]})
