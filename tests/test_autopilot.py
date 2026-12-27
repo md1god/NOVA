@@ -149,6 +149,38 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("no credentials", "".join(messages))
         self.assertEqual(self.remote_file("src/lane.py"), "VALUE = 1\n")
 
+    def test_preflight_waits_and_probes_transient_failures_again(self):
+        auto, waits, calls = self.autopilot(), [], []
+        auto.log = lambda message: None
+        auto.models.names = ["a/one", "a/two", "b/three", "c/gone"]
+        answers = {"a/one": [(True, "")],
+                   "a/two": [(False, "Rate limit exceeded"), (True, "")],
+                   "b/three": [(False, "Unexpected server error"), (True, "")],
+                   "c/gone": [(False, "Function x Not found for account y")]}
+
+        def probe(model, index, timeout):
+            calls.append(model)
+            return answers[model].pop(0)
+
+        auto.probe = probe
+        found = auto.usable_models(minimum=3, wait=5, sleep=waits.append)
+        self.assertEqual(found, ["a/one", "a/two", "b/three"])
+        self.assertEqual(waits, [5])
+        self.assertEqual(calls.count("c/gone"), 1)  # never retried
+
+    def test_preflight_gives_up_at_the_deadline(self):
+        auto, waits = self.autopilot(), []
+        auto.log = lambda message: None
+        auto.models.names = ["a/one"]
+        auto.probe = lambda *a: (False, "Rate limit exceeded")
+        auto.deadline = time.time() + 1
+        self.assertEqual(auto.usable_models(minimum=3, wait=60, sleep=waits.append), [])
+        self.assertEqual(waits, [])
+
+    def test_permanent_failures_are_told_apart_from_quota(self):
+        self.assertTrue(pilot.permanent_failure("Function 'x': Not found for account"))
+        self.assertFalse(pilot.permanent_failure("Free usage limit reached"))
+
     def test_model_ids_with_two_slashes_are_found(self):
         listed = ["groq/openai/gpt-oss-120b", "openrouter/cohere/north-mini-code:free",
                   "opencode/big-pickle"]

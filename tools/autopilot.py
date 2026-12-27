@@ -43,7 +43,6 @@ PROBE_TASK = ("Create a file named probe.txt in this folder containing the singl
 SCRATCH = (".autopilot-task.md", ".autopilot-review.md", ".autopilot-diff.patch", ".autopilot-ref/", ".autopilot-home/", ".autopilot-tmp/")
 FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/test_autopilot.py")
 PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
-             "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
              "openrouter/cohere/north-mini-code:free",
              "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b",
              "mistral/devstral-medium-latest", "mistral/codestral-latest")
@@ -308,6 +307,15 @@ def write_codex_home(home, worktree, auth_json):
             os.close(codex_fd)
     finally:
         os.close(home_fd)
+
+
+PERMANENT = re.compile(r"not found for account|model.{0,30}not found|does not exist|"
+                       r"unknown model|invalid api key|unauthorized|\b401\b|\b404\b", re.I)
+
+
+def permanent_failure(reason):
+    """An error that waiting will not fix (wrong model name, bad key)."""
+    return bool(PERMANENT.search(reason or ""))
 
 
 def tail(text, lines=4):
@@ -940,22 +948,51 @@ class Autopilot:
             redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
         return redact(ANSI.sub("", out))
 
-    def usable_models(self, timeout=300):
-        """Try each model on a tiny edit. OpenCode exits 0 on errors, so only the file counts."""
-        def works(item):
-            probe = {"id": f"probe-{item[0]}"}
-            worktree = self.new_worktree(probe)
-            (worktree / ".autopilot-task.md").write_text(PROBE_TASK, "utf-8")
-            out = self.agent(probe, worktree, item[1], AGENT_MESSAGE, AUTHOR_PERMISSION, timeout)
-            target = worktree / "probe.txt"
-            if target.is_file() and "ready" in target.read_text("utf-8", errors="replace").lower():
-                return True
-            self.log(f"dropped {item[1]}: {tail(out)}")
-            return False
+    def probe(self, model, index, timeout):
+        """(True, "") when the model made the probe file, else (False, reason)."""
+        probe = {"id": f"probe-{index}"}
+        worktree = self.new_worktree(probe)
+        (worktree / ".autopilot-task.md").write_text(PROBE_TASK, "utf-8")
+        out = self.agent(probe, worktree, model, AGENT_MESSAGE, AUTHOR_PERMISSION, timeout)
+        target = worktree / "probe.txt"
+        if target.is_file() and "ready" in target.read_text("utf-8", errors="replace").lower():
+            return True, ""
+        found = sorted(p.name for p in worktree.iterdir() if p.name != ".git")[:12]
+        return False, f"{tail(out)} [worktree: {', '.join(found)}]"
 
-        with ThreadPoolExecutor(4) as pool:
-            results = list(pool.map(works, enumerate(self.models.names)))
-        self.models.names = [m for m, ok in zip(self.models.names, results) if ok]
+    def usable_models(self, timeout=300, minimum=1, wait=120, sleep=time.sleep):
+        """Probe models; providers in parallel, one model at a time per provider so a
+        per-minute limit is not tripped by our own burst. Models that failed only
+        transiently (quota, outage) are probed again until `minimum` work or time ends."""
+        pending = list(self.models.names)
+        index = {m: i for i, m in enumerate(pending)}
+        good = []
+        while True:
+            groups = {}
+            for model in pending:
+                groups.setdefault(model.split("/", 1)[0], []).append(model)
+
+            def run_group(models):
+                return [(m, *self.probe(m, index[m], timeout)) for m in models]
+
+            with ThreadPoolExecutor(max(1, len(groups))) as pool:
+                rounds = [r for g in pool.map(run_group, groups.values()) for r in g]
+            pending = []
+            for model, ok, why in rounds:
+                if ok:
+                    good.append(model)
+                elif permanent_failure(why):
+                    self.log(f"dropped {model} for good: {why}")
+                else:
+                    self.log(f"dropped {model} for now: {why}")
+                    pending.append(model)
+            if len(good) >= minimum or not pending:
+                break
+            if self.deadline and time.time() + wait >= self.deadline:
+                break
+            self.log(f"{len(good)}/{minimum} usable; probing {len(pending)} again in {wait}s")
+            sleep(wait)
+        self.models.names = sorted(good, key=index.get)
         return self.models.names
 
     def prompt(self, task, feedback):
@@ -1407,7 +1444,7 @@ def main(argv=None):
     broken = pilot.run_checks(pilot.new_worktree({"id": "preflight"}))
     if broken:
         sys.exit("main does not pass its checks on this machine:\n" + broken[0])
-    working = pilot.usable_models()
+    working = pilot.usable_models(minimum=minimum_models)
     if len(working) < minimum_models:
         sys.exit(
             f"Need {minimum_models} usable models for one author and "
