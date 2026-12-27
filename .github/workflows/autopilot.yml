@@ -100,5 +100,5 @@ jobs:
           NOVA_AUTOPILOT_ISOLATION: "1"
         run: |
           gh auth setup-git
-          python tools/autopilot.py --ci dispatch --workers 6 --reviews 2 --max-minutes "$MINUTES" \
+          python tools/autopilot.py --ci dispatch --workers 6 --reviews 1 --max-minutes "$MINUTES" \
             --workdir "/tmp/nova-autopilot" ${ONLY:+--only "$ONLY"}
