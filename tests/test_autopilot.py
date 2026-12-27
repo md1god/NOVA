@@ -177,6 +177,13 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(auto.usable_models(minimum=3, wait=60, sleep=waits.append), [])
         self.assertEqual(waits, [])
 
+    def test_key_report_never_shows_the_key(self):
+        lines = pilot.key_report({"GROQ_API_KEY": "sekret123"}, opener=lambda request: 200)
+        text = "\n".join(lines)
+        self.assertNotIn("sekret123", text)
+        self.assertIn("GROQ_API_KEY: present, provider answered 200", text)
+        self.assertIn("OPENROUTER_API_KEY: MISSING", text)
+
     def test_permanent_failures_are_told_apart_from_quota(self):
         self.assertTrue(pilot.permanent_failure("Function 'x': Not found for account"))
         self.assertFalse(pilot.permanent_failure("Free usage limit reached"))

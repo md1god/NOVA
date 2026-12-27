@@ -318,6 +318,38 @@ def permanent_failure(reason):
     return bool(PERMANENT.search(reason or ""))
 
 
+KEY_CHECKS = (
+    ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/auth/key", "Authorization"),
+    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/models", "Authorization"),
+    ("MISTRAL_API_KEY", "https://api.mistral.ai/v1/models", "Authorization"),
+    ("OPENCODE_API_KEY", "https://opencode.ai/zen/v1/models", "Authorization"),
+    ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/models", "x-goog-api-key"),
+)
+
+
+def key_report(environ=None, opener=None):
+    """One line per provider: key present? does the provider accept it? Never prints a key."""
+    import urllib.error
+    import urllib.request
+    environ = os.environ if environ is None else environ
+    opener = opener or (lambda request: urllib.request.urlopen(request, timeout=20).status)
+    lines = []
+    for name, url, header in KEY_CHECKS:
+        key = environ.get(name)
+        if not key:
+            lines.append(f"{name}: MISSING in this run (secret not passed to the workflow)")
+            continue
+        value = f"Bearer {key}" if header == "Authorization" else key
+        try:
+            status = opener(urllib.request.Request(url, headers={header: value, "User-Agent": "nova-autopilot"}))
+            lines.append(f"{name}: present, provider answered {status}")
+        except urllib.error.HTTPError as error:
+            lines.append(f"{name}: present, provider answered {error.code}")
+        except Exception as error:  # network trouble must not stop the run
+            lines.append(f"{name}: present, check failed ({type(error).__name__})")
+    return lines
+
+
 def tail(text, lines=4):
     """The provider's error if there is one, else the last lines; safe for a public log."""
     clean = redact(ANSI.sub("", text))
@@ -1444,6 +1476,8 @@ def main(argv=None):
     broken = pilot.run_checks(pilot.new_worktree({"id": "preflight"}))
     if broken:
         sys.exit("main does not pass its checks on this machine:\n" + broken[0])
+    for line in key_report():
+        print(line, flush=True)
     working = pilot.usable_models(minimum=minimum_models)
     if len(working) < minimum_models:
         sys.exit(
