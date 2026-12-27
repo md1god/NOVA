@@ -229,3 +229,21 @@ graph main {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_archive_binding_rejects_oversized_string_path_tokens(self):
+        source = json.loads(ARCHIVE.decode("utf-8"))
+        record = next(item for item in source["observations"] if item["id"] == NUMERIC_RECORD)
+        oversized_key = "x" * 257
+        record["raw"][oversized_key] = "value behind an oversized path token"
+        data = json.dumps(source, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        module = parse_text("""module archive_text
+graph main {
+ input value: str
+ out value = value
+}
+""")
+        with self.assertRaises(NovaError):
+            execute_archive_graph(
+                data, module, NUMERIC_RECORD, {"value": {"path": ["raw", oversized_key]}}
+            )
