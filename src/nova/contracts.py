@@ -117,14 +117,16 @@ def _apply_constraint(bounds: dict[str, list[int]], input_id: str, op: str, valu
 
 
 def _extract_constraints(node_id: str, polarity: bool, nodes: dict[str, dict[str, Any]],
-                         bounds: dict[str, list[int]]) -> None:
+                         bounds: dict[str, list[int]],
+                         visited: set[tuple[str, bool]] | None = None) -> None:
     """Derive sound i32 bounds with an iterative, polarity-aware DAG walk.
 
     The graph validator has already enforced acyclicity and node-count limits.
     A visited set prevents repeated expansion of shared boolean subgraphs.
     """
     pending = [(node_id, polarity)]
-    visited: set[tuple[str, bool]] = set()
+    if visited is None:
+        visited = set()
     relations = {"core.i32.gt": "gt", "core.i32.ge": "ge", "core.i32.lt": "lt",
                  "core.i32.le": "le", "core.i32.eq": "eq", "core.i32.ne": "ne"}
     while pending:
@@ -273,8 +275,11 @@ def _prove_graph(graph: dict[str, Any], order: list[str],
         if value_type == "i32"
     }
     requires = list(graph.get("requires", []))
+    # Preconditions share one proof context: common DAG nodes constrain the same
+    # input domain, so applying a (node, polarity) state once is sufficient.
+    visited_constraints: set[tuple[str, bool]] = set()
     for node_id in requires:
-        _extract_constraints(node_id, True, nodes, bounds)
+        _extract_constraints(node_id, True, nodes, bounds, visited_constraints)
     impossible_bounds = any(low > high for low, high in bounds.values())
     env: dict[str, Any] = {}
     for node_id in order:
