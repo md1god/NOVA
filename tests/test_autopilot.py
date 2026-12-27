@@ -125,6 +125,17 @@ class AutopilotTests(unittest.TestCase):
         self.assertTrue((auto.new_worktree({"id": "T1"}) / "src" / "lane.py").is_file())
         self.assertTrue((auto.new_worktree({"id": "T1"}) / "src" / "lane.py").is_file())
 
+    def test_test_janitor_never_cancels_autopilot_runs(self):
+        janitor = (ROOT / ".github" / "workflows" / "drain-stale-tests.yml").read_text("utf-8")
+        script = janitor.split("script: |", 1)[1]
+        self.assertIn('workflow_id: "tests.yml"', script)
+        self.assertNotIn('workflow_id: "autopilot.yml"', script)
+        self.assertNotIn("staleAutopilot", script)
+
+        autopilot_workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text("utf-8")
+        self.assertIn("cancel-in-progress: false", autopilot_workflow)
+        self.assertIn('default: "300"', autopilot_workflow)
+
     def assert_nothing_merged(self, environment, **options):
         with mock.patch.dict(os.environ, environment):
             auto = self.autopilot(max_attempts=1, **options)
