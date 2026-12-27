@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-27: Autopilot now prints the provider's error. A rate-limited OpenCode waited silently until the timeout, so a run could stop with every model "dropped" and no reason. The model probe has 300 s again.
+- 2026-12-27: الطيار الآلي صار يطبع خطأ المزوّد. كان OpenCode عند بلوغ حد الاستخدام ينتظر صامتًا حتى المهلة، فيتوقف التشغيل بإسقاط كل النماذج دون سبب. ومهلة اختبار النموذج عادت 300 ثانية.
 - 2026-12-27: Autopilot with several workers: starting a task ran `git worktree prune`, which removed the registration of every other running task (their directories belong to another user), so their work was lost. Worktrees are now locked and never pruned during a run.
 - 2026-12-27: الطيار الآلي مع عدة عمال: بدء أي مهمة كان يشغّل `git worktree prune` فيحذف تسجيل كل المهام الجارية (مجلداتها ملك مستخدم آخر) فيضيع عملها. مساحات العمل صارت مقفلة ولا تُنظَّف أثناء التشغيل.
 - 2026-12-27: Units library and capability cleanup, from an external audit: conversions, comparison and uncertainty no longer overflow, underflow or lose values silently (an unrepresentable result is now an error); values are immutable; the seventh dimension is `luminous_intensity` with `cd`; a closed capability grants nothing, a failed release can be retried, and the CLI releases its grants.

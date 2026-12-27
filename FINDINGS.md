@@ -791,3 +791,17 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 **الحدود.** لم يجرّب أي تشغيل للطيار الآلي هذا الإصلاح بعد: تشغيل المزوّدين الخارجيين يدوي فقط منذ #272.
 
 </div>
+
+## Autopilot: silent provider failures · فشل صامت للمزوّدين
+
+**Finding.** Run 52108611487 dropped 18 of 19 models, most with only the `> build · model` header, and stopped for lack of three models. With OpenCode 1.19.6 and a provider answering 429, the same output appears and the process waits until killed; `--print-logs --log-level ERROR` shows the reason.
+
+**Limits.** That the providers were at their quota in that run is the likely cause, not a proven one: the run kept no error log.
+
+<div dir="rtl" lang="ar">
+
+**الخلل.** التشغيل 52108611487 أسقط 18 من 19 نموذجًا، معظمها بسطر `> build` وحده، وتوقف لعدم توفر ثلاثة. مع OpenCode 1.19.6 ومزوّد يرد 429 يظهر الناتج نفسه وتبقى العملية حتى تُقتل، و`--print-logs --log-level ERROR` يُظهر السبب.
+
+**الحدود.** أن المزوّدين كانوا عند حد الحصة في ذلك التشغيل هو السبب المرجّح لا المثبت: لم يحفظ التشغيل سجل أخطاء.
+
+</div>
