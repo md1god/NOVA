@@ -207,7 +207,6 @@
       "owner": "runtime/stats",
       "depends_on": [],
       "paths": [
-        "src/nova/numeric.py",
         "tests/test_power_mde.py",
         "tools/power_mde_reference_oracle.py"
       ],
@@ -368,7 +367,7 @@
       "owner": "interop/explorer",
       "depends_on": [],
       "paths": [
-        "docs/explorer-integration.md"
+        "web/explorer-receipt-ui"
       ],
       "blocked_reason": "Requires MDM1.org owner approval before any external integration change.",
       "evidence": [
@@ -400,7 +399,7 @@
       "owner": "security/receipts",
       "depends_on": [],
       "paths": [
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md"
+        "docs/receipt-signatures.md"
       ],
       "blocked_reason": "Optional signatures are deferred by ADR-0034; key lifecycle/security scheme is not selected.",
       "evidence": [
@@ -480,7 +479,7 @@
       "owner": "formal-semantics",
       "depends_on": [],
       "paths": [
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md"
+        "docs/formal-semantics/smt-selection.md"
       ],
       "blocked_reason": "Proof assistant/SMT selection is deferred by ADR-0035; no checker/kernel selected.",
       "evidence": [
@@ -515,8 +514,7 @@
         "S4-3"
       ],
       "paths": [
-        "docs/ROADMAP-PROGRESS.md",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md"
+        "tools/model_proposal_policy.py"
       ],
       "blocked_reason": "",
       "evidence": [
@@ -557,19 +555,6 @@
         "docs/ROADMAP-PROGRESS.md (S6-3 baseline slice merged)",
         "scripts/perf_baseline.py",
         "tests/test_perf_baseline.py"
-      ]
-    },
-    {
-      "id": "ID",
-      "title": "Roadmap item (section)",
-      "status": "partial",
-      "owner": "maintainer",
-      "depends_on": [],
-      "paths": [],
-      "blocked_reason": "",
-      "evidence": [
-        "docs/ROADMAP-PROGRESS.md (Status)",
-        "Evidence / blocker |"
       ]
     },
     {
