@@ -28,6 +28,9 @@ class WasmSupportDocumentationTests(unittest.TestCase):
         self.assertNotIn("u64", regions.STATE_TYPES)
         support_wasm = next(line for line in SUPPORT_MATRIX.splitlines() if line.startswith("**WASM backend.**"))
         self.assertIn("u64` is not accepted as loop/region state", support_wasm)
+        conditional = next(line for line in SUPPORT_MATRIX.splitlines() if line.startswith("**Conditional-region boundary.**"))
+        self.assertIn("pure `bool`/`i32`/`i64` branches", conditional)
+        self.assertNotIn("`u64` branches", conditional)
         self.assertIn("u64` is not a conditional-region state type", TYPE_MATRIX)
 
     def test_feature_manifest_records_verified_wasm_conformance_snapshot(self):
