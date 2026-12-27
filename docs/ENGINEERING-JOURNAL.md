@@ -207,3 +207,10 @@ Resume from the next inspection target above. Update this journal only with veri
 - The first PR #280 CI run (`52108856097`) exposed one stale test, `test_stale_pre_gate_autopilot_runs_are_drained_but_current_main_is_preserved`, which still asserted that the janitor should enumerate and cancel old Autopilot runs. This expectation contradicted the newly verified root cause and the fix's safety invariant.
 - Updated `tests/test_autopilot_workflow_gate.py` to assert that the janitor targets `tests.yml`, never references `autopilot.yml`/Autopilot cancellation, and retains the current-main replacement-run guard. The independent manual boolean + repository-variable gate assertions remain unchanged.
 - CI evidence before correction: Python 3.12 had 1,156 tests with exactly this one stale assertion failing; all other unit tests passed, and both architecture oracles plus read-only security audit and GitGuardian passed. Python 3.10/3.13 were still running. The corrected PR head must receive a fresh full matrix before merge.
+
+
+## Follow-up checkpoint — autopilot task-ID path validation
+
+- During the post-PR #277 audit of `tools/autopilot.py`, found that `validate_task_graph` accepted any non-empty task ID, while `new_worktree` uses that ID as a filesystem path component and task prompts/change notes also interpolate it into paths. A malicious registry entry such as an absolute path or `../` could escape the intended worktree root.
+- Branch `fix/autopilot-task-id-path-guard` adds a fail-closed ASCII task-ID grammar (alphanumeric first; then alphanumeric, period, underscore, or hyphen; maximum 64 characters) and regressions for POSIX/Windows separators, absolute paths, NUL, and oversized IDs. Existing task registry IDs were inspected: 125 unique IDs, all satisfy the new grammar.
+- PR #277 main CI run `52107871550` was still running at this checkpoint; its final result is tracked separately. Repository coverage remains partial.
