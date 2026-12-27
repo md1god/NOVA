@@ -619,3 +619,18 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود.** المساواة تسمح بتقريب 4 ulp فليست متعدية عند تلك الحافة. النتائج تظل f64، والحساب دقيق حتى تقريب واحد أخير لكل قيمة، وعدم اليقين من الرتبة الأولى ويفترض استقلال الأخطاء.
 
 </div>
+
+
+## Engineering batches · دفعات الهندسة
+
+| Batch | Files inspected | Coverage | Defects fixed | CI / security results | Last commit | Next batch |
+|---|---|---:|---|---|---|---|
+| 0 — PR #262 closure | `tests/test_browser_arrays.py`, `web/nova-verify.mjs`, `README.md`, `docs/FEATURE-STATUS.json`, `docs/support-matrix.md`, related PR diff and workflow/check definitions | 6/6 changed files in PR diff reviewed; not a whole-repository coverage claim | Corrected double-escaped NOVA Text fixture newlines in `test_dot_browser_rejects_resealed_invalid_operands`; original failure on commit `33392b5` was a parser fixture error, not a dot-verifier implementation failure | Run `52061073874`: Python 3.10/3.12/3.13, x64 and ARM64 f64 oracle all SUCCESS; run `52061074254`: read-only PR security audit SUCCESS, GitGuardian SUCCESS; quality audit skipped by workflow condition. PR #262 is mergeable/clean at head `f1c1456`. | `f1c145605f9dbed69974b5ad0571fe0f72c71523` (fixture correction); journal update pending | Merge #262 after this journal update receives required checks, then batch 1: `.github/workflows/` |
+
+### PR #262 — final state evidence · أدلة الحالة النهائية
+
+- PR: [#262](https://github.com/md1god/NOVA/pull/262), title: `feat(browser): verify f64 dot receipts`.
+- Corrected head: `f1c145605f9dbed69974b5ad0571fe0f72c71523`; base at inspection: `5400bc5e20fddce4e0782ca0bfe2758162e0060f`.
+- Earlier failed run `52060285909` was superseded by successful run `52061073874`; do not count the earlier failure as current head status.
+- Final required matrix at inspected head: Python 3.10, 3.12, 3.13 and f64 oracle Ubuntu x64/ARM64 all passed. Read-only PR security audit and GitGuardian passed. The general security/quality audit job was skipped under its workflow condition, not reported as passed.
+- No merge has been performed in this checkpoint; recheck current checks after this journal commit before merging.
