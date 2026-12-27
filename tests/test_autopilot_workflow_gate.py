@@ -1,26 +1,21 @@
-"""External-provider autopilot must remain explicitly opt-in."""
+"""Autopilot runs hourly and can also be dispatched manually from main."""
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-OPT_IN = "vars.NOVA_AUTOPILOT_ENABLED == 'true'"
-
 
 class AutopilotWorkflowGateTests(unittest.TestCase):
-    def test_scheduled_and_manual_provider_opt_ins_are_enforced(self):
+    def test_hourly_schedule_and_manual_dispatch_are_not_blocked_by_repo_variables(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
-        self.assertIn(OPT_IN, workflow)
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("enable_external_provider:", workflow)
-        self.assertIn("type: boolean", workflow)
-        self.assertIn("default: false", workflow)
-        self.assertIn("inputs.enable_external_provider == true", workflow)
         self.assertIn("Validate Codex CLI subscription auth", workflow)
         self.assertIn("CODEX_AUTH_JSON is not configured", workflow)
         self.assertIn("credential contents were not displayed", workflow)
         self.assertIn("schedule:", workflow)
         self.assertIn("cron: '0 * * * *'", workflow)
-        self.assertIn("github.event_name == 'schedule'", workflow)
+        self.assertIn("if: ${{ github.ref == 'refs/heads/main' }}", workflow)
+        self.assertNotIn("NOVA_AUTOPILOT_ENABLED", workflow)
+        self.assertNotIn("inputs.enable_external_provider", workflow)
 
     def test_autopilot_has_no_issue_comment_trigger(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
