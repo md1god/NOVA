@@ -647,5 +647,41 @@ class TaskRegistryResourceTests(unittest.TestCase):
                 pilot.load_task_document(path)
 
 
+class TaskGraphValidationTests(unittest.TestCase):
+    @staticmethod
+    def tasks(first_id="T1"):
+        return [
+            {
+                "id": first_id,
+                "title": "code task",
+                "details": "exercise task id validation",
+                "owns": ["src/example.py"],
+            },
+            {
+                "id": "DOCS",
+                "title": "final docs task",
+                "details": "final documentation task",
+                "owns": ["docs/changes/index.md"],
+                "deps": [first_id],
+                "last": True,
+            },
+        ]
+
+    def test_rejects_task_ids_that_are_not_safe_single_path_components(self):
+        invalid_ids = (
+            "../escape", "/tmp/escape", "C:\\temp\\escape",
+            "nested/id", "nested\\id", "bad\x00id", "x" * (pilot.MAX_TASK_ID_LENGTH + 1),
+        )
+        for task_id in invalid_ids:
+            with self.subTest(task_id=repr(task_id)):
+                with self.assertRaisesRegex(ValueError, "invalid id"):
+                    pilot.validate_task_graph(self.tasks(task_id))
+
+    def test_accepts_validated_task_ids_and_dependencies(self):
+        tasks = self.tasks("S5-1")
+        self.assertIs(pilot.validate_task_graph(tasks), tasks)
+
+
+
 if __name__ == "__main__":
     unittest.main()
