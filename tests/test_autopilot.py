@@ -165,7 +165,7 @@ class AutopilotTests(unittest.TestCase):
         }, clear=True):
             names = pilot.find_models([], self.repo, ["codex"])
         self.assertEqual(names, [
-            "codex/gpt-5.3-codex", "codex/gpt-5.2-codex", "codex/gpt-5.1-codex-mini"
+            "codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra"
         ])
         with mock.patch.dict(os.environ, {
             "GITHUB_ACTIONS": "true",
@@ -197,14 +197,14 @@ class AutopilotTests(unittest.TestCase):
                 "item": {"type": "agent_message", "text": "VERDICT: APPROVE secret-auth-value"},
             })
             with mock.patch.object(auto, "run_untrusted", return_value=(0, event)) as mocked:
-                output = auto.agent(TASK, self.repo, "codex/gpt-5.3-codex",
+                output = auto.agent(TASK, self.repo, "codex/gpt-6.3-astra",
                                     "review this", pilot.REVIEW_PERMISSION)
         command = mocked.call_args.args[1]
         self.assertIn("exec", command)
         self.assertIn("--ask-for-approval", command)
         self.assertIn("default_permissions=nova_autopilot", command)
         self.assertNotIn("--sandbox", command)
-        self.assertEqual(command[command.index("--model") + 1], "gpt-5.3-codex")
+        self.assertEqual(command[command.index("--model") + 1], "gpt-6.3-astra")
         self.assertEqual(output, "VERDICT: APPROVE ***")
 
     def test_edits_to_shared_documents_are_dropped_not_fatal(self):
