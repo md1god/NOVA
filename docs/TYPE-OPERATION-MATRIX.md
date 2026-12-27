@@ -13,7 +13,7 @@
 | `f64[]` | yes | yes | yes | Supported by Python implementations with validation limits; browser verifier supports only `len`, `get`, `sum`, `mean`, `min`, and `max` (maximum 1,000,000 elements); its mean mirrors Python's exact-ratio fallback on fsum intermediate overflow |
 | `i64` | yes | yes | yes | Supported by Python executors and the browser verifier (BigInt-based checked arithmetic, comparisons, and explicit casts); browser differential tests cover arithmetic/overflow, all six comparisons, and both casts |
 | `u32` | yes | no | no | Constant-only; not a general executable value type |
-| `u64` | yes | yes | yes | Scalar operations supported by Python/browser/WASM; WASM uses unsigned i64 opcodes. Loop/region state and arrays remain unsupported. |
+| `u64` | yes | yes | yes | Scalar operations supported by Python/browser/WASM; WASM uses unsigned i64 opcodes. `u64` is not accepted as loop/region state and no `u64[]` array type is supported. |
 | `f32` | yes | no | no | Constant-only; binary32 rounding/serialization semantics are not established |
 | `bytes[N]` | no | no | no | Specification-level proposal only |
 | `tensor<T, shape>` | no | no | no | Specification-level proposal only |
@@ -34,7 +34,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | Statistical operations | Implemented in Python paths: seeded permutation tests, bootstrap CI, p-value adjustment, discovery scan/split/confirmation, effect size and correlation |
 | General functions, generics, records, enums, traits/interfaces | Not implemented as a complete language feature set |
 | Bounded scalar `core.loop.fold` | Partial experimental extension: interpreter, Python backend, and browser verifier; scalar body values only; no nesting, capabilities, contracts, or arrays; browser replay capped at 5,000,000 body-node evaluations |
-| Pure conditional `core.region.if` | Partial experimental extension: validator, interpreter, Python backend, browser verifier, and WASM; both pure scalar regions validated and only the selected branch executes; explicit same-typed inputs/result; pure nesting limited to 16 levels; recursive graph references rejected; no captures, effects, contracts, nested loops, or arrays; browser replay capped at 5,000,000 selected-region node evaluations; WASM supports lazy `bool`/`i32`/`i64` branches, including inside bounded loop bodies; other branch types unsupported |
+| Pure conditional `core.region.if` | Partial experimental extension: validator, interpreter, Python backend, browser verifier, and WASM; both pure scalar regions validated and only the selected branch executes; explicit same-typed inputs/result; pure nesting limited to 16 levels; recursive graph references rejected; no captures, effects, contracts, nested loops, or arrays; browser replay capped at 5,000,000 selected-region node evaluations; WASM supports lazy `bool`/`i32`/`i64` branches, including inside bounded loop bodies; `u64` is not a conditional-region state type; other branch types unsupported |
 | General runtime branches, functions, and unbounded loops | Not implemented as a complete language feature set |
 | `repeat` in NOVA Text | Bounded compile-time unrolling only; it does not add runtime control flow |
 | Memory allocation, ownership, borrowing, pointers | Not implemented as a general memory model |
