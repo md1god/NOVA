@@ -5,7 +5,7 @@ import math
 import unittest
 from pathlib import Path
 
-from nova.archive import execute_archive_graph, receipt_to_archive
+from nova.archive import _result_path_tokens, execute_archive_graph, receipt_to_archive
 from nova.errors import NovaError
 from nova.obs import read_archive
 from nova.receipt import digest, verify_receipt
@@ -243,6 +243,8 @@ graph main {
             execute_archive_graph(
                 data, module, NUMERIC_RECORD, {"value": {"path": ["raw", oversized_key]}}
             )
+        with self.assertRaises(NovaError):
+            _result_path_tokens([oversized_key], "finding path")
 
 
 if __name__ == "__main__":
