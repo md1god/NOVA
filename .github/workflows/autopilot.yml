@@ -1,13 +1,16 @@
 name: NOVA autopilot
 
-# Runs roadmap tasks only on the protected default branch, after an explicit
-# workflow_dispatch from the successful main CI pipeline or on the schedule.
+# External-provider execution is manual-only and requires two explicit opt-ins.
+# Normal NOVA CI and scheduled automation never invoke external model APIs.
 
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
+      enable_external_provider:
+        description: "Explicitly permit external provider API calls for this run"
+        required: false
+        type: boolean
+        default: false
       only:
         description: "Comma-separated task ids (empty = all)"
         required: false
@@ -29,7 +32,8 @@ permissions:
 
 jobs:
   run:
-    if: ${{ github.ref == 'refs/heads/main' }}
+    # Manual dispatch must explicitly opt in; the repository variable is a second independent gate.
+    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && inputs.enable_external_provider == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
