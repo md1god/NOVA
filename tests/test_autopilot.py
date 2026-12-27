@@ -131,6 +131,8 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn('workflow_id: "tests.yml"', script)
         self.assertNotIn('workflow_id: "autopilot.yml"', script)
         self.assertNotIn("staleAutopilot", script)
+        self.assertIn("currentShaHasUsableRun", script)
+        self.assertIn("if (run.head_sha !== currentMainSha) return currentShaHasUsableRun;", script)
 
         autopilot_workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text("utf-8")
         self.assertIn("cancel-in-progress: false", autopilot_workflow)
