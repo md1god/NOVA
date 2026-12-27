@@ -103,6 +103,21 @@ class TensorDescriptorRuntimeTests(unittest.TestCase):
         self.assertEqual(result["data"], [6.0, 8.0])
         self.assertEqual(result["source"]["path"], ["raw", "channels", 1, "values"])
 
+    def test_rejects_oversized_path_sequence_before_iteration(self):
+        class OversizedPath:
+            def __len__(self):
+                return 33
+
+            def __getitem__(self, index):
+                raise AssertionError("oversized path must be rejected before indexing")
+
+        archive = {
+            "format": "NOVA-OBS-ARCHIVE/0.1",
+            "observations": [{"id": "r", "raw": {"x": [1]}}],
+        }
+        with self.assertRaisesRegex(NovaError, "between 1 and 32 path tokens"):
+            extract_numeric_path(archive, "r", OversizedPath(), [1])
+
     def test_rejects_unsafe_path_tokens_duplicate_ids_and_bad_limits(self):
         archive = {
             "format": "NOVA-OBS-ARCHIVE/0.1",
