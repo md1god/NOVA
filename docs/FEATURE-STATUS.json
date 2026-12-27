@@ -292,7 +292,7 @@
       ],
       "limits": [
         "Subset only: f64, f64[], statistics, capabilities, effects and trace raise 'unsupported by the wasm backend' at compile time. u64 is supported for scalar operations but is excluded from loop/conditional-region state by the shared validators. Unsupported conformance cases are reported as skipped, never as passes.",
-        "The hand-written binary encoder and the lowering are one maintainer-written component and part of the trusted base; correctness evidence is differential testing (conformance fixtures, 900 seeded random i32/i64 runs, loop examples) against the reference interpreter, not a proof.",
+        "The hand-written binary encoder and the lowering are one maintainer-written component and part of the trusted base; correctness evidence is differential testing (conformance fixtures, seeded random i32/i64 runs, dedicated u64 arithmetic/cast boundary tests, and loop examples) against the reference interpreter, not a proof.",
         "No sandbox claim: execution happens in Node with no isolation added by NOVA, and execution budgets are not enforced.",
         "No performance claim beyond one indicative run recorded in benchmarks/RESULTS.md."
       ]
