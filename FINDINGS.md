@@ -603,3 +603,17 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **الحدود.** هذا يعيد الجدولة إلى العمل، ولا يثبت أن أي نموذج قادر على إنجاز مهمة بعينها.
 
 </div>
+
+## Units and capability cleanup: audit findings · الوحدات وتحرير الصلاحيات
+
+**Finding.** Reproduced by `tests/test_units_audit.py` (the tests failed before the fix): `Quantity(2, u) == Quantity(3, u)` for a huge scale; a same-unit conversion could return `inf`; tiny uncertainties became 0 and huge ones raised Python errors; `True` was a dimension exponent; hashed values were mutable; a capability created `closed` was still usable; a release that failed once was never retried; the CLI did not release its grants.
+
+**Limits.** Equality allows 4 ulp of rounding, so it is not transitive at that edge. Results are still f64. Arithmetic is exact only up to the single final rounding of each value; uncertainty stays first-order and assumes independent errors.
+
+<div dir="rtl" lang="ar">
+
+**الخلل.** أُعيد إنتاجه في `tests/test_units_audit.py` (فشلت الاختبارات قبل الإصلاح): مساواة كميتين مختلفتين عند معامل ضخم، وتحويل للوحدة نفسها يعيد `inf`، وعدم يقين صغير يصير صفرًا وكبير يرمي خطأ Python، و`True` أس بُعدي، وقيم قابلة للـhash تتغيّر، وصلاحية مُنشأة مغلقة تظل صالحة، وتحرير فشل مرة لا يُعاد، وCLI لا يحرّر ما منحه.
+
+**الحدود.** المساواة تسمح بتقريب 4 ulp فليست متعدية عند تلك الحافة. النتائج تظل f64، والحساب دقيق حتى تقريب واحد أخير لكل قيمة، وعدم اليقين من الرتبة الأولى ويفترض استقلال الأخطاء.
+
+</div>

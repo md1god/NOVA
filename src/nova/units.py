@@ -18,7 +18,9 @@ Unsupported/invalid operations fail closed with NovaError.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any
 
 from .errors import ErrorCategory, ErrorCode, NovaError
@@ -30,8 +32,9 @@ _DIMENSION_SYMBOLS: tuple[str, ...] = (
     "temperature",
     "current",
     "amount",
-    "luminosity",
+    "luminous_intensity",
 )
+_DIMENSION_ALIASES = {"luminosity": "luminous_intensity"}  # the name used before
 
 
 def _validation(message: str, *, code: str = ErrorCode.INVALID_INPUT) -> NovaError:
@@ -42,21 +45,59 @@ def _execution(message: str, *, code: str = ErrorCode.DIVIDE_BY_ZERO) -> NovaErr
     return NovaError(message, code=code, category=ErrorCategory.EXECUTION)
 
 
-class Dimension:
+def _to_float(exact: Fraction, where: str) -> float:
+    """Round an exact result once; refuse what f64 cannot hold."""
+    try:
+        result = float(exact)
+    except OverflowError as exc:
+        raise _validation(f"{where} is too large for f64") from exc
+    if exact and not result:
+        raise _validation(f"{where} is too small for f64")
+    return result
+
+
+def _sigma(first: Fraction, second: Fraction) -> float:
+    """sqrt(first**2 + second**2) without overflowing or silently losing it."""
+    try:
+        result = math.hypot(float(first), float(second))
+    except OverflowError as exc:
+        raise _validation("uncertainty is too large for f64") from exc
+    if not math.isfinite(result) or (not result and (first or second)):
+        raise _validation("uncertainty is outside the range of f64")
+    return result
+
+
+class _Immutable:
+    """Values are compared and hashed, so they never change after creation."""
+
+    __slots__ = ()
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    __delattr__ = __setattr__
+
+
+class Dimension(_Immutable):
     """Dimensional exponents over the seven SI base dimensions."""
 
     __slots__ = ("_exponents",)
 
     def __init__(self, exponents: dict[str, int] | None = None) -> None:
+        if exponents is not None and not isinstance(exponents, Mapping):
+            raise _validation("dimension exponents must be a mapping")
         normalized: dict[str, int] = {}
-        for key, value in (exponents or {}).items():
-            if key not in _DIMENSION_SYMBOLS:
-                raise _validation(f"unknown dimension {key!r}")
-            if not isinstance(value, int):
-                raise _validation(f"dimension exponent for {key!r} must be int")
-            if value != 0:
-                normalized[key] = value
-        self._exponents = normalized
+        for name, value in (exponents or {}).items():
+            key = _DIMENSION_ALIASES.get(name, name)
+            if key not in _DIMENSION_SYMBOLS or key in normalized:
+                raise _validation(f"unknown or repeated dimension {name!r}")
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise _validation(f"dimension exponent for {name!r} must be int")
+            normalized[key] = value
+        object.__setattr__(self, "_exponents", {k: v for k, v in normalized.items() if v})
+
+    def __reduce__(self):
+        return (Dimension, (self.exponents,))
 
     @property
     def exponents(self) -> dict[str, int]:
@@ -86,7 +127,7 @@ class Dimension:
         return Dimension(out)
 
     def __pow__(self, power: int) -> "Dimension":
-        if not isinstance(power, int):
+        if isinstance(power, bool) or not isinstance(power, int):
             return NotImplemented
         return Dimension({dim: exp * power for dim, exp in self._exponents.items()})
 
@@ -127,7 +168,10 @@ class Dimension:
 def _ensure_finite_number(value: Any, where: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise _validation(f"{where} must be a finite number")
-    result = float(value)
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise _validation(f"{where} is too large for f64") from exc
     if not math.isfinite(result):
         raise _validation(f"{where} must be finite")
     return result
@@ -165,10 +209,8 @@ class Unit:
                 f"cannot convert between {self.dimension} and {target.dimension}"
             )
         magnitude = _ensure_finite_number(value, "value")
-        result = magnitude * self.scale_to_si / target.scale_to_si
-        if not math.isfinite(result):
-            raise _validation("converted value must be finite")
-        return result
+        return _to_float(Fraction(magnitude) * Fraction(self.scale_to_si)
+                         / Fraction(target.scale_to_si), "converted value")
 
     def quantity(self, value: float) -> "Quantity":
         return Quantity(value, self)
@@ -180,7 +222,7 @@ class Unit:
         return self.symbol
 
 
-class Quantity:
+class Quantity(_Immutable):
     """A numeric value with a unit."""
 
     __slots__ = ("value", "unit")
@@ -188,8 +230,11 @@ class Quantity:
     def __init__(self, value: float, unit: Unit) -> None:
         if not isinstance(unit, Unit):
             raise _validation("quantity unit must be a Unit")
-        self.value = _ensure_finite_number(value, "quantity value")
-        self.unit = unit
+        object.__setattr__(self, "value", _ensure_finite_number(value, "quantity value"))
+        object.__setattr__(self, "unit", unit)
+
+    def __reduce__(self):
+        return (Quantity, (self.value, self.unit))
 
     @property
     def dimension(self) -> Dimension:
@@ -226,10 +271,12 @@ class Quantity:
                 self.unit.dimension * other.unit.dimension,
                 self.unit.scale_to_si * other.unit.scale_to_si,
             )
-            return Quantity(self.value * other.value, new_unit)
+            return Quantity(_to_float(Fraction(self.value) * Fraction(other.value), "product"),
+                            new_unit)
         if isinstance(other, bool) or not isinstance(other, (int, float)):
             return NotImplemented
-        return Quantity(self.value * _ensure_finite_number(other, "scalar"), self.unit)
+        scalar = _ensure_finite_number(other, "scalar")
+        return Quantity(_to_float(Fraction(self.value) * Fraction(scalar), "product"), self.unit)
 
     def __rmul__(self, other: Any) -> "Quantity":
         return self.__mul__(other)
@@ -243,13 +290,14 @@ class Quantity:
                 self.unit.dimension / other.unit.dimension,
                 self.unit.scale_to_si / other.unit.scale_to_si,
             )
-            return Quantity(self.value / other.value, new_unit)
+            return Quantity(_to_float(Fraction(self.value) / Fraction(other.value), "quotient"),
+                            new_unit)
         if isinstance(other, bool) or not isinstance(other, (int, float)):
             return NotImplemented
         scalar = _ensure_finite_number(other, "scalar")
         if scalar == 0.0:
             raise _execution("division by zero")
-        return Quantity(self.value / scalar, self.unit)
+        return Quantity(_to_float(Fraction(self.value) / Fraction(scalar), "quotient"), self.unit)
 
     def __repr__(self) -> str:
         return f"Quantity({self.value!r}, {self.unit!r})"
@@ -259,16 +307,13 @@ class Quantity:
             return NotImplemented
         if self.dimension != other.dimension:
             return False
-        # Compare in SI to avoid floating representation differences across units.
-        return math.isclose(
-            self.value * self.unit.scale_to_si,
-            other.value * other.unit.scale_to_si,
-            rel_tol=0.0,
-            abs_tol=0.0,
-        )
+        # Exact SI values cannot overflow; allow only the rounding of the stored floats.
+        left = Fraction(self.value) * Fraction(self.unit.scale_to_si)
+        right = Fraction(other.value) * Fraction(other.unit.scale_to_si)
+        return abs(left - right) <= Fraction(4, 2 ** 52) * max(abs(left), abs(right))
 
 
-class Measurement:
+class Measurement(_Immutable):
     """A measured value with absolute uncertainty and a unit.
 
     ``uncertainty`` is absolute standard uncertainty (sigma) in the same unit as
@@ -280,12 +325,15 @@ class Measurement:
     def __init__(self, value: float, uncertainty: float, unit: Unit) -> None:
         if not isinstance(unit, Unit):
             raise _validation("measurement unit must be a Unit")
-        self.value = _ensure_finite_number(value, "measurement value")
+        object.__setattr__(self, "value", _ensure_finite_number(value, "measurement value"))
         sigma = _ensure_finite_number(uncertainty, "measurement uncertainty")
         if sigma < 0.0:
             raise _validation("measurement uncertainty must be non-negative")
-        self.unit = unit
-        self.uncertainty = sigma
+        object.__setattr__(self, "unit", unit)
+        object.__setattr__(self, "uncertainty", sigma)
+
+    def __reduce__(self):
+        return (Measurement, (self.value, self.uncertainty, self.unit))
 
     @property
     def dimension(self) -> Dimension:
@@ -297,15 +345,18 @@ class Measurement:
             if self.uncertainty == 0.0:
                 return 0.0
             raise _validation("relative uncertainty undefined for value 0 with nonzero uncertainty")
-        return abs(self.uncertainty / self.value)
+        return abs(_to_float(Fraction(self.uncertainty) / Fraction(self.value),
+                             "relative uncertainty"))
 
     def to(self, target: Unit) -> "Measurement":
         if not isinstance(target, Unit):
             raise _validation("conversion target must be a Unit")
         if self.dimension != target.dimension:
             raise _validation(f"cannot convert between {self.dimension} and {target.dimension}")
-        factor = self.unit.scale_to_si / target.scale_to_si
-        return Measurement(self.value * factor, abs(self.uncertainty * factor), target)
+        factor = Fraction(self.unit.scale_to_si) / Fraction(target.scale_to_si)
+        return Measurement(_to_float(Fraction(self.value) * factor, "converted value"),
+                           _to_float(Fraction(self.uncertainty) * factor, "converted uncertainty"),
+                           target)
 
     def _coerce_compatible(self, other: "Measurement") -> "Measurement":
         if not isinstance(other, Measurement):
@@ -320,7 +371,7 @@ class Measurement:
         rhs = self._coerce_compatible(other)
         return Measurement(
             self.value + rhs.value,
-            math.sqrt(self.uncertainty ** 2 + rhs.uncertainty ** 2),
+            math.hypot(self.uncertainty, rhs.uncertainty),
             self.unit,
         )
 
@@ -330,15 +381,16 @@ class Measurement:
         rhs = self._coerce_compatible(other)
         return Measurement(
             self.value - rhs.value,
-            math.sqrt(self.uncertainty ** 2 + rhs.uncertainty ** 2),
+            math.hypot(self.uncertainty, rhs.uncertainty),
             self.unit,
         )
 
     def __mul__(self, other: Any) -> "Measurement":
         if isinstance(other, Measurement):
-            value = self.value * other.value
+            value = _to_float(Fraction(self.value) * Fraction(other.value), "product")
             # first-order independent propagation
-            sigma = math.sqrt((other.value * self.uncertainty) ** 2 + (self.value * other.uncertainty) ** 2)
+            sigma = _sigma(Fraction(other.value) * Fraction(self.uncertainty),
+                           Fraction(self.value) * Fraction(other.uncertainty))
             new_unit = Unit(
                 f"{self.unit.symbol}*{other.unit.symbol}",
                 self.unit.dimension * other.unit.dimension,
@@ -348,7 +400,9 @@ class Measurement:
         if isinstance(other, bool) or not isinstance(other, (int, float)):
             return NotImplemented
         scalar = _ensure_finite_number(other, "scalar")
-        return Measurement(self.value * scalar, abs(self.uncertainty * scalar), self.unit)
+        return Measurement(_to_float(Fraction(self.value) * Fraction(scalar), "product"),
+                           abs(_to_float(Fraction(self.uncertainty) * Fraction(scalar), "product")),
+                           self.unit)
 
     def __rmul__(self, other: Any) -> "Measurement":
         return self.__mul__(other)
@@ -357,26 +411,24 @@ class Measurement:
         if isinstance(other, Measurement):
             if other.value == 0.0:
                 raise _execution("division by zero")
-            value = self.value / other.value
-            try:
-                sigma = math.sqrt(
-                    (self.uncertainty / other.value) ** 2
-                    + (self.value * other.uncertainty / (other.value ** 2)) ** 2
-                )
-            except (ZeroDivisionError, OverflowError, ValueError) as exc:
-                raise _validation("measurement uncertainty propagation overflow/invalid") from exc
+            value = _to_float(Fraction(self.value) / Fraction(other.value), "quotient")
+            sigma = _sigma(Fraction(self.uncertainty) / Fraction(other.value),
+                           Fraction(self.value) * Fraction(other.uncertainty)
+                           / Fraction(other.value) ** 2)
             new_unit = Unit(
                 f"{self.unit.symbol}/{other.unit.symbol}",
                 self.unit.dimension / other.unit.dimension,
                 self.unit.scale_to_si / other.unit.scale_to_si,
             )
-            return Measurement(value, abs(sigma), new_unit)
+            return Measurement(value, sigma, new_unit)
         if isinstance(other, bool) or not isinstance(other, (int, float)):
             return NotImplemented
         scalar = _ensure_finite_number(other, "scalar")
         if scalar == 0.0:
             raise _execution("division by zero")
-        return Measurement(self.value / scalar, abs(self.uncertainty / scalar), self.unit)
+        return Measurement(_to_float(Fraction(self.value) / Fraction(scalar), "quotient"),
+                           abs(_to_float(Fraction(self.uncertainty) / Fraction(scalar), "quotient")),
+                           self.unit)
 
     def __repr__(self) -> str:
         return f"Measurement({self.value!r}, {self.uncertainty!r}, {self.unit!r})"
@@ -393,6 +445,7 @@ kg = Unit("kg", Dimension({"mass": 1}), 1.0)
 K = Unit("K", Dimension({"temperature": 1}), 1.0)
 A = Unit("A", Dimension({"current": 1}), 1.0)
 mol = Unit("mol", Dimension({"amount": 1}), 1.0)
+cd = Unit("cd", Dimension({"luminous_intensity": 1}), 1.0)
 
 km = Unit("km", Dimension({"length": 1}), 1000.0)
 cm = Unit("cm", Dimension({"length": 1}), 0.01)
@@ -501,6 +554,7 @@ __all__ = [
     "Uncertainty",
     "Unit",
     "W",
+    "cd",
     "cm",
     "evaluate",
     "ft",
