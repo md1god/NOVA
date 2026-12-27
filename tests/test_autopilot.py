@@ -164,6 +164,13 @@ class AutopilotTests(unittest.TestCase):
             "codex/gpt-5.3-codex", "codex/gpt-5.2-codex", "codex/gpt-5.1-codex-mini"
         ])
 
+    def test_codex_jsonl_parser_ignores_non_object_and_malformed_lines(self):
+        output = "[]\\nnot-json\\n" + json.dumps({
+            "type": "item.completed",
+            "item": {"type": "agent_message", "text": "VERDICT: APPROVE"},
+        })
+        self.assertEqual(pilot.Autopilot.codex_message(output), "VERDICT: APPROVE")
+
     def test_codex_cli_exec_uses_workspace_sandbox_and_extracts_agent_text(self):
         auto = self.autopilot()
         auto.codex = ["/usr/bin/codex"]
