@@ -125,6 +125,20 @@ class ExperimentSchemaTests(unittest.TestCase):
                 with self.assertRaises(NovaError):
                     validate_experiment(exp)
 
+    def test_oversized_in_memory_numeric_fields_raise_nova_error(self):
+        huge = 10 ** 400
+
+        exp = experiment_doc()
+        exp["preregistration"]["alpha"] = huge
+        with self.assertRaisesRegex(NovaError, "finite number"):
+            validate_experiment(exp)
+
+        exp = experiment_doc()
+        finding = finding_doc(exp)
+        finding["evidence"]["tests"][0]["pValue"] = huge
+        with self.assertRaisesRegex(NovaError, "finite number"):
+            validate_finding(finding, exp)
+
     def test_data_references_validation(self):
         cases = [
             ("empty", lambda e: e.__setitem__("data", [])),

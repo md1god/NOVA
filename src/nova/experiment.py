@@ -119,9 +119,15 @@ def _text(value: Any, where: str) -> str:
 
 
 def _finite(value: Any, where: str) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float):
         raise NovaError(f"{where} must be a finite number.")
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        raise NovaError(f"{where} must be a finite number.") from None
+    if not math.isfinite(number):
+        raise NovaError(f"{where} must be a finite number.")
+    return number
 
 
 def _probability(value: Any, where: str) -> float:

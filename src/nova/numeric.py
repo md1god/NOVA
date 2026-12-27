@@ -856,12 +856,20 @@ def bootstrap_ci_median(x: Sequence[float], b: int, seed: int, alpha: float, whe
     return _percentile_interval(values, b, alpha)
 
 
+def _is_finite_input(value: int | float) -> bool:
+    """Return False rather than leaking OverflowError for integers outside f64 range."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _check_power_inputs(control_probability: float, treatment_probability: float,
                          sample_size: int, simulations: int, alpha: float,
                          seed: int, where: str, lim: Any, work_multiplier: int = 1) -> None:
     for name, value in (("control_probability", control_probability),
                         ("treatment_probability", treatment_probability)):
-        if type(value) not in (int, float) or not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        if type(value) not in (int, float) or not _is_finite_input(value) or not 0.0 <= value <= 1.0:
             raise NovaError(f"{where}: {name} must be a finite number in [0, 1], got {value!r}.")
     if type(seed) is not int or not -(2**31) <= seed <= 2**31 - 1:
         raise NovaError(f"{where}: seed must be a signed i32.")
@@ -869,7 +877,7 @@ def _check_power_inputs(control_probability: float, treatment_probability: float
         raise NovaError(f"{where}: sample_size must be an integer in [2, 1000].")
     if type(simulations) is not int or not 1 <= simulations <= lim.max_permutations:
         raise NovaError(f"{where}: simulations must be between 1 and {lim.max_permutations}.")
-    if type(alpha) not in (int, float) or not math.isfinite(alpha) or not 0.0 < alpha < 1.0:
+    if type(alpha) not in (int, float) or not _is_finite_input(alpha) or not 0.0 < alpha < 1.0:
         raise NovaError(f"{where}: alpha must be finite and strictly between 0 and 1.")
     work = work_multiplier * simulations * sample_size * 3
     if work > lim.max_permutation_work:
@@ -929,9 +937,9 @@ def mde_two_proportion(control_probability: float, target_power: float,
     A fixed SplitMix64 seed supplies common random numbers across the deterministic
     24-step bisection. The returned MDE has resolution (1-p0)/2**24.
     """
-    if type(control_probability) not in (int, float) or not math.isfinite(control_probability) or not 0.0 <= control_probability < 1.0:
+    if type(control_probability) not in (int, float) or not _is_finite_input(control_probability) or not 0.0 <= control_probability < 1.0:
         raise NovaError(f"{where}: control_probability must be finite and in [0, 1).")
-    if type(target_power) not in (int, float) or not math.isfinite(target_power) or not 0.0 < target_power < 1.0:
+    if type(target_power) not in (int, float) or not _is_finite_input(target_power) or not 0.0 < target_power < 1.0:
         raise NovaError(f"{where}: target_power must be finite and strictly between 0 and 1.")
     _check_power_inputs(control_probability, control_probability, sample_size,
                         simulations, alpha, seed, where, lim, 25)
