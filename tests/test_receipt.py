@@ -189,9 +189,6 @@ graph main {
             canonical({"a": float("nan")})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class UnknownTopLevelFieldTests(unittest.TestCase):
     def test_unknown_top_level_field_rejected(self):
@@ -454,3 +451,6 @@ class TrustedBaseReceiptTests(unittest.TestCase):
         self.assertEqual(got["contract"]["status"], "verified")
         self.assertEqual(got["contract"]["contracts"], "holds")
         self.assertEqual(got["tampered"]["status"], "failed")
+
+if __name__ == "__main__":
+    unittest.main()

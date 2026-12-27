@@ -165,9 +165,6 @@ graph g {
             execute_module(module)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class RepeatTests(unittest.TestCase):
     def run_src(self, src):
@@ -242,3 +239,6 @@ class RepeatTests(unittest.TestCase):
                "   x{a}_{b}: i32 = const 1\n  }\n }\n}\n")
         with self.assertRaisesRegex(NovaError, "program expands to more than 250000 lines"):
             parse_text(src)
+
+if __name__ == "__main__":
+    unittest.main()

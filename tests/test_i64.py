@@ -62,9 +62,6 @@ class I64Tests(unittest.TestCase):
             self.assertEqual(run_js({"small": small}), {"small": "verified"})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class I64ComparisonAndCastTests(unittest.TestCase):
     def test_all_comparisons_at_equal_and_extreme_values(self):
@@ -106,3 +103,6 @@ class I64ComparisonAndCastTests(unittest.TestCase):
                 for executor in (execute_module, execute_module_compiled):
                     with self.assertRaisesRegex(NovaError, "does not fit in i32"):
                         executor(module, None, {}, {"value": value})
+
+if __name__ == "__main__":
+    unittest.main()
