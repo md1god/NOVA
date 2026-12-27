@@ -82,8 +82,8 @@ class U64Tests(unittest.TestCase):
         cases = (
             ("core.i64.to_u64.checked", [2**64], ErrorCode.OVERFLOW),
             ("core.u64.to_i64.checked", [2**63], ErrorCode.OVERFLOW),
-            ("core.u64.div", [7, 0], ErrorCode.DIVIDE_BY_ZERO),
-            ("core.u64.add", [2**64 - 1, 2], ErrorCode.OVERFLOW),
+            ("core.u64.div.checked", [7, 0], ErrorCode.DIVIDE_BY_ZERO),
+            ("core.u64.add.checked", [2**64 - 1, 2], ErrorCode.OVERFLOW),
         )
         for op, args, code in cases:
             with self.subTest(op=op), self.assertRaises(NovaError) as ctx:
