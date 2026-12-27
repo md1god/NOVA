@@ -38,8 +38,16 @@ jobs:
               run.id !== Number(context.runId) &&
               ["queued", "in_progress", "pending"].includes(run.status)
             );
+            // A docs-only main commit is ignored by tests.yml. Do not cancel the
+            // last useful code-validation run unless a non-cancelled run for the
+            // current main SHA exists to replace it.
+            const currentShaHasUsableRun = runs.some(run =>
+              run.head_sha === currentMainSha &&
+              (["queued", "in_progress", "pending"].includes(run.status) ||
+               (run.status === "completed" && run.conclusion !== "cancelled"))
+            );
             const stale = active.filter(run => {
-              if (run.head_sha !== currentMainSha) return true;
+              if (run.head_sha !== currentMainSha) return currentShaHasUsableRun;
               if (run.status !== "in_progress") return false;
               const startedAt = Date.parse(run.run_started_at || run.created_at);
               return Number.isFinite(startedAt) && now - startedAt > maxSameShaAgeMs;
