@@ -57,7 +57,7 @@ class ConformanceFixtureInputLimitTests(unittest.TestCase):
             root = Path(tmp)
             (root / "valid").mkdir()
             (root / "invalid").mkdir()
-            (root / "valid" / "case.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "case.nova").write_text("graph g {}\n", encoding="utf-8")
             (root / "valid" / "case.expected.json").write_text(
                 '{"result":{}}', encoding="utf-8"
             )
