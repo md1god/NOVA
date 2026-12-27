@@ -187,9 +187,9 @@ class StaticContractProof(unittest.TestCase):
 
     def test_shared_precondition_nodes_are_processed_once_across_roots(self):
         module = parse_text(
-            "module m\\ngraph g {\\n input n: i32\\n zero: i32 = const 0\\n"
-            " positive: bool = core.i32.gt(left: n, right: zero)\\n"
-            " ge: bool = core.i32.ge(left: n, right: zero)\\n ensure ge\\n out r = n\\n}\\n"
+            "module m\ngraph g {\n input n: i32\n zero: i32 = const 0\n"
+            " positive: bool = core.i32.gt(left: n, right: zero)\n"
+            " ge: bool = core.i32.ge(left: n, right: zero)\n ensure ge\n out r = n\n}\n"
         )
         graph = module["graphs"][0]
         roots = []
