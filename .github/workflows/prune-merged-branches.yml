@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   prune:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Delete branches whose pull requests are merged
