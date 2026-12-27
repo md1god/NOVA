@@ -41,7 +41,7 @@ For PR #269, the read-only security audit completed with actionlint and zizmor s
 ## Security and automation boundary
 
 - No repository secrets or provider credentials were read, printed, or committed during this work.
-- The repository's separate `.github/workflows/autopilot.yml` is configured to run OpenCode with external provider API-key secrets. It is a pre-existing automation path, distinct from the GitHub-connected repository work recorded here; this session did not directly invoke those provider APIs. The main CI workflow has an existing post-success dispatch to that autopilot, so any such automatic dispatch should be tracked separately.
+- The repository's separate `.github/workflows/autopilot.yml` runs OpenCode with external provider API-key secrets. To honor browser-only execution for this work, both the main-CI dispatch and the scheduled/manual job now require the explicit repository variable `NOVA_AUTOPILOT_ENABLED=true`; when unset, no OpenCode process or provider-key environment is started. This session did not read or use provider keys. One pre-existing run (`52075897294`) had already been dispatched by the old main-CI workflow before this gate was added and remained in progress at this checkpoint; the connected GitHub tools do not expose workflow-run cancellation, so its outcome must be tracked separately.
 - The PR security audit is read-only. Its success indicates the configured scanners completed; it is not a substitute for an independent penetration test or a full human security review.
 
 ## Known limits and next inspection targets
@@ -71,6 +71,8 @@ Resume from the next inspection target above. Update this journal only with veri
 
 - `src/nova/experiment.py::_same_float` accepted corrected p-values within an absolute tolerance of `1e-12`. Since `validate_finding` used the supplied corrected values for the alpha decision, a Bonferroni result of `0.0500000000005` could be supplied as `0.05` and incorrectly validate a `supported` finding at alpha `0.05`.
 - The current repair removes the tolerance and requires exact binary64 equality with the recomputed correction. `tests/test_experiment.py` adds a regression for the threshold-crossing case and confirms an exact-alpha result remains valid. CI validation is pending on this checkpoint; no passing result is claimed here.
+
+- **External AI workflow boundary:** `.github/workflows/autopilot.yml` and the `trigger-autopilot` job in `tests.yml` were gated behind `vars.NOVA_AUTOPILOT_ENABLED == 'true'`. Default behavior is now no external AI provider; opt-in requires the repository owner to set that variable and configure the selected provider credentials. Pre-existing run `52075897294` was already active before the guard; cancellation is not available through the connected GitHub actions.
 
 ### Current integration state at checkpoint creation
 
