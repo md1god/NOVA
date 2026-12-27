@@ -1,9 +1,11 @@
 name: NOVA autopilot
 
-# External-provider execution is manual-only and requires two explicit opt-ins.
-# Normal NOVA CI and scheduled automation never invoke external model APIs.
+# Scheduled hourly roadmap execution is enabled only by the repository-level opt-in.
+# Manual runs additionally require an explicit per-run external-provider opt-in.
 
 on:
+  schedule:
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       enable_external_provider:
@@ -32,8 +34,8 @@ permissions:
 
 jobs:
   run:
-    # External calls require both the repository opt-in and the manual boolean.
-    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.enable_external_provider == true }}
+    # Scheduled runs require the repository opt-in; manual runs require both opt-ins.
+    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.enable_external_provider == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
@@ -95,10 +97,10 @@ jobs:
           GIT_COMMITTER_NAME: nova-autopilot
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           ONLY: ${{ inputs.only }}
-          MINUTES: ${{ inputs.minutes || '300' }}
+          MINUTES: ${{ inputs.minutes || '55' }}
           PYTHONUNBUFFERED: "1"
           NOVA_AUTOPILOT_ISOLATION: "1"
         run: |
           gh auth setup-git
-          python tools/autopilot.py --ci dispatch --workers 6 --reviews 1 --max-minutes "$MINUTES" \
+          python tools/autopilot.py --ci dispatch --workers 6 --reviews 2 --max-minutes "$MINUTES" \
             --workdir "/tmp/nova-autopilot" ${ONLY:+--only "$ONLY"}
