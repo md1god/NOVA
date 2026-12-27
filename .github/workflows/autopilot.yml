@@ -1,18 +1,12 @@
 name: NOVA autopilot
 
-# Scheduled hourly roadmap execution is enabled only by the repository-level opt-in.
-# Manual runs additionally require an explicit per-run external-provider opt-in.
+# Run hourly on the schedule and on manual dispatch from the main branch.
 
 on:
   schedule:
     - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
-      enable_external_provider:
-        description: "Explicitly permit external provider API calls for this run"
-        required: false
-        type: boolean
-        default: false
       only:
         description: "Comma-separated task ids (empty = all)"
         required: false
@@ -34,8 +28,8 @@ permissions:
 
 jobs:
   run:
-    # Scheduled runs require the repository opt-in; manual runs require both opt-ins.
-    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.enable_external_provider == true)) }}
+    # No repository-variable gate: hourly schedule and manual dispatch run on main.
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
