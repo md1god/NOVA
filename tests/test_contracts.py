@@ -1,5 +1,9 @@
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
+from unittest.mock import patch
 
+from nova.contracts import main as contracts_main
 from nova.core import NovaError, execute_module
 from nova.pybackend import execute_module_compiled
 from nova.text import parse_text
@@ -25,6 +29,15 @@ def both(inputs):
 
 
 class Contracts(unittest.TestCase):
+    def test_invalid_path_read_is_reported_as_nova_error(self):
+        stderr = StringIO()
+        with patch("pathlib.Path.open", side_effect=ValueError("embedded null byte")):
+            with redirect_stderr(stderr):
+                status = contracts_main(["bad\x00path"])
+        self.assertEqual(status, 2)
+        self.assertIn("NOVA error: Invalid module path", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
+
     def test_holds(self):
         self.assertEqual(both({"n": 7}), ({"result": 14}, {"result": 14}))
 

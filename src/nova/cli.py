@@ -32,11 +32,20 @@ def main() -> int:
     args = parser.parse_args()
     grants: dict = {}
     try:
-        module_arg = Path(args.module)
-        if module_arg.is_dir():
-            raise NovaError(f"Module path {args.module!r} is a directory, not a file.")
-        if not module_arg.exists() and not args.module.lstrip().startswith("{"):
-            raise NovaError(f"Module file not found: {args.module}")
+        # Inline JSON must bypass filesystem probing: a large JSON argument may
+        # exceed the platform's filename limit even though it is valid module text.
+        inline_json = args.module.lstrip().startswith("{") or "\n" in args.module
+        if not inline_json:
+            module_arg = Path(args.module)
+            try:
+                is_directory = module_arg.is_dir()
+                exists = module_arg.exists() if not is_directory else True
+            except (OSError, ValueError) as exc:
+                raise NovaError(f"Invalid module path {args.module!r}: {exc}") from None
+            if is_directory:
+                raise NovaError(f"Module path {args.module!r} is a directory, not a file.")
+            if not exists:
+                raise NovaError(f"Module file not found: {args.module}")
         module = load_module(args.module)
         if args.emit_python:
             from .pybackend import compile_graph

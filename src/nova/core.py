@@ -241,6 +241,8 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
         try:
             with source.open("rb") as handle:
                 raw_bytes = handle.read(MAX_MODULE_BYTES + 1)
+        except ValueError as exc:
+            raise NovaError(f"Invalid module path {str(source)!r}: {str(exc)[:120]}") from None
         except OSError:
             raise
         if len(raw_bytes) > MAX_MODULE_BYTES:
@@ -255,7 +257,7 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
     else:
         candidate = Path(source)
         try:
-            if "\n" not in source and not source.startswith("{") and candidate.exists():
+            if "\n" not in source and not source.lstrip().startswith("{") and candidate.exists():
                 return load_module(candidate)
         except (OSError, ValueError):
             # Invalid or oversized path candidates must not block JSON parsing.
