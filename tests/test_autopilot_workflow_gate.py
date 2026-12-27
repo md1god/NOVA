@@ -7,18 +7,19 @@ OPT_IN = "vars.NOVA_AUTOPILOT_ENABLED == 'true'"
 
 
 class AutopilotWorkflowGateTests(unittest.TestCase):
-    def test_scheduled_and_manual_autopilot_job_requires_repository_opt_in(self):
+    def test_external_provider_requires_manual_boolean_and_repository_opt_in(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
         self.assertIn(OPT_IN, workflow)
-        self.assertIn("schedule:", workflow)
         self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("enable_external_provider:", workflow)
+        self.assertIn("type: boolean", workflow)
+        self.assertIn("default: false", workflow)
+        self.assertIn("inputs.enable_external_provider == true", workflow)
+        self.assertNotIn("schedule:", workflow)
 
-    def test_main_ci_dispatch_requires_the_same_explicit_opt_in(self):
+    def test_main_ci_does_not_dispatch_external_provider_autopilot(self):
         workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
-        trigger = workflow.split("  trigger-autopilot:", 1)[1]
-        self.assertIn(OPT_IN, trigger)
-        self.assertIn("needs.test.result == 'success'", trigger)
-        self.assertIn("needs.deploy.result == 'success'", trigger)
+        self.assertNotIn("  trigger-autopilot:", workflow)
 
 
 if __name__ == "__main__":
