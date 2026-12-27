@@ -138,9 +138,9 @@ class StaticContractProof(unittest.TestCase):
 
     def test_deep_boolean_precondition_does_not_use_python_recursion(self):
         module = parse_text(
-            "module m\\ngraph g {\\n input n: i32\\n zero: i32 = const 0\\n"
-            " positive: bool = core.i32.gt(left: n, right: zero)\\n"
-            " ge: bool = core.i32.ge(left: n, right: zero)\\n ensure ge\\n out r = n\\n}\\n"
+            "module m\ngraph g {\n input n: i32\n zero: i32 = const 0\n"
+            " positive: bool = core.i32.gt(left: n, right: zero)\n"
+            " ge: bool = core.i32.ge(left: n, right: zero)\n ensure ge\n out r = n\n}\n"
         )
         graph = module["graphs"][0]
         previous = "positive"
@@ -161,9 +161,9 @@ class StaticContractProof(unittest.TestCase):
 
     def test_shared_boolean_dag_is_visited_once_per_polarity(self):
         module = parse_text(
-            "module m\\ngraph g {\\n input n: i32\\n zero: i32 = const 0\\n"
-            " positive: bool = core.i32.gt(left: n, right: zero)\\n"
-            " ge: bool = core.i32.ge(left: n, right: zero)\\n ensure ge\\n out r = n\\n}\\n"
+            "module m\ngraph g {\n input n: i32\n zero: i32 = const 0\n"
+            " positive: bool = core.i32.gt(left: n, right: zero)\n"
+            " ge: bool = core.i32.ge(left: n, right: zero)\n ensure ge\n out r = n\n}\n"
         )
         graph = module["graphs"][0]
         previous = "positive"
