@@ -814,8 +814,9 @@ class Autopilot:
                 command = []
             else:
                 command = [*self.codex, "exec", "--json", "--sandbox", "workspace-write",
-                           "--ask-for-approval", "never", "--cd", str(worktree),
-                           "--model", model[len("codex/"):], message]
+                           "--ask-for-approval", "never", "-c",
+                           "sandbox_workspace_write.network_access=false",
+                           "--cd", str(worktree), "--model", model[len("codex/"):], message]
         else:
             # Without its error log a rate-limited OpenCode waits silently until the timeout.
             command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
