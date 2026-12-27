@@ -64,10 +64,21 @@ def _finite_f64(value: Any, where: str) -> float:
 
 
 def _validate_path(path: Any, where: str) -> list[str | int]:
-    if not isinstance(path, list) or not 1 <= len(path) <= 32:
+    # Check the declared length before indexing. Materializing an arbitrary Sequence
+    # with list(path) first would let an oversized or adversarial sequence allocate
+    # without bound before the path-token limit is enforced.
+    try:
+        length = len(path)
+    except (TypeError, OverflowError):
+        _fail(where, "must contain between 1 and 32 path tokens")
+    if not 1 <= length <= 32:
         _fail(where, "must contain between 1 and 32 path tokens")
     out: list[str | int] = []
-    for index, token in enumerate(path):
+    for index in range(length):
+        try:
+            token = path[index]
+        except (IndexError, KeyError, TypeError):
+            _fail(f"{where}[{index}]", "path sequence changed during validation")
         if isinstance(token, str) and token not in {"__proto__", "prototype", "constructor"} and len(token) <= _MAX_TEXT and _PATH_KEY.fullmatch(token):
             out.append(token)
         elif type(token) is int and 0 <= token <= MAX_TENSOR_CELLS:
@@ -165,7 +176,7 @@ def extract_numeric_path(
     or unit inference is performed.
     """
     shape = _shape(expected_shape, max_cells, "expected_shape")
-    safe_path = _validate_path(list(path), "path")
+    safe_path = _validate_path(path, "path")
     if not safe_path or safe_path[0] not in {"raw", "measurements"}:
         _fail("path", "numeric extraction is restricted to raw or measurements")
     if not isinstance(archive, dict) or archive.get("format") != ARCHIVE_FORMAT:
