@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from .core import Budget, Capability, NovaError, execute_module, load_module
+from .core import Budget, Capability, NovaError, execute_module, load_module, release_capabilities
 from .json_limits import preflight_json_tokens
 
 
@@ -30,6 +30,7 @@ def main() -> int:
                         help="Abort if node results hold more than N cells (scalars and array elements; "
                              "interpreter backend only)")
     args = parser.parse_args()
+    grants: dict = {}
     try:
         module_arg = Path(args.module)
         if module_arg.is_dir():
@@ -41,7 +42,6 @@ def main() -> int:
             from .pybackend import compile_graph
             print(compile_graph(module, args.graph).source, end="")
             return 0
-        grants = {}
         if args.allow_trace:
             for graph in module.get("graphs", []):
                 caps = graph.get("capabilities", {}) if isinstance(graph, dict) else {}
@@ -91,6 +91,8 @@ def main() -> int:
     except (NovaError, OSError) as exc:
         print(f"NOVA error: {exc}", file=sys.stderr)
         return 2
+    finally:  # success and error paths both release what the run was granted
+        release_capabilities(grants)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 

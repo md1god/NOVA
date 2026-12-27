@@ -45,7 +45,8 @@ class LifetimeBehaviorTests(unittest.TestCase):
             release_capabilities(caps)
         # both attempted; deterministic order by capability name
         self.assertEqual(events, ["bad", "good"])
-        self.assertTrue(caps["a"].closed)
+        self.assertTrue(caps["a"].revoked)   # refuses new effects
+        self.assertFalse(caps["a"].closed)   # but the failed release can be retried
         self.assertTrue(caps["b"].closed)
         self.assertTrue(caps["a"].revoked)
         self.assertTrue(caps["b"].revoked)

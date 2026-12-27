@@ -146,23 +146,32 @@ class Capability:
     revoked: bool = False
     closed: bool = False
 
+    def __post_init__(self) -> None:
+        if self.closed:  # a released handle grants nothing
+            self.revoked = True
+
     def close(self) -> None:
         """Release any external resource owned by this capability handle.
 
         Deterministic and idempotent. If the handler exposes ``close()`` or
-        ``release()``, it is called once. After close the capability is marked
-        revoked so further effect checks fail closed.
+        ``release()``, it is called until it succeeds once. The capability is
+        revoked first, so effect checks fail closed even when release fails;
+        ``closed`` is set only after success, so a failed release can be retried.
         """
-        if self.closed:
+        if self.closed or getattr(self, "_releasing", False):
             return
-        self.closed = True
         self.revoked = True
         handler = self.handler
         cleanup = getattr(handler, "close", None)
         if not callable(cleanup):
             cleanup = getattr(handler, "release", None)
         if callable(cleanup):
-            cleanup()
+            self._releasing = True
+            try:
+                cleanup()
+            finally:
+                self._releasing = False
+        self.closed = True
 
 
 def release_capabilities(capabilities: Mapping[str, Capability] | None) -> None:
