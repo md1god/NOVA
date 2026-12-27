@@ -10,6 +10,7 @@ class MergedBranchPruneWorkflowTests(unittest.TestCase):
     def test_main_workflow_update_runs_cleanup(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("  push:\n    branches: [main]", workflow)
+        self.assertIn("github.event_name == 'push'", workflow)
         self.assertIn("'.github/workflows/prune-merged-branches.yml'", workflow)
 
     def test_changed_branch_is_deleted_only_when_tip_is_ancestor_of_main(self):
