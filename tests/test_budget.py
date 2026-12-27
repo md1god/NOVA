@@ -74,10 +74,6 @@ class MemoryBudgetTests(unittest.TestCase):
             execute_module(_module(), None, None, INPUTS, budget=Budget(max_cells=12))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LoopCellBudgetTests(unittest.TestCase):
     def _module(self):
         return parse_text("""module m
@@ -187,3 +183,6 @@ class MeanDifferenceWorkBudgetTests(unittest.TestCase):
             "result",
             execute_module(module, None, None, UNEQUAL_SAMPLE_INPUTS, budget=Budget(max_work=34)),
         )
+
+if __name__ == "__main__":
+    unittest.main()
