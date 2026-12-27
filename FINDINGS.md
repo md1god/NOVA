@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Inline module loading treats invalid filesystem path probes (including embedded NUL bytes) as a failed path candidate and reports the JSON parser's NOVA error instead of leaking a raw ValueError · تحويل فشل فحص المسار غير الصالح إلى خطأ NOVA منظم عند تحميل JSON مضمن | `src/nova/core.py`, `tests/test_core.py` |
 | Browser verifier `core.f64a.dot`: validates equal-length `f64[]` operands, rejects non-finite products, and replays the exact sum of rounded products under the existing fail-closed magnitude guard; CI verification pending · دعم dot في متحقق المتصفح مع فحص الأطوال والقيم المنتهية والجمع الدقيق ضمن حدود الموارد | `web/nova-verify.mjs`, `tests/test_browser_arrays.py` |
 | Archive graph-binding path tokens now cap identifier keys at 256 characters (matching the tensor extraction contract); the same bound applies to receipt-result path tokens. Regression uses a real archive record with a 257-character key. CI verification pending · تحديد طول مفاتيح مسارات الأرشيف والنتائج بـ256 حرفًا، مع اختبار مفتاح أرشيف بطول 257 حرفًا | `src/nova/archive.py`, `tests/test_archive_bridge.py` |
 | Rank-based tools `core.f64a.rank`, `core.f64a.corr.spearman`, `core.stats.permutation_test.spearman` (ties by mean rank; matches SciPy exactly on a tied example) · أدوات الرتب | `tests/test_spearman.py`, conformance `spearman-ties`, `spearman-length-mismatch` |
