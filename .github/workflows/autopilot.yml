@@ -20,9 +20,6 @@ on:
         required: false
         default: "300"
 
-  issue_comment:
-    types: [created]
-
 concurrency:
   group: nova-autopilot
   cancel-in-progress: false
@@ -35,9 +32,8 @@ permissions:
 
 jobs:
   run:
-    # External calls require the repository opt-in plus either the manual boolean
-    # or an explicit /run-autopilot comment from the repository owner.
-    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.enable_external_provider == true) || (github.event_name == 'issue_comment' && github.event.comment.body == '/run-autopilot' && github.event.comment.user.login == github.repository_owner)) }}
+    # External calls require both the repository opt-in and the manual boolean.
+    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.enable_external_provider == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
@@ -63,6 +59,22 @@ jobs:
           npm install -g opencode-ai@1.19.6 @openai/codex@0.180.0
           opencode --version
           codex --version
+      - name: Validate Codex CLI subscription auth
+        env:
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          raw = os.environ.get("CODEX_AUTH_JSON", "")
+          if not raw:
+              print("::warning::CODEX_AUTH_JSON is not configured; Codex CLI is installed but its ChatGPT-plan models will not be enabled.")
+          else:
+              value = json.loads(raw)
+              if not isinstance(value, dict):
+                  raise SystemExit("CODEX_AUTH_JSON must contain a JSON object.")
+              print("CODEX_AUTH_JSON is present and contains a JSON object; credential contents were not displayed.")
+          PY
       - name: Run the autopilot
         env:
           GH_TOKEN: ${{ github.token }}
