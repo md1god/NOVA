@@ -51,7 +51,7 @@ SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
 MODEL_API_KEYS = (
     "OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY",
     "GOOGLE_GENERATIVE_AI_API_KEY", "DEEPSEEK_API_KEY",
-    "MISTRAL_API_KEY", "OPENCODE_API_KEY",
+    "MISTRAL_API_KEY", "OPENCODE_API_KEY", "OPENAI_API_KEY",
 )
 QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
                    r"insufficient (balance|credit)|resource.?exhausted", re.I)
@@ -203,7 +203,8 @@ def count_lines(worktree, pattern, revision=None):
 
 
 def secret_values():
-    return [v for k, v in os.environ.items() if SECRET_NAME.search(k) and len(v) >= 8]
+    return [v for k, v in os.environ.items()
+            if (SECRET_NAME.search(k) or k == "CODEX_AUTH_JSON") and len(v) >= 8]
 
 
 def redact(text):
@@ -320,6 +321,9 @@ def child_env(worktree, permission=None, home=None):
                 if value:
                     env[name] = value
             env["OPENCODE_CONFIG_CONTENT"] = json.dumps(permission)
+            codex_home = Path(home or "/tmp") / ".codex"
+            if (codex_home / "auth.json").is_file():
+                env["CODEX_HOME"] = str(codex_home)
         return env
 
     hidden = re.compile(r"^(GH|GITHUB)_TOKEN$") if permission else SECRET_NAME
@@ -613,12 +617,13 @@ def select_task_dependencies(tasks, selected_ids):
     return [task for task in tasks if task["id"] in selected]
 
 class Autopilot:
-    def __init__(self, repo, workdir, tasks, models, *, opencode, gh, checks=None, workers=3,
+    def __init__(self, repo, workdir, tasks, models, *, opencode, gh, codex=None, checks=None, workers=3,
                  max_attempts=6, max_rounds=5, sleep=time.sleep, log=print,
                  reviews=2, ci="checks", max_minutes=None):
         self.repo, self.workdir = Path(repo), Path(workdir)
         self.tasks, self.models = tasks, models
         self.opencode, self.gh = list(opencode), list(gh)
+        self.codex = list(codex or [])
         self.checks = default_checks(ci) if checks is None else checks
         self.workers, self.max_attempts, self.max_rounds = workers, max_attempts, max_rounds
         self.sleep, self.log = sleep, log
@@ -678,6 +683,13 @@ class Autopilot:
             raise RuntimeError("refusing a symlinked CI sandbox home")
         home.mkdir(parents=True, exist_ok=True)
         os.chmod(home, 0o700)
+        codex_auth = os.environ.get("CODEX_AUTH_JSON")
+        if codex_auth:
+            codex_home = home / ".codex"
+            codex_home.mkdir(mode=0o700, exist_ok=True)
+            auth_file = codex_home / "auth.json"
+            auth_file.write_text(codex_auth, encoding="utf-8")
+            os.chmod(auth_file, 0o600)
         self.change_owner(home, username)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
