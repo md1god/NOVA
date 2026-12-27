@@ -609,6 +609,35 @@ class AutopilotTests(unittest.TestCase):
             subprocess.run([sudo, "-n", "groupdel", username], check=False,
                            capture_output=True, text=True)
 
+    def test_retried_probe_reclaims_its_sandbox_home_before_chmod(self):
+        auto = self.autopilot()
+        auto.ci_sandbox = True
+        username = "nova" + pilot.hashlib.sha256(b"T1").hexdigest()[:12]
+        account = mock.Mock(pw_shell="/usr/sbin/nologin", pw_uid=123456, pw_gid=123456)
+        with mock.patch("pwd.getpwnam", return_value=account), \
+             mock.patch.object(auto, "change_owner") as change_owner, \
+             mock.patch.object(auto, "verify_process_isolation"), \
+             mock.patch.object(pilot.os, "chmod") as chmod:
+            auto.ensure_sandbox_user("T1")
+
+        home = auto.workdir / "homes" / username
+        self.assertEqual(change_owner.call_args_list[0].args,
+                         (home, f"{os.getuid()}:{os.getgid()}"))
+        self.assertEqual(change_owner.call_args_list[-1].args, (home, username))
+        chmod.assert_called_once_with(home, 0o700)
+
+    def test_one_model_probe_exception_does_not_abort_other_providers(self):
+        auto = self.autopilot()
+        auto.models.names = ["a/one", "b/two"]
+
+        def probe(model, index, timeout):
+            if model == "a/one":
+                raise PermissionError("sandbox setup failed")
+            return True, ""
+
+        auto.probe = probe
+        self.assertEqual(auto.usable_models(minimum=1), ["b/two"])
+
     def test_ci_sandbox_keeps_model_keys_out_of_sudo_environment_and_argv(self):
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "PATH": "/usr/bin:/bin"}):
             with mock.patch.object(pilot.shutil, "which",
