@@ -1,14 +1,9 @@
 name: NOVA autopilot
 
-# Runs the roadmap tasks in tools/autopilot_tasks.json with OpenCode and merges
-# the ones that pass every gate. To stop it: Actions -> NOVA autopilot -> Disable workflow.
+# Runs roadmap tasks only on the protected default branch, after an explicit
+# workflow_dispatch from the successful main CI pipeline or on the schedule.
 
 on:
-  # Start only after the main branch's full CI workflow has succeeded.
-  workflow_run:
-    workflows: ["NOVA tests and Pages deploy"]
-    types: [completed]
-    branches: [main]
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
@@ -29,11 +24,12 @@ concurrency:
 permissions:
   contents: write
   actions: write
+  pull-requests: write
   checks: read
 
 jobs:
   run:
-    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success') || (github.event_name != 'workflow_run' && github.ref == 'refs/heads/main') }}
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
