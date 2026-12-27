@@ -25,6 +25,7 @@ import os, pathlib, sys
 folder = sys.argv[sys.argv.index("--dir") + 1]
 assert os.environ["PWD"] == folder, "PWD must point at the task folder"
 os.chdir(folder)
+assert "--print-logs" in sys.argv, "provider errors must reach the output"
 task = pathlib.Path(".autopilot-task.md")
 if sys.argv[sys.argv.index("-m") + 1] == "bad/model":
     print("Error: no credentials")
@@ -124,6 +125,14 @@ class AutopilotTests(unittest.TestCase):
         shutil.rmtree(first)
         self.assertTrue((auto.new_worktree({"id": "T1"}) / "src" / "lane.py").is_file())
         self.assertTrue((auto.new_worktree({"id": "T1"}) / "src" / "lane.py").is_file())
+
+    def test_the_provider_error_is_shown_instead_of_silence(self):
+        # A rate-limited OpenCode hangs after its header; only its error log says why.
+        reason = "AI_APICallError: Rate limit exceeded: free-models-per-day"
+        out = ('> build \u00b7 m\ntimestamp=t level=ERROR message="stream error" ' + "x" * 300
+               + f' error.error="{reason}"\n> build \u00b7 m\n')
+        self.assertEqual(pilot.tail(out), reason)
+        self.assertTrue(pilot.QUOTA.search(out))
 
     def assert_nothing_merged(self, environment, **options):
         with mock.patch.dict(os.environ, environment):

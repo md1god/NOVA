@@ -58,6 +58,7 @@ QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
 STATUS = re.compile(r"^STATUS:\s*(complete|partial)\s*$", re.M)
 VERDICT = re.compile(r"^\W*VERDICT:\s*(APPROVE|REJECT)\b(.*)$", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+PROVIDER_ERROR = re.compile(r'\berror\.error="([^"\n]{1,200})')
 TEST_LINE = r"^[[:space:]]*(async )?def test_|^[[:space:]]*test\("
 SKIP_LINE = r"skipTest|unittest\.skip|\.skip\("
 ASSERT_LINE = r"assert|self\.fail"
@@ -212,8 +213,12 @@ def redact(text):
 
 
 def tail(text, lines=4):
-    """The last lines of an agent's output, safe to print in a public log."""
-    kept = [line.strip()[:200] for line in redact(ANSI.sub("", text)).splitlines() if line.strip()]
+    """The provider's error if there is one, else the last lines; safe for a public log."""
+    clean = redact(ANSI.sub("", text))
+    errors = PROVIDER_ERROR.findall(clean)
+    if errors:
+        return errors[-1]
+    kept = [line.strip()[:200] for line in clean.splitlines() if line.strip()]
     return " | ".join(kept[-lines:]) or "no output"
 
 
@@ -775,7 +780,9 @@ class Autopilot:
         return []
 
     def agent(self, task, worktree, model, message, permission, timeout=AUTHOR_TIMEOUT):
-        command = [*self.opencode, "run", "--auto", "--dir", str(worktree), "-m", model, message]
+        # Without its error log a rate-limited OpenCode waits silently until the timeout.
+        command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
+                   "--dir", str(worktree), "-m", model, message]
         try:
             code, out = self.run_untrusted(
                 task["id"], command, worktree,
@@ -789,7 +796,7 @@ class Autopilot:
             redact(f"model: {model}\nexit: {code}\n\n{out}"), "utf-8")
         return ANSI.sub("", out)
 
-    def usable_models(self, timeout=180):
+    def usable_models(self, timeout=300):
         """Try each model on a tiny edit. OpenCode exits 0 on errors, so only the file counts."""
         def works(item):
             probe = {"id": f"probe-{item[0]}"}
