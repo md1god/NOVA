@@ -106,6 +106,7 @@ const MAX_EXACT_F64_INTEGER = 2n ** 53n;
 OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
 OPS["core.stats.fisher_exact"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
 OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
+OPS["core.f64a.dot"] = [["left", "right"], ["f64[]", "f64[]"], "f64"];
 OPS["core.f64m.transpose"] = [["matrix", "rows", "columns"], ["f64[]", "i32", "i32"], "f64[]"];
 OPS["core.f64m.matmul"] = [["left", "right", "rows", "inner", "columns"], ["f64[]", "f64[]", "i32", "i32", "i32"], "f64[]"];
 for (const n of ["sum", "mean", "min", "max"]) OPS[`core.f64a.${n}`] = [["array"], ["f64[]"], "f64"];
@@ -919,6 +920,15 @@ function run(info, val, infos, meter) {
           for (let k = 0; k < inner; k++) products.push(finite(a[0][row * inner + k] * a[1][k * columns + column], id));
           r[row * columns + column] = finite(exactSum(products, false), id);
         }
+        break;
+      }
+      case "core.f64a.dot": {
+        if (a[0].length !== a[1].length)
+          fail(`Node ${id}: arrays must have equal length (${a[0].length} vs ${a[1].length}).`);
+        const products = new Array(a[0].length);
+        for (let i = 0; i < a[0].length; i++)
+          products[i] = finite(a[0][i] * a[1][i], id);
+        r = finite(exactSum(products), id);
         break;
       }
       case "core.f64a.sum": case "core.f64a.mean": case "core.f64a.min": case "core.f64a.max":
