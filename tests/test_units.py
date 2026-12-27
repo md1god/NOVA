@@ -1,3 +1,4 @@
+import pickle
 import unittest
 
 from nova.core import NovaError
@@ -78,6 +79,19 @@ class DimensionTests(unittest.TestCase):
             with self.subTest(value_type=type(value).__name__):
                 with self.assertRaisesRegex(AttributeError, "is immutable"):
                     delattr(value, attribute)
+
+    def test_immutable_dimension_values_remain_pickleable(self):
+        dimension = Dimension({"length": 1, "time": -1})
+        unit = Unit("m/s", dimension, 1.0)
+        quantity = Quantity(3.5, unit)
+        measurement = Measurement(3.5, 0.1, unit)
+
+        self.assertEqual(pickle.loads(pickle.dumps(dimension)), dimension)
+        self.assertEqual(pickle.loads(pickle.dumps(unit)), unit)
+        self.assertEqual(pickle.loads(pickle.dumps(quantity)), quantity)
+        restored = pickle.loads(pickle.dumps(measurement))
+        self.assertEqual((restored.value, restored.uncertainty, restored.unit),
+                         (measurement.value, measurement.uncertainty, measurement.unit))
 
 
 class UnitConversionTests(unittest.TestCase):
