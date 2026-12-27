@@ -60,6 +60,25 @@ class DimensionTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
         self.assertEqual(ctx.exception.category, ErrorCategory.VALIDATION)
 
+    def test_internal_exponents_are_read_only_and_hash_stable(self):
+        dimension = Dimension({"length": 1})
+        original_hash = hash(dimension)
+        with self.assertRaises(TypeError):
+            dimension._exponents["length"] = 2
+        self.assertEqual(dimension, Dimension({"length": 1}))
+        self.assertEqual(hash(dimension), original_hash)
+
+    def test_immutable_values_reject_attribute_deletion(self):
+        values = (
+            (Dimension({"length": 1}), "_exponents"),
+            (Quantity(1.0, m), "value"),
+            (Measurement(1.0, 0.1, m), "value"),
+        )
+        for value, attribute in values:
+            with self.subTest(value_type=type(value).__name__):
+                with self.assertRaisesRegex(AttributeError, "is immutable"):
+                    delattr(value, attribute)
+
 
 class UnitConversionTests(unittest.TestCase):
     def test_length_conversion(self):
