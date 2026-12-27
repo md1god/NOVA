@@ -2,10 +2,11 @@ import copy
 import hashlib
 import json
 import math
+import tracemalloc
 import unittest
 from pathlib import Path
 
-from nova.archive import _result_path_tokens, execute_archive_graph, receipt_to_archive
+from nova.archive import _check_f64_array_source, _result_path_tokens, execute_archive_graph, receipt_to_archive
 from nova.errors import NovaError
 from nova.obs import read_archive
 from nova.receipt import digest, verify_receipt
@@ -245,6 +246,22 @@ graph main {
             )
         with self.assertRaises(NovaError):
             _result_path_tokens([oversized_key], "finding path")
+
+    def test_f64_array_source_walk_has_width_bounded_temporary_memory(self):
+        values = [0.25] * 20_000
+        tracemalloc.start()
+        try:
+            _check_f64_array_source(values, "binding samples")
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 512 * 1024)
+
+    def test_f64_array_source_preserves_nested_value_error_location(self):
+        with self.assertRaisesRegex(
+            NovaError, r"binding samples\\[1\\]\\[0\\]: expected finite f64\\."
+        ):
+            _check_f64_array_source([0.25, [True]], "binding samples")
 
 
 if __name__ == "__main__":

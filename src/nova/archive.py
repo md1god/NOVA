@@ -83,13 +83,24 @@ def _finite_f64(value: Any, where: str) -> float:
 
 
 def _check_f64_array_source(value: Any, where: str) -> None:
-    stack = [(value, where)]
+    if not isinstance(value, list):
+        _finite_f64(value, where)
+        return
+    # Keep only one iterator per nesting level; do not materialize a work item
+    # and path string for every element of a wide array at once.
+    stack = [(iter(enumerate(value)), where)]
     while stack:
-        item, location = stack.pop()
+        iterator, location = stack[-1]
+        try:
+            index, item = next(iterator)
+        except StopIteration:
+            stack.pop()
+            continue
+        item_location = f"{location}[{index}]"
         if isinstance(item, list):
-            stack.extend((child, f"{location}[{index}]") for index, child in enumerate(item))
+            stack.append((iter(enumerate(item)), item_location))
         else:
-            _finite_f64(item, location)
+            _finite_f64(item, item_location)
 
 
 def _scalar(value: Any, value_type: str, where: str) -> Any:

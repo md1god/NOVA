@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         cases = load_cases(args.directory)
-    except (AssertionError, OSError, ValueError, RecursionError) as exc:
+    except (AssertionError, NovaError, OSError, ValueError, RecursionError) as exc:
         print(f"Cannot load fixtures: {exc}")
         return 2
     if not cases:

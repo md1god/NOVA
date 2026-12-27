@@ -52,6 +52,24 @@ class ConformanceFixtureInputLimitTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fixture file exceeds 16 bytes"):
                     load_cases(root)
 
+    def test_cli_reports_json_token_limit_as_controlled_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "valid").mkdir()
+            (root / "invalid").mkdir()
+            (root / "valid" / "case.nova").write_text("graph g {}\\n", encoding="utf-8")
+            (root / "valid" / "case.expected.json").write_text(
+                '{"result":{}}', encoding="utf-8"
+            )
+            output = io.StringIO()
+            with patch("nova.json_limits.MAX_JSON_TOKENS", 2):
+                with redirect_stdout(output):
+                    status = conformance.main([str(root)])
+            self.assertEqual(status, 2)
+            self.assertIn("Cannot load fixtures", output.getvalue())
+            self.assertIn("token", output.getvalue().lower())
+            self.assertNotIn("Traceback", output.getvalue())
+
 
 class ConformanceSuite(unittest.TestCase):
     def test_suite_is_not_empty_and_covers_both_kinds(self):
