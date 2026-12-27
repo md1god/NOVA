@@ -157,12 +157,22 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
                          sorted(listed))
 
-    def test_codex_models_are_added_when_cli_and_auth_are_available(self):
-        with mock.patch.dict(os.environ, {"CODEX_AUTH_JSON": '{"tokens":{}}'}, clear=True):
+    def test_codex_models_require_isolated_ci_and_chatgpt_auth_file(self):
+        with mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
+            "CODEX_AUTH_JSON": '{"tokens":{}}',
+        }, clear=True):
             names = pilot.find_models([], self.repo, ["codex"])
         self.assertEqual(names, [
             "codex/gpt-5.3-codex", "codex/gpt-5.2-codex", "codex/gpt-5.1-codex-mini"
         ])
+        with mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
+            "OPENAI_API_KEY": "api-key-value",
+        }, clear=True):
+            self.assertEqual(pilot.find_models([], self.repo, ["codex"]), [])
 
     def test_codex_jsonl_parser_ignores_non_object_and_malformed_lines(self):
         output = "[]\nnot-json\n" + json.dumps({
@@ -171,24 +181,31 @@ class AutopilotTests(unittest.TestCase):
         })
         self.assertEqual(pilot.Autopilot.codex_message(output), "VERDICT: APPROVE")
 
-    def test_codex_cli_exec_uses_workspace_sandbox_and_extracts_agent_text(self):
+    def test_codex_cli_exec_uses_locked_down_profile_and_extracts_agent_text(self):
         auto = self.autopilot()
         auto.codex = ["/usr/bin/codex"]
-        event = json.dumps({
-            "type": "item.completed",
-            "item": {"type": "agent_message", "text": "VERDICT: APPROVE"},
-        })
-        with mock.patch.object(auto, "run_untrusted", return_value=(0, event)) as mocked:
-            output = auto.agent(TASK, self.repo, "codex/gpt-5.3-codex",
-                                "review this", pilot.REVIEW_PERMISSION)
+        auto.ci_sandbox = True
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
+            "CODEX_AUTH_JSON": '{"tokens":{"access_token":"secret-auth-value"}}',
+        }):
+            pilot.write_codex_home(tmp, self.repo, os.environ["CODEX_AUTH_JSON"])
+            auto.sandbox_homes[TASK["id"]] = tmp
+            event = json.dumps({
+                "type": "item.completed",
+                "item": {"type": "agent_message", "text": "VERDICT: APPROVE secret-auth-value"},
+            })
+            with mock.patch.object(auto, "run_untrusted", return_value=(0, event)) as mocked:
+                output = auto.agent(TASK, self.repo, "codex/gpt-5.3-codex",
+                                    "review this", pilot.REVIEW_PERMISSION)
         command = mocked.call_args.args[1]
         self.assertIn("exec", command)
-        self.assertIn("--sandbox", command)
-        self.assertEqual(command[command.index("--sandbox") + 1], "workspace-write")
         self.assertIn("--ask-for-approval", command)
-        self.assertIn("sandbox_workspace_write.network_access=false", command)
+        self.assertIn("default_permissions=nova_autopilot", command)
+        self.assertNotIn("--sandbox", command)
         self.assertEqual(command[command.index("--model") + 1], "gpt-5.3-codex")
-        self.assertEqual(output, "VERDICT: APPROVE")
+        self.assertEqual(output, "VERDICT: APPROVE ***")
 
     def test_edits_to_shared_documents_are_dropped_not_fatal(self):
         self.write("docs/changes/T1.md", "STATUS: complete\n")
@@ -420,16 +437,63 @@ class AutopilotTests(unittest.TestCase):
         }, clear=True):
             self.assertEqual(self.autopilot().ci_sandbox, os.name != "nt")
 
-    def test_codex_auth_file_is_selected_without_exporting_its_contents(self):
-        with tempfile.TemporaryDirectory() as tmp:
+    def test_codex_auth_file_is_selected_without_exporting_credentials_or_provider_keys(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
+            "CODEX_AUTH_JSON": '{"tokens":{"access_token":"private"}}',
+            "OPENAI_API_KEY": "api-key-value",
+            "OPENROUTER_API_KEY": "provider-key-value",
+        }, clear=True):
+            pilot.write_codex_home(tmp, self.repo, os.environ["CODEX_AUTH_JSON"])
             codex_home = Path(tmp) / ".codex"
-            codex_home.mkdir()
-            (codex_home / "auth.json").write_text('{"tokens":{"access_token":"private"}}')
-            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true",
-                                              "NOVA_AUTOPILOT_ISOLATION": "1"}, clear=True):
-                child = pilot.child_env(self.repo, pilot.AUTHOR_PERMISSION, home=tmp)
+            child = pilot.child_env(self.repo, pilot.AUTHOR_PERMISSION, home=tmp, codex=True)
         self.assertEqual(child["CODEX_HOME"], str(codex_home))
         self.assertNotIn("CODEX_AUTH_JSON", child)
+        self.assertNotIn("OPENAI_API_KEY", child)
+        self.assertNotIn("OPENROUTER_API_KEY", child)
+        self.assertNotIn("OPENCODE_CONFIG_CONTENT", child)
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX no-follow file APIs")
+    def test_codex_auth_writer_rejects_symlinked_home_and_auth_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            outside = root / "outside"
+            home.mkdir()
+            outside.mkdir()
+            (home / ".codex").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError, "symlinked or non-directory Codex home"):
+                pilot.write_codex_home(home, self.repo, '{"tokens":{}}')
+            self.assertFalse((outside / "auth.json").exists())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            outside = root / "outside"
+            (home / ".codex").mkdir(parents=True)
+            outside.mkdir()
+            victim = outside / "victim.json"
+            victim.write_text("do not overwrite")
+            (home / ".codex" / "auth.json").symlink_to(victim)
+            with self.assertRaisesRegex(RuntimeError, "unsafe Codex credential file"):
+                pilot.write_codex_home(home, self.repo, '{"tokens":{}}')
+            self.assertEqual(victim.read_text(), "do not overwrite")
+
+    def test_codex_permission_profile_denies_credential_home_and_filters_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            worktree = Path(tmp) / "worktree"
+            home.mkdir()
+            worktree.mkdir()
+            config = pilot.codex_config(home, worktree)
+        self.assertIn('default_permissions = "nova_autopilot"', config)
+        self.assertIn('":minimal" = "read"', config)
+        self.assertIn(json.dumps(str(home.resolve())) + ' = "deny"', config)
+        self.assertIn(json.dumps(str(worktree.resolve())) + ' = "write"', config)
+        self.assertIn("ignore_default_excludes = false", config)
+        self.assertIn('exclude = ["CODEX_HOME", "CODEX_AUTH_JSON"]', config)
+        self.assertIn("enabled = false", config)
 
     def test_codex_auth_json_is_redacted_from_logs(self):
         with mock.patch.dict(os.environ, {"CODEX_AUTH_JSON": '{"access_token":"secret-auth-value"}'}):
