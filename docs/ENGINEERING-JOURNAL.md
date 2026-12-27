@@ -234,3 +234,9 @@ Resume from the next inspection target above. Update this journal only with veri
 - Repair on branch `fix/strict-graph-selection`: default selection now occurs only when `graph_name is None` in interpreter, compiled-Python, and WASM compilation. A regression test covers all three paths, receipt creation, and both compiler entry points.
 - Validation is pending PR CI; no merge or test success is claimed until GitHub reports it.
 - Repository inventory remains 493 tree entries. The source/test inventory is complete at the path level, but content-level review and caller/test tracing remain partial; no full-repository or production-security sign-off is claimed.
+### PR #282 validation result
+
+- PR CI run `52114836314` completed successfully on head `d3b93ee089dcd48e3a4de0469257f05292ff44b1`.
+- Python 3.10, 3.12, and 3.13 each passed all 1,159 unit tests (5 optional skips); the new empty-graph-name regression passed on all three versions.
+- Both x64 and ARM64 f64 oracle jobs passed. The read-only PR security audit and GitGuardian checks passed. The write-capable security/quality audit and Pages deploy were skipped on the pull-request event by workflow design.
+- The fix is ready to merge; the full repository content review remains partial.
