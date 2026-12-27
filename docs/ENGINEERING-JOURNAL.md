@@ -225,3 +225,12 @@ Resume from the next inspection target above. Update this journal only with veri
 - The first provider-preflight failure did not preserve enough diagnostics; the second run's captured output confirms multiple provider/server/tool failures, not a proven single quota cause. The documentation now distinguishes the separate 429 reproduction from the original run's unproven cause.
 - The connected GitHub tools expose workflow reruns but not a new `workflow_dispatch` action. Rerunning the old job uses its original commit and cannot validate PR #281's new logging code. A fresh manual dispatch from current `main` is required to exercise the new diagnostics and resume roadmap execution. Do not start a competing run or weaken the review quorum.
 - At this checkpoint, no pull requests remain open. Repository coverage remains partial; continue the next inspection only after the fresh Autopilot dispatch is available.
+
+## Follow-up checkpoint — strict graph-name selection
+
+- Repository head inspected before this repair: `4b0fa52cf75992c96cd32a97b851faf44a128de5`; the PR #281 post-merge CI run `52113321213` completed successfully, including Python 3.10/3.12/3.13, x64/ARM64 f64 oracles, and Pages deployment.
+- Current review batch covered graph selection in `src/nova/core.py`, `src/nova/pybackend.py`, `src/nova/wasm.py`, and the receipt selector in `src/nova/receipt.py`, plus `tests/test_default_graph.py`.
+- Confirmed defect: the three execution/compiler paths used `graph_name or default_graph_name(...)`, so an explicitly supplied empty string silently selected the default graph. `receipt._resolve_graph` correctly defaults only for `None`, exposing an API inconsistency and allowing a malformed caller selection to execute a different graph.
+- Repair on branch `fix/strict-graph-selection`: default selection now occurs only when `graph_name is None` in interpreter, compiled-Python, and WASM compilation. A regression test covers all three paths, receipt creation, and both compiler entry points.
+- Validation is pending PR CI; no merge or test success is claimed until GitHub reports it.
+- Repository inventory remains 493 tree entries. The source/test inventory is complete at the path level, but content-level review and caller/test tracing remain partial; no full-repository or production-security sign-off is claimed.
