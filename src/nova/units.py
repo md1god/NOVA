@@ -21,6 +21,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from types import MappingProxyType
 from typing import Any
 
 from .errors import ErrorCategory, ErrorCode, NovaError
@@ -75,7 +76,8 @@ class _Immutable:
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError(f"{type(self).__name__} is immutable")
 
-    __delattr__ = __setattr__
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
 
 
 class Dimension(_Immutable):
@@ -88,13 +90,19 @@ class Dimension(_Immutable):
             raise _validation("dimension exponents must be a mapping")
         normalized: dict[str, int] = {}
         for name, value in (exponents or {}).items():
+            if not isinstance(name, str):
+                raise _validation("dimension names must be strings")
             key = _DIMENSION_ALIASES.get(name, name)
             if key not in _DIMENSION_SYMBOLS or key in normalized:
                 raise _validation(f"unknown or repeated dimension {name!r}")
             if isinstance(value, bool) or not isinstance(value, int):
                 raise _validation(f"dimension exponent for {name!r} must be int")
             normalized[key] = value
-        object.__setattr__(self, "_exponents", {k: v for k, v in normalized.items() if v})
+        # A frozen object containing a mutable dict is not actually immutable:
+        # callers could mutate its hash/equality state through the private slot.
+        object.__setattr__(self, "_exponents", MappingProxyType(
+            {k: v for k, v in normalized.items() if v}
+        ))
 
     def __reduce__(self):
         return (Dimension, (self.exponents,))
