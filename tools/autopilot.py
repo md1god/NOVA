@@ -203,8 +203,26 @@ def count_lines(worktree, pattern, revision=None):
 
 
 def secret_values():
-    return [v for k, v in os.environ.items()
-            if (SECRET_NAME.search(k) or k == "CODEX_AUTH_JSON") and len(v) >= 8]
+    values = []
+    for name, value in os.environ.items():
+        if SECRET_NAME.search(name) and len(value) >= 8:
+            values.append(value)
+        elif name == "CODEX_AUTH_JSON" and value:
+            values.append(value)
+            try:
+                document = json.loads(value)
+            except (TypeError, ValueError):
+                continue
+            pending = [document]
+            while pending:
+                current = pending.pop()
+                if isinstance(current, dict):
+                    pending.extend(current.values())
+                elif isinstance(current, list):
+                    pending.extend(current)
+                elif isinstance(current, str) and len(current) >= 8:
+                    values.append(current)
+    return list(dict.fromkeys(values))
 
 
 def redact(text):
