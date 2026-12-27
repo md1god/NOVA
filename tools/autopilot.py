@@ -823,6 +823,9 @@ class Autopilot:
         if home.is_symlink():
             raise RuntimeError("refusing a symlinked CI sandbox home")
         home.mkdir(parents=True, exist_ok=True)
+        # A retry of the same probe reuses this home, which the previous probe
+        # left owned by its sandbox UID. Reclaim it before chmod/config writes.
+        self.change_owner(home, f"{os.getuid()}:{os.getgid()}")
         os.chmod(home, 0o700)
         codex_auth = os.environ.get("CODEX_AUTH_JSON")
         if self.codex and codex_auth:
@@ -1005,7 +1008,16 @@ class Autopilot:
                 groups.setdefault(model.split("/", 1)[0], []).append(model)
 
             def run_group(models):
-                return [(m, *self.probe(m, index[m], timeout)) for m in models]
+                results = []
+                for model in models:
+                    try:
+                        results.append((model, *self.probe(model, index[model], timeout)))
+                    except Exception as error:
+                        # One broken sandbox/provider probe must not abort every
+                        # other provider's independent readiness check.
+                        results.append((model, False,
+                                        f"probe failed: {type(error).__name__}: {error}"))
+                return results
 
             with ThreadPoolExecutor(max(1, len(groups))) as pool:
                 rounds = [r for g in pool.map(run_group, groups.values()) for r in g]
