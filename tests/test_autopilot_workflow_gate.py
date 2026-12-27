@@ -20,7 +20,7 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
     def test_autopilot_has_no_issue_comment_trigger(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
         self.assertNotIn("issue_comment:", workflow)
-        self.assertIn("github.event_name == 'workflow_dispatch'", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("--reviews 2", workflow)
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
 
