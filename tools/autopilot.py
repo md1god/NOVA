@@ -1214,13 +1214,23 @@ def load_task_document(path):
     return document
 
 
-def find_models(opencode, cwd):
-    _, out = run([*opencode, "models"], cwd, timeout=300)
-    listed = [line.strip() for line in ANSI.sub("", out).splitlines()
-              if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
-    return [m for m in PREFERRED if m in listed] + [
-        m for m in listed
-        if m.startswith("opencode/") and (m.endswith("-free") or m == "opencode/big-pickle")]
+def find_models(opencode, cwd, codex=None):
+    """Discover OpenCode models and Codex CLI models when a credential is configured."""
+    names = []
+    if opencode:
+        _, out = run([*opencode, "models"], cwd, timeout=300)
+        listed = [line.strip() for line in ANSI.sub("", out).splitlines()
+                  if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
+        names.extend(m for m in PREFERRED if m in listed)
+        names.extend(m for m in listed if m.startswith("opencode/")
+                     and (m.endswith("-free") or m == "opencode/big-pickle"))
+    if codex and (os.environ.get("OPENAI_API_KEY") or os.environ.get("CODEX_AUTH_JSON")):
+        configured = os.environ.get("CODEX_AUTOPILOT_MODELS", "")
+        models = ([item.strip() for item in configured.split(",") if item.strip()]
+                  if configured else [
+                      "gpt-5.3-codex", "gpt-5.2-codex", "gpt-5.1-codex-mini"])
+        names.extend(f"codex/{model}" for model in models)
+    return list(dict.fromkeys(names))
 
 
 def main(argv=None):
@@ -1244,10 +1254,13 @@ def main(argv=None):
 
     for key in [k for k, v in os.environ.items() if SECRET_NAME.search(k) and not v]:
         del os.environ[key]  # an unset Actions secret arrives as an empty string
-    missing = [name for name in ("git", "gh", "opencode", "node") if not shutil.which(name)]
+    missing = [name for name in ("git", "gh", "node") if not shutil.which(name)]
     if missing:
         sys.exit(f"Install these first: {', '.join(missing)}")
-    opencode, gh = [shutil.which("opencode")], [shutil.which("gh")]
+    opencode_path, codex_path = shutil.which("opencode"), shutil.which("codex")
+    opencode = [opencode_path] if opencode_path else []
+    codex = [codex_path] if codex_path else []
+    gh = [shutil.which("gh")]
     try:
         task_document = load_task_document(args.tasks)
     except ValueError as error:
@@ -1260,10 +1273,10 @@ def main(argv=None):
         except ValueError as error:
             sys.exit(str(error))
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
-    names = chosen.split(",") if chosen else find_models(opencode, repo)
+    names = chosen.split(",") if chosen else find_models(opencode, repo, codex)
     print(f"{len(tasks)} tasks; models: {', '.join(names) or 'none'}")
     if not names:
-        sys.exit("No model found. Run 'opencode auth login' or pass --models.")
+        sys.exit("No authenticated model found. Configure OpenCode or Codex CLI credentials, or pass --models.")
     if args.dry_run:
         for task in tasks:
             print(f"  {task['id']:6} {task['title']}")
@@ -1271,7 +1284,7 @@ def main(argv=None):
     if run([*gh, "auth", "status"], repo)[0]:
         sys.exit("Run 'gh auth login' first.")
 
-    pilot = Autopilot(repo, args.workdir, tasks, Models(names), opencode=opencode, gh=gh,
+    pilot = Autopilot(repo, args.workdir, tasks, Models(names), opencode=opencode, codex=codex, gh=gh,
                       workers=args.workers, reviews=args.reviews, ci=args.ci,
                       max_minutes=args.max_minutes)
     if args.retry_blocked:
