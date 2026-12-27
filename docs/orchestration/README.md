@@ -5,7 +5,7 @@ It is **not** an agent runner and makes **no** network/API calls.
 
 ## Files
 
-- `docs/orchestration/task-registry.json` - factual task snapshot (status/owner/deps/paths/evidence), reconciled against the full roadmap progress ledger after PR #288 merged on 2026-12-27.
+- `docs/orchestration/task-registry.json` - factual task snapshot (status/owner/deps/paths/evidence), refreshed against `main` after PR #293; the full item-by-item roadmap reconciliation remains outstanding.
 - `scripts/nova_orchestrator.py` - deterministic CLI for status, ready-task selection, and validation.
 - `tests/test_nova_orchestrator.py` - unit tests for the CLI/validation rules.
 
