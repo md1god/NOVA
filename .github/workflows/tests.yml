@@ -155,7 +155,7 @@ jobs:
 
   trigger-autopilot:
     name: Trigger autopilot after successful main CI
-    if: ${{ github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.f64-portability.result == 'success' && needs.deploy.result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && vars.NOVA_AUTOPILOT_ENABLED == 'true' && needs.test.result == 'success' && needs.f64-portability.result == 'success' && needs.deploy.result == 'success' }}
     needs: [test, f64-portability, deploy]
     runs-on: ubuntu-latest
     permissions:
