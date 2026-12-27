@@ -305,7 +305,7 @@ class FindingSchemaTests(unittest.TestCase):
     def test_corrected_pvalue_tolerance_cannot_flip_alpha_classification(self):
         cases = (
             ("bonferroni", (0.05, 0.40), (0.05, 0.40)),
-            ("bh", (0.05, 0.20), (0.05, 0.20)),
+            ("benjamini-hochberg", (0.05, 0.20), (0.05, 0.20)),
         )
         for correction, supplied, exact_boundary in cases:
             with self.subTest(correction=correction):
