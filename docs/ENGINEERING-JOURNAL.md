@@ -55,6 +55,7 @@ For PR #269, the read-only security audit completed with actionlint and zizmor s
 ## Resume rule
 
 Resume from the next inspection target above. Update this journal only with verified findings, exact commit/run references, and explicit blockers. Keep the coverage status partial until the repository inventory and critical execution paths have actually been completed.
+
 ## Follow-up checkpoint — 2026-12-27
 
 **Main base inspected:** `991aa8f81691ada6d39a6c49350675446b30a05e` (PR #271 merged). Coverage remains partial; no claim of complete repository understanding is made.
