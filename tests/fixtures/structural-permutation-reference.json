@@ -1,0 +1,391 @@
+{
+  "format": "nova.explorer-structural-permutation-fixture/0.1",
+  "source": "MDM1.org Explorer/research/text-observatory-structural-test.js (ALGORITHM text-observatory-structural-permutation-v1)",
+  "corpus": {
+    "surahs": [
+      {
+        "number": 1,
+        "ayahs": [
+          {
+            "number": 1,
+            "text": "ab jd hz"
+          },
+          {
+            "number": 2,
+            "text": "ab jd wz"
+          },
+          {
+            "number": 3,
+            "text": "ab kl hz"
+          },
+          {
+            "number": 4,
+            "text": "wz kl hz"
+          },
+          {
+            "number": 5,
+            "text": "ab jd hz"
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "ayahs": [
+          {
+            "number": 1,
+            "text": "ab jd hz"
+          },
+          {
+            "number": 2,
+            "text": "kl wz"
+          },
+          {
+            "number": 3,
+            "text": "ab wz hz"
+          },
+          {
+            "number": 4,
+            "text": "ab jd"
+          },
+          {
+            "number": 5,
+            "text": "wz hz jd"
+          }
+        ]
+      },
+      {
+        "number": 3,
+        "ayahs": [
+          {
+            "number": 1,
+            "text": "hz ab jd"
+          },
+          {
+            "number": 2,
+            "text": "ab jd wz"
+          },
+          {
+            "number": 3,
+            "text": "kl ab hz"
+          },
+          {
+            "number": 4,
+            "text": "jd wz ab"
+          },
+          {
+            "number": 5,
+            "text": "hz jd ab"
+          }
+        ]
+      }
+    ]
+  },
+  "params": {
+    "minWords": 2,
+    "maxWords": 2,
+    "minAyahs": 2,
+    "minSurahs": 2,
+    "edgeRatio": 0.2,
+    "permutations": 99,
+    "seed": "20261228",
+    "maxTests": 10,
+    "limit": 10
+  },
+  "expected": {
+    "ok": true,
+    "algorithm": "text-observatory-structural-permutation-v1",
+    "observatoryAlgorithm": "text-observatory-v3",
+    "nullModel": "within-surah-position-shuffle-preserve-phrase-presence-count-per-surah",
+    "unit": "ayah-presence-by-position-within-surah",
+    "hypothesis": "تتوزع مواضع العبارة بين افتتاح ووسط وختام السور وفق تبادل مواضع الآيات داخل كل سورة مع تثبيت عدد آيات ورود العبارة في كل سورة.",
+    "alternative": "يختلف توزيع مواضع العبارة عن التوزيع المتوقع تحت نموذج التبديل الموضعي المحدد.",
+    "parameters": {
+      "minWords": 2,
+      "maxWords": 2,
+      "minAyahs": 2,
+      "minSurahs": 2,
+      "edgeRatio": 0.2,
+      "permutations": 99,
+      "seed": "20261228",
+      "maxTests": 10,
+      "limit": 10
+    },
+    "candidatePhraseCount": 4,
+    "testedPhraseCount": 4,
+    "familySelection": "أعلى العبارات بحسب عدد آيات الورود ثم عدد السور ثم ترتيب العبارة؛ الاختيار لا يستخدم المواضع أو عدد التكرارات داخل الآية.",
+    "truncated": false,
+    "results": [
+      {
+        "phrase": "jd hz",
+        "occurrences": 3,
+        "ayahCount": 3,
+        "surahCount": 2,
+        "observedPositionCounts": {
+          "opening": 2,
+          "middle": 0,
+          "closing": 1
+        },
+        "expectedPositionCounts": {
+          "opening": 0.6,
+          "middle": 1.8,
+          "closing": 0.6
+        },
+        "observedStatistic": 5.333333,
+        "nullMeanStatistic": 1.86532,
+        "null95Statistic": 5.333333,
+        "observedEdgeShare": 1,
+        "expectedEdgeShare": 0.4,
+        "edgeShareDifference": 0.6,
+        "pValue": 0.08,
+        "qValue": 0.18,
+        "sampleRefs": [
+          {
+            "ref": "1:1",
+            "surah": 1,
+            "ayah": 1,
+            "position": "opening",
+            "relativePosition": 0
+          },
+          {
+            "ref": "1:5",
+            "surah": 1,
+            "ayah": 5,
+            "position": "closing",
+            "relativePosition": 1
+          },
+          {
+            "ref": "2:1",
+            "surah": 2,
+            "ayah": 1,
+            "position": "opening",
+            "relativePosition": 0
+          }
+        ],
+        "perSurahPresenceCounts": [
+          {
+            "surah": 1,
+            "surahAyahs": 5,
+            "phraseAyahs": 2
+          },
+          {
+            "surah": 2,
+            "surahAyahs": 5,
+            "phraseAyahs": 1
+          }
+        ]
+      },
+      {
+        "phrase": "hz jd",
+        "occurrences": 2,
+        "ayahCount": 2,
+        "surahCount": 2,
+        "observedPositionCounts": {
+          "opening": 0,
+          "middle": 0,
+          "closing": 2
+        },
+        "expectedPositionCounts": {
+          "opening": 0.4,
+          "middle": 1.2,
+          "closing": 0.4
+        },
+        "observedStatistic": 8,
+        "nullMeanStatistic": 2.040404,
+        "null95Statistic": 8,
+        "observedEdgeShare": 1,
+        "expectedEdgeShare": 0.4,
+        "edgeShareDifference": 0.6,
+        "pValue": 0.09,
+        "qValue": 0.18,
+        "sampleRefs": [
+          {
+            "ref": "2:5",
+            "surah": 2,
+            "ayah": 5,
+            "position": "closing",
+            "relativePosition": 1
+          },
+          {
+            "ref": "3:5",
+            "surah": 3,
+            "ayah": 5,
+            "position": "closing",
+            "relativePosition": 1
+          }
+        ],
+        "perSurahPresenceCounts": [
+          {
+            "surah": 2,
+            "surahAyahs": 5,
+            "phraseAyahs": 1
+          },
+          {
+            "surah": 3,
+            "surahAyahs": 5,
+            "phraseAyahs": 1
+          }
+        ]
+      },
+      {
+        "phrase": "ab jd",
+        "occurrences": 7,
+        "ayahCount": 7,
+        "surahCount": 3,
+        "observedPositionCounts": {
+          "opening": 3,
+          "middle": 3,
+          "closing": 1
+        },
+        "expectedPositionCounts": {
+          "opening": 1.4,
+          "middle": 4.2,
+          "closing": 1.4
+        },
+        "observedStatistic": 2.285714,
+        "nullMeanStatistic": 1.237133,
+        "null95Statistic": 3.238095,
+        "observedEdgeShare": 0.571429,
+        "expectedEdgeShare": 0.4,
+        "edgeShareDifference": 0.171429,
+        "pValue": 0.31,
+        "qValue": 0.32,
+        "sampleRefs": [
+          {
+            "ref": "1:1",
+            "surah": 1,
+            "ayah": 1,
+            "position": "opening",
+            "relativePosition": 0
+          },
+          {
+            "ref": "1:2",
+            "surah": 1,
+            "ayah": 2,
+            "position": "middle",
+            "relativePosition": 0.25
+          },
+          {
+            "ref": "1:5",
+            "surah": 1,
+            "ayah": 5,
+            "position": "closing",
+            "relativePosition": 1
+          },
+          {
+            "ref": "2:1",
+            "surah": 2,
+            "ayah": 1,
+            "position": "opening",
+            "relativePosition": 0
+          },
+          {
+            "ref": "2:4",
+            "surah": 2,
+            "ayah": 4,
+            "position": "middle",
+            "relativePosition": 0.75
+          },
+          {
+            "ref": "3:1",
+            "surah": 3,
+            "ayah": 1,
+            "position": "opening",
+            "relativePosition": 0
+          },
+          {
+            "ref": "3:2",
+            "surah": 3,
+            "ayah": 2,
+            "position": "middle",
+            "relativePosition": 0.25
+          }
+        ],
+        "perSurahPresenceCounts": [
+          {
+            "surah": 1,
+            "surahAyahs": 5,
+            "phraseAyahs": 3
+          },
+          {
+            "surah": 2,
+            "surahAyahs": 5,
+            "phraseAyahs": 2
+          },
+          {
+            "surah": 3,
+            "surahAyahs": 5,
+            "phraseAyahs": 2
+          }
+        ]
+      },
+      {
+        "phrase": "jd wz",
+        "occurrences": 3,
+        "ayahCount": 3,
+        "surahCount": 2,
+        "observedPositionCounts": {
+          "opening": 0,
+          "middle": 3,
+          "closing": 0
+        },
+        "expectedPositionCounts": {
+          "opening": 0.6,
+          "middle": 1.8,
+          "closing": 0.6
+        },
+        "observedStatistic": 2,
+        "nullMeanStatistic": 1.584736,
+        "null95Statistic": 4.222222,
+        "observedEdgeShare": 0,
+        "expectedEdgeShare": 0.4,
+        "edgeShareDifference": -0.4,
+        "pValue": 0.32,
+        "qValue": 0.32,
+        "sampleRefs": [
+          {
+            "ref": "1:2",
+            "surah": 1,
+            "ayah": 2,
+            "position": "middle",
+            "relativePosition": 0.25
+          },
+          {
+            "ref": "3:2",
+            "surah": 3,
+            "ayah": 2,
+            "position": "middle",
+            "relativePosition": 0.25
+          },
+          {
+            "ref": "3:4",
+            "surah": 3,
+            "ayah": 4,
+            "position": "middle",
+            "relativePosition": 0.75
+          }
+        ],
+        "perSurahPresenceCounts": [
+          {
+            "surah": 1,
+            "surahAyahs": 5,
+            "phraseAyahs": 1
+          },
+          {
+            "surah": 3,
+            "surahAyahs": 5,
+            "phraseAyahs": 2
+          }
+        ]
+      }
+    ],
+    "preserved": {
+      "surahLengths": true,
+      "phrasePresenceAyahsPerSurah": true,
+      "crossPhraseCoOccurrence": true
+    },
+    "statistics": "Pearson discrepancy across opening/middle/closing counts; Monte Carlo upper-tail p-values with plus-one correction; Benjamini-Hochberg across all tested phrases.",
+    "note": "النموذج يخلط مواضع آيات العبارة داخل كل سورة مع تثبيت عدد آيات ورود كل عبارة في كل سورة، ويحافظ على أطوال السور وعلى ترابط حضور العبارات لأن خريطة التبديل نفسها تطبق على كل العبارات. اختيار عائلة الاختبار يعتمد على تكرار العبارة وعدد السور لا على مواضعها. النتيجة اختبار موضعي استكشافي؛ لا يثبت بنية حلقية أو تناظراً أو وحدة موضوعية أو دلالة.",
+    "seed": "20261228",
+    "repetitions": 99
+  }
+}
