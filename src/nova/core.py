@@ -270,9 +270,20 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             raise NovaError("Inline NOVA module is not valid UTF-8 text.") from None
         if raw_size > MAX_MODULE_BYTES:
             raise NovaError(f"Inline NOVA module exceeds {MAX_MODULE_BYTES} bytes.")
+    def _reject_nonfinite_float(token: str) -> float:
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError("non-finite JSON number is not allowed")
+        return value
+
     try:
         preflight_json_tokens(raw, "NOVA module")
-        data = json.loads(raw, object_pairs_hook=_unique_json_object)
+        data = json.loads(
+            raw,
+            object_pairs_hook=_unique_json_object,
+            parse_constant=lambda token: (_ for _ in ()).throw(ValueError(f"invalid JSON constant {token!r}")),
+            parse_float=_reject_nonfinite_float,
+        )
     except (ValueError, TypeError, RecursionError) as exc:  # includes JSONDecodeError and int-digit limit
         raise NovaError(f"Invalid NOVA JSON: {str(exc)[:200]}") from exc
     if not isinstance(data, dict):

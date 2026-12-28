@@ -34,6 +34,7 @@ Unknown statements are syntax errors (``capability`` and ``using`` are supported
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -143,7 +144,10 @@ def _literal(raw: str, line_no: int, depth: int = 0) -> Any:
             raise _error(line_no, "integer constant is out of range for every supported type.")
         return int(raw)
     if _FLOAT.match(raw):
-        return float(raw)
+        value = float(raw)
+        if not math.isfinite(value):
+            raise _error(line_no, "float constant must be finite.")
+        return value
     raise _error(line_no, f"invalid constant literal {raw!r}.")
 
 def _arguments(raw: str, line_no: int) -> dict[str, str]:
