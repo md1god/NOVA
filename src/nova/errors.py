@@ -91,6 +91,8 @@ class NovaError(Exception):
             "payload": dict(self.payload),
         }
 
+    def __repr__(self) -> str:
+        return f"NovaError(code={self.code!r}, category={self.category!r}, message={self.message!r})"
 
 
 # Short fix hints per stable C6 code. Non-normative; safe to show to users/tools.
@@ -123,5 +125,3 @@ ERROR_HINTS: dict[str, str] = {
 def hint_for_code(code: str) -> str:
     """Return a short non-normative fix hint for a C6 error code."""
     return ERROR_HINTS.get(str(code), "Inspect the error code, message, and payload for details.")
-    def __repr__(self) -> str:
-        return f"NovaError(code={self.code!r}, category={self.category!r}, message={self.message!r})"
