@@ -15,7 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
-| U1-4 shrinking/coverage slice 2 (partial): list-input shrinking + i32 neg/abs/mod.checked boundary+seeded differential coverage; evidence tests only, no proof claim. ? ????? U1-4 ????? ?????? | `tests/test_differential_u1_4.py`, `docs/changes/U1-4.md` |
+| U1-4 shrinking/coverage slice 2 (partial): list-input shrinking + i32 neg/abs/mod.checked boundary+seeded differential coverage; evidence tests only, no proof claim. PR #316 merged `5957f666` 2026-12-28T17:40:29Z (checks green). ? ????? U1-4 ????? + merge evidence | `tests/test_differential_u1_4.py`, `docs/changes/U1-4.md` |
 | U1-4 shrinking slice (partial): deterministic `shrink_input_dict` used for differential mismatch minimization; harness evidence test added (not proof). PR #312 merged `62f7f2f0` 2026-12-28T16:48:03Z (checks green). ? ????? shrinking ????? + merge evidence | `tests/test_differential_u1_4.py`, `docs/changes/U1-4.md` |
 | U1-4 malformed-input (confirmed fix): `parse_text` accepted overflow float literals as `inf`; `load_module` accepted NaN/Infinity JSON numbers/constants. Both now rejected at parse/load boundary; seeded/boundary malformed-input tests added. PR #310 merged `ba7a98fe` 2026-12-28T16:29:46Z (checks green). ? ????? ???? + merge evidence | `src/nova/text.py`, `src/nova/core.py`, `tests/test_malformed_input_u1_4.py`, `docs/changes/U1-4.md` |
 | Audit batch 9 (10 files): workflows + dependabot/gitignore/license reviewed line-by-line; no confirmed bug; autopilot constraints preserved. ? ???? 9: workflows/config ???? bug ???? | `.github/workflows/*`, `docs/audit/LEDGER.tsv` |
