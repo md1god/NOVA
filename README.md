@@ -484,7 +484,7 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
-- 2026-12-28: U1-4 shrinking slice: added deterministic input shrinking helper (`shrink_input_dict`) wired into differential mismatch reporting + harness evidence test (not proof). U1-4 remains partial.
+- 2026-12-28: U1-4 shrinking slice: added deterministic input shrinking helper (`shrink_input_dict`) wired into differential mismatch reporting + harness evidence test (not proof). PR #312 merged (squash) `62f7f2f00b444a43952d75e99694f6e92aa1a558`, mergedAt 2026-12-28T16:48:03Z; checks green (3.10/3.12/3.13, f64 x64/ARM64, audit, GitGuardian). U1-4 remains partial.
 - 2026-12-28: ????? U1-4 shrinking: ????? shrinking ???? ??????? differential ??? mismatch + ?????? harness evidence (?? proof). U1-4 ??? ????.
 - 2026-12-28: U1-4 malformed-input slice: added seeded/boundary malformed-input tests (`tests/test_malformed_input_u1_4.py`) and fixed parse/load boundary to reject non-finite float literals (`1e309` -> inf) and non-finite JSON numbers/constants (NaN/Infinity). PR #310 merged (squash) `ba7a98fefbe81245f1e69a84fb7a0f18c847b272`, mergedAt 2026-12-28T16:29:46Z; branch deleted; required checks green (3.10/3.12/3.13, f64 x64/ARM64, audit, GitGuardian).
 - 2026-12-28: ????? U1-4 malformed-input: ???????? malformed/seeded + ????? ??? literals/numbers ??? ???????? (NaN/Infinity/overflow float) ??? parse/load.
