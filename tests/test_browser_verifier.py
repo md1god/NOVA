@@ -143,6 +143,64 @@ graph main {
             cases[f"fisher{i}"] = make_receipt(module, inputs=dict(zip(("a", "b", "c", "d"), values)))
         self.assertEqual(set(run_js(cases).values()), {"verified"})
 
+    def test_deterministic_stats_ops_verify_in_browser(self):
+        cases = {
+            "chi_square": make_receipt(parse_text("""module chi
+ graph main {
+  a: i32 = const 1
+  b: i32 = const 9
+  c: i32 = const 9
+  d: i32 = const 1
+  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
+  out p = p
+}
+""")),
+            "p_adjust": make_receipt(parse_text("""module padjust
+graph main {
+  p: f64[] = const [0.01, 0.04, 0.03, 0.005]
+  bonf: f64[] = core.stats.p_adjust.bonferroni(p: p)
+  bh: f64[] = core.stats.p_adjust.bh(p: p)
+  out bonferroni = bonf
+  out bh = bh
+}
+""")),
+            "confirm_bh": make_receipt(parse_text("""module confirm
+graph main {
+  input pd: f64[]
+  input ed: f64[]
+  input ph: f64[]
+  input eh: f64[]
+  alpha: f64 = const 0.05
+  flags: f64[] = core.stats.confirm.bh(p_discovery: pd, effect_discovery: ed, p_holdout: ph, effect_holdout: eh, alpha: alpha)
+  total: f64 = core.f64a.sum(array: flags)
+  out flags = flags
+  out total = total
+}
+"""), inputs={"pd": [0.01, 0.2, 0.03], "ed": [1.0, -1.0, 2.0], "ph": [0.02, 0.5, 0.04], "eh": [0.5, -0.5, 1.0]}),
+            "split": make_receipt(parse_text("""module split
+graph main {
+  input x: f64[]
+  input y: f64[]
+  pct: i32 = const 40
+  seed: i32 = const 11
+  xd: f64[] = core.stats.split.discovery(x: x, holdout_percent: pct, seed: seed)
+  xh: f64[] = core.stats.split.holdout(x: x, holdout_percent: pct, seed: seed)
+  yd: f64[] = core.stats.split.discovery(x: y, holdout_percent: pct, seed: seed)
+  yh: f64[] = core.stats.split.holdout(x: y, holdout_percent: pct, seed: seed)
+  nd: i32 = core.f64a.len(array: xd)
+  nh: i32 = core.f64a.len(array: xh)
+  out nd = nd
+  out nh = nh
+  out xd = xd
+  out xh = xh
+  out yd = yd
+  out yh = yh
+}
+"""), inputs={"x": [1.0, 2.0, 3.0, 4.0, 5.0], "y": [10.0, 20.0, 30.0, 40.0, 50.0]}),
+        }
+        got = run_js(cases)
+        self.assertEqual(got, {k: "verified" for k in cases})
+
     def test_fisher_exact_rejects_invalid_margins_in_browser(self):
         module = parse_text("""module fisher
 graph main {
