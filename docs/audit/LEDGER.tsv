@@ -1,15 +1,15 @@
 path	blob	lines	status	findings
-.github/dependabot.yml	63a314f97b9bd06d39a4a1ddcddb61313c9347b2	16	pending	
-.github/workflows/autopilot.yml	23cd137a44f4c562c6145bec5af455d39362397c	100	audited	ok: schedule/manual-dispatch main-only; concurrency no-cancel; pinned actions; secrets via env; no direct-to-main push
-.github/workflows/drain-stale-tests.yml	119e03970f464722e055e61c259885d1a530d6f9	73	audited	ok: scoped to tests.yml only; preserves current-SHA usable run; explicit autopilot exclusion
-.github/workflows/prune-merged-branches.yml	0981d0d5300f12f067cc66ce07b962cd279bea31	134	audited	ok: checks merged+head+open-PR-race+re-read before delete; default-branch protected
-.github/workflows/prune-superseded-dependabot.yml	2df6482409500c14ae4f91d2d64116988ad67462	37	audited	ok: pinned actions; dry_run input; delegates to tool script
-.github/workflows/repository-maintenance-trigger.yml	2c0f5c4d1af0bd076eb0a458efe0724c03154538	28	audited	info: uses external reusable workflow md1god/MD-automation pinned by SHA (supply-chain trust boundary, not a code bug)
-.github/workflows/sqrt-macos.yml	dfe6200b240f7d566d2b7ec62cf24db9450af296	49	audited	ok: manual/scheduled only; pinned actions; arch assertion
-.github/workflows/tests.yml	fdf57d7484f73d27a039c80ed4cbe57686e0cbf5	155	audited	ok: paths-ignore docs/md; conformance interpreter+python+wasm; deploy gated on main+needs; pinned actions
-.gitignore	9f7983e83308e80c290819d0845ce1d1ff445bcb	3	pending	
+.github/dependabot.yml	63a314f97b9bd06d39a4a1ddcddb61313c9347b2	16	audited	config only; no confirmed bug
+.github/workflows/autopilot.yml	23cd137a44f4c562c6145bec5af455d39362397c	100	audited	schedule/dispatch/concurrency/if/secrets preserved; pinned actions; no confirmed bug
+.github/workflows/drain-stale-tests.yml	119e03970f464722e055e61c259885d1a530d6f9	73	audited	scoped to tests.yml; preserves current useful main run; no confirmed bug
+.github/workflows/prune-merged-branches.yml	0981d0d5300f12f067cc66ce07b962cd279bea31	134	audited	safe delete guards (open PR/re-read/ancestor check); no confirmed bug
+.github/workflows/prune-superseded-dependabot.yml	2df6482409500c14ae4f91d2d64116988ad67462	37	audited	manual/scheduled; calls prune tool; no confirmed bug
+.github/workflows/repository-maintenance-trigger.yml	2c0f5c4d1af0bd076eb0a458efe0724c03154538	28	audited	pinned external reusable workflow; no confirmed bug
+.github/workflows/sqrt-macos.yml	dfe6200b240f7d566d2b7ec62cf24db9450af296	49	audited	manual/scheduled macOS oracle; no confirmed bug
+.github/workflows/tests.yml	fdf57d7484f73d27a039c80ed4cbe57686e0cbf5	155	audited	CI/deploy workflow; paths-ignore skips docs-only PR tests by design; no confirmed bug
+.gitignore	9f7983e83308e80c290819d0845ce1d1ff445bcb	3	audited	standard ignores; no confirmed bug
 FINDINGS.md	0ccb83b23980638ae9e33f2652a4bc3ec83a37e3	819	pending	
-LICENSE	fcfc2ddb773715bb1b46b94e6b9f5620d1912ecf	21	pending	
+LICENSE	fcfc2ddb773715bb1b46b94e6b9f5620d1912ecf	21	audited	MIT license text; no confirmed bug
 README.md	104c8da7a4995ffd952ec7d3e419b52d16b73bed	1585	pending	
 benchmarks/LIMITS.md	c99cf8715298b0e2525efdc364becb285dda463e	24	pending	
 benchmarks/RESULTS.md	a4c1f660429f5292c28d7df28f875432152227c4	37	pending	
