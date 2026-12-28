@@ -94,6 +94,39 @@ def shrink_ints(values: list[int], pred) -> list[int]:
     return values
 
 
+def shrink_input_dict(inputs: dict, pred, *, int_boundaries=I32_BOUNDARIES, float_boundaries=F64_BOUNDARIES) -> dict:
+    """Deterministically shrink an input dict while pred(shrunk) stays True.
+
+    Strategy: try boundary/zero replacements per key, then simplify whole dict.
+    This is evidence-oriented minimization, not a proof of minimality.
+    """
+    cur = dict(inputs)
+    for key in list(cur.keys()):
+        val = cur[key]
+        candidates = []
+        if isinstance(val, bool):
+            candidates = [False] if val else []
+        elif isinstance(val, int) and not isinstance(val, bool):
+            # prefer 0,1,-1 then boundaries then smaller magnitude
+            candidates = [0, 1, -1] + [b for b in int_boundaries if b != val]
+            if abs(val) not in (0, 1):
+                candidates.append(val // 2)
+        elif isinstance(val, float):
+            candidates = [0.0, -0.0, 1.0, -1.0] + [b for b in float_boundaries if b != val]
+        elif isinstance(val, list):
+            candidates = [[], val[:1]] if len(val) > 1 else ([] if val else [])
+        for cand in candidates:
+            trial = dict(cur)
+            trial[key] = cand
+            try:
+                if pred(trial):
+                    cur = trial
+                    break
+            except Exception:
+                continue
+    return cur
+
+
 def make_scalar_module_i32(op: str, n_inputs: int) -> dict:
     lines = ["module m", " graph main {"]
     for i in range(n_inputs):
@@ -251,16 +284,14 @@ class DifferentialU14Tests(unittest.TestCase):
                 interp = outcome(lambda: execute_module(module, "main", inputs=inputs))
                 py = outcome(lambda: execute_module_compiled(module, "main", inputs=inputs))
                 if normalize_outcome(py) != normalize_outcome(interp):
-                    # shrink: try boundary substitutions
-                    shrunk = inputs
-                    for cand in ({"x0": 0, "x1": vals[1]}, {"x0": vals[0], "x1": 0}, {"x0": 0, "x1": 0}):
-                        i2 = outcome(lambda c=cand: execute_module(module, "main", inputs=c))
-                        p2 = outcome(lambda c=cand: execute_module_compiled(module, "main", inputs=c))
-                        if normalize_outcome(p2) != normalize_outcome(i2):
-                            shrunk = cand
-                            interp, py = i2, p2
-                            break
-                    self.fail(f"mismatch op={op} inputs={inputs} shrunk={shrunk}\ninterp={interp}\npy={py}")
+                    def pred(cand, m=module):
+                        i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                        p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                        return normalize_outcome(p2) != normalize_outcome(i2)
+                    shrunk = shrink_input_dict(inputs, pred)
+                    i2 = outcome(lambda: execute_module(module, "main", inputs=shrunk))
+                    p2 = outcome(lambda: execute_module_compiled(module, "main", inputs=shrunk))
+                    self.fail(f"mismatch op={op} inputs={inputs} shrunk={shrunk}\ninterp={i2}\npy={p2}")
     def test_seeded_random_i64_interpreter_vs_python(self):
         # Range: seeded random i64 add/sub/mul/div/eq; 60 cases; boundaries always included in value pool.
         rng = random.Random(1404)
@@ -274,13 +305,14 @@ class DifferentialU14Tests(unittest.TestCase):
                 interp = outcome(lambda: execute_module(module, "main", inputs=inputs))
                 py = outcome(lambda: execute_module_compiled(module, "main", inputs=inputs))
                 if normalize_outcome(py) != normalize_outcome(interp):
-                    for cand in ({"x0": 0, "x1": vals[1]}, {"x0": vals[0], "x1": 0}, {"x0": 0, "x1": 0}):
-                        i2 = outcome(lambda c=cand: execute_module(module, "main", inputs=c))
-                        p2 = outcome(lambda c=cand: execute_module_compiled(module, "main", inputs=c))
-                        if normalize_outcome(p2) != normalize_outcome(i2):
-                            inputs, interp, py = cand, i2, p2
-                            break
-                    self.fail(f"mismatch op={op} inputs={inputs}\ninterp={interp}\npy={py}")
+                    def pred(cand, m=module):
+                        i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                        p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                        return normalize_outcome(p2) != normalize_outcome(i2)
+                    shrunk = shrink_input_dict(inputs, pred, int_boundaries=I64_BOUNDARIES)
+                    i2 = outcome(lambda: execute_module(module, "main", inputs=shrunk))
+                    p2 = outcome(lambda: execute_module_compiled(module, "main", inputs=shrunk))
+                    self.fail(f"mismatch op={op} inputs={inputs} shrunk={shrunk}\ninterp={i2}\npy={p2}")
 
     def test_seeded_random_f64_interpreter_vs_python(self):
         # Range: seeded random f64 add/sub/mul/div/lt; 80 cases; boundary pool always included.
@@ -300,13 +332,14 @@ class DifferentialU14Tests(unittest.TestCase):
                 interp = outcome(lambda: execute_module(module, "main", inputs=inputs))
                 py = outcome(lambda: execute_module_compiled(module, "main", inputs=inputs))
                 if normalize_outcome(py) != normalize_outcome(interp):
-                    for cand in ({"x0": 0.0, "x1": vals[1]}, {"x0": vals[0], "x1": 0.0}, {"x0": 0.0, "x1": 0.0}):
-                        i2 = outcome(lambda c=cand: execute_module(module, "main", inputs=c))
-                        p2 = outcome(lambda c=cand: execute_module_compiled(module, "main", inputs=c))
-                        if normalize_outcome(p2) != normalize_outcome(i2):
-                            inputs, interp, py = cand, i2, p2
-                            break
-                    self.fail(f"mismatch op={op} inputs={inputs}\ninterp={interp}\npy={py}")
+                    def pred(cand, m=module):
+                        i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                        p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                        return normalize_outcome(p2) != normalize_outcome(i2)
+                    shrunk = shrink_input_dict(inputs, pred, int_boundaries=I64_BOUNDARIES)
+                    i2 = outcome(lambda: execute_module(module, "main", inputs=shrunk))
+                    p2 = outcome(lambda: execute_module_compiled(module, "main", inputs=shrunk))
+                    self.fail(f"mismatch op={op} inputs={inputs} shrunk={shrunk}\ninterp={i2}\npy={p2}")
 
     def test_boundary_values_wasm_subset(self):
         # Range: selected boundary cases (i32/i64 0,1,-1,min,max) on WASM-supported scalar ops.
@@ -393,4 +426,18 @@ class DifferentialU14Tests(unittest.TestCase):
 """
         with self.assertRaises(NovaError):
             parse_text(bad)
+
+    def test_shrinker_minimizes_input_dict_deterministically(self):
+        # Range/evidence: deterministic shrinker reduces a synthetic failing input toward boundary/zero.
+        # This tests the harness minimization behavior (evidence), not a proof of global minimality.
+        inp = {"x0": 999, "x1": -42}
+        pred = lambda d: d.get("x0", 0) != 0 and d.get("x1", 0) < 0
+        shrunk = shrink_input_dict(inp, pred, int_boundaries=I32_BOUNDARIES)
+        self.assertEqual(shrunk, {"x0": 1, "x1": -1})
+        # f64 case
+        inp2 = {"x0": 123.5, "x1": -99.0}
+        pred2 = lambda d: d.get("x0", 0.0) > 0 and d.get("x1", 0.0) < 0
+        shrunk2 = shrink_input_dict(inp2, pred2)
+        self.assertEqual(shrunk2["x0"], 1.0)
+        self.assertTrue(shrunk2["x1"] < 0)
 
