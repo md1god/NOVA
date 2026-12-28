@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-28: Tooling: added `tools/diff_guard.py` to flag removed/weakened assertions, requires/ensures, and expected values in diffs (run before merge; justify hits in PR).
+- 2026-12-28: ????: ????? `tools/diff_guard.py` ???? assertions/requires/ensures/expected values ???? ?????? ?? ????? ?? diff (????? ??? ?? merge ?? ????? ?? hit).
 - 2026-12-28: S2-3 follow-up fix: browser verifier `chi_square` used fixed-point Decimal scale and rejected valid very-small p-values (e.g. 300/1/1/300, 400/1/1/400). Replaced with floating-decimal (120 sig digits) + regression test; true binary64 underflow still rejected. `web/nova-verify.mjs` set back to pending in audit ledger.
 - 2026-12-28: ????? ?????? S2-3: ???? ??????? ?? `chi_square` ??? ????? p-values ????? ????? ???? ???? Decimal ????. ?? ??????? + ?????? regression? ?`web/nova-verify.mjs` ??? pending ?? LEDGER.
 - 2026-12-28: S2-3 follow-up fix: browser verifier `chi_square` used fixed-point Decimal scale and rejected valid very-small p-values (e.g. 300/1/1/300, 400/1/1/400). Replaced with floating-decimal (120 sig digits) + regression test; true binary64 underflow still rejected. `web/nova-verify.mjs` set back to pending in audit ledger.
