@@ -322,15 +322,15 @@ sketches/racing.nova	b1905fb824e98e2fe4ec5afe3b5fcadc21978c7c	39	pending
 spec/NOVA-IR-v0.1.md	d45b7affe6dad6e85ed2800f64dc7dc5cca43ae4	345	pending	
 src/nova/__init__.py	1b6cb2a00b0f26ce31d3912d95151875f7b4ca36	14	pending	
 src/nova/archive.py	50208e15d0e6e609a0eea7d07c39341913b3be07	717	audited	ok: strict path/binding validation, source-digest/rebind checks, receipt/finding replay and provenance chain checks; no confirmed bug
-src/nova/bytes.py	9dbb45056bea8ae061441e22afc133487f2cf09c	122	pending	
+src/nova/bytes.py	9dbb45056bea8ae061441e22afc133487f2cf09c	122	audited	ok: validates bytes type/range/length bounds, index/slice checks, concat budget; no confirmed bug
 src/nova/catalog.py	27b62818be451cf806f82340d95c1be9419558da	239	pending	
-src/nova/cli.py	62c807cee8c1e5f75b893ca6de9777c82724c616	110	pending	
-src/nova/conformance.py	0efe934c1d1a6f6a5f7f68442b109410220d47b1	196	pending	
+src/nova/cli.py	62c807cee8c1e5f75b893ca6de9777c82724c616	110	audited	ok: arg parsing, inline-json path handling, capability release in finally, JSON C6 errors; no confirmed bug
+src/nova/conformance.py	0efe934c1d1a6f6a5f7f68442b109410220d47b1	196	audited	ok: fixture size/token preflight, schema checks, backend dispatch/skip handling; no confirmed bug
 src/nova/contracts.py	43caf723cfc2a4caa4e483977a8bcbc3301a1d6d	382	pending	
 src/nova/core.py	2889312076039129d541a709256faa205cc047b6	1073	audited	ok: line-by-line review; validation/type/ref/cycle/effect-order/capability/budget/cancel paths checked; no confirmed bug
 src/nova/errors.py	1cc115c86a840a5ef2ee724d105c0049bf1d9022	95	pending	
 src/nova/experiment.py	8cfe17774ff931391381fde35a32af704676d0de	409	audited	ok: strict schema/duplicate-key/canonical-digest validation, correction math, finding derivation/status guards; no confirmed bug
-src/nova/int64.py	108a8791e8bc755a2b5710411bdd76e3b1c99695	67	pending	
+src/nova/int64.py	108a8791e8bc755a2b5710411bdd76e3b1c99695	67	audited	ok: checked i64 arithmetic/div-zero/overflow/casts/comparisons; no confirmed bug
 src/nova/json_limits.py	d7ff88b7003e4196e9fd31110cdee8af0e15f6e2	47	audited	ok: lexical JSON token preflight bound; malformed escapes deferred to json.loads; no confirmed bug
 src/nova/loops.py	1bb612ecd4a537221562cc33707575eb83636fcc	147	audited	ok: loop attrs/state/body/region-nesting restrictions reviewed; fail-closed iteration limit
 src/nova/numeric.py	0f5adadb7fd246ec0842d8a92168c35c30845d13	1172	audited	ok: line-by-line review of f64/stats/matrix semantics, PRNG, resampling, chi-square Decimal path, p-adjust/confirm/split/power/mde; no confirmed bug
@@ -339,8 +339,8 @@ src/nova/pybackend.py	96a28edf4026f252b1f4c294d81800e10d6406e8	289	audited	ok: l
 src/nova/receipt.py	8299c953329266e4eb3bac22f5d7e49dff29fa90	433	audited	ok: receipt make/verify checks digests, canonical module/inputs, caps/assumptions uniqueness, dual-backend replay; no confirmed bug
 src/nova/regions.py	9973b9596c547485861cc70f7e58fbfb7fa64a90	140	audited	ok: pure scalar region validation, nesting/cycle/depth guards reviewed
 src/nova/tensor.py	106a3f6b223f6dd262bda77b48300fc2f7b4a57f	217	pending	
-src/nova/text.py	27b7156e9ffee7960cbc18097bdb2cb9abd018c0	387	pending	
-src/nova/uint64.py	517a57b49c3656596db5233b2e6adc7d9d4d6748	72	pending	
+src/nova/text.py	27b7156e9ffee7960cbc18097bdb2cb9abd018c0	387	audited	ok: source/line/literal/repeat limits, comment/string-aware parsing, loop/if attrs; no confirmed bug
+src/nova/uint64.py	517a57b49c3656596db5233b2e6adc7d9d4d6748	72	audited	ok: checked u64 arithmetic/div-zero/overflow/casts/comparisons; no confirmed bug
 src/nova/units.py	094b5ecfa0b2132eb3538a3fe0ec1b4842788ee9	586	pending	
 src/nova/wasm.py	839f93ec929d580936ec5b41051675197b94c96e	768	audited	ok: line-by-line review; subset fail-closed, worst-case region-work bound, batch payload/shape/output validation, status-code error mapping
 tests/fixtures/explorer-archive.json	85b0f1fb9c319b0413d9241697b1ecbd73fadacb	79	pending	
