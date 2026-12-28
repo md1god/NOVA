@@ -335,14 +335,14 @@ src/nova/json_limits.py	d7ff88b7003e4196e9fd31110cdee8af0e15f6e2	47	pending
 src/nova/loops.py	1bb612ecd4a537221562cc33707575eb83636fcc	147	audited	ok: loop attrs/state/body/region-nesting restrictions reviewed; fail-closed iteration limit
 src/nova/numeric.py	0f5adadb7fd246ec0842d8a92168c35c30845d13	1172	pending	
 src/nova/obs.py	28916c515d99a2988a995fc05b94862f871f4733	182	pending	
-src/nova/pybackend.py	96a28edf4026f252b1f4c294d81800e10d6406e8	289	pending	
+src/nova/pybackend.py	96a28edf4026f252b1f4c294d81800e10d6406e8	289	audited	ok: line-by-line review; validates module, literal-only lowering, cancellation/capability/pre-post checks, region work charge; no budgets/trace by design
 src/nova/receipt.py	8299c953329266e4eb3bac22f5d7e49dff29fa90	433	pending	
 src/nova/regions.py	9973b9596c547485861cc70f7e58fbfb7fa64a90	140	audited	ok: pure scalar region validation, nesting/cycle/depth guards reviewed
 src/nova/tensor.py	106a3f6b223f6dd262bda77b48300fc2f7b4a57f	217	pending	
 src/nova/text.py	27b7156e9ffee7960cbc18097bdb2cb9abd018c0	387	pending	
 src/nova/uint64.py	517a57b49c3656596db5233b2e6adc7d9d4d6748	72	pending	
 src/nova/units.py	094b5ecfa0b2132eb3538a3fe0ec1b4842788ee9	586	pending	
-src/nova/wasm.py	839f93ec929d580936ec5b41051675197b94c96e	768	pending	
+src/nova/wasm.py	839f93ec929d580936ec5b41051675197b94c96e	768	audited	ok: line-by-line review; subset fail-closed, worst-case region-work bound, batch payload/shape/output validation, status-code error mapping
 tests/fixtures/explorer-archive.json	85b0f1fb9c319b0413d9241697b1ecbd73fadacb	79	pending	
 tests/generate_f64_oracle_vectors.py	fd0a6d95d78700f375f957710f0fc9e9d66e938d	40	pending	
 tests/generate_sqrt_oracle_vectors.py	20f5aca1ca5c58cf6981d633f56346e16f09d1a8	19	pending	
