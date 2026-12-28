@@ -1,6 +1,7 @@
-"""Validated NOVA tensor descriptors and numeric extraction from NOVA-OBS archives.
+"""Validated NOVA tensor descriptors, OBS numeric extraction, and typed operations.
 
-This module implements the X-3 data boundary only. It does not register Core
+This module implements the X-3 data boundary and a library-layer tensor/stream
+operation surface over `nova.tensor-descriptor/0.1`. It does not register Core
 operations or turn an observation archive into executable NOVA-IR.
 """
 from __future__ import annotations
@@ -9,18 +10,36 @@ import math
 import re
 from typing import Any, Sequence
 
-from .errors import NovaError
+from .errors import ErrorCategory, ErrorCode, NovaError
 
 TENSOR_FORMAT = "nova.tensor-descriptor/0.1"
 ARCHIVE_FORMAT = "NOVA-OBS-ARCHIVE/0.1"
 MAX_TENSOR_CELLS = 1_000_000
 MAX_RANK = 4
+MAX_I32 = (1 << 31) - 1
 _MAX_TEXT = 256
 _PATH_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 
+TENSOR_OPS: dict[str, tuple[str, ...]] = {
+    "core.tensor.f64.reshape": ("array", "shape"),
+    "core.tensor.f64.shape": ("tensor",),
+    "core.tensor.f64.flatten": ("tensor",),
+    "core.tensor.f64.index": ("tensor", "indices"),
+}
+STREAM_OPS: dict[str, tuple[str, ...]] = {
+    "core.stream.f64.window.mean": ("series", "window", "step"),
+    "core.stream.f64.window.sum": ("series", "window", "step"),
+}
 
-def _fail(where: str, reason: str) -> None:
-    raise NovaError(f"{where}: {reason}")
+
+def _fail(
+    where: str,
+    reason: str,
+    *,
+    code: str = ErrorCode.INVALID_INPUT,
+    category: str = ErrorCategory.VALIDATION,
+) -> None:
+    raise NovaError(f"{where}: {reason}", code=code, category=category)
 
 
 def _text(value: Any, where: str) -> str:
@@ -46,7 +65,7 @@ def _shape(shape: Any, max_cells: int, where: str) -> tuple[int, ...]:
             _fail(f"{where}[{index}]", "dimension must be a positive bounded integer")
         cells *= dim
         if cells > max_cells:
-            _fail(where, f"cell count exceeds limit {max_cells}")
+            _fail(where, f"cell count exceeds limit {max_cells}", code=ErrorCode.LIMIT_EXCEEDED)
         dims.append(dim)
     return tuple(dims)
 
@@ -106,7 +125,7 @@ def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict
     shape = _shape(desc["shape"], max_cells, "descriptor.shape")
     data = desc["data"]
     if not isinstance(data, list) or len(data) > max_cells:
-        _fail("descriptor.data", "must be a bounded array")
+        _fail("descriptor.data", "must be a bounded array", code=ErrorCode.LIMIT_EXCEEDED)
     cells = 1
     for dim in shape:
         cells *= dim
@@ -140,10 +159,13 @@ def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict
             _fail("descriptor.source", "must contain exactly archiveFormat, recordId, and path")
         if source["archiveFormat"] != ARCHIVE_FORMAT:
             _fail("descriptor.source.archiveFormat", f"must be {ARCHIVE_FORMAT}")
+        path = _validate_path(source["path"], "descriptor.source.path")
+        if path[0] not in {"raw", "measurements"}:
+            _fail("descriptor.source.path", "provenance path must begin with raw or measurements")
         normalized["source"] = {
             "archiveFormat": ARCHIVE_FORMAT,
             "recordId": _text(source["recordId"], "descriptor.source.recordId"),
-            "path": _validate_path(source["path"], "descriptor.source.path"),
+            "path": path,
         }
     return normalized
 
@@ -215,3 +237,301 @@ def extract_numeric_path(
             "path": safe_path,
         },
     }, max_cells=max_cells)
+
+
+def _cell_count(shape: Sequence[int]) -> int:
+    cells = 1
+    for dim in shape:
+        cells *= dim
+    return cells
+
+
+def _metadata(desc: dict[str, Any] | None) -> dict[str, Any]:
+    out: dict[str, Any] = {"order": "row-major"}
+    if desc is None:
+        return out
+    if "semantics" in desc:
+        out["semantics"] = dict(desc["semantics"])
+    if "source" in desc:
+        out["source"] = {
+            "archiveFormat": desc["source"]["archiveFormat"],
+            "recordId": desc["source"]["recordId"],
+            "path": list(desc["source"]["path"]),
+        }
+    return out
+
+
+def _rank1_container(value: Any, where: str, max_cells: int) -> tuple[list[Any], dict[str, Any] | None]:
+    _limit(max_cells)
+    if isinstance(value, dict):
+        desc = validate_descriptor(value, max_cells=max_cells)
+        if len(desc["shape"]) != 1:
+            _fail(where, "a rank-1 f64[] carrier or rank-1 descriptor is required")
+        return desc["data"], desc
+    if not isinstance(value, list):
+        _fail(where, "must be a rank-1 f64[] array or a validated tensor descriptor")
+    if len(value) > max_cells:
+        _fail(where, f"length exceeds limit {max_cells}", code=ErrorCode.LIMIT_EXCEEDED)
+    return value, None
+
+
+def _finite_values(values: Sequence[Any], where: str) -> list[float]:
+    return [_finite_f64(value, f"{where}[{i}]") for i, value in enumerate(values)]
+
+
+def _window_params(window: Any, step: Any, where: str) -> tuple[int, int]:
+    for name, value in (("window", window), ("step", step)):
+        if type(value) is not int or not 1 <= value <= MAX_I32:
+            _fail(f"{where}.{name}", "must be a positive i32 integer")
+    return window, step
+
+
+def _window_result(
+    values: Sequence[float],
+    window: int,
+    step: int,
+    *,
+    mean: bool,
+    max_cells: int,
+    where: str,
+) -> list[float]:
+    length = len(values)
+    if length == 0:
+        _fail(where, "series must not be empty")
+    if window > length:
+        _fail(where, "window must not exceed series length")
+    count = (length - window) // step + 1
+    if count > max_cells:
+        _fail(where, f"output length {count} exceeds limit {max_cells}", code=ErrorCode.LIMIT_EXCEEDED)
+    divisor = float(window)
+    out: list[float] = []
+    for position in range(count):
+        start = position * step
+        try:
+            total = math.fsum(values[start:start + window])
+        except (OverflowError, ValueError):
+            _fail(f"{where}[{position}]", "window sum is not finite",
+                  code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)
+        result = total / divisor if mean else total
+        if not math.isfinite(result):
+            _fail(f"{where}[{position}]", "window result is not finite",
+                  code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)
+        out.append(result)
+    return out
+
+
+def _window_eval(
+    args: Sequence[Any],
+    *,
+    mean: bool,
+    max_cells: int,
+    where: str,
+) -> list[float]:
+    _limit(max_cells)
+    if len(args) != 3:
+        _fail(where, "expected series, window, and step")
+    raw, _ = _rank1_container(args[0], f"{where}.series", max_cells)
+    window, step = _window_params(args[1], args[2], where)
+    values = _finite_values(raw, f"{where}.series")
+    return _window_result(values, window, step, mean=mean, max_cells=max_cells, where=where)
+
+
+def window_mean(
+    series: Any,
+    window: int,
+    step: int,
+    *,
+    max_cells: int = MAX_TENSOR_CELLS,
+) -> list[float]:
+    """Return deterministic sliding-window means over a rank-1 finite f64 stream."""
+    return _window_eval((series, window, step), mean=True, max_cells=max_cells, where="window_mean")
+
+
+def window_sum(
+    series: Any,
+    window: int,
+    step: int,
+    *,
+    max_cells: int = MAX_TENSOR_CELLS,
+) -> list[float]:
+    """Return deterministic sliding-window fsum sums over a rank-1 finite f64 stream."""
+    return _window_eval((series, window, step), mean=False, max_cells=max_cells, where="window_sum")
+
+
+def window_descriptor(
+    series: Any,
+    window: int,
+    step: int,
+    *,
+    reducer: str,
+    max_cells: int = MAX_TENSOR_CELLS,
+) -> dict[str, Any]:
+    """Return a rank-1 stream descriptor with the input's provenance and semantics."""
+    _limit(max_cells)
+    if not isinstance(reducer, str) or reducer not in {"mean", "sum"}:
+        _fail("window_descriptor.reducer", "must be mean or sum")
+    raw, desc = _rank1_container(series, "window_descriptor.series", max_cells)
+    window_size, stride = _window_params(window, step, "window_descriptor")
+    values = _finite_values(raw, "window_descriptor.series")
+    data = _window_result(
+        values, window_size, stride, mean=reducer == "mean",
+        max_cells=max_cells, where="window_descriptor",
+    )
+    semantics: dict[str, str] = {"kind": "stream"}
+    if desc is not None and "semantics" in desc:
+        for key in ("label", "unit"):
+            if key in desc["semantics"]:
+                semantics[key] = desc["semantics"][key]
+    metadata = _metadata(desc)
+    metadata.pop("semantics", None)
+    result = {
+        "format": TENSOR_FORMAT,
+        "dtype": "f64",
+        "shape": [len(data)],
+        "data": data,
+        **metadata,
+        "semantics": semantics,
+    }
+    return validate_descriptor(result, max_cells=max_cells)
+
+
+def descriptor_from_array(
+    values: Any,
+    *,
+    shape: Sequence[int] | None = None,
+    source: dict[str, Any] | None = None,
+    label: str | None = None,
+    unit: str | None = None,
+    kind: str = "stream",
+    max_cells: int = MAX_TENSOR_CELLS,
+) -> dict[str, Any]:
+    """Wrap finite f64 values in a strict descriptor with optional validated provenance."""
+    raw, _ = _rank1_container(values, "descriptor_from_array.data", max_cells)
+    data = _finite_values(raw, "descriptor_from_array.data")
+    if shape is None:
+        expected = [len(data)]
+    elif isinstance(shape, (list, tuple)):
+        expected = list(shape)
+    else:
+        _fail("descriptor_from_array.shape", "must be a JSON array of positive integers")
+    semantics: dict[str, str] = {"kind": kind}
+    if label is not None:
+        semantics["label"] = label
+    if unit is not None:
+        semantics["unit"] = unit
+    result: dict[str, Any] = {
+        "format": TENSOR_FORMAT,
+        "dtype": "f64",
+        "shape": expected,
+        "data": data,
+        "order": "row-major",
+        "semantics": semantics,
+    }
+    if source is not None:
+        result["source"] = source
+    return validate_descriptor(result, max_cells=max_cells)
+
+
+def reshape(array: Any, shape: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict[str, Any]:
+    """Reinterpret a flat rank-1 f64 carrier as a row-major tensor descriptor."""
+    _limit(max_cells)
+    raw, desc = _rank1_container(array, "reshape.array", max_cells)
+    data = _finite_values(raw, "reshape.array")
+    if not isinstance(shape, list):
+        _fail("reshape.shape", "must be a JSON array of positive integers")
+    dims = _shape(shape, max_cells, "reshape.shape")
+    if _cell_count(dims) != len(data):
+        _fail("reshape", "shape product must equal array length")
+    result = {
+        "format": TENSOR_FORMAT,
+        "dtype": "f64",
+        "shape": list(dims),
+        "data": data,
+        **_metadata(desc),
+    }
+    return validate_descriptor(result, max_cells=max_cells)
+
+
+def shape(descriptor: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> list[int]:
+    """Return a copy of the explicit shape of a validated tensor descriptor."""
+    return list(validate_descriptor(descriptor, max_cells=max_cells)["shape"])
+
+
+def flatten(descriptor: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> list[float]:
+    """Return row-major flat f64[] data from a validated tensor descriptor."""
+    return list(validate_descriptor(descriptor, max_cells=max_cells)["data"])
+
+
+def index(descriptor: Any, indices: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> float:
+    """Read one element of a validated tensor descriptor by explicit integer indices."""
+    desc = validate_descriptor(descriptor, max_cells=max_cells)
+    dims = desc["shape"]
+    if not isinstance(indices, (list, tuple)) or len(indices) != len(dims):
+        _fail("index.indices", f"must contain exactly {len(dims)} integer indices")
+    offset = 0
+    for position, (item, dim) in enumerate(zip(indices, dims)):
+        if type(item) is not int or not 0 <= item < dim:
+            _fail(f"index.indices[{position}]", f"must be an integer in [0, {dim})")
+        offset = offset * dim + item
+    return desc["data"][offset]
+
+
+def evaluate(
+    op: str,
+    args: Sequence[Any],
+    *,
+    max_cells: int = MAX_TENSOR_CELLS,
+    where: str = "tensor",
+) -> Any:
+    """Evaluate one reserved X-3 tensor/stream operation; reject all others fail closed."""
+    _limit(max_cells)
+    if not isinstance(op, str) or (op not in TENSOR_OPS and op not in STREAM_OPS):
+        raise NovaError(
+            f"{where}: unsupported tensor/stream operation {op!r}",
+            code=ErrorCode.UNSUPPORTED_OPERATION,
+            category=ErrorCategory.UNSUPPORTED,
+        )
+    if not isinstance(args, (list, tuple)):
+        _fail(f"{where}.args", "must be a sequence")
+    if op == "core.tensor.f64.reshape":
+        if len(args) != 2:
+            _fail(f"{where}.{op}", "expected array and shape")
+        return reshape(args[0], args[1], max_cells=max_cells)
+    if op == "core.tensor.f64.shape":
+        if len(args) != 1:
+            _fail(f"{where}.{op}", "expected one tensor")
+        return shape(args[0], max_cells=max_cells)
+    if op == "core.tensor.f64.flatten":
+        if len(args) != 1:
+            _fail(f"{where}.{op}", "expected one tensor")
+        return flatten(args[0], max_cells=max_cells)
+    if op == "core.tensor.f64.index":
+        if len(args) < 2:
+            _fail(f"{where}.{op}", "expected a tensor and indices")
+        return index(args[0], list(args[1:]), max_cells=max_cells)
+    return _window_eval(
+        args, mean=op == "core.stream.f64.window.mean",
+        max_cells=max_cells, where=f"{where}.{op}",
+    )
+
+
+__all__ = [
+    "ARCHIVE_FORMAT",
+    "MAX_I32",
+    "MAX_RANK",
+    "MAX_TENSOR_CELLS",
+    "STREAM_OPS",
+    "TENSOR_FORMAT",
+    "TENSOR_OPS",
+    "descriptor_from_array",
+    "evaluate",
+    "extract_numeric_path",
+    "flatten",
+    "index",
+    "reshape",
+    "shape",
+    "validate_descriptor",
+    "window_descriptor",
+    "window_mean",
+    "window_sum",
+]

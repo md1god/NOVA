@@ -1,10 +1,27 @@
+import copy
 import math
 from pathlib import Path
 import unittest
 
-from nova.errors import NovaError
+from nova.core import OPS
+from nova.errors import ErrorCategory, ErrorCode, NovaError
 from nova.obs import read_archive
-from nova.tensor import extract_numeric_path, validate_descriptor
+from nova.tensor import (
+    MAX_TENSOR_CELLS,
+    STREAM_OPS,
+    TENSOR_OPS,
+    descriptor_from_array,
+    evaluate,
+    extract_numeric_path,
+    flatten,
+    index,
+    reshape,
+    shape,
+    validate_descriptor,
+    window_descriptor,
+    window_mean,
+    window_sum,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "explorer-archive.json"
@@ -139,6 +156,219 @@ class TensorDescriptorRuntimeTests(unittest.TestCase):
                 "format": "nova.tensor-descriptor/0.1", "dtype": "f64",
                 "shape": [1], "data": [1],
             }, max_cells=0)
+
+
+class TensorStreamOperationTests(unittest.TestCase):
+    def setUp(self):
+        self.archive = read_archive(FIXTURE.read_bytes())
+        self.record = self.archive["observations"][1]
+        self.stream = extract_numeric_path(
+            self.archive, self.record["id"], ["raw", "samples"], [3],
+            label="samples", unit="relative",
+        )
+
+    def test_reserved_names_are_not_registered_core_ops(self):
+        self.assertEqual(
+            set(TENSOR_OPS),
+            {
+                "core.tensor.f64.reshape",
+                "core.tensor.f64.shape",
+                "core.tensor.f64.flatten",
+                "core.tensor.f64.index",
+            },
+        )
+        self.assertEqual(
+            set(STREAM_OPS),
+            {"core.stream.f64.window.mean", "core.stream.f64.window.sum"},
+        )
+        self.assertFalse(set(TENSOR_OPS) & set(OPS))
+        self.assertFalse(set(STREAM_OPS) & set(OPS))
+
+    def test_reshape_preserves_data_semantics_and_provenance(self):
+        before = copy.deepcopy(self.stream)
+        result = reshape(self.stream, [3, 1])
+        self.assertEqual(result["shape"], [3, 1])
+        self.assertEqual(result["data"], before["data"])
+        self.assertEqual(result["order"], "row-major")
+        self.assertEqual(result["semantics"], before["semantics"])
+        self.assertEqual(result["source"], before["source"])
+        self.assertEqual(validate_descriptor(result), result)
+        self.assertEqual(self.stream, before)
+
+        evaluated = evaluate("core.tensor.f64.reshape", [self.stream, [3, 1]])
+        self.assertEqual(evaluated, result)
+        self.assertEqual(shape(evaluated), [3, 1])
+        self.assertEqual(flatten(evaluated), before["data"])
+        self.assertEqual(index(evaluated, [1, 0]), -3.0)
+
+    def test_reshape_accepts_plain_rank1_array_without_provenance(self):
+        result = reshape([1, 2, 3, 4], [2, 2])
+        self.assertEqual(result["shape"], [2, 2])
+        self.assertEqual(result["data"], [1.0, 2.0, 3.0, 4.0])
+        self.assertEqual(result["order"], "row-major")
+        self.assertNotIn("source", result)
+        self.assertNotIn("semantics", result)
+        self.assertEqual(flatten(result), [1.0, 2.0, 3.0, 4.0])
+        self.assertEqual(index(result, [1, 1]), 4.0)
+
+    def test_reshape_rejects_bad_shapes_and_nonfinite_elements(self):
+        bad_shapes = [
+            [2, 2], [0], [-1], [2.0], [True], "3", (1, 3),
+            [1, 1, 1, 1, 1], [1_000_000, 1_000_000],
+        ]
+        for bad in bad_shapes:
+            with self.subTest(shape=bad), self.assertRaises(NovaError):
+                reshape(self.stream, bad)
+        with self.assertRaises(NovaError):
+            reshape([1.0, math.nan], [2])
+        with self.assertRaises(NovaError):
+            reshape(reshape([1, 2, 3, 4], [2, 2]), [4])
+        with self.assertRaises(NovaError):
+            reshape(self.stream, [3], max_cells=2)
+
+    def test_shape_flatten_and_index_fail_closed(self):
+        matrix = reshape([1, 2, 3, 4], [2, 2])
+        self.assertEqual(shape(matrix), [2, 2])
+        with self.assertRaises(NovaError):
+            shape([1, 2, 3, 4])
+        bad_desc = copy.deepcopy(matrix)
+        bad_desc["shape"] = [3, 2]
+        with self.assertRaises(NovaError):
+            flatten(bad_desc)
+        for indices in ([0], [0, 0, 0], [2, 0], [0, 2], [-1, 0], [True, 0], [0.0, 0]):
+            with self.subTest(indices=indices), self.assertRaises(NovaError):
+                index(matrix, indices)
+        with self.assertRaises(NovaError):
+            index([1, 2, 3, 4], [0])
+
+    def test_window_sum_and_mean_match_fsum_oracle(self):
+        cases = [
+            ([1.0, 2.0, 3.0, 4.0], 2, 1, [3.0, 5.0, 7.0], [1.5, 2.5, 3.5]),
+            ([1.0, 2.0, 3.0, 4.0, 5.0], 3, 2, [6.0, 12.0], [2.0, 4.0]),
+            ([0.1, 0.2], 2, 1, [math.fsum([0.1, 0.2])], [math.fsum([0.1, 0.2]) / 2.0]),
+            ([-0.0, 0.0], 2, 1, [0.0], [0.0]),
+        ]
+        for series, window, step, expected_sum, expected_mean in cases:
+            with self.subTest(series=series, window=window, step=step):
+                self.assertEqual(window_sum(series, window, step), expected_sum)
+                self.assertEqual(window_mean(series, window, step), expected_mean)
+                self.assertEqual(
+                    evaluate("core.stream.f64.window.sum", [series, window, step]),
+                    expected_sum,
+                )
+                self.assertEqual(
+                    evaluate("core.stream.f64.window.mean", [series, window, step]),
+                    expected_mean,
+                )
+        self.assertEqual(window_mean(self.stream, 2, 1), [-1.44, -1.49999995])
+        self.assertEqual(
+            window_sum(descriptor_from_array([1.0, 2.0, 3.0], shape=[3]), 2, 1),
+            [3.0, 5.0],
+        )
+
+    def test_window_rejects_bad_parameters_domains_and_limits(self):
+        bad = [
+            ([], 1, 1),
+            ([1.0], 0, 1),
+            ([1.0], -1, 1),
+            ([1.0], 1, 0),
+            ([1.0], 1, -2),
+            ([1.0, 2.0], 3, 1),
+            ([1.0], 1.0, 1),
+            ([1.0], 1, True),
+            ([1.0], 1 << 31, 1),
+            ([1.0, math.nan], 1, 1),
+            ([1.0, math.inf], 1, 1),
+            ([1.0, "2"], 1, 1),
+            ([1.0, True], 1, 1),
+            ("123", 1, 1),
+            (reshape([1, 2, 3, 4], [2, 2]), 2, 1),
+        ]
+        for series, window, step in bad:
+            with self.subTest(series=series, window=window, step=step):
+                with self.assertRaises(NovaError):
+                    window_sum(series, window, step)
+                with self.assertRaises(NovaError):
+                    window_mean(series, window, step)
+        with self.assertRaises(NovaError) as caught:
+            window_sum([1.0] * 5, 1, 1, max_cells=3)
+        self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
+        self.assertEqual(caught.exception.category, ErrorCategory.VALIDATION)
+        with self.assertRaises(NovaError):
+            window_mean([1.0] * (MAX_TENSOR_CELLS + 1), 1, 1)
+        with self.assertRaises(NovaError):
+            window_sum([1e308, 1e308], 2, 1)
+
+    def test_window_descriptor_keeps_provenance_and_rejects_bad_reducers(self):
+        result = window_descriptor(self.stream, 2, 1, reducer="mean")
+        self.assertEqual(result["shape"], [2])
+        self.assertEqual(result["data"], [-1.44, -1.49999995])
+        self.assertEqual(result["semantics"], self.stream["semantics"])
+        self.assertEqual(result["source"], self.stream["source"])
+        self.assertEqual(result["order"], "row-major")
+        self.assertEqual(validate_descriptor(result), result)
+        summed = window_descriptor(self.stream, 2, 1, reducer="sum")
+        self.assertEqual(summed["data"], [-2.88, -2.9999999])
+        self.assertEqual(summed["source"], self.stream["source"])
+        for reducer in ("min", "max", "median", None, 1):
+            with self.subTest(reducer=reducer), self.assertRaises(NovaError):
+                window_descriptor(self.stream, 2, 1, reducer=reducer)
+        with self.assertRaises(NovaError):
+            window_descriptor(reshape([1, 2, 3, 4], [2, 2]), 2, 1, reducer="sum")
+
+    def test_descriptor_from_array_validates_source_and_semantics(self):
+        source = self.stream["source"]
+        result = descriptor_from_array([1.0, 2.0], source=source, label="derived", unit="relative")
+        self.assertEqual(result["shape"], [2])
+        self.assertEqual(result["semantics"], {"kind": "stream", "label": "derived", "unit": "relative"})
+        self.assertEqual(result["source"], source)
+        with self.assertRaises(NovaError):
+            descriptor_from_array([1.0], source={**source, "authentic": True})
+        with self.assertRaises(NovaError):
+            descriptor_from_array([1.0], source={**source, "path": ["hypothesis", "note"]})
+        with self.assertRaises(NovaError):
+            descriptor_from_array([1.0], kind="unknown")
+
+    def test_evaluate_is_fail_closed_on_unknown_ops_versions_and_arity(self):
+        bad_ops = [
+            "core.tensor.f64.reshape.v2",
+            "core.tensor.f64.broadcast",
+            "core.stream.f64.window.min",
+            "core.stream.f64.window.mean.v2",
+            "core.stream.f64.window.mean@0.1",
+            "",
+            None,
+            42,
+        ]
+        for op in bad_ops:
+            with self.subTest(op=op), self.assertRaises(NovaError) as caught:
+                evaluate(op, [self.stream, [3]])
+            self.assertEqual(caught.exception.code, ErrorCode.UNSUPPORTED_OPERATION)
+            self.assertEqual(caught.exception.category, ErrorCategory.UNSUPPORTED)
+        for op, args in [
+            ("core.tensor.f64.reshape", [self.stream]),
+            ("core.tensor.f64.reshape", [self.stream, [3], [3]]),
+            ("core.tensor.f64.shape", []),
+            ("core.tensor.f64.flatten", [[1.0], [2.0]]),
+            ("core.tensor.f64.index", [self.stream]),
+            ("core.stream.f64.window.mean", [self.stream, 2]),
+            ("core.stream.f64.window.sum", [self.stream, 2, 1, 1]),
+        ]:
+            with self.subTest(op=op, args=args), self.assertRaises(NovaError):
+                evaluate(op, args)
+
+    def test_operations_are_deterministic_and_do_not_mutate_inputs(self):
+        data = [0.1, 0.2, 0.3, 0.4, 0.5]
+        source_desc = descriptor_from_array(data, source=self.stream["source"])
+        before = copy.deepcopy(source_desc)
+        first = window_descriptor(source_desc, 2, 2, reducer="sum")
+        second = window_descriptor(source_desc, 2, 2, reducer="sum")
+        self.assertEqual(first, second)
+        self.assertEqual(source_desc, before)
+        reshaped = reshape(source_desc, [5, 1])
+        self.assertEqual(reshaped["source"], before["source"])
+        self.assertEqual(flatten(reshaped), data)
+        self.assertEqual(source_desc, before)
 
 
 if __name__ == "__main__":

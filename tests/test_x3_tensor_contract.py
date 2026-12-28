@@ -205,6 +205,31 @@ class X3TensorContractSchemaTests(unittest.TestCase):
         for needle in required:
             self.assertIn(needle, text)
 
+    def test_reserved_operation_names_match_runtime_library_surface(self):
+        from nova.core import OPS
+        from nova.errors import ErrorCode, NovaError
+        from nova.tensor import MAX_RANK, MAX_TENSOR_CELLS, STREAM_OPS, TENSOR_OPS, evaluate
+
+        spec_text = SPEC.read_text(encoding="utf-8")
+        for name in (
+            "core.tensor.f64.reshape",
+            "core.tensor.f64.shape",
+            "core.tensor.f64.flatten",
+            "core.tensor.f64.index",
+        ):
+            self.assertIn(name, spec_text)
+            self.assertIn(name, TENSOR_OPS)
+            self.assertNotIn(name, OPS)
+        for name in ("core.stream.f64.window.mean", "core.stream.f64.window.sum"):
+            self.assertIn(name, spec_text)
+            self.assertIn(name, STREAM_OPS)
+            self.assertNotIn(name, OPS)
+        self.assertEqual(MAX_TENSOR_CELLS, 1_000_000)
+        self.assertEqual(MAX_RANK, 4)
+        with self.assertRaises(NovaError) as caught:
+            evaluate("core.stream.f64.window.min", ([1.0], 1, 1))
+        self.assertEqual(caught.exception.code, ErrorCode.UNSUPPORTED_OPERATION)
+
 
 if __name__ == "__main__":
     unittest.main()
