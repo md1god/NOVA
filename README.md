@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-28: Audit batch 7 (core utils, 6 files / 971 lines; total audited 29/474): line-by-line review of `src/nova/bytes.py`, `int64.py`, `uint64.py`, `cli.py`, `conformance.py`, `text.py`; no confirmed bugs fixed.
+- 2026-12-28: ???? ????? 7 (core utils? 6 ????? / 971 ???? ???????? 29/474): ?????? ????? ??????? ???????? ???? bugs ?????.
 - 2026-12-28: U1-4 (partial): added seeded/boundary differential tests (`tests/test_differential_u1_4.py`) comparing interpreter vs Python backend, WASM subset, and browser verifier receipts (skip unsupported). Fixed WASM C6 mismatch: overflow/div-zero/precondition/iteration-limit were returned as validation/error; now preserve structured execution/resource codes/categories.
 - 2026-12-28: U1-4 (????): ???????? differential seeded + boundary values (interpreter vs Python/WASM/browser verifier). ?????? mismatch ?? WASM: ?????/??????? C6 ?????? overflow/div-zero/precondition/iteration-limit ??? ?????.
 - 2026-12-28: CLI: added `--json` error output using stable C6 error codes with a short fix hint per code.
