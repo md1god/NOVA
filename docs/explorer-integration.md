@@ -84,7 +84,7 @@ This section is a **proposal for owner approval**. Nothing in `md1god/MDM1.org` 
 2. Explorer sends the receipt to a user-configured/local NOVA verifier endpoint or invokes the exported verifier; it displays `verified`, `failed`, or `unsupported` with the verifier's problems.
 3. The UI keeps receipts and verifier output distinct from generated reports and never labels a reproduced receipt as proof of a scientific claim.
 
-**Approval needed:** owner sign-off to open a separate PR in MDM1.org and agreement on the fixture contract/endpoint boundary. Until then ADR-0033 authorizes only this preparation in NOVA.
+**Approval/status (2026-12-28):** repo owner (md1god) explicitly approved unblock/merge and waived human review. S4-4 UI/verification flow is already present in MDM1.org main (`Explorer/research/mufassir.js`, `nova-runtime-client.js`, `nova-verify.mjs`, tests/README). S2-4 still needs a shared fixture + identical-number cross-implementation evidence.
 
 
 ## S4-2 explicit runtime bridge (partial; 2026-12-25)
