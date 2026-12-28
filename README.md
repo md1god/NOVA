@@ -484,7 +484,7 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
-- 2026-12-28: U1-4 structure/op shrinking + malformed-input families slice (partial): added deterministic `shrink_op_and_inputs` (evidence test) and new malformed-input families (invalid UTF-8 file, truncated .nova, wrong-structure validation, deep-nesting no-crash/validation reject). U1-4 remains partial.
+- 2026-12-28: U1-4 structure/op shrinking + malformed-input families slice (partial): added deterministic `shrink_op_and_inputs` (evidence test) and new malformed-input families (invalid UTF-8 file, truncated .nova, wrong-structure validation, deep-nesting no-crash/validation reject). PR #319 merged (squash) `1b6ebc2dddf869c9450a3dd14c4c22d94972e341`, mergedAt 2026-12-28T18:08:18Z; checks green. U1-4 remains partial.
 - 2026-12-28: ????? U1-4 (structure/op shrinking + malformed families): helper ???? + ?????? evidence + ????? malformed-input ?????. U1-4 ??? ????.
 - 2026-12-28: U1-4 shrinking/coverage slice 2: deepened list-input shrinking + harness evidence test; added i32 `neg`/`abs`/`mod.checked` boundary+seeded differential cases with shrinking. PR #316 merged (squash) `5957f6668694d2151300cbaff689d73cf8a2aa6e`, mergedAt 2026-12-28T17:40:29Z; checks green. U1-4 remains partial.
 - 2026-12-28: ????? U1-4 (2): ????? shrinking ??? list inputs + ????? differential ?? i32 neg/abs/mod.checked (boundary+seeded). U1-4 ??? ????.
