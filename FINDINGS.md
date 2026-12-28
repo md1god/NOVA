@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Audit batch 4 (2 files): `src/nova/pybackend.py`, `src/nova/wasm.py` reviewed line-by-line; no confirmed bug. Backends remain subset/bounds-limited by design. · دفعة تدقيق 4: مراجعة سطرية لخلفيات Python/WASM بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/pybackend.py`, `src/nova/wasm.py` |
 | Audit batch 3 (3 files): `src/nova/core.py`, `src/nova/loops.py`, `src/nova/regions.py` reviewed line-by-line; no confirmed bug. · دفعة تدقيق 3: مراجعة سطرية لـ core/loops/regions بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/core.py`, `src/nova/loops.py`, `src/nova/regions.py` |
 | Audit batch 2 (3 files): `web/nova-verify.mjs` (1228 lines) + web assets reviewed line-by-line; no confirmed bug. Verifier remains subset-only and fail-closed/unsupported for out-of-scope ops. · دفعة تدقيق 2: مراجعة سطرية لمحقق الويب بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `web/nova-verify.mjs`, `web/style.css`, `web/sample-receipt.json` |
 | Audit batch 1 (10 files): workflows + `tools/independent_verifier.py` + `web/index.html`/`web/app.js` reviewed line-by-line; no confirmed runtime bug. `repository-maintenance-trigger.yml` uses external reusable workflow pinned by SHA (trust boundary). · دفعة تدقيق 1: مراجعة سطرية بدون bug مؤكد؛ workflow خارجي مثبت بـ SHA | `docs/audit/LEDGER.tsv`, `.github/workflows/*`, `tools/independent_verifier.py`, `web/index.html`, `web/app.js` |

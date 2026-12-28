@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-28: Audit batch 4 (Python/WASM backends, 2 files; total audited 18/474): line-by-line review of `src/nova/pybackend.py` and `src/nova/wasm.py`; no confirmed bugs fixed.
+- 2026-12-28: دفعة تدقيق 4 (خلفيات Python/WASM، ملفان؛ الإجمالي 18/474): مراجعة سطرية بدون Bugs مؤكدة.
 - 2026-12-28: Audit batch 3 (core interpreter/validator + loops/regions, 3 files; total audited 16/474): line-by-line review of `src/nova/core.py`, `src/nova/loops.py`, `src/nova/regions.py`; no confirmed bugs fixed.
 - 2026-12-28: دفعة تدقيق 3 (المفسر/المحقق core + loops/regions، 3 ملفات؛ الإجمالي 16/474): مراجعة سطرية بدون Bugs مؤكدة.
 - 2026-12-28: Audit batch 2 (web verifier/assets, 3 files; total audited 13/474): line-by-line review of `web/nova-verify.mjs`, `web/style.css`, `web/sample-receipt.json`; no confirmed bugs fixed.
