@@ -201,6 +201,34 @@ graph main {
         got = run_js(cases)
         self.assertEqual(got, {k: "verified" for k in cases})
 
+    def test_chi_square_small_p_values_match_python_in_browser(self):
+        module = parse_text("""module chi
+ graph main {
+  input a: i32
+  input b: i32
+  input c: i32
+  input d: i32
+  p: f64 = core.stats.chi_square(a: a, b: b, c: c, d: d)
+  out p = p
+}
+""")
+        cases = {}
+        # Reported bug: very small but representable p-values were rejected by the
+        # browser's fixed-point Decimal scale.
+        for i, values in enumerate([(300, 1, 1, 300), (400, 1, 1, 400)]):
+            cases[f"edge{i}"] = make_receipt(module, inputs=dict(zip(("a", "b", "c", "d"), values)))
+        rng = random.Random(20261228)
+        for i in range(40):
+            # Keep totals moderate but include values large enough to stress the
+            # chi-square Decimal path; all tables must have non-zero margins.
+            a = rng.randint(1, 2000)
+            d = rng.randint(1, 2000)
+            b = rng.randint(1, 2000)
+            c = rng.randint(1, 2000)
+            cases[f"rnd{i}"] = make_receipt(module, inputs={"a": a, "b": b, "c": c, "d": d})
+        got = run_js(cases)
+        self.assertEqual(got, {k: "verified" for k in cases})
+
     def test_fisher_exact_rejects_invalid_margins_in_browser(self):
         module = parse_text("""module fisher
 graph main {

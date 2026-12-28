@@ -316,10 +316,46 @@ class SplitMix64 {
   }
 }
 
-// Minimal fixed-point decimal for chi-square p-value (mirrors Python Decimal, prec=120).
-const _D_SCALE = 10n ** 140n;
-const _D_PREC = 120n; // decimal digits
-function _dFromInt(n) { return BigInt(n) * _D_SCALE; }
+// Minimal floating decimal for chi-square p-value (mirrors Python Decimal, prec=120).
+const _DP = 120;
+const _DGUARD = 10;
+function _dround(keep, restStr) {
+  if (!restStr || /^0*$/.test(restStr)) return keep;
+  const first = restStr.charCodeAt(0) - 48;
+  let roundUp = false;
+  if (first > 5) roundUp = true;
+  else if (first < 5) roundUp = false;
+  else {
+    let allZero = true;
+    for (let i = 1; i < restStr.length; i++) if (restStr[i] !== '0') { allZero = false; break; }
+    roundUp = !allZero ? true : (keep % 2n !== 0n);
+  }
+  return roundUp ? keep + 1n : keep;
+}
+function _dn(m, e) { // normalize to ~DP+GUARD significant digits
+  if (m === 0n) return {m: 0n, e: 0};
+  let sign = m < 0n ? -1n : 1n;
+  let a = sign < 0n ? -m : m;
+  let s = a.toString();
+  if (s.length > _DP + _DGUARD) {
+    const cut = s.length - (_DP + _DGUARD);
+    a = _dround(BigInt(s.slice(0, s.length - cut)), s.slice(s.length - cut));
+    e += cut;
+    s = a.toString();
+    // rounding can add one digit
+    if (s.length > _DP + _DGUARD) {
+      a = _dround(BigInt(s.slice(0, s.length - 1)), s.slice(s.length - 1));
+      e += 1;
+      s = a.toString();
+    }
+  }
+  // trim trailing zeros
+  let tz = 0;
+  while (tz < s.length - 1 && s[s.length - 1 - tz] === '0') tz++;
+  if (tz > 0) { a = BigInt(s.slice(0, s.length - tz)); e += tz; }
+  return {m: sign * a, e};
+}
+function _dFromInt(n) { return _dn(BigInt(n), 0); }
 function _dFromStr(s) {
   s = String(s);
   let sign = 1n;
@@ -331,92 +367,126 @@ function _dFromStr(s) {
   let [ip, fp = ""] = s.split(".");
   fp = fp.replace(/_/g, "");
   ip = ip.replace(/_/g, "");
-  const digits = (ip === "" ? "0" : ip) + fp;
-  const scaleShift = 140 + exp10 - fp.length;
-  let v;
-  if (scaleShift >= 0) v = BigInt(digits) * (10n ** BigInt(scaleShift));
-  else v = _dDivRound(BigInt(digits), 10n ** BigInt(-scaleShift));
-  return sign * v;
+  const digits = ((ip === "" ? "0" : ip) + fp).replace(/^0+(?=\d)/, "") || "0";
+  return _dn(sign * BigInt(digits), exp10 - fp.length);
 }
-function _dAdd(a,b){ return a+b; }
-function _dSub(a,b){ return a-b; }
-function _dMul(a,b){ // round half even? Python Decimal context rounding matters little here; use trunc toward zero then adjust
-  const prod = a * b;
-  // divide by scale with round-half-even
-  return _dDivRound(prod, _D_SCALE);
+function _dIsZero(x){ return x.m === 0n; }
+function _dAbs(x){ return x.m < 0n ? {m: -x.m, e: x.e} : x; }
+function _dNeg(x){ return {m: -x.m, e: x.e}; }
+function _dCmp(a,b){
+  if (a.m === 0n && b.m === 0n) return 0;
+  if (a.m === 0n) return b.m < 0n ? 1 : -1;
+  if (b.m === 0n) return a.m < 0n ? -1 : 1;
+  if ((a.m < 0n) !== (b.m < 0n)) return a.m < 0n ? -1 : 1;
+  // align by value: compare m * 10^e
+  // use string length approximation
+  const sa = (a.m < 0n ? -a.m : a.m).toString();
+  const sb = (b.m < 0n ? -b.m : b.m).toString();
+  const ea = sa.length + a.e;
+  const eb = sb.length + b.e;
+  if (ea !== eb) return (ea < eb ? -1 : 1) * (a.m < 0n ? -1 : 1);
+  // same magnitude scale; align
+  let ma = a.m, mb = b.m;
+  if (a.e > b.e) ma = ma * (10n ** BigInt(a.e - b.e));
+  else if (b.e > a.e) mb = mb * (10n ** BigInt(b.e - a.e));
+  if (ma === mb) return 0;
+  return ma < mb ? -1 : 1;
 }
-function _dDivRound(num, den){
-  if (den < 0n) { num = -num; den = -den; }
-  const q = num / den;
+function _dLt(a,b){ return _dCmp(a,b) < 0; }
+function _dLe(a,b){ return _dCmp(a,b) <= 0; }
+function _dGt(a,b){ return _dCmp(a,b) > 0; }
+function _dGe(a,b){ return _dCmp(a,b) >= 0; }
+function _dEq(a,b){ return _dCmp(a,b) === 0; }
+function _dAdd(a,b){
+  if (a.m === 0n) return b;
+  if (b.m === 0n) return a;
+  let ma=a.m, ea=a.e, mb=b.m, eb=b.e;
+  if (ea > eb) ma = ma * (10n ** BigInt(ea - eb)), ea = eb;
+  else if (eb > ea) mb = mb * (10n ** BigInt(eb - ea)), eb = ea;
+  return _dn(ma + mb, ea);
+}
+function _dSub(a,b){ return _dAdd(a, _dNeg(b)); }
+function _dMul(a,b){
+  if (a.m === 0n || b.m === 0n) return {m:0n,e:0};
+  return _dn(a.m * b.m, a.e + b.e);
+}
+function _dDiv(a,b){
+  if (b.m === 0n) throw new Error("div by zero");
+  if (a.m === 0n) return {m:0n,e:0};
+  // want (a.m/b.m) * 10^(a.e-b.e) with PREC sig figs
+  const prec = _DP + _DGUARD;
+  const sa = (a.m < 0n ? -a.m : a.m).toString().length;
+  const sb = (b.m < 0n ? -b.m : b.m).toString().length;
+  const shift = prec + sb - sa;
+  let num = a.m;
+  let den = b.m;
+  let e = a.e - b.e - shift;
+  if (shift >= 0) num = num * (10n ** BigInt(shift));
+  else den = den * (10n ** BigInt(-shift));
+  // round half even
+  let q = num / den;
   const r = num % den;
-  if (r === 0n) return q;
-  const abs2r = (r < 0n ? -r : r) * 2n;
-  if (abs2r < den) return q;
-  if (abs2r > den) return q + (num >= 0n ? 1n : -1n);
-  // half-even
-  return (q % 2n === 0n) ? q : q + (num >= 0n ? 1n : -1n);
+  if (r !== 0n) {
+    const abs2r = (r < 0n ? -r : r) * 2n;
+    const absDen = den < 0n ? -den : den;
+    if (abs2r > absDen) q += (num < 0n) !== (den < 0n) ? -1n : 1n;
+    else if (abs2r === absDen && (q % 2n !== 0n)) q += (num < 0n) !== (den < 0n) ? -1n : 1n;
+  }
+  return _dn(q, e);
 }
-function _dDiv(a,b){ return _dDivRound(a * _D_SCALE, b); }
-function _dAbs(a){ return a < 0n ? -a : a; }
-function _dLt(a,b){ return a < b; }
-function _dLe(a,b){ return a <= b; }
-function _dGt(a,b){ return a > b; }
-function _dGe(a,b){ return a >= b; }
-function _dEq(a,b){ return a === b; }
-function _dIsZero(a){ return a === 0n; }
-function _dPow2(k){ // 2^k * SCALE
-  if (k >= 0n) return (1n << k) * _D_SCALE;
-  // negative power: SCALE / 2^(-k)
-  return _dDivRound(_D_SCALE, 1n << (-k));
+function _dPow2(k) {
+  if (k >= 0n) return _dFromInt(1n << k);
+  // 2^-k
+  return _dDiv(_dFromInt(1n), _dFromInt(1n << (-k)));
 }
 function _dSqrt(a){
-  if (a < 0n) throw new Error("sqrt negative");
-  if (a === 0n) return 0n;
-  // sqrt(a/SCALE) * SCALE = sqrt(a*SCALE)
-  let n = a * _D_SCALE;
-  // Newton's method on bigint integer sqrt
+  if (a.m < 0n) throw new Error("sqrt negative");
+  if (a.m === 0n) return {m:0n,e:0};
+  // scale mantissa so exponent is even
+  let m = a.m < 0n ? -a.m : a.m;
+  let e = a.e;
+  if (Math.abs(e % 2) === 1) { m = m * 10n; e -= 1; }
+  // want sqrt(m) * 10^(e/2) with precision
+  const prec = _DP + _DGUARD;
+  const sLen = m.toString().length;
+  const want = 2 * prec; // digits in m after scaling
+  let shift = want - sLen;
+  if (shift % 2 !== 0) shift += 1; // keep sqrt scale integer
+  if (shift >= 0) m = m * (10n ** BigInt(shift));
+  else m = m / (10n ** BigInt(-shift));
+  // integer sqrt
+  let n = m;
   let x = n;
   let y = (x + 1n) >> 1n;
   while (y < x) { x = y; y = (x + n / x) >> 1n; }
-  // x is floor(sqrt(n)); round half-even against n/x residual
-  const r = n - x * x;
-  if (r === 0n) return x;
-  // compare 2*r vs 2*x+1 for rounding
-  const twoR = 2n * r;
-  const denom = 2n * x + 1n;
-  if (twoR > denom || (twoR === denom && (x % 2n !== 0n))) return x + 1n;
-  return x;
+  // round half-even
+  const rem = n - x*x;
+  if (rem !== 0n) {
+    const twoR = 2n*rem;
+    const denom = 2n*x+1n;
+    if (twoR > denom || (twoR === denom && (x % 2n !== 0n))) x = x + 1n;
+  }
+  const outE = (e / 2) - (shift / 2);
+  return _dn(x, outE);
 }
 function _dToF64(a){
-  // convert fixed-point decimal to JS number (binary64) with round half-even
-  // value = a / SCALE
-  if (a === 0n) return 0;
-  const neg = a < 0n;
-  const n = neg ? -a : a;
-  // produce decimal string with enough digits then Number() for correct rounding? 
-  // Better: convert to binary64 via ratio to get exact round-to-even.
-  // value = n / 10^140. Use ratioToF64-like approach.
-  // We need to compute n / 10^140 as binary64.
-  // Reuse fromRatioUnits logic but denominator is 10^140 and numerator is n scaled to 2^-1074 units? Easier use Number(string).
-  // Build a decimal string with 30 sig figs.
-  const s = n.toString();
-  // s represents n, value = s * 10^-140
-  const exp10 = s.length - 1 - 140; // scientific exponent
-  // take 20 digits for mantissa
+  if (a.m === 0n) return 0;
+  const neg = a.m < 0n;
+  const absM = neg ? -a.m : a.m;
+  const s = absM.toString();
+  const exp10 = s.length - 1 + a.e;
   const mant = s.slice(0, 25);
   const rest = s.slice(25);
-  // round mantissa
-  let m = BigInt(mant);
+  let m = BigInt(mant || "0");
   if (rest.length > 0) {
     const first = rest.charCodeAt(0) - 48;
     let roundUp = false;
     if (first > 5) roundUp = true;
     else if (first < 5) roundUp = false;
     else {
-      // exactly half?
       let allZero = true;
       for (let i=1;i<rest.length;i++) if (rest[i] !== '0') { allZero = false; break; }
-      if (!allZero) roundUp = true; else roundUp = (m % 2n !== 0n);
+      roundUp = !allZero ? true : (m % 2n !== 0n);
     }
     if (roundUp) m += 1n;
   }
@@ -424,29 +494,29 @@ function _dToF64(a){
   const num = Number(m.toString() + "e" + String(exp10b));
   return neg ? -num : num;
 }
-const _D_ZERO = 0n;
-const _D_ONE = _D_SCALE;
-const _D_TWO = 2n * _D_SCALE;
+const _D_ZERO = {m:0n,e:0};
+const _D_ONE = _dFromInt(1n);
+const _D_TWO = _dFromInt(2n);
 const _D_PI_120 = _dFromStr("3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647");
 
 function _decimalExpNeg(x) {
   if (_dIsZero(x)) return _D_ONE;
-  let k = 0n;
+  let k = 0;
   let y = x;
-  while (_dGt(y, _D_ONE)) { y = _dDiv(y, _D_TWO); k += 1n; }
-  const t = _dDiv(_dSub(_D_ZERO, x), _dPow2(k)); // -x/2^k
+  while (_dGt(y, _D_ONE)) { y = _dDiv(y, _D_TWO); k += 1; }
+  const t = _dDiv(_dNeg(x), _dPow2(BigInt(k))); // -x/2^k
   let term = _D_ONE;
   let total = _D_ONE;
   let n = 1n;
   while (true) {
     term = _dDiv(_dMul(term, t), _dFromInt(n));
     const newTotal = _dAdd(total, term);
-    if (newTotal === total) break;
+    if (_dEq(newTotal, total)) break;
     total = newTotal;
     n += 1n;
     if (n > 5000n) break;
   }
-  for (let i = 0n; i < k; i++) total = _dMul(total, total);
+  for (let i = 0; i < k; i++) total = _dMul(total, total);
   return total;
 }
 
@@ -468,7 +538,7 @@ function _regularizedGammaQHalf(x) {
       ap = _dAdd(ap, _D_ONE);
       term = _dDiv(_dMul(term, x), ap);
       const newTotal = _dAdd(total, term);
-      if (newTotal === total) break;
+      if (_dEq(newTotal, total)) break;
       total = newTotal;
       n += 1n;
       if (n > 10000n) break;
@@ -487,7 +557,7 @@ function _regularizedGammaQHalf(x) {
   let h = d;
   let i = 1n;
   while (true) {
-    const an = _dMul(_dSub(_D_ZERO, _dFromInt(i)), _dSub(_dFromInt(i), a));
+    const an = _dMul(_dNeg(_dFromInt(i)), _dSub(_dFromInt(i), a));
     b = _dAdd(b, _D_TWO);
     d = _dAdd(_dMul(an, d), b);
     if (_dLt(_dAbs(d), tiny)) d = tiny;
@@ -496,7 +566,7 @@ function _regularizedGammaQHalf(x) {
     d = _dDiv(_D_ONE, d);
     const delta = _dMul(d, c);
     h = _dMul(h, delta);
-    const eps = _dFromStr("1e-" + String(Number(_D_PREC) - 10));
+    const eps = _dFromStr("1e-" + String(_DP - 10));
     if (_dLe(_dAbs(_dSub(delta, _D_ONE)), eps)) break;
     i += 1n;
     if (i > 20000n) break;
