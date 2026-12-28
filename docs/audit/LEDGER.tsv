@@ -453,7 +453,7 @@ tests/test_verifier_agreement.py	35bcd4adab7db463fb2c1242ec5ab7af8d0a657a	31	pen
 tests/test_wasm.py	8ece14c6eca520735153a1620c3c0b3d70accc6b	705	pending	
 tests/test_wasm_support_docs.py	6d1a4a043a0f75243ca141c003501f83fec93db6	46	pending	
 tests/test_x3_tensor_contract.py	f50efc73422366452d1343ff9467badb4d7a2576	210	pending	
-tools/autopilot.py	f34714cd80561750971c6b90fbf7cda118118ba0	1512	pending	
+tools/autopilot.py	f34714cd80561750971c6b90fbf7cda118118ba0	1512	audited	chunked line-by-line audit; confirmed issue: discard_rejected() restores only policy-violating paths so in-scope changes rejected by checks/review remain staged/worktree for next attempt (comment says put rejected files back) - needs failing test+fix PR
 tools/autopilot_tasks.json	ff0845d268f9fcde331fcd9a5778013df8b286a7	3861	pending	
 tools/explore_muqattaat.py	629968c4b99e7c9e41dca3c5699a3b59e90b79a2	95	audited	line-by-line audit; exploratory script, deterministic inputs; no confirmed bug
 tools/explore_muqattaat_pooled.py	8ce5ccdc3706dbb7441c8df58dcbcbec18235bf9	101	audited	line-by-line audit; exploratory script, deterministic inputs; no confirmed bug
