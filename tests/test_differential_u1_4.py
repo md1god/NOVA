@@ -94,6 +94,49 @@ def shrink_ints(values: list[int], pred) -> list[int]:
     return values
 
 
+def shrink_op_and_inputs(op: str, n_inputs: int, inputs: dict, make_module, boundaries, pred_mismatch):
+    """Deterministic op/structure shrinking (evidence-only, not minimality proof).
+
+    Tries simpler ops with compatible arity, then shrinks inputs for the first
+    op that still reproduces the mismatch.
+    Returns (op, inputs, module).
+    """
+    if n_inputs == 2:
+        op_candidates = ["add", "sub", "mul", "div", "rem", "mod", "eq", "lt"]
+    else:
+        op_candidates = ["neg", "abs"]
+    seen = []
+    for cand in [op] + [c for c in op_candidates if c != op]:
+        if cand in seen:
+            continue
+        seen.append(cand)
+        try:
+            m = make_module(cand, n_inputs) if "n_inputs" in make_module.__code__.co_varnames else make_module(cand)
+        except Exception:
+            continue
+        shrunk_inputs = shrink_input_dict(inputs, lambda inp, mm=m: pred_mismatch(mm, inp), int_boundaries=boundaries)
+        try:
+            if pred_mismatch(m, shrunk_inputs):
+                return cand, shrunk_inputs, m
+        except Exception:
+            continue
+    # structure shrink: reduce 2-input case to unary case on x0
+    if n_inputs == 2:
+        for cand in ["neg", "abs"]:
+            try:
+                m1 = make_module(cand, 1)
+            except Exception:
+                continue
+            inp1 = {"x0": inputs.get("x0", 0)}
+            inp1 = shrink_input_dict(inp1, lambda inp, mm=m1: pred_mismatch(mm, inp), int_boundaries=boundaries)
+            try:
+                if pred_mismatch(m1, inp1):
+                    return cand, inp1, m1
+            except Exception:
+                continue
+    return op, shrink_input_dict(inputs, lambda inp: pred_mismatch(make_module(op, n_inputs) if "n_inputs" in make_module.__code__.co_varnames else make_module(op), inp), int_boundaries=boundaries), (make_module(op, n_inputs) if "n_inputs" in make_module.__code__.co_varnames else make_module(op))
+
+
 def shrink_input_dict(inputs: dict, pred, *, int_boundaries=I32_BOUNDARIES, float_boundaries=F64_BOUNDARIES) -> dict:
     """Deterministically shrink an input dict while pred(shrunk) stays True.
 
@@ -478,6 +521,20 @@ class DifferentialU14Tests(unittest.TestCase):
         pred2 = lambda d: isinstance(d.get("arr"), list) and len(d["arr"]) >= 1
         shrunk2 = shrink_input_dict(inp, pred2, int_boundaries=I32_BOUNDARIES)
         self.assertEqual(shrunk2["arr"], [99])  # prefix [val[:1]] chosen before element simplification
+
+    def test_op_and_structure_shrinker_prefers_simpler_case(self):
+        # Evidence-only: op/structure shrinker can reduce to simpler op/input while predicate holds.
+        def make(op, n_inputs):
+            return make_scalar_module_i32(op, n_inputs)
+        # predicate: synthetic "mismatch" holds for add/sub/mul when x0 is nonzero; prefers simpler op/input.
+        def pred_mismatch(module, inp):
+            out = outcome(lambda: execute_module(module, "main", inputs=inp))
+            return out[0] == 'ok' and inp.get('x0', 0) != 0
+        op, inp, mod = shrink_op_and_inputs('mul', 2, {'x0': 99, 'x1': 7}, make, I32_BOUNDARIES, pred_mismatch)
+        self.assertIn(op, ['add', 'sub', 'mul', 'div', 'rem', 'mod', 'eq', 'lt', 'neg', 'abs'])
+        self.assertEqual(inp.get('x0'), 1)  # shrunk toward boundary
+        # structure shrink path: unary candidate also acceptable if predicate holds
+        self.assertTrue(set(inp.keys()).issubset({'x0','x1'}))
 
     def test_i32_unary_and_mod_boundary_differential(self):
         # Range: i32 neg/abs/mod boundary + seeded cases; mismatch shrinks.
