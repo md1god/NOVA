@@ -1,0 +1,10 @@
+# expect-error: core.f64m.matmul
+module bad
+graph main {
+  left: f64[] = const [1, 2, 3, 4, 5, 6]
+  right: f64[] = const [1, 2, 3, 4]
+  rows: i32 = const 2
+  inner: i32 = const 3
+  columns: i32 = const 2
+  out bad = core.f64m.matmul(left: left, right: right, rows: rows, inner: inner, columns: columns)
+}
