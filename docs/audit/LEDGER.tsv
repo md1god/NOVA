@@ -470,6 +470,6 @@ tools/reproducibility_experiment.py	c8f5f31c30c67da49410a78a01f5dea39ff67608	204
 tools/stats_reference_oracle.py	f015aa72eea5a62140f244ad1a359efec63c7cf0	554	pending	
 web/app.js	aef43999b8c967b2b2ca55bff32b99d1cfa9c406	35	audited	ok: no innerHTML; size guard; uses verifier module
 web/index.html	58335e51b41cd40179090705c4edccca4fbd3c2d	28	audited	ok: strict CSP; local-only assets; no upload
-web/nova-verify.mjs	984f43aa5450e975d1e450e3c565d6dc864c9e9f	1228	pending	S2-3 partial: deterministic stats ops added; chi-square small-p bug fixed in follow-up; PRNG stats still unsupported (re-audit needed)
+web/nova-verify.mjs	984f43aa5450e975d1e450e3c565d6dc864c9e9f	1228	audited	chunked line-by-line re-audit after #305 chi-square fix; no confirmed bug found (S2-3 still partial)
 web/sample-receipt.json	b1259442abb421417af1811fba875bfe27bec0fe	67	audited	ok: static sample receipt fixture
 web/style.css	37e11d3dc5ea87672bc0e20412781c663773acb0	10	audited	ok: static styles only
