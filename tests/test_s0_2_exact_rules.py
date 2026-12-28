@@ -34,6 +34,102 @@ class LoadAndValidationRulesTests(unittest.TestCase):
         self.assertEqual(default_graph_name(["a", "main"]), "main")
         self.assertEqual(default_graph_name(["first", "second"]), "first")
 
+    def test_execute_without_graph_name_selects_main_else_first_graph(self):
+        def const_module(names):
+            return {"format": "nova.graph/0.1", "module": "m", "graphs": [
+                {"name": name, "nodes": [
+                    {"id": "x", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {"value": index + 1}},
+                ], "outputs": {"x": "x.value"}}
+                for index, name in enumerate(names)
+            ]}
+        with_main = const_module(["first", "main"])
+        self.assertEqual(execute_module(with_main), {"x": 2})
+        self.assertEqual(execute_module(with_main, graph_name="first"), {"x": 1})
+        first_only = const_module(["first", "second"])
+        self.assertEqual(execute_module(first_only), {"x": 1})
+        with self.assertRaisesRegex(NovaError, "Unknown graph 'missing'"):
+            execute_module(first_only, graph_name="missing")
+
+    def test_duplicate_graph_names_are_rejected(self):
+        module = {"format": "nova.graph/0.1", "module": "m", "graphs": [
+            {"name": "main", "nodes": [], "outputs": {}},
+            {"name": "main", "nodes": [], "outputs": {}},
+        ]}
+        with self.assertRaisesRegex(NovaError, "Duplicate graph"):
+            validate_module(module)
+
+    def test_duplicate_node_ids_are_rejected(self):
+        module = parse_text("""module m
+graph main {
+  a: i32 = const 1
+  a: i32 = const 2
+  out a = a
+}
+""")
+        with self.assertRaisesRegex(NovaError, "duplicate node id"):
+            validate_module(module)
+
+    def test_unknown_node_field_is_rejected(self):
+        module = {"format": "nova.graph/0.1", "module": "m", "graphs": [
+            {"name": "main", "nodes": [
+                {"id": "x", "op": "core.const", "version": 1, "inputs": {},
+                 "outputs": {"value": "i32"}, "attributes": {"value": 1}, "extra": True},
+            ], "outputs": {"x": "x.value"}},
+        ]}
+        with self.assertRaisesRegex(NovaError, "unknown field"):
+            validate_module(module)
+
+    def test_dependency_cycle_is_rejected(self):
+        module = {"format": "nova.graph/0.1", "module": "m", "graphs": [
+            {"name": "main", "nodes": [
+                {"id": "a", "op": "core.i32.add.checked", "version": 1,
+                 "inputs": {"left": "b.value", "right": "b.value"},
+                 "outputs": {"value": "i32"}, "attributes": {}},
+                {"id": "b", "op": "core.i32.add.checked", "version": 1,
+                 "inputs": {"left": "a.value", "right": "a.value"},
+                 "outputs": {"value": "i32"}, "attributes": {}},
+            ], "outputs": {"a": "a.value"}},
+        ]}
+        with self.assertRaisesRegex(NovaError, "cycle"):
+            validate_module(module)
+
+
+class InputBindingRulesTests(unittest.TestCase):
+    def module(self):
+        return parse_text("""module m
+graph main {
+  input x: i32
+  out x = x
+}
+""")
+
+    def test_missing_input_is_rejected(self):
+        with self.assertRaisesRegex(NovaError, "missing input value"):
+            execute_module(self.module())
+
+    def test_unknown_input_is_rejected(self):
+        with self.assertRaisesRegex(NovaError, "unknown input 'y'"):
+            execute_module(self.module(), inputs={"x": 1, "y": 2})
+
+    def test_mistyped_input_is_rejected(self):
+        with self.assertRaisesRegex(NovaError, "input must be i32"):
+            execute_module(self.module(), inputs={"x": True})
+        with self.assertRaisesRegex(NovaError, "input must be i32"):
+            execute_module(self.module(), inputs={"x": 2**31})
+
+    def test_non_finite_float_input_is_rejected(self):
+        module = parse_text("""module m
+graph main {
+  input x: f64
+  out x = x
+}
+""")
+        with self.assertRaises(NovaError):
+            execute_module(module, inputs={"x": float("nan")})
+        with self.assertRaises(NovaError):
+            execute_module(module, inputs={"x": float("inf")})
+
 
 class ControlFlowRulesTests(unittest.TestCase):
     def test_loop_limit_is_fail_closed_after_max_state_advances(self):
@@ -111,6 +207,107 @@ graph main {
 }
 """)
         with self.assertRaisesRegex(NovaError, "exactly one output"):
+            validate_module(module)
+
+    def test_region_input_names_and_types_must_match_conditional_arguments(self):
+        module = parse_text("""module m
+graph bad {
+  input z: i32
+  out value = z
+}
+graph ok {
+  input x: i32
+  out value = x
+}
+graph main {
+  input x: i32
+  cond: bool = const true
+  r: i32 = core.region.if(condition: cond, x: x, @then: bad, @else: ok)
+  out r = r
+}
+""")
+        with self.assertRaisesRegex(NovaError, "must match the conditional arguments by name and type"):
+            validate_module(module)
+
+    def test_regions_must_return_the_same_scalar_type(self):
+        module = {
+            "format": "nova.graph/0.1", "module": "m", "graphs": [
+                {"name": "left", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                ], "outputs": {"value": "x.value"}},
+                {"name": "right", "nodes": [
+                    {"id": "x", "op": "core.input", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {}},
+                    {"id": "flag", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": False}},
+                ], "outputs": {"value": "flag.value"}},
+                {"name": "main", "nodes": [
+                    {"id": "x", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "i32"}, "attributes": {"value": 1}},
+                    {"id": "c", "op": "core.const", "version": 1, "inputs": {},
+                     "outputs": {"value": "bool"}, "attributes": {"value": True}},
+                    {"id": "r", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": "c.value", "x": "x.value"},
+                     "outputs": {"value": "i32"}, "attributes": {"then": "left", "else": "right"}},
+                ], "outputs": {"r": "r.value"}},
+            ],
+        }
+        with self.assertRaisesRegex(NovaError, "must return the same type"):
+            validate_module(module)
+
+    def test_loop_body_must_declare_continue(self):
+        module = parse_text("""module m
+graph step {
+  input i: i32
+  out next_i = i
+}
+graph main {
+  zero: i32 = const 0
+  r: i32 = core.loop.fold(i: zero, @body: step, @max_iters: 1, @result: i)
+  out r = r
+}
+""")
+        with self.assertRaisesRegex(NovaError, "body must output continue"):
+            validate_module(module)
+
+    def test_loop_result_must_name_a_state_variable(self):
+        module = parse_text("""module m
+graph step {
+  input i: i32
+  cont: bool = const false
+  out continue = cont
+}
+graph main {
+  zero: i32 = const 0
+  r: i32 = core.loop.fold(i: zero, @body: step, @max_iters: 1, @result: missing)
+  out r = r
+}
+""")
+        with self.assertRaisesRegex(NovaError, "result must name a state variable"):
+            validate_module(module)
+
+    def test_conditional_region_rejects_capabilities_and_effects(self):
+        module = parse_text("""module m
+graph bad {
+  capability log: Trace.Write
+  input x: i32
+  t: i32 = core.i32.trace(value: x) using log
+  out value = t
+}
+graph ok {
+  input x: i32
+  out value = x
+}
+graph main {
+  capability log: Trace.Write
+  input x: i32
+  cond: bool = const true
+  r: i32 = core.region.if(condition: cond, x: x, @then: bad, @else: ok)
+  out r = r
+}
+""")
+        with self.assertRaisesRegex(NovaError, "may not declare capabilities"):
             validate_module(module)
 
 
@@ -320,7 +517,9 @@ graph main {
             self.assertEqual((err.code, err.category), (ErrorCode.OVERFLOW, ErrorCategory.EXECUTION))
             self.assertEqual(err.payload["op"], "core.i32.add.checked")
 
-    def test_divide_by_zero_is_structured(self):
+    def test_divide_by_zero_is_structured_and_shared_by_python_backends(self):
+        from nova.pybackend import execute_module_compiled
+
         module = parse_text("""module m
 graph main {
   a: i32 = const 1
@@ -329,11 +528,12 @@ graph main {
   out c = c
 }
 """)
-        with self.assertRaises(NovaError) as ctx:
-            execute_module(module)
-        err = ctx.exception
-        self.assertEqual((err.code, err.category), (ErrorCode.DIVIDE_BY_ZERO, ErrorCategory.EXECUTION))
-        self.assertEqual(err.payload["op"], "i32.div")
+        for fn in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError) as ctx:
+                fn(module)
+            err = ctx.exception
+            self.assertEqual((err.code, err.category), (ErrorCode.DIVIDE_BY_ZERO, ErrorCategory.EXECUTION))
+            self.assertEqual(err.payload["op"], "i32.div")
 
 
 if __name__ == "__main__":
