@@ -253,6 +253,26 @@ def make_scalar_module_i64(op: str) -> dict:
     return parse_text("\n".join(lines) + "\n")
 
 
+def make_scalar_module_bool(op: str, n_inputs: int = 2) -> dict:
+    # Range helper: bool ops not/and/or.
+    lines = ["module m", "graph main {"]
+    if n_inputs == 1:
+        lines.append("  input x0: bool")
+    else:
+        lines.append("  input x0: bool")
+        lines.append("  input x1: bool")
+    if op == "not":
+        lines.append("  r: bool = core.bool.not(value: x0)")
+    elif op == "and":
+        lines.append("  r: bool = core.bool.and(left: x0, right: x1)")
+    elif op == "or":
+        lines.append("  r: bool = core.bool.or(left: x0, right: x1)")
+    else:
+        raise ValueError(op)
+    lines += ["  out r = r", "}"]
+    return parse_text("\n".join(lines) + "\n")
+
+
 def make_scalar_module_f64(op: str) -> dict:
     lines = ["module m", " graph main {", "  input x0: f64", "  input x1: f64"]
     if op == "add":
@@ -521,6 +541,37 @@ class DifferentialU14Tests(unittest.TestCase):
         pred2 = lambda d: isinstance(d.get("arr"), list) and len(d["arr"]) >= 1
         shrunk2 = shrink_input_dict(inp, pred2, int_boundaries=I32_BOUNDARIES)
         self.assertEqual(shrunk2["arr"], [99])  # prefix [val[:1]] chosen before element simplification
+
+    def test_bool_ops_differential_and_shrink_wiring(self):
+        # Range/evidence: bool not/and/or over full boundary/cartesian domain (all bool combos) + seeded repeats.
+        # Also wires shrink_op_and_inputs into mismatch path (evidence-only shrinking).
+        cases = [
+            ("not", 1, [{"x0": False}, {"x0": True}]),
+            ("and", 2, [{"x0": a, "x1": b} for a in [False, True] for b in [False, True]]),
+            ("or", 2, [{"x0": a, "x1": b} for a in [False, True] for b in [False, True]]),
+        ]
+        rng = random.Random(1404)
+        for op, n_inputs, base_inputs in cases:
+            module = make_scalar_module_bool(op, n_inputs)
+            # deterministic full domain
+            for inp in base_inputs:
+                with self.subTest(op=op, inp=inp, phase="boundary"):
+                    self.assert_same_as_interpreter(module, inp, wasm_ok=False)
+            # seeded extra cases (redundant but exercises harness path)
+            for i in range(20):
+                inp = {f"x{k}": rng.choice([False, True]) for k in range(n_inputs)}
+                with self.subTest(op=op, inp=inp, phase="seeded", i=i):
+                    interp = outcome(lambda m=module, inp=inp: execute_module(m, "main", inputs=inp))
+                    py = outcome(lambda m=module, inp=inp: execute_module_compiled(m, "main", inputs=inp))
+                    if normalize_outcome(py) != normalize_outcome(interp):
+                        def pred_mismatch(m, cand, op=op):
+                            i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                            p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                            return normalize_outcome(p2) != normalize_outcome(i2)
+                        def make(op_name, n=n_inputs):
+                            return make_scalar_module_bool(op_name, n)
+                        sop, sinp, smod = shrink_op_and_inputs(op, n_inputs, inp, make, [False, True], pred_mismatch)
+                        self.fail(f"mismatch op={op}->{sop} inputs={inp} shrunk={sinp}\ninterp={interp}\npy={py}")
 
     def test_op_and_structure_shrinker_prefers_simpler_case(self):
         # Evidence-only: op/structure shrinker can reduce to simpler op/input while predicate holds.
