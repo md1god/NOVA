@@ -247,3 +247,41 @@ class MalformedInputU14Tests(unittest.TestCase):
             with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
                 validate_module(mod)
 
+    def test_malformed_graph_node_and_output_families(self):
+        # Wrong-typed/missing node fields and bad output refs must be rejected by validation.
+        base = {
+            "format": "nova.graph/0.1",
+            "graphs": [{"name": "main", "inputs": {}, "nodes": [], "outputs": {"r": "n0"}}],
+        }
+        bad_nodes = [
+            {"id": "n0"},  # missing op
+            {"id": "n0", "op": 123, "args": {}},
+            {"id": "n0", "op": "core.i32.add", "args": "nope"},
+            {"id": "n0", "op": "core.unknown.op", "args": {}},
+            {"id": 1, "op": "core.i32.add", "args": {}},
+            "not-a-node",
+        ]
+        for node in bad_nodes:
+            mod = json.loads(json.dumps(base))
+            mod["graphs"][0]["nodes"] = [node]
+            with self.subTest(node=str(node)[:60]):
+                with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
+                    validate_module(mod)
+
+        # duplicate node ids
+        mod = json.loads(json.dumps(base))
+        mod["graphs"][0]["nodes"] = [
+            {"id": "n0", "op": "core.i32.const", "args": {"value": 1}},
+            {"id": "n0", "op": "core.i32.const", "args": {"value": 2}},
+        ]
+        with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
+            validate_module(mod)
+
+        # bad output ref / wrong outputs type
+        for outputs in [[], {"r": 123}, {"r": "missing"}]:
+            mod = json.loads(json.dumps(base))
+            mod["graphs"][0]["outputs"] = outputs
+            with self.subTest(outputs=outputs):
+                with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
+                    validate_module(mod)
+
