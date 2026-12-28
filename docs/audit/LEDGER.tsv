@@ -333,7 +333,7 @@ src/nova/experiment.py	8cfe17774ff931391381fde35a32af704676d0de	409	audited	ok: 
 src/nova/int64.py	108a8791e8bc755a2b5710411bdd76e3b1c99695	67	pending	
 src/nova/json_limits.py	d7ff88b7003e4196e9fd31110cdee8af0e15f6e2	47	audited	ok: lexical JSON token preflight bound; malformed escapes deferred to json.loads; no confirmed bug
 src/nova/loops.py	1bb612ecd4a537221562cc33707575eb83636fcc	147	audited	ok: loop attrs/state/body/region-nesting restrictions reviewed; fail-closed iteration limit
-src/nova/numeric.py	0f5adadb7fd246ec0842d8a92168c35c30845d13	1172	pending	
+src/nova/numeric.py	0f5adadb7fd246ec0842d8a92168c35c30845d13	1172	audited	ok: line-by-line review of f64/stats/matrix semantics, PRNG, resampling, chi-square Decimal path, p-adjust/confirm/split/power/mde; no confirmed bug
 src/nova/obs.py	28916c515d99a2988a995fc05b94862f871f4733	182	audited	ok: strict NOVA-OBS/0.1 read/write validation, limits, canonical digest/refs; no confirmed bug
 src/nova/pybackend.py	96a28edf4026f252b1f4c294d81800e10d6406e8	289	audited	ok: line-by-line review; validates module, literal-only lowering, cancellation/capability/pre-post checks, region work charge; no budgets/trace by design
 src/nova/receipt.py	8299c953329266e4eb3bac22f5d7e49dff29fa90	433	audited	ok: receipt make/verify checks digests, canonical module/inputs, caps/assumptions uniqueness, dual-backend replay; no confirmed bug
