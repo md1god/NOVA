@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from .core import Budget, Capability, NovaError, execute_module, load_module, release_capabilities
+from .errors import ErrorCategory, ErrorCode, hint_for_code
 from .json_limits import preflight_json_tokens
 
 
@@ -29,6 +30,8 @@ def main() -> int:
     parser.add_argument("--max-cells", type=int, metavar="N",
                         help="Abort if node results hold more than N cells (scalars and array elements; "
                              "interpreter backend only)")
+    parser.add_argument("--json", action="store_true",
+                        help="Emit machine-readable JSON errors to stderr (uses stable C6 error codes)")
     args = parser.parse_args()
     grants: dict = {}
     try:
@@ -98,7 +101,21 @@ def main() -> int:
         else:
             result = execute_module(module, args.graph, grants, inputs, budget=budget)
     except (NovaError, OSError) as exc:
-        print(f"NOVA error: {exc}", file=sys.stderr)
+        if isinstance(exc, NovaError):
+            err = exc
+        else:
+            err = NovaError(
+                str(exc),
+                code=ErrorCode.VALIDATION_ERROR,
+                category=ErrorCategory.VALIDATION,
+                payload={"exception": type(exc).__name__},
+            )
+        if args.json:
+            payload = err.to_dict()
+            payload["hint"] = hint_for_code(err.code)
+            print(json.dumps(payload, indent=2, sort_keys=True), file=sys.stderr)
+        else:
+            print(f"NOVA error: {err}", file=sys.stderr)
         return 2
     finally:  # success and error paths both release what the run was granted
         release_capabilities(grants)

@@ -91,5 +91,37 @@ class NovaError(Exception):
             "payload": dict(self.payload),
         }
 
+
+
+# Short fix hints per stable C6 code. Non-normative; safe to show to users/tools.
+ERROR_HINTS: dict[str, str] = {
+    ErrorCode.VALIDATION_ERROR: "Check module/field structure and types against the NOVA schema.",
+    ErrorCode.INVALID_INPUT: "Check the input name/value and use the expected type/format.",
+    ErrorCode.UNKNOWN_GRAPH: "Use an existing graph name (or omit --graph to use the default).",
+    ErrorCode.UNKNOWN_OPERATION: "Use a supported op id/version or switch to a backend that supports it.",
+    ErrorCode.LIMIT_EXCEEDED: "Reduce input size or raise the relevant limit if appropriate.",
+    ErrorCode.EXECUTION_ERROR: "Inspect the failing node/input values and operation preconditions.",
+    ErrorCode.DIVIDE_BY_ZERO: "Ensure divisor/denominator is non-zero before division/mod.",
+    ErrorCode.OVERFLOW: "Use a wider type or values that stay within the representable range.",
+    ErrorCode.PRECONDITION_FAILED: "Satisfy the operation precondition reported in the error details.",
+    ErrorCode.POSTCONDITION_FAILED: "Check the operation inputs; this indicates a violated postcondition.",
+    ErrorCode.ASSERTION_FAILED: "Check the asserted condition and the values that fed it.",
+    ErrorCode.CAPABILITY_MISSING: "Grant the required capability or remove the operation that needs it.",
+    ErrorCode.CAPABILITY_REVOKED: "Use an active (non-revoked) capability grant.",
+    ErrorCode.CAPABILITY_AUTHORITY: "Grant a capability with the matching authority kind.",
+    ErrorCode.STEP_BUDGET_EXCEEDED: "Reduce work or increase --max-steps for the interpreter run.",
+    ErrorCode.WORK_BUDGET_EXCEEDED: "Reduce work or increase --max-work for the interpreter run.",
+    ErrorCode.CELL_BUDGET_EXCEEDED: "Reduce array sizes or increase --max-cells for the interpreter run.",
+    ErrorCode.ITERATION_LIMIT_EXCEEDED: "Reduce iterations or increase the configured iteration limit.",
+    ErrorCode.CANCELLED: "The run was cancelled at a safe point; retry if needed.",
+    ErrorCode.UNSUPPORTED: "Use a supported feature/backend or remove the unsupported construct.",
+    ErrorCode.UNSUPPORTED_OPERATION: "Use a supported op or choose a backend that implements it.",
+    ErrorCode.UNSUPPORTED_BACKEND: "Choose a backend that supports this module/operation.",
+}
+
+
+def hint_for_code(code: str) -> str:
+    """Return a short non-normative fix hint for a C6 error code."""
+    return ERROR_HINTS.get(str(code), "Inspect the error code, message, and payload for details.")
     def __repr__(self) -> str:
         return f"NovaError(code={self.code!r}, category={self.category!r}, message={self.message!r})"

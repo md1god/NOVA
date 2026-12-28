@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| CLI: `--json` emits machine-readable C6 error JSON (code/category/message/payload/hint). ? CLI: ???? `--json` ???? ??? JSON ?????? C6 ?hint | `src/nova/cli.py`, `src/nova/errors.py`, `tests/test_cli_json_errors.py` |
 | Tooling: `tools/diff_guard.py` flags removed/weakened assertions/contracts/expected values in diffs; run before merge and justify hits. ? ???? diff-guard ???? ?????/????? assertions/contracts | `tools/diff_guard.py`, `tests/test_diff_guard.py` |
 | S2-3 follow-up bug (confirmed/fixed): browser `chi_square` rejected valid very-small p-values due fixed Decimal scale; fixed with floating-decimal 120-sig-digit math and seeded Python-vs-browser regression. ? bug ?????/????? ?? chi_square ???????? | `web/nova-verify.mjs`, `tests/test_browser_verifier.py`, `docs/changes/S2-3.md` |
 | Audit batch 6 (1 file): `src/nova/numeric.py` reviewed line-by-line (f64/arrays/stats/matrix/PRNG/p-adjust/chi-square/power/mde); no confirmed bug. · دفعة تدقيق 6: مراجعة سطرية لـ numeric.py بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/numeric.py` |
