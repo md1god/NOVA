@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-28: Audit batch 2 (web verifier/assets, 3 files; total audited 13/474): line-by-line review of `web/nova-verify.mjs`, `web/style.css`, `web/sample-receipt.json`; no confirmed bugs fixed.
+- 2026-12-28: دفعة تدقيق 2 (محقق الويب/ملفات الويب، 3 ملفات؛ الإجمالي 13/474): مراجعة سطرية لـ `web/nova-verify.mjs` و`web/style.css` و`web/sample-receipt.json`؛ بدون Bugs مؤكدة.
 - 2026-12-28: Audit batch 1 (workflows + independent verifier + web shell, 10 files / 474 tracked): read every line, no confirmed bugs fixed; recorded in `docs/audit/LEDGER.tsv`. External reusable workflow `md1god/MD-automation@...` is pinned by SHA (noted as supply-chain trust boundary).
 - 2026-12-28: دفعة تدقيق 1 (workflows + independent verifier + واجهة web، 10 ملفات من 474): قراءة كل الأسطر، بدون Bugs مؤكدة تحتاج إصلاح؛ تم التسجيل في `docs/audit/LEDGER.tsv`. الاعتماد على workflow خارجي مُثبّت بـ SHA (ملاحظة حدود ثقة سلسلة التوريد).
 - 2026-12-28: S6-1 operation catalog + experiment proposal validation/derivation replay added (`nova.operation-catalog/0.1` generated from registered ops). Proposals are accepted only after schema validation, a real hypothesis-test declaration, and deterministic derivation replay; p-values are not recomputed from data (`derived=true`, `p_values_recomputed=false`). No model is called. STATUS: partial.
