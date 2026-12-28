@@ -305,4 +305,24 @@ class MalformedInputU14Tests(unittest.TestCase):
         for ok in [0, 1, 2**64 - 1]:
             self.assertEqual(execute_module(mod, "main", inputs={"x": ok})["out"], ok)
 
+    def test_u64_const_malformed_rejected(self):
+        # U1-4 malformed coverage: u64 const rejects negative/overflow/float/bool/NaN/Inf.
+        from nova.core import validate_module
+        def mod(val):
+            return {
+                "format": "nova.graph/0.1",
+                "module": "t",
+                "graphs": [{
+                    "name": "main",
+                    "nodes": [{"id": "c", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "u64"}, "attributes": {"value": val}}],
+                    "outputs": {"out": "c.value"},
+                }],
+            }
+        for bad in [-1, 2**64, 1.5, True, False, "1", None, float("nan"), float("inf"), float("-inf")]:
+            with self.subTest(bad=bad):
+                with self.assertRaises((NovaError, TypeError, ValueError, OverflowError)):
+                    validate_module(mod(bad))
+        for ok in [0, 1, 2**64 - 1]:
+            validate_module(mod(ok))
+
 
