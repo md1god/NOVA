@@ -484,7 +484,7 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
-- 2026-12-28: U1-4 wiring/coverage slice (partial): wired `shrink_op_and_inputs` into bool differential mismatch path (evidence), added bool not/and/or full-domain+seeded differential coverage, and added malformed graph-node/output families. U1-4 remains partial.
+- 2026-12-28: U1-4 wiring/coverage slice (partial): wired `shrink_op_and_inputs` into bool differential mismatch path (evidence), added bool not/and/or full-domain+seeded differential coverage, and added malformed graph-node/output families. PR #322 merged (squash) `791e21e4ae4ff9b6b0b61fd14de80dc71fbacc71`, mergedAt 2026-12-28T18:52:32Z; checks green. U1-4 remains partial.
 - 2026-12-28: ????? U1-4 (wiring/coverage): ??? shrinking ????? mismatch + ????? bool + malformed node/output families. ??? ????.
 - 2026-12-28: U1-4 structure/op shrinking + malformed-input families slice (partial): added deterministic `shrink_op_and_inputs` (evidence test) and new malformed-input families (invalid UTF-8 file, truncated .nova, wrong-structure validation, deep-nesting no-crash/validation reject). PR #319 merged (squash) `1b6ebc2dddf869c9450a3dd14c4c22d94972e341`, mergedAt 2026-12-28T18:08:18Z; checks green. U1-4 remains partial.
 - 2026-12-28: ????? U1-4 (structure/op shrinking + malformed families): helper ???? + ?????? evidence + ????? malformed-input ?????. U1-4 ??? ????.
