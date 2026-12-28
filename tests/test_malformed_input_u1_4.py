@@ -285,3 +285,24 @@ class MalformedInputU14Tests(unittest.TestCase):
                 with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
                     validate_module(mod)
 
+    def test_u64_malformed_inputs_rejected(self):
+        # U1-4 boundary/malformed coverage: u64 rejects negative/float/bool/overflow/NaN/Inf.
+        from nova.core import execute_module
+        mod = {
+            "format": "nova.graph/0.1",
+            "module": "t",
+            "graphs": [{
+                "name": "main",
+                "nodes": [{"id": "x", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "u64"}, "attributes": {}}],
+                "outputs": {"out": "x.value"},
+            }],
+        }
+        for bad in [-1, -2**63, 2**64, 1.0, True, False, "1", None, [1], {"v": 1}, float("nan"), float("inf"), float("-inf")]:
+            with self.subTest(bad=bad):
+                with self.assertRaises((NovaError, TypeError, ValueError, OverflowError)):
+                    execute_module(mod, "main", inputs={"x": bad})
+        # valid boundaries accepted
+        for ok in [0, 1, 2**64 - 1]:
+            self.assertEqual(execute_module(mod, "main", inputs={"x": ok})["out"], ok)
+
+
