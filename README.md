@@ -484,7 +484,7 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
-- 2026-12-28: U1-4 shrinking/coverage slice 2: deepened list-input shrinking + harness evidence test; added i32 `neg`/`abs`/`mod.checked` boundary+seeded differential cases with shrinking. U1-4 remains partial.
+- 2026-12-28: U1-4 shrinking/coverage slice 2: deepened list-input shrinking + harness evidence test; added i32 `neg`/`abs`/`mod.checked` boundary+seeded differential cases with shrinking. PR #316 merged (squash) `5957f6668694d2151300cbaff689d73cf8a2aa6e`, mergedAt 2026-12-28T17:40:29Z; checks green. U1-4 remains partial.
 - 2026-12-28: ????? U1-4 (2): ????? shrinking ??? list inputs + ????? differential ?? i32 neg/abs/mod.checked (boundary+seeded). U1-4 ??? ????.
 - 2026-12-28: U1-4 shrinking slice: added deterministic input shrinking helper (`shrink_input_dict`) wired into differential mismatch reporting + harness evidence test (not proof). PR #312 merged (squash) `62f7f2f00b444a43952d75e99694f6e92aa1a558`, mergedAt 2026-12-28T16:48:03Z; checks green (3.10/3.12/3.13, f64 x64/ARM64, audit, GitGuardian). U1-4 remains partial.
 - 2026-12-28: ????? U1-4 shrinking: ????? shrinking ???? ??????? differential ??? mismatch + ?????? harness evidence (?? proof). U1-4 ??? ????.
