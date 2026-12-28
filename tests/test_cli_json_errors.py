@@ -68,3 +68,11 @@ class CliJsonErrorTests(unittest.TestCase):
         # should not be JSON
         with self.assertRaises(Exception):
             json.loads(proc.stderr)
+
+    def test_novaerror_repr_includes_code_category_message(self):
+        from nova.errors import NovaError, ErrorCategory, ErrorCode
+        err = NovaError("boom", code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)
+        r = repr(err)
+        self.assertIn("code='nova.execution.overflow'", r)
+        self.assertIn("category='execution'", r)
+        self.assertIn("message='boom'", r)
