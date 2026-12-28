@@ -114,7 +114,23 @@ def shrink_input_dict(inputs: dict, pred, *, int_boundaries=I32_BOUNDARIES, floa
         elif isinstance(val, float):
             candidates = [0.0, -0.0, 1.0, -1.0] + [b for b in float_boundaries if b != val]
         elif isinstance(val, list):
-            candidates = [[], val[:1]] if len(val) > 1 else ([] if val else [])
+            # shrink length first, then simplify elements
+            candidates = []
+            if val:
+                candidates.append([])
+            if len(val) > 1:
+                candidates.append(val[:1])
+                candidates.append(val[: max(1, len(val)//2)])
+            # try element-wise simplification (first non-simple element)
+            for i, item in enumerate(val):
+                if isinstance(item, bool) and item:
+                    cand = list(val); cand[i] = False; candidates.append(cand)
+                elif isinstance(item, int) and not isinstance(item, bool) and item not in (0, 1, -1):
+                    for repl in (0, 1, -1):
+                        cand = list(val); cand[i] = repl; candidates.append(cand)
+                elif isinstance(item, float) and item not in (0.0, -0.0, 1.0, -1.0):
+                    for repl in (0.0, 1.0, -1.0):
+                        cand = list(val); cand[i] = repl; candidates.append(cand)
         for cand in candidates:
             trial = dict(cur)
             trial[key] = cand
@@ -158,6 +174,15 @@ def make_scalar_module_i32(op: str, n_inputs: int) -> dict:
     elif op == "select":
         lines.append("  c: bool = core.i32.lt(left: x0, right: x1)")
         lines.append("  r: i32 = core.bool.select(condition: c, if_true: x0, if_false: x1)")
+        lines.append("  out r = r")
+    elif op == "neg":
+        lines.append("  r: i32 = core.i32.neg(value: x0)")
+        lines.append("  out r = r")
+    elif op == "abs":
+        lines.append("  r: i32 = core.i32.abs(value: x0)")
+        lines.append("  out r = r")
+    elif op == "mod":
+        lines.append("  r: i32 = core.i32.mod.checked(left: x0, right: x1)")
         lines.append("  out r = r")
     else:
         raise ValueError(op)
@@ -440,4 +465,45 @@ class DifferentialU14Tests(unittest.TestCase):
         shrunk2 = shrink_input_dict(inp2, pred2)
         self.assertEqual(shrunk2["x0"], 1.0)
         self.assertTrue(shrunk2["x1"] < 0)
+
+    def test_shrinker_minimizes_list_inputs_deterministically(self):
+        # Range/evidence: list shrinking tries empty/prefix/element simplification (deterministic).
+        inp = {"arr": [99, -7, 5], "x0": 3}
+        pred = lambda d: isinstance(d.get("arr"), list) and len(d["arr"]) >= 2 and d["arr"][0] != 0
+        shrunk = shrink_input_dict(inp, pred, int_boundaries=I32_BOUNDARIES)
+        self.assertEqual(shrunk["x0"], 0)
+        self.assertTrue(len(shrunk["arr"]) >= 2)
+        self.assertEqual(shrunk["arr"][0], 1)
+        # if predicate only needs non-empty, shrinks length first (prefix) deterministically
+        pred2 = lambda d: isinstance(d.get("arr"), list) and len(d["arr"]) >= 1
+        shrunk2 = shrink_input_dict(inp, pred2, int_boundaries=I32_BOUNDARIES)
+        self.assertEqual(shrunk2["arr"], [99])  # prefix [val[:1]] chosen before element simplification
+
+    def test_i32_unary_and_mod_boundary_differential(self):
+        # Range: i32 neg/abs/mod boundary + seeded cases; mismatch shrinks.
+        rng = random.Random(1404)
+        for op, n_inputs in (("neg", 1), ("abs", 1), ("mod", 2)):
+            module = make_scalar_module_i32(op, n_inputs)
+            vals_list = []
+            for a in I32_BOUNDARIES:
+                if n_inputs == 1:
+                    vals_list.append((a,))
+                else:
+                    for b in I32_BOUNDARIES:
+                        vals_list.append((a, b))
+            for _ in range(60):
+                vals_list.append(tuple(rng.choice(I32_BOUNDARIES + [rng.randint(-1000, 1000)]) for _ in range(n_inputs)))
+            for vals in vals_list:
+                inputs = {f"x{i}": vals[i] for i in range(n_inputs)}
+                interp = outcome(lambda m=module, inp=inputs: execute_module(m, "main", inputs=inp))
+                py = outcome(lambda m=module, inp=inputs: execute_module_compiled(m, "main", inputs=inp))
+                if normalize_outcome(py) != normalize_outcome(interp):
+                    def pred(cand, m=module):
+                        i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                        p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                        return normalize_outcome(p2) != normalize_outcome(i2)
+                    shrunk = shrink_input_dict(inputs, pred)
+                    i2 = outcome(lambda: execute_module(module, "main", inputs=shrunk))
+                    p2 = outcome(lambda: execute_module_compiled(module, "main", inputs=shrunk))
+                    self.fail(f"mismatch op={op} inputs={inputs} shrunk={shrunk}\ninterp={i2}\npy={p2}")
 
