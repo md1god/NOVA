@@ -105,6 +105,12 @@ const MAX_MATRIX_WORK = 20000000;
 const MAX_EXACT_F64_INTEGER = 2n ** 53n;
 OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
 OPS["core.stats.fisher_exact"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
+OPS["core.stats.chi_square"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
+OPS["core.stats.p_adjust.bonferroni"] = [["p"], ["f64[]"], "f64[]"];
+OPS["core.stats.p_adjust.bh"] = [["p"], ["f64[]"], "f64[]"];
+OPS["core.stats.confirm.bh"] = [["p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"], ["f64[]", "f64[]", "f64[]", "f64[]", "f64"], "f64[]"];
+OPS["core.stats.split.discovery"] = [["x", "holdout_percent", "seed"], ["f64[]", "i32", "i32"], "f64[]"];
+OPS["core.stats.split.holdout"] = [["x", "holdout_percent", "seed"], ["f64[]", "i32", "i32"], "f64[]"];
 OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
 OPS["core.f64a.dot"] = [["left", "right"], ["f64[]", "f64[]"], "f64"];
 OPS["core.f64m.transpose"] = [["matrix", "rows", "columns"], ["f64[]", "i32", "i32"], "f64[]"];
@@ -287,6 +293,322 @@ function ratioToF64(numerator, denominator) {
   if (!Number.isFinite(result)) fail("Fisher exact p-value is not finite in binary64.");
   return result;
 }
+
+class SplitMix64 {
+  constructor(seed) { this.state = BigInt.asUintN(64, typeof seed === "bigint" ? seed : BigInt(seed)); }
+  nextU64() {
+    this.state = BigInt.asUintN(64, this.state + 0x9E3779B97F4A7C15n);
+    let z = this.state;
+    z = BigInt.asUintN(64, (z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n);
+    z = BigInt.asUintN(64, (z ^ (z >> 27n)) * 0x94D049BB133111EBn);
+    return z ^ (z >> 31n);
+  }
+  below(n) {
+    const nn = BigInt(n);
+    const limit = (1n << 64n) - ((1n << 64n) % nn);
+    while (true) { const x = this.nextU64(); if (x < limit) return Number(x % nn); }
+  }
+  shuffle(items) {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = this.below(i + 1);
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+  }
+}
+
+// Minimal fixed-point decimal for chi-square p-value (mirrors Python Decimal, prec=120).
+const _D_SCALE = 10n ** 140n;
+const _D_PREC = 120n; // decimal digits
+function _dFromInt(n) { return BigInt(n) * _D_SCALE; }
+function _dFromStr(s) {
+  s = String(s).trim();
+  let sign = 1n;
+  if (s.startsWith("-")) { sign = -1n; s = s.slice(1); }
+  if (s.startsWith("+")) s = s.slice(1);
+  let exp10 = 0;
+  const em = s.match(/[eE]([+-]?\d+)$/);
+  if (em) { exp10 = parseInt(em[1], 10); s = s.slice(0, em.index); }
+  let [ip, fp = ""] = s.split(".");
+  fp = fp.replace(/_/g, "");
+  ip = ip.replace(/_/g, "");
+  const digits = (ip === "" ? "0" : ip) + fp;
+  const scaleShift = 140 + exp10 - fp.length;
+  let v;
+  if (scaleShift >= 0) v = BigInt(digits) * (10n ** BigInt(scaleShift));
+  else v = _dDivRound(BigInt(digits), 10n ** BigInt(-scaleShift));
+  return sign * v;
+}
+function _dAdd(a,b){ return a+b; }
+function _dSub(a,b){ return a-b; }
+function _dMul(a,b){ // round half even? Python Decimal context rounding matters little here; use trunc toward zero then adjust
+  const prod = a * b;
+  // divide by scale with round-half-even
+  return _dDivRound(prod, _D_SCALE);
+}
+function _dDivRound(num, den){
+  if (den < 0n) { num = -num; den = -den; }
+  const q = num / den;
+  const r = num % den;
+  if (r === 0n) return q;
+  const abs2r = (r < 0n ? -r : r) * 2n;
+  if (abs2r < den) return q;
+  if (abs2r > den) return q + (num >= 0n ? 1n : -1n);
+  // half-even
+  return (q % 2n === 0n) ? q : q + (num >= 0n ? 1n : -1n);
+}
+function _dDiv(a,b){ return _dDivRound(a * _D_SCALE, b); }
+function _dAbs(a){ return a < 0n ? -a : a; }
+function _dLt(a,b){ return a < b; }
+function _dLe(a,b){ return a <= b; }
+function _dGt(a,b){ return a > b; }
+function _dGe(a,b){ return a >= b; }
+function _dEq(a,b){ return a === b; }
+function _dIsZero(a){ return a === 0n; }
+function _dPow2(k){ // 2^k * SCALE
+  if (k >= 0n) return (1n << k) * _D_SCALE;
+  // negative power: SCALE / 2^(-k)
+  return _dDivRound(_D_SCALE, 1n << (-k));
+}
+function _dSqrt(a){
+  if (a < 0n) throw new Error("sqrt negative");
+  if (a === 0n) return 0n;
+  // sqrt(a/SCALE) * SCALE = sqrt(a*SCALE)
+  let n = a * _D_SCALE;
+  // Newton's method on bigint integer sqrt
+  let x = n;
+  let y = (x + 1n) >> 1n;
+  while (y < x) { x = y; y = (x + n / x) >> 1n; }
+  // x is floor(sqrt(n)); round half-even against n/x residual
+  const r = n - x * x;
+  if (r === 0n) return x;
+  // compare 2*r vs 2*x+1 for rounding
+  const twoR = 2n * r;
+  const denom = 2n * x + 1n;
+  if (twoR > denom || (twoR === denom && (x % 2n !== 0n))) return x + 1n;
+  return x;
+}
+function _dToF64(a){
+  // convert fixed-point decimal to JS number (binary64) with round half-even
+  // value = a / SCALE
+  if (a === 0n) return 0;
+  const neg = a < 0n;
+  const n = neg ? -a : a;
+  // produce decimal string with enough digits then Number() for correct rounding? 
+  // Better: convert to binary64 via ratio to get exact round-to-even.
+  // value = n / 10^140. Use ratioToF64-like approach.
+  // We need to compute n / 10^140 as binary64.
+  // Reuse fromRatioUnits logic but denominator is 10^140 and numerator is n scaled to 2^-1074 units? Easier use Number(string).
+  // Build a decimal string with 30 sig figs.
+  const s = n.toString();
+  // s represents n, value = s * 10^-140
+  const exp10 = s.length - 1 - 140; // scientific exponent
+  // take 20 digits for mantissa
+  const mant = s.slice(0, 25);
+  const rest = s.slice(25);
+  // round mantissa
+  let m = BigInt(mant);
+  if (rest.length > 0) {
+    const first = rest.charCodeAt(0) - 48;
+    let roundUp = false;
+    if (first > 5) roundUp = true;
+    else if (first < 5) roundUp = false;
+    else {
+      // exactly half?
+      let allZero = true;
+      for (let i=1;i<rest.length;i++) if (rest[i] !== '0') { allZero = false; break; }
+      if (!allZero) roundUp = true; else roundUp = (m % 2n !== 0n);
+    }
+    if (roundUp) m += 1n;
+  }
+  const exp10b = exp10 - (m.toString().length - 1);
+  const num = Number(m.toString() + "e" + String(exp10b));
+  return neg ? -num : num;
+}
+const _D_ZERO = 0n;
+const _D_ONE = _D_SCALE;
+const _D_TWO = 2n * _D_SCALE;
+const _D_PI_120 = _dFromStr("3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647");
+
+function _decimalExpNeg(x) {
+  if (_dIsZero(x)) return _D_ONE;
+  let k = 0n;
+  let y = x;
+  while (_dGt(y, _D_ONE)) { y = _dDiv(y, _D_TWO); k += 1n; }
+  const t = _dDiv(_dSub(_D_ZERO, x), _dPow2(k)); // -x/2^k
+  let term = _D_ONE;
+  let total = _D_ONE;
+  let n = 1n;
+  while (true) {
+    term = _dDiv(_dMul(term, t), _dFromInt(n));
+    const newTotal = _dAdd(total, term);
+    if (newTotal === total) break;
+    total = newTotal;
+    n += 1n;
+    if (n > 5000n) break;
+  }
+  for (let i = 0n; i < k; i++) total = _dMul(total, total);
+  return total;
+}
+
+function _regularizedGammaQHalf(x) {
+  if (_dIsZero(x)) return _D_ONE;
+  const a = _dFromStr("0.5");
+  const sqrtPi = _dSqrt(_D_PI_120);
+  const expNegX = _decimalExpNeg(x);
+  const sqrtX = _dSqrt(x);
+  const factor = _dDiv(_dMul(expNegX, sqrtX), sqrtPi);
+  if (_dIsZero(factor)) return _D_ZERO;
+  if (_dLt(x, _dAdd(a, _D_ONE))) {
+    // series for P(a,x), then Q = 1-P
+    let ap = a;
+    let term = _dDiv(_D_ONE, ap);
+    let total = term;
+    let n = 1n;
+    while (true) {
+      ap = _dAdd(ap, _D_ONE);
+      term = _dDiv(_dMul(term, x), ap);
+      const newTotal = _dAdd(total, term);
+      if (newTotal === total) break;
+      total = newTotal;
+      n += 1n;
+      if (n > 10000n) break;
+    }
+    const pLower = _dMul(factor, total);
+    let q = _dSub(_D_ONE, pLower);
+    if (_dLt(q, _D_ZERO)) q = _D_ZERO;
+    if (_dGt(q, _D_ONE)) q = _D_ONE;
+    return q;
+  }
+  // Modified Lentz continued fraction for Q(a,x)
+  let b = _dAdd(_dSub(x, a), _D_ONE); // x + 0.5
+  const tiny = _dFromStr("1e-60");
+  let c = _dFromStr("1e60");
+  let d = _dDiv(_D_ONE, b);
+  let h = d;
+  let i = 1n;
+  while (true) {
+    const an = _dMul(_dSub(_D_ZERO, _dFromInt(i)), _dSub(_dFromInt(i), a));
+    b = _dAdd(b, _D_TWO);
+    d = _dAdd(_dMul(an, d), b);
+    if (_dLt(_dAbs(d), tiny)) d = tiny;
+    c = _dAdd(b, _dDiv(an, c));
+    if (_dLt(_dAbs(c), tiny)) c = tiny;
+    d = _dDiv(_D_ONE, d);
+    const delta = _dMul(d, c);
+    h = _dMul(h, delta);
+    const eps = _dFromStr("1e-" + String(Number(_D_PREC) - 10));
+    if (_dLe(_dAbs(_dSub(delta, _D_ONE)), eps)) break;
+    i += 1n;
+    if (i > 20000n) break;
+  }
+  let q = _dMul(factor, h);
+  if (_dLt(q, _D_ZERO)) q = _D_ZERO;
+  if (_dGt(q, _D_ONE)) q = _D_ONE;
+  return q;
+}
+
+function chiSquare2x2(values, id) {
+  const [a,b,c,d] = values.map((v) => BigInt(v));
+  for (const [name, value] of [["a",a],["b",b],["c",c],["d",d]]) {
+    if (value < 0n || value > I32_MAX) fail(`Node ${id}: ${name} must be a non-negative i32 count.`);
+  }
+  const row1 = a+b, row2 = c+d, col1 = a+c, col2 = b+d;
+  const n = row1 + row2;
+  if (row1 === 0n || row2 === 0n || col1 === 0n || col2 === 0n)
+    fail(`Node ${id}: every row and column total must be non-zero.`);
+  const denom = row1 * row2 * col1 * col2;
+  const diff = a*d - b*c;
+  const numer = n * diff * diff;
+  if (numer === 0n) return 1.0;
+  // x = chi2/2 = numer/(2*denom) as exact decimal rational
+  const x = _dDiv(_dFromInt(numer), _dFromInt(2n * denom));
+  const q = _regularizedGammaQHalf(x);
+  const result = _dToF64(q);
+  if (result === 0.0) fail(`Node ${id}: chi-square p-value underflows to 0.0 in binary64 (Decimal reference nonzero); result is not representable without underflow.`);
+  if (!Number.isFinite(result)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+  return result;
+}
+
+function pAdjustBonferroni(values, id) {
+  const p = values[0];
+  if (!Array.isArray(p) || p.length < 1) fail(`Node ${id}: p-value adjustment needs at least 1 element.`);
+  const m = p.length;
+  return p.map((v, i) => {
+    if (!Number.isFinite(v)) fail(`Node ${id}[${i}]: floating-point result is not finite (overflow or invalid operation).`);
+    if (v < 0 || v > 1) fail(`Node ${id}: p-value at index ${i} is ${v}; p-values must lie in [0, 1].`);
+    const out = Math.min(1.0, v * m);
+    if (!Number.isFinite(out)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+    return out;
+  });
+}
+
+function pAdjustBh(values, id) {
+  const p = values[0];
+  if (!Array.isArray(p) || p.length < 1) fail(`Node ${id}: p-value adjustment needs at least 1 element.`);
+  const m = p.length;
+  for (let i = 0; i < m; i++) {
+    const x = p[i];
+    if (!Number.isFinite(x)) fail(`Node ${id}[${i}]: floating-point result is not finite (overflow or invalid operation).`);
+    if (x < 0 || x > 1) fail(`Node ${id}: p-value at index ${i} is ${x}; p-values must lie in [0, 1].`);
+  }
+  const order = Array.from({length: m}, (_, i) => i).sort((i, j) => (p[i] - p[j]) || (i - j));
+  const adjusted = new Array(m).fill(0);
+  let running = 1.0;
+  for (let rank = m; rank >= 1; rank--) {
+    const i = order[rank - 1];
+    running = Math.min(running, p[i] * m / rank);
+    adjusted[i] = Math.max(running, p[i]); // guard: (p*m)/rank can round 1 ulp below p when rank == m
+  }
+  return adjusted.map((v) => { if (!Number.isFinite(v)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`); return v; });
+}
+
+function confirmBh(values, id) {
+  const [pd, ed, ph, eh, alpha] = values;
+  const k = pd.length;
+  if (!(k === ed.length && k === ph.length && k === eh.length))
+    fail(`Node ${id}: the four arrays must have equal length.`);
+  if (k < 1) fail(`Node ${id}: the family needs at least 1 element.`);
+  if (!(alpha > 0 && alpha < 1)) fail(`Node ${id}: alpha must be in (0, 1), got ${alpha}.`);
+  for (const [name, arr] of [["p_discovery", pd], ["p_holdout", ph]]) {
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (!Number.isFinite(v)) fail(`Node ${id}.${name}[${i}]: floating-point result is not finite (overflow or invalid operation).`);
+      if (v < 0 || v > 1) fail(`Node ${id}: ${name} values must lie in [0, 1].`);
+    }
+  }
+  for (let i = 0; i < k; i++) {
+    if (!Number.isFinite(ed[i])) fail(`Node ${id}.ed[${i}]: floating-point result is not finite (overflow or invalid operation).`);
+    if (!Number.isFinite(eh[i])) fail(`Node ${id}.eh[${i}]: floating-point result is not finite (overflow or invalid operation).`);
+  }
+  const q = pAdjustBh([pd], id);
+  const chosen = [];
+  for (let i = 0; i < k; i++) if (q[i] <= alpha) chosen.push(i);
+  const m = chosen.length;
+  const flags = new Array(k).fill(0.0);
+  for (const i of chosen) {
+    const sameSign = (ed[i] > 0 && eh[i] > 0) || (ed[i] < 0 && eh[i] < 0);
+    if (sameSign && ph[i] * m <= alpha) flags[i] = 1.0;
+  }
+  return flags;
+}
+
+function splitPart(values, holdout, id) {
+  const [x, percentBig, seed] = values;
+  const percent = Number(percentBig);
+  if (!Number.isInteger(percent) || percent < 1 || percent > 99)
+    fail(`Node ${id}: holdout_percent must be between 1 and 99, got ${percent}.`);
+  const n = x.length;
+  const h = Math.floor(n * percent / 100);
+  if (h < 1 || (n - h) < 1)
+    fail(`Node ${id}: cannot split ${n} element(s) at ${percent}% into two non-empty parts.`);
+  const order = Array.from({length: n}, (_, i) => i);
+  new SplitMix64(seed).shuffle(order);
+  const chosen = new Set(order.slice(0, h));
+  const out = [];
+  for (let i = 0; i < n; i++) if (chosen.has(i) === holdout) { const v = x[i]; if (!Number.isFinite(v)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`); out.push(v); }
+  return out;
+}
+
 function fisherExact2x2(values, id) {
   const [a, b, c, d] = values;
   for (const [name, value] of [["a", a], ["b", b], ["c", c], ["d", d]]) {
@@ -893,6 +1215,12 @@ function run(info, val, infos, meter) {
       case "core.i32.trace": r = a[0]; break; // effect assumed; result is the observed value
       case "core.i32.to_f64": r = Number(a[0]); break;
       case "core.stats.fisher_exact": r = fisherExact2x2(a, id); break;
+      case "core.stats.chi_square": r = chiSquare2x2(a, id); break;
+      case "core.stats.p_adjust.bonferroni": r = pAdjustBonferroni(a, id); break;
+      case "core.stats.p_adjust.bh": r = pAdjustBh(a, id); break;
+      case "core.stats.confirm.bh": r = confirmBh(a, id); break;
+      case "core.stats.split.discovery": r = splitPart(a, false, id); break;
+      case "core.stats.split.holdout": r = splitPart(a, true, id); break;
       case "core.f64a.len": r = BigInt(a[0].length); break;
       case "core.f64a.get":
         if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);
