@@ -484,7 +484,7 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
-- 2026-12-28: U1-4 malformed-input slice: added seeded/boundary malformed-input tests (`tests/test_malformed_input_u1_4.py`) and fixed parse/load boundary to reject non-finite float literals (`1e309` -> inf) and non-finite JSON numbers/constants (NaN/Infinity).
+- 2026-12-28: U1-4 malformed-input slice: added seeded/boundary malformed-input tests (`tests/test_malformed_input_u1_4.py`) and fixed parse/load boundary to reject non-finite float literals (`1e309` -> inf) and non-finite JSON numbers/constants (NaN/Infinity). PR #310 merged (squash) `ba7a98fefbe81245f1e69a84fb7a0f18c847b272`, mergedAt 2026-12-28T16:29:46Z; branch deleted; required checks green (3.10/3.12/3.13, f64 x64/ARM64, audit, GitGuardian).
 - 2026-12-28: ????? U1-4 malformed-input: ???????? malformed/seeded + ????? ??? literals/numbers ??? ???????? (NaN/Infinity/overflow float) ??? parse/load.
 - 2026-12-28: Audit batch 7 (core utils, 6 files / 971 lines; total audited 29/474): line-by-line review of `src/nova/bytes.py`, `int64.py`, `uint64.py`, `cli.py`, `conformance.py`, `text.py`; no confirmed bugs fixed.
 - 2026-12-28: ???? ????? 7 (core utils? 6 ????? / 971 ???? ???????? 29/474): ?????? ????? ??????? ???????? ???? bugs ?????.
