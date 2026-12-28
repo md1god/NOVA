@@ -47,6 +47,8 @@ EFFECT_ASSUMPTION = (
     "external effect output is outside this receipt"
 )
 MAX_RECEIPT_BYTES = 64 * 1024 * 1024
+SIGNED_FORMAT = "nova.signed-receipt/0.1"
+SIGNATURE_SCHEME = "hmac-sha256"
 
 
 def trusted_base() -> dict[str, dict[str, str]]:
@@ -431,3 +433,67 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _hmac_hex(key: bytes, message: bytes) -> str:
+    import hmac
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def sign_receipt(receipt: dict[str, Any], *, key: bytes, key_id: str) -> dict[str, Any]:
+    """Return an optional signed-receipt wrapper (experimental).
+
+    This proves possession of the HMAC key for this receipt digest; it does NOT prove
+    public-key identity, host honesty, or scientific truth. Key management is external.
+    """
+    if not isinstance(receipt, dict):
+        raise NovaError("receipt must be an object")
+    if not isinstance(key, (bytes, bytearray)) or not key:
+        raise NovaError("signature key must be non-empty bytes")
+    if not isinstance(key_id, str) or not key_id.strip():
+        raise NovaError("key_id must be a non-empty string")
+    # sign canonical receipt bytes
+    msg = canonical(receipt).encode("ascii")
+    sig = _hmac_hex(bytes(key), msg)
+    return {
+        "format": SIGNED_FORMAT,
+        "scheme": SIGNATURE_SCHEME,
+        "key_id": key_id,
+        "receipt_digest": hashlib.sha256(msg).hexdigest(),
+        "signature": sig,
+        "receipt": copy.deepcopy(receipt),
+    }
+
+
+def verify_receipt_signature(signed: Any, *, key: bytes) -> list[str]:
+    """Verify optional HMAC signature wrapper. Empty list means signature is valid."""
+    problems: list[str] = []
+    if not isinstance(signed, dict):
+        return ["signed receipt must be an object"]
+    if signed.get("format") != SIGNED_FORMAT:
+        return ["receipt is not signed"]
+    if signed.get("scheme") != SIGNATURE_SCHEME:
+        problems.append("unsupported signature scheme")
+    if not isinstance(signed.get("key_id"), str) or not signed["key_id"].strip():
+        problems.append("key_id must be a non-empty string")
+    receipt = signed.get("receipt")
+    if not isinstance(receipt, dict):
+        problems.append("receipt must be an object")
+        return problems
+    msg = canonical(receipt).encode("ascii")
+    expected_digest = hashlib.sha256(msg).hexdigest()
+    if signed.get("receipt_digest") != expected_digest:
+        problems.append("receipt_digest mismatch")
+    if not isinstance(key, (bytes, bytearray)) or not key:
+        problems.append("signature key must be non-empty bytes")
+        return problems
+    expected = _hmac_hex(bytes(key), msg)
+    got = signed.get("signature")
+    if not isinstance(got, str) or not hmac_compare(got, expected):
+        problems.append("signature mismatch")
+    return problems
+
+
+def hmac_compare(a: str, b: str) -> bool:
+    import hmac
+    return hmac.compare_digest(a, b)
