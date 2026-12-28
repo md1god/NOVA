@@ -21,6 +21,7 @@ from .experiment import (
     MAX_PERMUTATIONS,
     canonical_digest,
     derive_finding,
+    parse_json as parse_experiment_json,
     validate_experiment,
     validate_finding,
 )
@@ -67,6 +68,15 @@ EXPERIMENT_OP_KINDS = {
     "core.stats.mde.two_proportion": "mde",
     "core.stats.split.discovery": "split",
     "core.stats.split.holdout": "split",
+}
+
+# Only real hypothesis-test operations may be declared as preregistration.test.
+# Adjustments, confirmations, splits, power/MDE, scans, effect sizes and CIs do
+# not by themselves produce the per-comparison hypothesis-test p-values that a
+# preregistered experiment declaration names.
+HYPOTHESIS_TEST_OPS = {
+    name for name, kind in EXPERIMENT_OP_KINDS.items()
+    if kind in {"permutation_test", "contingency_test"}
 }
 
 
@@ -121,10 +131,9 @@ def build_catalog() -> dict[str, Any]:
 
 
 def _load_json_object(data: bytes, where: str) -> dict[str, Any]:
-    try:
-        value = json.loads(data.decode("utf-8"))
-    except Exception as exc:
-        raise NovaError(f"{where} is not valid UTF-8/JSON: {type(exc).__name__}.") from None
+    # Reuse experiment.parse_json so duplicate keys / invalid JSON are rejected the
+    # same way as other NOVA experiment documents (fail closed, no last-wins).
+    value = parse_experiment_json(data)
     if not isinstance(value, dict):
         raise NovaError(f"{where} must be a JSON object.")
     return value
@@ -156,6 +165,11 @@ def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
     declared_test = experiment["preregistration"]["test"]
     if declared_test not in known:
         raise NovaError(f"experiment.preregistration.test is not a cataloged operation: {declared_test!r}")
+    if declared_test not in HYPOTHESIS_TEST_OPS:
+        raise NovaError(
+            "experiment.preregistration.test must name a real hypothesis-test operation "
+            f"(permutation/contingency test), not {declared_test!r}."
+        )
 
     result: dict[str, Any] = {
         "accepted": True,
@@ -163,13 +177,17 @@ def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
         "declaredTest": declared_test,
     }
 
+    # NOVA does not execute the statistical test or recompute p-values from data here.
+    # It only replays the deterministic derivation (correction + status decision).
     derived = None
+    p_values_source = None
     if "p_values" in proposal:
         p_values = proposal["p_values"]
         if not isinstance(p_values, dict):
             raise NovaError("proposal.p_values must be an object keyed by comparison id.")
         derived = derive_finding(experiment, p_values)
         result["derivedFinding"] = derived
+        p_values_source = "proposal"
 
     if "finding" in proposal:
         finding = validate_finding(proposal["finding"], experiment)
@@ -179,13 +197,16 @@ def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
             p_values = {item["comparison"]: item["pValue"] for item in finding["evidence"]["tests"]}
             derived = derive_finding(experiment, p_values)
             result["derivedFinding"] = derived
+            p_values_source = "finding"
         if finding != derived:
             raise NovaError("proposal finding does not match the replayed finding derived from the experiment.")
-        result["replayed"] = True
+        result["finding"] = finding
     else:
-        result["replayed"] = True
         result["finding"] = derived
 
+    result["derived"] = True
+    result["p_values_recomputed"] = False
+    result["p_values_source"] = p_values_source
     result["status"] = derived["status"] if derived is not None else "validated"
     return result
 
@@ -199,8 +220,11 @@ def main(argv: list[str] | None = None) -> int:
     indent = 2 if args.pretty else None
     try:
         if args.validate_proposal:
-            with open(args.validate_proposal, "rb") as handle:
-                proposal = _load_json_object(handle.read(), "proposal")
+            try:
+                with open(args.validate_proposal, "rb") as handle:
+                    proposal = _load_json_object(handle.read(), "proposal")
+            except OSError as exc:
+                raise NovaError(f"cannot read proposal {args.validate_proposal!r}: {exc.strerror or exc.__class__.__name__}") from None
             payload = validate_experiment_proposal(proposal)
         else:
             payload = build_catalog()
