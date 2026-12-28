@@ -1,0 +1,13 @@
+module f64m_basic
+graph main {
+  matrix: f64[] = const [1, 2, 3, 4, 5, 6]
+  rows: i32 = const 2
+  columns: i32 = const 3
+  transposed: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  irows: i32 = const 2
+  inner: i32 = const 3
+  icols: i32 = const 2
+  product: f64[] = core.f64m.matmul(left: matrix, right: transposed, rows: irows, inner: inner, columns: icols)
+  out transposed = transposed
+  out product = product
+}
