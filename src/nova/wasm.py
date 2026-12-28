@@ -23,6 +23,7 @@ from typing import Any, Mapping
 
 from . import core, loops, numeric, regions
 from .core import Capability, Limits, NovaError
+from .errors import ErrorCategory, ErrorCode
 
 SUPPORTED_TYPES = {"bool", "i32", "i64", "u64"}
 # Integer/bool operations only: numeric f64/array/statistics operations and trace remain excluded.
@@ -196,7 +197,7 @@ class WasmProgram:
     graph: str
     params: list[tuple[str, str]]           # input name, type (in call order)
     outputs: list[tuple[str, str]]          # output name, type (exported globals out0, out1, ...)
-    sites: list[str] = field(default_factory=list)  # status code - 1 -> interpreter-identical message
+    sites: list[dict[str, str]] = field(default_factory=list)  # status code - 1 -> structured error (message/code/category)
 
 
 class _Lowering:
@@ -211,8 +212,8 @@ class _Lowering:
         self.checked_graphs: set[tuple[str, bool]] = set()
         self.checking_graphs: set[tuple[str, bool]] = set()
 
-    def site(self, message: str) -> int:
-        self.sites.append(message)
+    def site(self, message: str, *, code: str = ErrorCode.VALIDATION_ERROR, category: str = ErrorCategory.VALIDATION) -> int:
+        self.sites.append({"message": message, "code": code, "category": category})
         return len(self.sites) - 1
 
     def type_index(self, params: list[int], results: list[int]) -> int:
@@ -293,12 +294,12 @@ class _Lowering:
                 c.get(dst)
                 c.op("i32_eqz")
                 c.if_()
-                c.fail(self.site(f"Graph {gname}: precondition failed: {nid}."))
+                c.fail(self.site(f"Graph {gname}: precondition failed: {nid}.", code=ErrorCode.PRECONDITION_FAILED, category=ErrorCategory.EXECUTION))
                 c.end()
 
     def emit_op(self, op: str, c: _Code, a: list[int], dst: int, where: str) -> None:
-        overflow = lambda: self.site(f"{where}: checked arithmetic overflow.")  # noqa: E731
-        divzero = lambda: self.site(f"{where}: division by zero.")  # noqa: E731
+        overflow = lambda: self.site(f"{where}: checked arithmetic overflow.", code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)  # noqa: E731
+        divzero = lambda: self.site(f"{where}: division by zero.", code=ErrorCode.DIVIDE_BY_ZERO, category=ErrorCategory.EXECUTION)  # noqa: E731
         parts = op.split(".")
         if op == "core.bool.select":
             c.get(a[1]); c.get(a[2]); c.get(a[0]); c.op("select"); c.set(dst)
@@ -311,15 +312,15 @@ class _Lowering:
         elif op == "core.i64.to_i32.checked":
             # fits iff extend(wrap(v)) == v
             c.get(a[0]); c.op("i32_wrap"); c.op("i64_ext"); c.get(a[0]); c.op("i64_ne")
-            c.if_(); c.fail(self.site(f"{where}: value does not fit in i32.")); c.end()
+            c.if_(); c.fail(self.site(f"{where}: value does not fit in i32.", code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)); c.end()
             c.get(a[0]); c.op("i32_wrap"); c.set(dst)
         elif op == "core.i64.to_u64.checked":
             c.get(a[0]); c.c64(0); c.op("i64_lt")
-            c.if_(); c.fail(self.site(f"{where}: value does not fit in u64.")); c.end()
+            c.if_(); c.fail(self.site(f"{where}: value does not fit in u64.", code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)); c.end()
             c.get(a[0]); c.set(dst)
         elif op == "core.u64.to_i64.checked":
             c.get(a[0]); c.c64(I64_MAX); c.op("i64_gt_u")
-            c.if_(); c.fail(self.site(f"{where}: value does not fit in i64.")); c.end()
+            c.if_(); c.fail(self.site(f"{where}: value does not fit in i64.", code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)); c.end()
             c.get(a[0]); c.set(dst)
         elif parts[1] == "u64":
             kind = parts[2]
@@ -468,7 +469,11 @@ class _Lowering:
         nxt = {key: c.local(VT[types[key]]) for key in names}
         cont, status, counter = c.local(I32), c.local(I32), c.local(I32)
         c.c32(0); c.set(counter)
-        limit = self.site(f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.")
+        limit = self.site(
+            f"{where}: iteration limit of {attrs['max_iters']} reached while the loop still continues.",
+            code=ErrorCode.ITERATION_LIMIT_EXCEEDED,
+            category=ErrorCategory.RESOURCE,
+        )
         c.op("block", bytes([EMPTY]))
         c.op("loop", bytes([EMPTY]))
         for key in names:
@@ -648,7 +653,11 @@ def _validate_batch_jobs(
         if not isinstance(program.params, list) or not isinstance(program.outputs, list):
             raise NovaError(f"WebAssembly batch job {index} has invalid signatures.")
         if not isinstance(program.sites, list) or not all(
-            isinstance(site, str) for site in program.sites
+            isinstance(site, dict)
+            and isinstance(site.get("message"), str)
+            and isinstance(site.get("code"), str)
+            and isinstance(site.get("category"), str)
+            for site in program.sites
         ):
             raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
         if not isinstance(provided, Mapping):
@@ -743,7 +752,11 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
             if type(status) is not int or status < 0 or status > len(prog.sites):
                 raise NovaError("Node returned an invalid WebAssembly status code.")
             if status != 0:
-                results[slot] = NovaError(prog.sites[status - 1])
+                site = prog.sites[status - 1]
+                results[slot] = NovaError(
+                    site["message"], code=site["code"], category=site["category"],
+                    payload={"wasm_status": status},
+                )
                 continue
             outs = raw.get("outs")
             if (not isinstance(outs, list) or len(outs) != len(prog.outputs)

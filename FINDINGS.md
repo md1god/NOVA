@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| U1-4 differential (partial, confirmed fix): WASM backend returned overflow/div-by-zero/precondition/iteration-limit as generic validation (`nova.validation.error`); fixed to preserve C6 code/category. Seeded+boundary differential tests added (interp vs Python/WASM/browser verifier; documented ranges). ? U1-4 ????: wasm ??? ????? C6 ??? ???? ???????? ????? + ???????? differential | `src/nova/wasm.py`, `tests/test_differential_u1_4.py` |
 | CLI: `--json` emits machine-readable C6 error JSON (code/category/message/payload/hint). ? CLI: ???? `--json` ???? ??? JSON ?????? C6 ?hint | `src/nova/cli.py`, `src/nova/errors.py`, `tests/test_cli_json_errors.py` |
 | Tooling: `tools/diff_guard.py` flags removed/weakened assertions/contracts/expected values in diffs; run before merge and justify hits. ? ???? diff-guard ???? ?????/????? assertions/contracts | `tools/diff_guard.py`, `tests/test_diff_guard.py` |
 | S2-3 follow-up bug (confirmed/fixed): browser `chi_square` rejected valid very-small p-values due fixed Decimal scale; fixed with floating-decimal 120-sig-digit math and seeded Python-vs-browser regression. ? bug ?????/????? ?? chi_square ???????? | `web/nova-verify.mjs`, `tests/test_browser_verifier.py`, `docs/changes/S2-3.md` |
