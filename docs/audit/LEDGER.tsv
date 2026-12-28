@@ -455,19 +455,19 @@ tests/test_wasm_support_docs.py	6d1a4a043a0f75243ca141c003501f83fec93db6	46	pend
 tests/test_x3_tensor_contract.py	f50efc73422366452d1343ff9467badb4d7a2576	210	pending	
 tools/autopilot.py	f34714cd80561750971c6b90fbf7cda118118ba0	1512	pending	
 tools/autopilot_tasks.json	ff0845d268f9fcde331fcd9a5778013df8b286a7	3861	pending	
-tools/explore_muqattaat.py	629968c4b99e7c9e41dca3c5699a3b59e90b79a2	95	pending	
-tools/explore_muqattaat_pooled.py	8ce5ccdc3706dbb7441c8df58dcbcbec18235bf9	101	pending	
-tools/explore_quran.py	53f3ed0c5cdf4a4f5178320d134c1462624ba135	126	pending	
+tools/explore_muqattaat.py	629968c4b99e7c9e41dca3c5699a3b59e90b79a2	95	audited	line-by-line audit; exploratory script, deterministic inputs; no confirmed bug
+tools/explore_muqattaat_pooled.py	8ce5ccdc3706dbb7441c8df58dcbcbec18235bf9	101	audited	line-by-line audit; exploratory script, deterministic inputs; no confirmed bug
+tools/explore_quran.py	53f3ed0c5cdf4a4f5178320d134c1462624ba135	126	audited	line-by-line audit; exploratory script, deterministic inputs; no confirmed bug
 tools/independent_verifier.py	0d8778e22f08f926840ad1e5ecf9b21d30f44f19	775	audited	ok: standalone limited verifier (no nova imports); size/token caps; duplicate-key reject; replay subset explicit; broad exceptions mapped to FAIL/SKIP
-tools/make_diabetes_scan.py	573830842e27bdfce1d9b841f8339ae1158e6495	46	pending	
-tools/make_iris_experiment.py	233d21c163242c1b0b099ee21f9fa2039bb006ad	46	pending	
-tools/make_obs_fixture.js	0769b92746f1cad1010c19a06f2d0ed932181f98	22	pending	
-tools/matrix_reference_oracle.py	d0c24b64f98c5f8e9017ea770c7b06fd54d0b5ec	82	pending	
-tools/op_catalog.py	13b849599a2145b7d2e835df02a5450088366397	15	pending	
-tools/power_reference_oracle.py	90a3995a6fc55ad718647c74846260938e6dfc6d	76	pending	
-tools/prune_superseded_dependabot.py	687bb87552ea353b1f1b2186a4709972d3ecfaa9	328	pending	
-tools/reproducibility_experiment.py	c8f5f31c30c67da49410a78a01f5dea39ff67608	204	pending	
-tools/stats_reference_oracle.py	f015aa72eea5a62140f244ad1a359efec63c7cf0	554	pending	
+tools/make_diabetes_scan.py	573830842e27bdfce1d9b841f8339ae1158e6495	46	audited	line-by-line audit; deterministic example generator, writes fixtures; no confirmed bug
+tools/make_iris_experiment.py	233d21c163242c1b0b099ee21f9fa2039bb006ad	46	audited	line-by-line audit; deterministic example generator, writes fixtures; no confirmed bug
+tools/make_obs_fixture.js	0769b92746f1cad1010c19a06f2d0ed932181f98	22	audited	line-by-line audit; fixture generator uses local Explorer exporter path; no confirmed bug
+tools/matrix_reference_oracle.py	d0c24b64f98c5f8e9017ea770c7b06fd54d0b5ec	82	audited	line-by-line audit; reference oracle for tests, no confirmed bug
+tools/op_catalog.py	13b849599a2145b7d2e835df02a5450088366397	15	audited	line-by-line audit; thin wrapper to nova.catalog.main, no confirmed bug
+tools/power_reference_oracle.py	90a3995a6fc55ad718647c74846260938e6dfc6d	76	audited	line-by-line audit; reference oracle for tests, no confirmed bug
+tools/prune_superseded_dependabot.py	687bb87552ea353b1f1b2186a4709972d3ecfaa9	328	audited	line-by-line audit; safety checks for author/branch/SHA/open-PR reuse/dry-run present; no confirmed bug
+tools/reproducibility_experiment.py	c8f5f31c30c67da49410a78a01f5dea39ff67608	204	audited	line-by-line audit; deterministic experiment/report tool; no confirmed bug
+tools/stats_reference_oracle.py	f015aa72eea5a62140f244ad1a359efec63c7cf0	554	audited	line-by-line audit; reference oracle for tests, no confirmed bug
 web/app.js	aef43999b8c967b2b2ca55bff32b99d1cfa9c406	35	audited	ok: no innerHTML; size guard; uses verifier module
 web/index.html	58335e51b41cd40179090705c4edccca4fbd3c2d	28	audited	ok: strict CSP; local-only assets; no upload
 web/nova-verify.mjs	984f43aa5450e975d1e450e3c565d6dc864c9e9f	1228	audited	chunked line-by-line re-audit after #305 chi-square fix; no confirmed bug found (S2-3 still partial)
