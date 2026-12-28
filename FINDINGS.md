@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Audit batch 6 (1 file): `src/nova/numeric.py` reviewed line-by-line (f64/arrays/stats/matrix/PRNG/p-adjust/chi-square/power/mde); no confirmed bug. · دفعة تدقيق 6: مراجعة سطرية لـ numeric.py بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/numeric.py` |
 | S2-3 partial: browser verifier now replays deterministic stats ops (`chi_square`, `p_adjust.bonferroni/bh`, `confirm.bh`, `split.discovery/holdout`); permutation/bootstrap/scan-p/power/MDE stats remain unsupported in browser. · S2-3 جزئي: تحقق المتصفح يدعم ops إحصائية حتمية؛ باقي ops الإحصائية المعتمدة على PRNG/غيرها ما زالت unsupported | `web/nova-verify.mjs`, `tests/test_browser_verifier.py` |
 | Audit batch 5 (5 files): receipts/archive/evidence path reviewed (`json_limits`, `obs`, `receipt`, `archive`, `experiment`); no confirmed bug. Receipt/finding replay and digest/binding checks reviewed. · دفعة تدقيق 5: مراجعة مسار الإيصالات/الأرشيف/الأدلة بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/json_limits.py`, `src/nova/obs.py`, `src/nova/receipt.py`, `src/nova/archive.py`, `src/nova/experiment.py` |
 | Audit batch 4 (2 files): `src/nova/pybackend.py`, `src/nova/wasm.py` reviewed line-by-line; no confirmed bug. Backends remain subset/bounds-limited by design. · دفعة تدقيق 4: مراجعة سطرية لخلفيات Python/WASM بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/pybackend.py`, `src/nova/wasm.py` |

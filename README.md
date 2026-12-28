@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-28: Audit batch 6 (numeric/stats core, 1 file / 1172 lines; total audited 24/474): line-by-line review of `src/nova/numeric.py`; no confirmed bugs fixed.
+- 2026-12-28: دفعة تدقيق 6 (نواة numeric/stats، ملف واحد / 1172 سطر؛ الإجمالي 24/474): مراجعة سطرية لـ `src/nova/numeric.py` بدون Bugs مؤكدة.
 - 2026-12-28: S2-3 (partial, browser stats parity): added deterministic stats ops to `web/nova-verify.mjs` (`chi_square`, `p_adjust.bonferroni/bh`, `confirm.bh`, `split.discovery/holdout`) with failing-first browser verifier test; PRNG-based stats ops remain unsupported in browser.
 - 2026-12-28: S2-3 (جزئي، تكافؤ إحصاء المتصفح): إضافة ops إحصائية حتمية لمحقق المتصفح مع اختبار failing-first؛ ops المعتمدة على PRNG ما زالت unsupported في المتصفح.
 - 2026-12-28: Audit batch 5 (receipts/archive/evidence, 5 files; total audited 23/474): line-by-line review of `src/nova/json_limits.py`, `src/nova/obs.py`, `src/nova/receipt.py`, `src/nova/archive.py`, `src/nova/experiment.py`; no confirmed bugs fixed.
