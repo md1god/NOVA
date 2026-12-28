@@ -5,6 +5,8 @@ Tested ranges (documented; passing runs are evidence, not proof):
   80 seeded random cases (seed=1404) with 1-6 nodes.
 - i64 arithmetic/comparison graphs: boundary values {0,1,-1,i64 min/max} plus 60 seeded
   random cases (seed=1404) with 1-5 nodes.
+- u64 checked arithmetic/comparison graphs: boundary values {0,1,u64 max} plus 60 seeded
+  random cases (seed=1404) over [0,2^64-1] (interpreter vs Python backend).
 - f64 arithmetic/compare/finite/isnan/isinf graphs: boundary values {0.0,-0.0,1.0,-1.0,
   min positive subnormal, max subnormal, min positive normal, max finite, tiny/huge}
   plus 80 seeded random cases (seed=1404). NaN/Inf are rejected as inputs/consts.
@@ -253,6 +255,31 @@ def make_scalar_module_i64(op: str) -> dict:
     return parse_text("\n".join(lines) + "\n")
 
 
+
+def make_scalar_module_u64(op: str) -> dict:
+    op_map = {
+        "add": "core.u64.add.checked",
+        "sub": "core.u64.sub.checked",
+        "mul": "core.u64.mul.checked",
+        "div": "core.u64.div.checked",
+        "rem": "core.u64.rem.checked",
+        "eq": "core.u64.eq",
+        "lt": "core.u64.lt",
+    }
+    out_t = "bool" if op in ("eq", "lt") else "u64"
+    return {
+        "format": "nova.graph/0.1",
+        "module": "t",
+        "graphs": [{
+            "name": "main",
+            "nodes": [
+                {"id": "x0", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "u64"}, "attributes": {}},
+                {"id": "x1", "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": "u64"}, "attributes": {}},
+                {"id": "r", "op": op_map[op], "version": 1, "inputs": {"left": "x0.value", "right": "x1.value"}, "outputs": {"value": out_t}, "attributes": {}},
+            ],
+            "outputs": {"out": "r.value"},
+        }],
+    }
 def make_scalar_module_bool(op: str, n_inputs: int = 2) -> dict:
     # Range helper: bool ops not/and/or.
     lines = ["module m", "graph main {"]
@@ -615,3 +642,26 @@ class DifferentialU14Tests(unittest.TestCase):
                     p2 = outcome(lambda: execute_module_compiled(module, "main", inputs=shrunk))
                     self.fail(f"mismatch op={op} inputs={inputs} shrunk={shrunk}\ninterp={i2}\npy={p2}")
 
+
+
+    def test_u64_boundaries_interpreter_vs_python(self):
+        # Range: 2-input u64 checked arithmetic/comparisons over boundary pairs (0,1,max).
+        # Evidence-only differential coverage; not proof.
+        for op in ["add", "sub", "mul", "div", "rem", "eq", "lt"]:
+            module = make_scalar_module_u64(op)
+            for a in U64_BOUNDARIES:
+                for b in U64_BOUNDARIES:
+                    with self.subTest(op=op, a=a, b=b):
+                        self.assert_same_as_interpreter(module, {"x0": a, "x1": b}, wasm_ok=False)
+
+    def test_seeded_random_u64_interpreter_vs_python(self):
+        # Range: seeded random u64 ops; 60 cases; values from boundaries + random [0,2^64-1].
+        rng = random.Random(1404)
+        ops = ["add", "sub", "mul", "div", "rem", "eq", "lt"]
+        for op in ops:
+            module = make_scalar_module_u64(op)
+            for _ in range(60):
+                a = rng.choice(U64_BOUNDARIES + [rng.getrandbits(64) for _ in range(3)])
+                b = rng.choice(U64_BOUNDARIES + [rng.getrandbits(64) for _ in range(3)])
+                with self.subTest(op=op, a=a, b=b):
+                    self.assert_same_as_interpreter(module, {"x0": a, "x1": b}, wasm_ok=False)
