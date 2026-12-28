@@ -321,7 +321,7 @@ const _D_SCALE = 10n ** 140n;
 const _D_PREC = 120n; // decimal digits
 function _dFromInt(n) { return BigInt(n) * _D_SCALE; }
 function _dFromStr(s) {
-  s = String(s).trim();
+  s = String(s);
   let sign = 1n;
   if (s.startsWith("-")) { sign = -1n; s = s.slice(1); }
   if (s.startsWith("+")) s = s.slice(1);
