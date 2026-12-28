@@ -265,6 +265,18 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(pilot.gate_changes(self.repo, TASK), [])
         self.assertEqual((self.repo / "src" / "lane.py").read_text(), "VALUE = 2\n")
 
+    def test_rejected_in_scope_changes_are_discarded_not_kept(self):
+        # in-scope code change rejected for a non-policy reason (no new test) must be rolled back
+        self.write("docs/changes/T1.md", "STATUS: complete\n")
+        self.write("src/lane.py", "BROKEN = 999\n")
+        problems = pilot.gate_changes(self.repo, TASK)
+        self.assertTrue(problems)
+        self.assertFalse(any("forbidden" in p or "outside this task" in p for p in problems))
+        pilot.discard_rejected(self.repo, TASK)
+        self.assertEqual((self.repo / "src" / "lane.py").read_text(), "VALUE = 1\n")
+        status = pilot.git(self.repo, "status", "--short").strip()
+        self.assertEqual(status, "")
+
     def test_a_hung_model_is_cut_off_early(self):
         seen, real = [], pilot.run
 

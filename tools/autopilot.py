@@ -391,8 +391,25 @@ def restore(worktree, base, paths):
 def discard_rejected(worktree, task):
     """Put rejected files back, so a later attempt does not inherit them."""
     base = fork_point(worktree)
-    restore(worktree, base, [path for status, path in staged(worktree, base)
-                             if violation(status, path, task)])
+    rows = staged(worktree, base)
+    violating = [path for status, path in rows if violation(status, path, task)]
+    # Policy violations: drop only the violating paths (keep salvageable in-scope work).
+    # Non-policy rejection (checks/review): drop all staged changes so the next attempt starts clean.
+    selected = violating if violating else [path for _, path in rows]
+    if not selected:
+        return
+    by_path = {path: status for status, path in rows}
+    added = [path for path in selected if by_path.get(path) == "A"]
+    tracked = [path for path in selected if by_path.get(path) != "A"]
+    if tracked:
+        restore(worktree, base, tracked)
+    if added:
+        # New files have no base version to restore; unstage and remove them.
+        git(worktree, "reset", "-q", "HEAD", "--", *[f":(literal){path}" for path in added], check=False)
+        for path in added:
+            full = Path(worktree) / path
+            if full.exists() and full.is_file():
+                full.unlink()
 
 
 def gate_changes(worktree, task):
