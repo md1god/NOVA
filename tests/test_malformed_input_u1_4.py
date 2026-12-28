@@ -17,10 +17,11 @@ import json
 import random
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from nova.core import NovaError, load_module
+from nova.core import NovaError, load_module, validate_module
 from nova.receipt import make_receipt, verify_receipt
 from nova.text import parse_text
 
@@ -208,3 +209,41 @@ class MalformedInputU14Tests(unittest.TestCase):
         self.assertIn("code", payload)
         self.assertIn("category", payload)
         self.assertIn("hint", payload)
+
+    def test_load_module_malformed_file_and_structure_families(self):
+        # Invalid UTF-8 bytes in file path load.
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "bad.json"
+            p.write_bytes(b"{\xff\xfe}")
+            with self.assertRaises(NovaError):
+                load_module(p)
+
+            # Truncated/garbage .nova file
+            p2 = Path(td) / "bad.nova"
+            p2.write_text("module m\ngraph main {\n  x: i32 = const \n", encoding="utf-8")
+            with self.assertRaises(NovaError):
+                load_module(p2)
+
+        # Wrong-structure modules should fail validation.
+        bad_structures = [
+            {"format": "nova.graph/0.1"},  # missing graphs
+            {"format": "nova.graph/0.1", "graphs": "nope"},
+            {"format": "nova.graph/0.1", "graphs": [{"name": "main", "nodes": "nope", "outputs": {}}]},
+            {"format": "nova.graph/0.1", "graphs": [{"name": "main", "nodes": [], "outputs": []}]},
+            {"format": "nova.graph/0.1", "graphs": [{"name": "", "nodes": [], "outputs": {}}]},
+        ]
+        for mod in bad_structures:
+            with self.subTest(mod=str(mod)[:60]):
+                with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
+                    validate_module(load_module(mod))
+
+        # Deep nesting as JSON text: may parse as dict but must not crash; validation must reject.
+        deep = '{"a":' * 400 + '1' + '}' * 400
+        try:
+            mod = load_module(deep)
+        except (NovaError, ValueError, RecursionError):
+            mod = None
+        if mod is not None:
+            with self.assertRaises((NovaError, TypeError, ValueError, KeyError)):
+                validate_module(mod)
+
