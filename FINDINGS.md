@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Audit batch 5 (5 files): receipts/archive/evidence path reviewed (`json_limits`, `obs`, `receipt`, `archive`, `experiment`); no confirmed bug. Receipt/finding replay and digest/binding checks reviewed. · دفعة تدقيق 5: مراجعة مسار الإيصالات/الأرشيف/الأدلة بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/json_limits.py`, `src/nova/obs.py`, `src/nova/receipt.py`, `src/nova/archive.py`, `src/nova/experiment.py` |
 | Audit batch 4 (2 files): `src/nova/pybackend.py`, `src/nova/wasm.py` reviewed line-by-line; no confirmed bug. Backends remain subset/bounds-limited by design. · دفعة تدقيق 4: مراجعة سطرية لخلفيات Python/WASM بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/pybackend.py`, `src/nova/wasm.py` |
 | Audit batch 3 (3 files): `src/nova/core.py`, `src/nova/loops.py`, `src/nova/regions.py` reviewed line-by-line; no confirmed bug. · دفعة تدقيق 3: مراجعة سطرية لـ core/loops/regions بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `src/nova/core.py`, `src/nova/loops.py`, `src/nova/regions.py` |
 | Audit batch 2 (3 files): `web/nova-verify.mjs` (1228 lines) + web assets reviewed line-by-line; no confirmed bug. Verifier remains subset-only and fail-closed/unsupported for out-of-scope ops. · دفعة تدقيق 2: مراجعة سطرية لمحقق الويب بدون bug مؤكد | `docs/audit/LEDGER.tsv`, `web/nova-verify.mjs`, `web/style.css`, `web/sample-receipt.json` |
