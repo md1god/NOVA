@@ -484,6 +484,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-28: Audit batch 3 (core interpreter/validator + loops/regions, 3 files; total audited 16/474): line-by-line review of `src/nova/core.py`, `src/nova/loops.py`, `src/nova/regions.py`; no confirmed bugs fixed.
+- 2026-12-28: دفعة تدقيق 3 (المفسر/المحقق core + loops/regions، 3 ملفات؛ الإجمالي 16/474): مراجعة سطرية بدون Bugs مؤكدة.
 - 2026-12-28: Audit batch 2 (web verifier/assets, 3 files; total audited 13/474): line-by-line review of `web/nova-verify.mjs`, `web/style.css`, `web/sample-receipt.json`; no confirmed bugs fixed.
 - 2026-12-28: دفعة تدقيق 2 (محقق الويب/ملفات الويب، 3 ملفات؛ الإجمالي 13/474): مراجعة سطرية لـ `web/nova-verify.mjs` و`web/style.css` و`web/sample-receipt.json`؛ بدون Bugs مؤكدة.
 - 2026-12-28: Audit batch 1 (workflows + independent verifier + web shell, 10 files / 474 tracked): read every line, no confirmed bugs fixed; recorded in `docs/audit/LEDGER.tsv`. External reusable workflow `md1god/MD-automation@...` is pinned by SHA (noted as supply-chain trust boundary).
