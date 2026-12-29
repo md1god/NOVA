@@ -48,7 +48,7 @@ graph main {
             executable, module = self.build(source, directory)
             result = self.run_program(executable, 40, 2)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(result.stdout), execute_module(module, {"x": 40, "y": 2}))
+            self.assertEqual(json.loads(result.stdout), execute_module(module, inputs={"x": 40, "y": 2}))
 
     def test_wrapping_arithmetic_uses_twos_complement_semantics(self):
         source = """graph main {
@@ -211,7 +211,7 @@ graph main {
             executable, module = self.build(source, directory)
             for x, y, flag in [(-100, 7, True), (12345, -17, False), (0, 9, True),
                                (2147483, 1, False), (-2147483, 3, True)]:
-                expected = execute_module(module, {"x": x, "y": y, "flag": flag})
+                expected = execute_module(module, inputs={"x": x, "y": y, "flag": flag})
                 result = self.run_program(executable, x, y, "true" if flag else "false")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(result.stdout), expected)
