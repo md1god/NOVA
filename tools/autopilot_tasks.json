@@ -171,9 +171,7 @@
         "docs/audit/roadmap-reconciliation.md"
       ],
       "details": "Universal roadmap, Stage 0 (Baseline audit and project charter). Item: Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md completely.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
-      "deps": [
-        "U0-1"
-      ]
+      "deps": []
     },
     {
       "id": "U0-3",
@@ -354,9 +352,7 @@
       ],
       "details": "Universal roadmap, Stage 2 (General-purpose NOVA language). Item: Add formatter, linter, documentation comments, and language server.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
       "deps": [
-        "U2-1",
-        "U2-2",
-        "U2-4"
+        "U2-1"
       ]
     },
     {
@@ -368,11 +364,7 @@
         "tests/test_text_lowering.py"
       ],
       "details": "Universal roadmap, Stage 2 (General-purpose NOVA language). Item: Keep syntax lowering to the existing semantic Core; no second execution model.\nDo the smallest real, tested implementation or a verifiable written decision/specification that meets this item, in the files it naturally belongs in. Never fake evidence. If part of it needs something unavailable here (hardware, a paid service, a human decision, the maintainer's data, a real macOS/Windows machine), do the part that is possible and set STATUS: partial naming the blocker. Do not tick the roadmap checkbox; the DOCS task does that from your change note.",
-      "deps": [
-        "U2-2",
-        "U2-3",
-        "U2-4"
-      ]
+      "deps": []
     },
     {
       "id": "U2-7",
