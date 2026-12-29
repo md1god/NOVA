@@ -48,3 +48,5 @@ LIMITS
 - Work continues (no stop while ready tasks remain).
 
 - 2026-12-29: Audit batches 3-8 completed for docs/examples/conformance/benchmarks/spec scope; final tail batch (65 files, 1222 lines) verified (JSON parse / NOVA load_module / md red-flag scan). No confirmed bugs found. Scope pending now 0. Autopilot observed active (in_progress/pending). Continuing to S*/X-3 tasks per sprint.
+
+- 2026-12-29: Started VM-worker audit scope (src/tests/tools/scripts/web) myself (no VM). Batch 1: tools/autopilot_tasks.json (3861) structurally validated. Autopilot stuck run 52434348447 cancelled; 52446069790 queued.
