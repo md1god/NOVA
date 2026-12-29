@@ -18,6 +18,8 @@ nova-obs = "nova.obs:main"
 nova-experiment = "nova.experiment:main"
 nova-build = "nova.build:main"
 nova-native = "nova.native:main"
+nova-format = "nova.formatter:main"
+nova-lsp = "nova.lsp:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
