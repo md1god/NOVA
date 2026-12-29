@@ -2,7 +2,7 @@
 
 ## Implementation
 - Added `src/nova/native.py`: validates NOVA Core Graph, lowers a deliberately restricted scalar subset to C11, and invokes a host C compiler to produce an executable for the host's default target.
-- Added `nova.native.main` as a module entry point; a package console-script alias is pending integration after the parallel WebAssembly CLI PR is reconciled.
+- Exposed the build driver as the `nova-native` package console command (`nova-native MODULE -o OUTPUT`), alongside `python -m nova.native`.
 - The executable accepts graph inputs as positional command-line arguments and emits a JSON object on stdout.
 - Native compilation uses argv without a shell, a timeout, temporary build files, and atomic publication. Existing output is protected unless `--force` is explicit.
 
