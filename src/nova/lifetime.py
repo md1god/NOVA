@@ -211,7 +211,34 @@ class BorrowState:
             raise ValueError("mutable borrow cannot coexist with immutable borrows")
 
 
+def _validate_borrow_state(state: LifetimeState, borrows: BorrowState) -> None:
+    """Reject impossible state/count pairs before applying a lifetime transition.
+
+    The state enum and borrow counters are two views of the same contract. They
+    must agree; otherwise an end-borrow operation could accidentally turn a
+    moved/dropped value back into LIVE.
+    """
+    if not isinstance(state, LifetimeState):
+        _fail("unknown lifetime state")
+    if not isinstance(borrows, BorrowState):
+        _fail("borrow transitions require a BorrowState")
+    immutable = borrows.immutable_borrows
+    mutable = borrows.mutable_borrows
+    valid = (
+        (state == LifetimeState.LIVE and immutable == 0 and mutable == 0)
+        or (state == LifetimeState.BORROWED_IMMUTABLE and immutable > 0 and mutable == 0)
+        or (state == LifetimeState.BORROWED_MUTABLE and immutable == 0 and mutable == 1)
+        or (state in {LifetimeState.MOVED, LifetimeState.DROPPED} and immutable == 0 and mutable == 0)
+    )
+    if not valid:
+        _fail(
+            f"lifetime state {state.value} is inconsistent with borrow counts "
+            f"(immutable={immutable}, mutable={mutable})"
+        )
+
+
 def begin_immutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeState, BorrowState]:
+    _validate_borrow_state(state, borrows)
     if state in {LifetimeState.MOVED, LifetimeState.DROPPED}:
         _fail(f"cannot borrow value in state {state.value}")
     if borrows.mutable_borrows:
@@ -223,6 +250,7 @@ def begin_immutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[
 
 
 def begin_mutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeState, BorrowState]:
+    _validate_borrow_state(state, borrows)
     if state in {LifetimeState.MOVED, LifetimeState.DROPPED}:
         _fail(f"cannot borrow value in state {state.value}")
     if borrows.mutable_borrows or borrows.immutable_borrows:
@@ -231,6 +259,7 @@ def begin_mutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[Li
 
 
 def end_immutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeState, BorrowState]:
+    _validate_borrow_state(state, borrows)
     if borrows.immutable_borrows <= 0 or borrows.mutable_borrows != 0:
         _fail("no immutable borrow to end")
     remaining = borrows.immutable_borrows - 1
@@ -239,12 +268,14 @@ def end_immutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[Li
 
 
 def end_mutable_borrow(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeState, BorrowState]:
+    _validate_borrow_state(state, borrows)
     if borrows.mutable_borrows != 1 or borrows.immutable_borrows != 0:
         _fail("no mutable borrow to end")
     return (LifetimeState.LIVE, BorrowState(0, 0))
 
 
 def move_value(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeState, BorrowState]:
+    _validate_borrow_state(state, borrows)
     check_move(state)
     if borrows.immutable_borrows or borrows.mutable_borrows:
         _fail("cannot move value while borrows are tracked")
@@ -252,6 +283,7 @@ def move_value(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeStat
 
 
 def drop_value(state: LifetimeState, borrows: BorrowState) -> tuple[LifetimeState, BorrowState]:
+    _validate_borrow_state(state, borrows)
     check_drop(state)
     if borrows.immutable_borrows or borrows.mutable_borrows:
         _fail("cannot drop value while borrows are tracked")
