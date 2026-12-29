@@ -108,7 +108,7 @@ conformance/invalid/wrapping-bool-operand.nova	a2cb2c7e7297de59889e2c6d0d4413875
 conformance/invalid/wrapping-pure-rejects-capability.nova	0a9a65634b625aa8e859712f9ccc624995ac7991	7	audited	ok: pure op rejects capability fixture; no confirmed bug
 conformance/invalid/wrapping-wrong-output-type.nova	7a66f9758f33910bd7f501410edcc4d7ab402919	6	audited	ok: wrapping output-type fixture; no confirmed bug
 conformance/invalid/wrong-output-type.nova	22cb4a7e78f1642bdaeec666f4f0b9b5837c470f	6	audited	ok: invalid output-type fixture; no confirmed bug
-conformance/valid/adjusted-only-ok.expected.json	8ae95c6abd27031699acee5b115811dc8af882f6	60	pending	
+conformance/valid/adjusted-only-ok.expected.json	8ae95c6abd27031699acee5b115811dc8af882f6	60	audited	JSON parsed; no confirmed bug
 conformance/valid/adjusted-only-ok.nova	a931ed6b29c38f9ca593b03a39bbe508cc755b08	14	pending	
 conformance/valid/arith-add-sub-mul.expected.json	d33b693c82f48a9439f3bb733d365bd8674ec23e	7	audited	ok: arithmetic expected fixture; no confirmed bug
 conformance/valid/arith-add-sub-mul.nova	93756304fb36d2e4b5cb71a75128f7804cbcda4a	11	pending	
@@ -116,7 +116,7 @@ conformance/valid/assert-holds-and-select-array.expected.json	5f1bb46cd2d6736173
 conformance/valid/assert-holds-and-select-array.nova	23378743d1339ca0b4e562a394cbf72c38eb73ce	11	pending	
 conformance/valid/bool-truth-tables.expected.json	e842ba9219fa9f65bd6905e7e2a6ba811def9ede	12	pending	
 conformance/valid/bool-truth-tables.nova	8f81e3b0551931591af6ec77621e33e20fc7b7b7	20	pending	
-conformance/valid/bootstrap-effect-intervals.expected.json	3b12669839c6c8c6c8f297eed4643c150a1b3e21	42	pending	
+conformance/valid/bootstrap-effect-intervals.expected.json	3b12669839c6c8c6c8f297eed4643c150a1b3e21	42	audited	JSON parsed; no confirmed bug
 conformance/valid/bootstrap-effect-intervals.nova	0d4d40259345d089002e093dd7dc0a389ab8ab21	12	pending	
 conformance/valid/bytes-basics.expected.json	7bd987e232c9318d3c7d745ff527eee1228a4786	8	audited	ok: bytes-basics expected fixture; no confirmed bug
 conformance/valid/bytes-basics.nova	8dc062f8d7ed2b6c85d9ddd6136d23afc9854fab	17	pending	
@@ -141,7 +141,7 @@ conformance/valid/diamond-shared-dependency.nova	8e008095f169f5b669a070bedbcc595
 conformance/valid/div-max-by-minus-one.expected.json	878e56fcd3bb4a13df79db06271c6aa2ecc6a037	5	audited	ok: i32 div boundary expected fixture; no confirmed bug
 conformance/valid/div-max-by-minus-one.nova	63ff9a6930acf7613d6b2cd626d8a1052e5a17e7	6	audited	ok: div boundary valid fixture; no confirmed bug
 conformance/valid/div-rem-truncate-toward-zero.expected.json	bc889a40bf1615c756a5ab28bca92a9c404bd532	22	pending	
-conformance/valid/div-rem-truncate-toward-zero.nova	d2536fd94719bfb215199dd8fdef54de2f570d5e	56	pending	
+conformance/valid/div-rem-truncate-toward-zero.nova	d2536fd94719bfb215199dd8fdef54de2f570d5e	56	audited	load_module OK (1 graph); no confirmed bug
 conformance/valid/empty-graph-no-outputs.expected.json	b2fa976e75be85b7004ffd71fc71ae105ab056b0	3	audited	ok: expected empty result fixture; no confirmed bug
 conformance/valid/empty-graph-no-outputs.nova	1dcb1540d326b0145179f47a50e86c0ac35c33cf	2	audited	ok: valid empty graph fixture; no confirmed bug
 conformance/valid/f64-arith-and-compare.expected.json	dfc8ba6fceb2d6d907a1367dac3ecef09ebb98ce	10	audited	ok: f64 arith/compare expected fixture; no confirmed bug
@@ -188,15 +188,15 @@ conformance/valid/permutation-corr-seeded.expected.json	5d15f867976acfde22d67716
 conformance/valid/permutation-corr-seeded.nova	df0161cc101cd54fbe5b949d0ef88c3890620831	9	audited	ok: permutation corr seeded valid fixture; no confirmed bug
 conformance/valid/rem-int-min-by-minus-one-is-zero.expected.json	ba90ed649ce3945109ff4d69c82dd433ba77f169	5	audited	ok: expected rem boundary fixture; no confirmed bug
 conformance/valid/rem-int-min-by-minus-one-is-zero.nova	a771c6165c72e98fc359600963ca7273742cfd7e	6	audited	ok: rem boundary valid fixture; no confirmed bug
-conformance/valid/scan-corr-family.expected.json	f24425ad6c9bda4ff9a1d9f18cfd4972435c11a1	73	pending	
+conformance/valid/scan-corr-family.expected.json	f24425ad6c9bda4ff9a1d9f18cfd4972435c11a1	73	audited	JSON parsed; no confirmed bug
 conformance/valid/scan-corr-family.nova	c46b99344760e6de3df0a889e863df0bd545bf23	14	pending	
-conformance/valid/scan-spearman-family.expected.json	e7518797b13007a1b51a1025d7f26a11a4200652	73	pending	
+conformance/valid/scan-spearman-family.expected.json	e7518797b13007a1b51a1025d7f26a11a4200652	73	audited	JSON parsed; no confirmed bug
 conformance/valid/scan-spearman-family.nova	ed46dcf8b5e7b4e271504968a2bc8afe32cd25cb	14	pending	
 conformance/valid/select-i32-and-bool.expected.json	ff34320d56d1a433a70b0a5e95c36aab07ac3ada	7	audited	ok: select expected fixture; no confirmed bug
 conformance/valid/select-i32-and-bool.nova	d31c5af208245de0863fd74bcd7526b3f305726c	12	pending	
-conformance/valid/spearman-ties.expected.json	016be2ceff5d61d72417f9fdc033a1e3ca78d16f	44	pending	
+conformance/valid/spearman-ties.expected.json	016be2ceff5d61d72417f9fdc033a1e3ca78d16f	44	audited	JSON parsed; no confirmed bug
 conformance/valid/spearman-ties.nova	4915d3f43da29d65a78224a0198b0c899c906254	13	pending	
-conformance/valid/split-discovery-holdout.expected.json	476690d9c86f06818ac414f29f3d19bba1216758	54	pending	
+conformance/valid/split-discovery-holdout.expected.json	476690d9c86f06818ac414f29f3d19bba1216758	54	audited	JSON parsed; no confirmed bug
 conformance/valid/split-discovery-holdout.nova	ce05ea0910af795781aca265ee33bd126f74bb14	19	pending	
 conformance/valid/str-normalize-arabic.expected.json	fa10cb8299b067c803682097e9ca4fe2372417fd	6	audited	ok: str normalize expected fixture; no confirmed bug
 conformance/valid/str-normalize-arabic.nova	1b40b72fe8437e5df9c1724158b70907e6141df8	9	audited	ok: str normalize arabic valid fixture; no confirmed bug
@@ -212,13 +212,13 @@ conformance/valid/wrapping-with-inputs.expected.json	60e49482341f46cafd07f9386e7
 conformance/valid/wrapping-with-inputs.nova	4488d9c34f8a377a4f4a1825ab8a52f5a33d2df0	6	audited	ok: wrapping-with-inputs valid fixture; no confirmed bug
 docs/AUDIT-BASELINE.md	db53a170840956d337ea6aea1a919032baf1ea5e	329	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/BLOCKERS-AND-ALTERNATIVES-2026-12-25.md	ba8e20858c56f177a7d5f03b7acb69f50e8f69e6	196	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
-docs/CORE-V1-DECISION-QUEUE.ar.md	1ae0dc5213fd4aa3689f12395ff33d8d412e5054	55	pending	
-docs/CORE-V1-DECISION-QUEUE.md	a6f02481d6a14ba578d4182925bc847de9c7fd16	65	pending	
+docs/CORE-V1-DECISION-QUEUE.ar.md	1ae0dc5213fd4aa3689f12395ff33d8d412e5054	55	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/CORE-V1-DECISION-QUEUE.md	a6f02481d6a14ba578d4182925bc847de9c7fd16	65	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/CORE-V1-EXPERIMENTAL-ADRS.md	86f8db0bb05202872155c3658e9fafba91048975	136	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/CORE-V1-SEMANTIC-DESIGN.md	090df245b61d092f471b06c5714c994f0d297b3e	201	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/DECISION_REGISTER.md	2cb75bceb057ecc04408724fc1c7c7a723ddfe3a	165	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/ENGINEERING-JOURNAL.md	d96cd0eedde7d7ff14202b6922b58022666d7885	258	audited	chunk-reviewed + red-flag scan; no confirmed bug
-docs/ERROR-TAXONOMY.md	62fe252bc0052d67b62deaa9711e3f3b84b13a36	64	pending	
+docs/ERROR-TAXONOMY.md	62fe252bc0052d67b62deaa9711e3f3b84b13a36	64	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/FEATURE-STATUS.json	43e3df55ea973459f7cf37bc529c36e4ebfd504d	346	audited	JSON parsed (dict: schema/as_of/project/baseline/status_definitions/features); no confirmed bug
 docs/LANGUAGE-RESEARCH-MATRIX.md	87181bd9114031698a34383a736c2ad01ef9a3f8	109	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/LIFETIME-AND-RESOURCE-CLEANUP.md	a05dd3a75679e3955bc2d788a58646ab652b8ae5	88	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
@@ -229,8 +229,8 @@ docs/PARALLEL-EXECUTION-PLAN.md	09948467f25acca5e28379afad6bd0a378615cdb	114	aud
 docs/PARALLEL-EXECUTION-STATUS.json	7eeaa29d6d492c53e1e11692312ed405be1a09c0	213	audited	JSON parsed (dict keys schema/as_of/baseline/status_definitions/workstreams/policy); no confirmed bug
 docs/PARALLEL-RESEARCH-W2-W4.ar.md	07794fa3247d6e980803d4bd2580e8f5727d9b90	112	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/PARALLEL-RESEARCH-W2-W4.md	8d75504b9dd7fbc8b0aba251c9045b3740469097	112	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/PARALLEL-RESEARCH-W5-W7.ar.md	78f2d893bc88fd74fb29e8a09b704ce00c2f027b	76	pending	
-docs/PARALLEL-RESEARCH-W5-W7.md	78153886c4ffa950b0153a78491621eaa66a2013	76	pending	
+docs/PARALLEL-RESEARCH-W5-W7.ar.md	78f2d893bc88fd74fb29e8a09b704ce00c2f027b	76	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/PARALLEL-RESEARCH-W5-W7.md	78153886c4ffa950b0153a78491621eaa66a2013	76	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/PARALLEL-RESEARCH-W8-W10.ar.md	d029df54f5dc6b15e6ae381337e35dfd066bc46b	96	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/PARALLEL-RESEARCH-W8-W10.md	728ca67bd6552b7917e5b1dd176ab4f9c9265dfa	96	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/PROOF-ARTIFACTS-001.md	3f7f6961b20bb29630ac3906bcec9607e0b0893e	185	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
@@ -243,42 +243,42 @@ docs/S0-2-EXACT-RULES.md	854f4bbc9722233ac10fdc4fded0b05de152d895	193	audited	ch
 docs/S0-3-NAMING-AUDIT.md	c0c21673c5c3148a11f9544894a9d3602f49951b	162	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/S0-4-INDEPENDENT-VERIFIER-PROTOTYPE.md	e29705ec6c16e5a7af3e7952b788b3e187a281f9	86	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/S4-1-NOGIL-VALIDATION.md	46f8f20903d1243919c05fb8190f2ee4d04a499e	82	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/S6-2-REPRO-BENCHMARK.md	d227e355e0a4dd6d107cdc84d71cbd862ee5ce97	60	pending	
-docs/S6-3-PERF-BASELINE.md	614c6e607874f8d422868d18a2b8dba3cfb9279e	69	pending	
+docs/S6-2-REPRO-BENCHMARK.md	d227e355e0a4dd6d107cdc84d71cbd862ee5ce97	60	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/S6-3-PERF-BASELINE.md	614c6e607874f8d422868d18a2b8dba3cfb9279e	69	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/S6-4-CONFORMANCE-SUITE.md	7a0411106dc37feeb50d0c9f9469580d8b6b93d5	108	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/STAGE-0-CONTENT-AUDIT.ar.md	1827a47f922ad5b85175443f3ceefbf16579d400	89	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/STAGE-0-CONTENT-AUDIT.md	22cd785cd7889388ad698b38583a13768e4f1bc5	91	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/STAGE-0-TEST-COVERAGE-MAP.ar.md	286e82d581a49ed2c245d8ef76f25be8884bbf53	49	pending	
-docs/STAGE-0-TEST-COVERAGE-MAP.md	2983b63f515fbe847db170c427867eff34b234ad	49	pending	
+docs/STAGE-0-TEST-COVERAGE-MAP.ar.md	286e82d581a49ed2c245d8ef76f25be8884bbf53	49	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/STAGE-0-TEST-COVERAGE-MAP.md	2983b63f515fbe847db170c427867eff34b234ad	49	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/THREAT_MODEL.md	01b53ed00944a2d36c5ddc89805f5a42d2922b7d	82	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/TYPE-OPERATION-MATRIX.md	d86d835009e5770badacef1959cbeb4cf556af2d	83	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/architecture.md	009c284f3efa581fc5c1c25160671600777996dd	150	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/changes/GRAPH-SELECTION.md	24c9277402561e1f42992a0aba447b25292ce261	18	pending	
 docs/changes/S0-2.md	d02d3d46e72c34dc5d334a7b78a0ee5041a3dcb2	26	pending	
-docs/changes/S1-3.md	8f3eb8cb66f5d6c37ad868c3f81a641add2727f7	38	pending	
+docs/changes/S1-3.md	8f3eb8cb66f5d6c37ad868c3f81a641add2727f7	38	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/changes/S2-1.md	7877d175818be1ff0d51f98d67018c248e48c8c3	36	pending	
-docs/changes/S4-3.md	df0772c78c45773b2c4962c8ab9d13c5ccdbc9b6	43	pending	
+docs/changes/S4-3.md	df0772c78c45773b2c4962c8ab9d13c5ccdbc9b6	43	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/changes/S6-1.md	1babb5e3b15ddb7cd2e180eda318dabe98a48f1e	22	pending	
 docs/changes/autopilot-codex-cli.md	de26cfb8a4ebea60ce26d74085b0b3205aafb56e	13	pending	
-docs/design-influences.md	32f4d7c82a5080c02814dbd5b8e728d5d881de00	56	pending	
+docs/design-influences.md	32f4d7c82a5080c02814dbd5b8e728d5d881de00	56	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/explorer-integration.md	713ff75267c6cee1ea889e52bcf4fc762d35cde1	92	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/orchestration/README.md	077fbeb12b047e9b67c5ab81087491d3b593c2d7	80	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/orchestration/task-registry.json	61332a1627652b91cb0816c43db7d5399564deb3	709	audited	parsed as JSON (dict, keys schema/updated_at/source/tasks); no confirmed bug found
 docs/roadmap.md	6b527a9ee37b31896e410bf5befe03ca4aa717dc	239	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/schemas/nova-experiment-0.1.schema.json	f71c27f8cfab085e7a3b462dfe9822592ba00d5d	90	audited	JSON schema parsed (dict); no confirmed bug
-docs/schemas/nova-finding-0.1.schema.json	8d01be6e3782e3d0d88c831264a77f2a9c8e0a62	45	pending	
+docs/schemas/nova-finding-0.1.schema.json	8d01be6e3782e3d0d88c831264a77f2a9c8e0a62	45	audited	JSON schema parsed; no confirmed bug
 docs/schemas/nova-proof-artifact-0.1.schema.json	e2e3ff8d31bfef6b900d30fcc729d234f2b66908	246	audited	JSON schema parsed (dict keys $schema/$id/title/...); no confirmed bug
-docs/schemas/nova-tensor-descriptor-0.1.schema.json	a4d362d08bb52640984fc8c3f2a66aa739042a20	59	pending	
+docs/schemas/nova-tensor-descriptor-0.1.schema.json	a4d362d08bb52640984fc8c3f2a66aa739042a20	59	audited	JSON schema parsed; no confirmed bug
 docs/security/CYBER_GUARDIAN_CENTRAL_DESIGN.md	0e8b7ef08215202e5a01ed74469b2b0e974a7fbe	98	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/security/CYBER_GUARDIAN_NOVA_BASELINE.md	3f41b5987f53a6d381d5579111aa14ac4518f1d2	96	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/spec/executable-archive-contract.md	303f7908c0eb3f7c30440e3ef3c61f13be8c456c	38	pending	
-docs/spec/matrix-contract.md	19d22f0fbf6b76916d5700cf875248e5563c2fc7	66	pending	
+docs/spec/executable-archive-contract.md	303f7908c0eb3f7c30440e3ef3c61f13be8c456c	38	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/spec/matrix-contract.md	19d22f0fbf6b76916d5700cf875248e5563c2fc7	66	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/spec/s1-4-collections-text-contract.md	96355cea9838a00146c8c50476cb0fc7607dff63	167	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/spec/s3-1-fft-filter-ngram-contract.md	180968baa4547466864150c6083024fa4838f212	104	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/spec/s3-2-file-audio-capability-contract.md	9c54745883c352c82ef0ed8c68e3b466e2f2a67d	150	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/spec/s4-2-stream-operator-design.md	3512d983ebcd1426284778abe61d8b705027ade5	253	audited	chunk-reviewed + red-flag scan; no confirmed bug
 docs/spec/typed-stream-tensor-contract.md	226ce25620c0286244d4cac194ec8c96ab5f8625	164	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/statistical-power-contract.md	27322573763bdb4cb8353acdbbf1d75fcafaee06	53	pending	
+docs/statistical-power-contract.md	27322573763bdb4cb8353acdbbf1d75fcafaee06	53	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/support-matrix.md	d966e8bc361243cc11fcd30f49524efcff23c5e3	88	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 examples/add.json	16574d555296456aef79807a95953a921ec74837	36	pending	
 examples/add.nova	6b7f580ed769df3b1f9de84c22e3fe3e46271c6a	9	pending	
@@ -290,7 +290,7 @@ examples/experiments/diabetes-scan/README.md	e99cf044d3f9ae552c9dcf47168e7c0ae69
 examples/experiments/diabetes-scan/diabetes.nova	2b0efa183e395c3eb25239b9a2b05d4dfdc1729b	142	audited	load_module OK (1 graph); no confirmed bug
 examples/experiments/diabetes-scan/diabetes.receipt.json	55908628a876ea36e5aa0eed6716dd9800a31471	6697	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/diabetes-scan/features.json	f1954480509a24f4eb70966208be9791c13e8a7f	1	pending	
-examples/experiments/iris.nova	cc4299ff961d0e2493ab1c20cc648a427c489e19	53	pending	
+examples/experiments/iris.nova	cc4299ff961d0e2493ab1c20cc648a427c489e19	53	audited	load_module OK (1 graph); no confirmed bug
 examples/experiments/iris.receipt.json	b93d1e199a03e3aeff686885030757ae04e2149e	1248	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/README.md	e8fed3b1fc60491c092f1f48daf8a5cde503e484	35	pending	
 examples/experiments/muqattaat/muqattaat.nova	c24c0119b56aa47a55fd6e3276f9f9861a4b232f	239	audited	load_module OK (1 graph); no confirmed bug
@@ -299,7 +299,7 @@ examples/experiments/muqattaat/pooled.nova	bc899d46238b95270541346829c65f10b3472
 examples/experiments/muqattaat/pooled.receipt.json	80d13a108e8fb8342c3785d31ca0a047db45b9e0	4889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/pooled_report.json	0d5a39e7e1fa4307b77246e2d8853964fd0b68d4	38	pending	
 examples/experiments/muqattaat/report.json	c7fccadb10d6bab632b8033e64f832387ad866d6	252	audited	JSON parsed (dict keys letters_tested/untestable_single_sura/permutations/fdr/leads/rows); no confirmed bug
-examples/experiments/quran-explore/README.md	68fe33ab394c42e21efdebf233eb12a77de2c008	50	pending	
+examples/experiments/quran-explore/README.md	68fe33ab394c42e21efdebf233eb12a77de2c008	50	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 examples/experiments/quran-explore/mim_followup.json	1929d7bcd358dbef1af4620c2c665332c2a5456f	18	pending	
 examples/experiments/quran-explore/report.json	10758b52186a167e3ae4cfd801b9efe190816386	138	audited	JSON parsed (dict keys tests_run/discovery_candidates/confirmed/permutations/fdr/split_seed/rows); no confirmed bug
 examples/experiments/quran-explore/stage1_discovery.nova	800bbc225eeb22fe037c4f6cb0e1a2c65ba77fcd	633	audited	loaded via nova.core.load_module (1 graph); no confirmed bug found
@@ -308,7 +308,7 @@ examples/experiments/quran-explore/stage2_holdout.nova	80b7f2e7e7117d4d47ce1b247
 examples/experiments/quran-explore/stage2_holdout.receipt.json	fd2149df12a732037b3b01b1fba9f23cafc627b4	1889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/gauss_sum_identity.nova	39ce849c18f3e37c41790d20bfb79b4da02762ab	31	pending	
 examples/inputs.nova	ce68259d0a692ccbe0e534af2e2d1ef3f1e21632	10	pending	
-examples/nested_conditional_region.nova	bfde500e49972100d20fd332d4ad2dd418a81a66	51	pending	
+examples/nested_conditional_region.nova	bfde500e49972100d20fd332d4ad2dd418a81a66	51	audited	load_module OK (7 graphs); no confirmed bug
 examples/nicomachus.nova	d88ae2d26e6fe24181dafd58c5c3376ff420648a	33	pending	
 examples/odd_square_identity.nova	12afc0d61a3ec0d72bc54d36f77d81181b25b045	30	pending	
 examples/permutation-test.nova	4191a2528115dfca3544f08b47782c6568ea30ec	14	pending	
