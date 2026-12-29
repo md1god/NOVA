@@ -10,7 +10,7 @@ import sys
 from typing import Any
 
 from . import bytes as bytes_mod, int64, numeric, text as text_mod, uint64
-from .core import OPS
+from .core import DEFAULT_LIMITS, OPS
 from .errors import NovaError
 from .experiment import (
     CORRECTIONS,
@@ -139,6 +139,94 @@ def _load_json_object(data: bytes, where: str) -> dict[str, Any]:
     return value
 
 
+def _comparison_ids(experiment: dict[str, Any]) -> list[str]:
+    return [item["id"] for item in experiment["family"]["comparisons"]]
+
+
+def _validate_p_values_map(p_values: Any, experiment: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(p_values, dict):
+        raise NovaError("proposal.p_values must be an object keyed by comparison id.")
+    expected = _comparison_ids(experiment)
+    if len(p_values) != len(expected) or set(p_values) != set(expected):
+        raise NovaError("proposal.p_values must name every declared comparison exactly once.")
+    return {ident: p_values[ident] for ident in expected}
+
+
+def _validate_observations(observations: Any, experiment: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    if not isinstance(observations, dict):
+        raise NovaError("proposal.observations must be an object keyed by comparison id.")
+    expected = _comparison_ids(experiment)
+    if len(observations) != len(expected) or set(observations) != set(expected):
+        raise NovaError("proposal.observations must name every declared comparison exactly once.")
+    out: dict[str, dict[str, Any]] = {}
+    for ident in expected:
+        item = observations[ident]
+        if not isinstance(item, dict):
+            raise NovaError(f"proposal.observations[{ident!r}] must be an object.")
+        out[ident] = item
+    return out
+
+
+def _recompute_p_values(experiment: dict[str, Any], observations: dict[str, dict[str, Any]]) -> dict[str, float]:
+    """Recompute p-values from supplied raw observations using the declared test.
+
+    This executes the declared hypothesis-test operation deterministically. It
+    does not prove hypothesis truth, authorship, pre-registration time, or that
+    the supplied observations correspond to any external dataset.
+    """
+    test = experiment["preregistration"]["test"]
+    prereg = experiment["preregistration"]
+    spec = OPS.get(test)
+    if spec is None:
+        raise NovaError(f"experiment.preregistration.test is not a cataloged operation: {test!r}")
+    input_names, _, output_type = spec
+    if output_type != "f64":
+        raise NovaError(f"experiment.preregistration.test must produce an f64 p-value: {test!r}")
+    kind = EXPERIMENT_OP_KINDS.get(test)
+    if kind not in {"permutation_test", "contingency_test"}:
+        raise NovaError(f"experiment.preregistration.test is not a hypothesis-test operation: {test!r}")
+
+    result: dict[str, float] = {}
+    for ident, obs in observations.items():
+        where = f"proposal.observations[{ident!r}]"
+        if kind == "permutation_test":
+            # Permutation tests take (x, y, permutations, seed). Use the
+            # preregistered permutations/seed so replay is bound to the declared
+            # experiment parameters.
+            expected_keys = {"x", "y"}
+            extra = set(obs) - expected_keys
+            missing = expected_keys - set(obs)
+            if missing or extra:
+                raise NovaError(f"{where}: missing fields {sorted(missing)}, unknown fields {sorted(extra)}.")
+            args = [obs["x"], obs["y"], prereg["permutations"], prereg["seed"]]
+        else:
+            # Contingency tests (fisher_exact/chi_square) take (a,b,c,d).
+            expected_keys = set(input_names)
+            extra = set(obs) - expected_keys
+            missing = expected_keys - set(obs)
+            if missing or extra:
+                raise NovaError(f"{where}: missing fields {sorted(missing)}, unknown fields {sorted(extra)}.")
+            args = [obs[name] for name in input_names]
+
+        # Validate/coerce argument shapes through the same numeric normalizer used
+        # by the runtime, then execute the real operation implementation.
+        normalized_args: list[Any] = []
+        for name, arg in zip(input_names, args):
+            arg_type = spec[1][list(input_names).index(name)]
+            normalized_args.append(
+                numeric.normalize(arg, arg_type, f"{where}.{name}", DEFAULT_LIMITS.max_array_length)
+            )
+        value = numeric.evaluate(test, normalized_args, where, DEFAULT_LIMITS)
+        try:
+            p_value = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise NovaError(f"{where}: test did not return a finite p-value.") from None
+        if not (p_value == p_value and abs(p_value) != float("inf")) or not 0.0 <= p_value <= 1.0:
+            raise NovaError(f"{where}: test returned a non-probability p-value.")
+        result[ident] = p_value
+    return result
+
+
 def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
     """Validate a proposed experiment and replay its deterministic decision.
 
@@ -146,18 +234,23 @@ def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
       {"experiment": <nova.experiment/0.1>, "p_values": {"comparison_id": p, ...}}
       {"experiment": <nova.experiment/0.1>, "finding": <nova.finding/0.1>}
       {"experiment": <nova.experiment/0.1>, "p_values": {...}, "finding": <...>}
+      {"experiment": <nova.experiment/0.1>, "observations": {"comparison_id": {...}, ...}}
+      {"experiment": <nova.experiment/0.1>, "observations": {...}, "p_values": {...}, "finding": <...>}
 
     The proposal is accepted only when validation passes and the derived finding is
-    identical to the supplied finding (when present). No model is called.
+    identical to the supplied finding (when present). When observations are
+    supplied, p-values are recomputed from the raw observation inputs using the
+    declared hypothesis-test operation and preregistered parameters. No model is
+    called.
     """
     if not isinstance(proposal, dict):
         raise NovaError("proposal must be an object.")
-    allowed = {"experiment", "p_values", "finding"}
+    allowed = {"experiment", "p_values", "finding", "observations"}
     extra = set(proposal) - allowed
     if "experiment" not in proposal or extra:
-        raise NovaError(f"proposal must contain experiment and optional p_values/finding; unknown: {sorted(extra)}")
-    if "p_values" not in proposal and "finding" not in proposal:
-        raise NovaError("proposal must contain p_values or finding.")
+        raise NovaError(f"proposal must contain experiment and optional p_values/finding/observations; unknown: {sorted(extra)}")
+    if "p_values" not in proposal and "finding" not in proposal and "observations" not in proposal:
+        raise NovaError("proposal must contain p_values, finding, or observations.")
 
     experiment = validate_experiment(proposal["experiment"])
     catalog = build_catalog()
@@ -177,17 +270,32 @@ def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
         "declaredTest": declared_test,
     }
 
-    # NOVA does not execute the statistical test or recompute p-values from data here.
-    # It only replays the deterministic derivation (correction + status decision).
+    # Recompute p-values from supplied raw observations when present. This is a
+    # deterministic execution of the declared test operation; it does not prove
+    # hypothesis truth, authorship, pre-registration time, or external data identity.
     derived = None
     p_values_source = None
-    if "p_values" in proposal:
-        p_values = proposal["p_values"]
-        if not isinstance(p_values, dict):
-            raise NovaError("proposal.p_values must be an object keyed by comparison id.")
-        derived = derive_finding(experiment, p_values)
+    recomputed_p_values = None
+    if "observations" in proposal:
+        observations = _validate_observations(proposal["observations"], experiment)
+        recomputed_p_values = _recompute_p_values(experiment, observations)
+        derived = derive_finding(experiment, recomputed_p_values)
         result["derivedFinding"] = derived
-        p_values_source = "proposal"
+        result["recomputedPValues"] = dict(recomputed_p_values)
+        p_values_source = "observations"
+
+    if "p_values" in proposal:
+        p_values = _validate_p_values_map(proposal["p_values"], experiment)
+        if recomputed_p_values is not None:
+            for ident in _comparison_ids(experiment):
+                if float(p_values[ident]) != recomputed_p_values[ident]:
+                    raise NovaError(
+                        f"proposal.p_values[{ident!r}] does not match p-value recomputed from observations."
+                    )
+        else:
+            derived = derive_finding(experiment, p_values)
+            result["derivedFinding"] = derived
+            p_values_source = "proposal"
 
     if "finding" in proposal:
         finding = validate_finding(proposal["finding"], experiment)
@@ -205,7 +313,7 @@ def validate_experiment_proposal(proposal: Any) -> dict[str, Any]:
         result["finding"] = derived
 
     result["derived"] = True
-    result["p_values_recomputed"] = False
+    result["p_values_recomputed"] = recomputed_p_values is not None
     result["p_values_source"] = p_values_source
     result["status"] = derived["status"] if derived is not None else "validated"
     return result
