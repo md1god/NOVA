@@ -576,9 +576,9 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 **Exit:** NOVA applications can safely reuse established libraries without hiding foreign-code trust boundaries.
 
 ### Stage 7 — WebAssembly and web development
-**Status: Planned.**
+**Status: Experimental backend and CLI build path exist for a restricted scalar subset; full stage remains planned.**
 
-- [ ] WASM backend and independent runtime conformance.
+- [ ] Expand WASM backend coverage and establish independent runtime conformance.
 - [ ] WASI and browser capability profiles.
 - [ ] DOM/browser API interop and JavaScript boundary.
 - [ ] HTTP, WebSocket, server APIs, and database adapters.
