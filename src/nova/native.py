@@ -31,6 +31,7 @@ SUPPORTED_OPS = {
 }
 I32_MIN = -(2**31)
 I32_MAX = 2**31 - 1
+MAX_NATIVE_SOURCE_BYTES = 64 * 1024 * 1024
 
 
 class NativeUnsupported(NovaError):
@@ -60,7 +61,11 @@ def compiler_path(compiler: str | None = None) -> str | None:
 
 def _c_string(value: str) -> str:
     """Encode UTF-8 bytes with fixed-width C octal escapes."""
-    return '"' + "".join(f"\\{byte:03o}" for byte in value.encode("utf-8")) + '"'
+    try:
+        encoded = value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise NovaError("Native source contains a string that is not valid Unicode.") from None
+    return '"' + "".join(f"\\{byte:03o}" for byte in encoded) + '"'
 
 
 def _value_type(node: dict[str, Any]) -> str:
@@ -272,7 +277,12 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             lines.append(f"  printf(\"%\" PRId32, {local[producer]});")
     lines.extend(["  fputs(\"}\\n\", stdout);", "  return 0;", "}", ""])
 
-    return NativeProgram("\n".join(lines), selected, params, tuple(outputs))
+    generated = "\n".join(lines)
+    if len(generated.encode("utf-8")) > MAX_NATIVE_SOURCE_BYTES:
+        raise NativeUnsupported(
+            f"generated C source exceeds the {MAX_NATIVE_SOURCE_BYTES}-byte native backend limit"
+        )
+    return NativeProgram(generated, selected, params, tuple(outputs))
 
 
 def build_executable(
