@@ -1,0 +1,24 @@
+# S1-4 — WASM host-memory preflight primitives
+
+## Implemented (stage 1, not yet wired into wasm.py)
+- Added src/nova/wasm_memory.py with explicit little-endian f64[] encode/decode.
+- Added bounded wasm32 pointer/length validation: strict integer types (bool rejected), 8-byte alignment, element-count cap, span-overflow checks, and actual-memory bounds before dereference.
+- Added deterministic host-side linear-memory planning for named input/output buffers, with a null guard, non-overlapping aligned spans, page-rounded memory size and a 64-MiB default cap.
+- Added tests/test_wasm_memory.py for subnormal/negative-zero bit round-trip, invalid/non-finite host values, span errors, page bounds, deterministic allocation and budget exhaustion.
+
+## Limits
+This is the host ABI safety layer only. It is not integrated into src/nova/wasm.py; WASM continues to reject f64[], core.f64m.transpose and core.f64m.matmul. No WebAssembly memory section, pointer/length function ABI, transpose lowering or exact matrix superaccumulator has been landed. The 64-MiB cap is a host-side design default, not yet a live runtime guarantee.
+
+## Next gates
+1. Wire the validated plan into the Node runner and a bounded WASM memory section.
+2. Add f64[] identity/pass-through and transpose using host-provided output buffers.
+3. Add and independently verify the exact fixed-limb superaccumulator.
+4. Add matmul lowering and differential golden/property tests.
+5. Only then advertise full S1-4 WASM matrix support.
+
+## العربية
+أُضيفت المرحلة الأولى من طبقة أمان ذاكرة WASM على جانب المضيف: ترميز/فك ترميز f64[] بترتيب little-endian، والتحقق من المؤشر والطول والمحاذاة وتجاوز العنوان وحدود الذاكرة قبل القراءة، وتخطيط حتمي لمخازن الإدخال والإخراج دون تداخل وبحد افتراضي 64 MiB. تشمل الاختبارات القيم الجزئية الدقيقة والصفر السالب والمدخلات غير المنتهية ومؤشرات غير صالحة وتجاوز الذاكرة.
+
+هذه الأدوات لم تُربط بعد بمترجم WASM؛ لذلك ما زال f64[] وعمليتا المصفوفات مرفوضة صراحةً. المتبقي هو دمج الذاكرة في Node runner، وتمرير المؤشر/الطول، ثم transpose، وبعده مجمّع matmul الصحيح الدقيق، واختبارات مقارنة مستقلة.
+
+STATUS: partial
