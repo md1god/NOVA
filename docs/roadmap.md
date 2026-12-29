@@ -100,26 +100,29 @@ Planned: profile real workloads, identify operations stable and frequent enough 
 
 ## Explorer observation interoperability
 
-**Status: In progress — Explorer-side persistence and export adapter implemented; NOVA-side reader not implemented.**
+**Status: In progress (partial).** The `NOVA-OBS/0.1` / `NOVA-OBS-ARCHIVE/0.1` envelope is defined and NOVA has a reader/bridge (`nova.obs.read_archive`, `nova.archive.execute_archive_graph` / `receipt_to_archive` / `replay_archive_execution`) with strict validation and tests. Explorer-side persistence/export and full end-to-end round-trip fixtures remain tracked separately.
 
 - [x] Define the experimental `NOVA-OBS/0.1` and `NOVA-OBS-ARCHIVE/0.1` envelope.
 - [x] Connect Explorer's multi-model discovery and acoustic measurement runs to per-project archive storage.
 - [x] Keep raw observations, derived measurements, hypotheses, and provenance separate.
-- [ ] Add a NOVA-side archive reader with strict schema, size, and provenance validation.
-- [ ] Add round-trip fixtures exported by Explorer and validated by NOVA.
+- [x] Add a NOVA-side archive reader with strict schema, size, and provenance validation (`src/nova/obs.py`, `tests/test_obs.py`, `tests/test_obs_resource_limits.py`).
+- [x] Add NOVA-side archive execution/replay bridge and receipt-export round-trip tests (`src/nova/archive.py`, `tests/test_archive_bridge.py`).
+- [ ] Add round-trip fixtures exported by Explorer and validated by NOVA (Explorer-side export fixture still needed).
 - [ ] Only then consider typed stream/tensor operations for analysis; do not imply that numeric payloads carry universal meaning.
 
 **Exit criteria:** NOVA reads and validates Explorer archives without losing source values or provenance; malformed, oversized, or ambiguous records fail explicitly. The archive remains distinct from executable NOVA-IR until a separate typed operation contract is specified.
 
-## Immediate next milestone
+## Immediate next milestone (historical; completed/superseded)
 
-1. Add a real parser for a deliberately small NOVA Text grammar.
-2. Define parser diagnostics and source locations.
-3. Compile parsed syntax into the existing Core Graph rather than creating a second execution model.
-4. Add parser fixtures for valid and invalid programs.
-5. Keep effect/capability enforcement marked as unimplemented until executable checks and tests exist.
+The original Stage 1 parser milestone below is completed in the current prototype; keep this section as history, not as the active next step.
 
-Do not start with games, operating systems, or GPU execution. Those workloads are useful later, but they make it difficult to isolate whether the core model is sound.
+1. [x] Add a real parser for a deliberately small NOVA Text grammar.
+2. [x] Define parser diagnostics and source locations.
+3. [x] Compile parsed syntax into the existing Core Graph rather than creating a second execution model.
+4. [x] Add parser fixtures for valid and invalid programs.
+5. [~] Keep effect/capability enforcement narrow and fail-closed until the full authority lifecycle is implemented (a first executable slice exists; delegation/scoping/resources remain).
+
+For the active strategic plan and current priorities, use [ROADMAP-UNIVERSAL.md](ROADMAP-UNIVERSAL.md) and [ROADMAP-PROGRESS.md](ROADMAP-PROGRESS.md). Do not start with games, operating systems, or GPU execution before the core model is sound.
 
 ## Status tracking
 
