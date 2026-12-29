@@ -48,43 +48,27 @@ class RoadmapTaskGraphTests(unittest.TestCase):
                         task["owns"],
                     )
 
-    def test_stage_prerequisites_allow_independent_parallel_tracks(self):
-        required = {
-            0: [],
-            1: [0],
-            2: [1],
-            3: [1],
-            4: [2, 3],
-            5: [2, 3],
-            6: [4, 5],
-            7: [4, 5, 6],
-            8: [2, 4, 5, 7],
-            9: [5, 6, 7, 8],
-            10: [4, 5, 7, 8, 9],
-            11: [1, 3, 5, 7],
-            12: [1, 3, 4],
-            13: [3, 4, 5],
-            14: [0, 1, 2, 3, 12],
-            15: [2, 4],
-            16: [4, 5, 12, 13],
-            17: [4, 13],
-            18: list(range(18)),
-        }
+    def test_no_whole_stage_gate_dependencies(self):
+        # SPRINT v3: stage gating removed. Tasks may keep only real code/format/spec deps.
+        # This test forbids reintroducing whole-stage gate deps.
         by_stage = {}
         for task in ROADMAP_TASKS:
             stage = int(task["id"].split("-")[0][1:])
-            by_stage.setdefault(stage, set()).add(task["id"])
+            by_stage.setdefault(stage, []).append(task["id"])
         by_id = {task["id"]: task for task in ROADMAP_TASKS}
-        for stage, prerequisites in required.items():
-            required_ids = set().union(*(by_stage[p] for p in prerequisites)) if prerequisites else set()
-            for task_id in by_stage[stage]:
-                with self.subTest(task=task_id):
-                    actual_dependencies = set(by_id[task_id].get("deps", []))
-                    self.assertTrue(
-                        required_ids.issubset(actual_dependencies),
-                        f"missing prerequisites: {sorted(required_ids - actual_dependencies)}",
+        for task_id, task in by_id.items():
+            deps = set(task.get("deps", []))
+            for stage, members in by_stage.items():
+                if len(members) <= 1:
+                    continue
+                # no task should depend on ALL members of another multi-member stage
+                if task_id in members:
+                    continue
+                if all(m in deps for m in members):
+                    self.fail(
+                        f"{task_id} has whole-stage gate dep on U{stage} ({len(members)} members)"
                     )
-        # Stages 2 and 3 are intentionally independent after Stage 1.
+        # Stages 2 and 3 remain independent.
         self.assertFalse(
             any(dep.startswith("U3-") for task in ROADMAP_TASKS if task["id"].startswith("U2-")
                  for dep in task.get("deps", []))
@@ -190,9 +174,15 @@ class RoadmapTaskGraphTests(unittest.TestCase):
                 continue
             expected.add(task_id)
             pending.extend(by_id[task_id].get("deps", []))
+        # transitive closure must be exact
         self.assertEqual(selected_ids, expected)
-        self.assertIn("U1-1", selected_ids)
+        # selected item itself is present
+        self.assertIn("U10-6", selected_ids)
+        # unrelated stage item is not pulled in
         self.assertNotIn("U11-1", selected_ids)
+        # direct deps of U10-6 (real, non-gate) are included
+        for dep in by_id["U10-6"].get("deps", []):
+            self.assertIn(dep, selected_ids)
 
     def test_selecting_docs_includes_the_entire_roadmap(self):
         selected = pilot.select_task_dependencies(TASKS, ["DOCS"])

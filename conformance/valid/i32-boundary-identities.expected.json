@@ -1,9 +1,9 @@
 {
-   result: {
-    min_plus_zero: -2147483648,
-    max_minus_zero: 2147483647,
-    max_times_one: 2147483647,
-    min_div_one: -2147483648,
-    rem_boundary: 0
+  "result": {
+    "min_plus_zero": -2147483648,
+    "max_minus_zero": 2147483647,
+    "max_times_one": 2147483647,
+    "min_div_one": -2147483648,
+    "rem_boundary": 0
   }
 }
