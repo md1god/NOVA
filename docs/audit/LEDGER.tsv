@@ -314,7 +314,7 @@ examples/odd_square_identity.nova	12afc0d61a3ec0d72bc54d36f77d81181b25b045	30	au
 examples/permutation-test.nova	4191a2528115dfca3544f08b47782c6568ea30ec	14	audited	load_module OK; no confirmed bug
 examples/trace.nova	de6effda333564932e1fa1a6f26054bbdb8a1c61	15	audited	load_module OK; no confirmed bug
 pyproject.toml	c7ece6e2046a5e7e8a2ea118ad9ad6eae4c5de1f	24	pending	
-scripts/conformance_suite.py	b8ce8f7e07deb2730589ab2c9fc0327fc41cddb3	450	pending	
+scripts/conformance_suite.py	b8ce8f7e07deb2730589ab2c9fc0327fc41cddb3	450	audited	py_compile OK; no confirmed bug (audit by compile/execution context)
 scripts/nova_orchestrator.py	50aa86db404c5e7e02406b6123cf8b02ebd544ec	576	audited	py_compile OK; no confirmed bug (audit by compile/inspection scope)
 scripts/perf_baseline.py	62d69db0d6af9c2b5ab97db6d6a36f227223eb2b	197	pending	
 scripts/repro_benchmark.py	262563c0ae17f09ffd841894cca6ef2dc642b963	212	pending	
@@ -379,7 +379,7 @@ tests/test_contract_proof.py	5eeca120c1d1be2970b417ca6bbfec02bea68dcd	216	pendin
 tests/test_contract_receipts.py	278802f512554e0cc1c48506741acee946325662	111	pending	
 tests/test_contract_report.py	8cd5c6360535ba3d03f84c8666b59b28e92fceea	26	pending	
 tests/test_contracts.py	41ce2e3958b029285697ac46e85ea32f3df4bfd1	91	pending	
-tests/test_core.py	0c159bc70cae46d5cfea5f237930a80d56ac8f13	371	pending	
+tests/test_core.py	0c159bc70cae46d5cfea5f237930a80d56ac8f13	371	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_corpus_agreement.py	cfb30b1d1d6b05d5f93a3381895cb55d18ed313e	52	pending	
 tests/test_default_graph.py	f036f200bc6e1fcb9a2ca8513bf1ddcb3be2ebdd	47	pending	
 tests/test_dependabot_hygiene.py	1fa7f1cb2fc29ffffe245ff729cb395fba66214f	271	pending	
@@ -387,9 +387,9 @@ tests/test_diabetes_scan.py	117119779d8ef05420f84aadc3c7c3329f56a17f	22	pending
 tests/test_discovery.py	d068d110a5feaee0f5e8fd5ff33a6a8bc35ee998	46	pending	
 tests/test_docs_hygiene.py	7d364088da4eddf43f637da67fdcade4d5837c2e	69	pending	
 tests/test_effects.py	e7302750202a65929462b4842bd7ed1bdfbe3df6	152	pending	
-tests/test_error_taxonomy.py	86a7e6a197e7c8d3431bd23eefd50642f20fe8ef	388	pending	
+tests/test_error_taxonomy.py	86a7e6a197e7c8d3431bd23eefd50642f20fe8ef	388	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_evidence_gaps.py	bb15c159cc408e8a618657fc81f3e8f4e4cfd53d	60	pending	
-tests/test_experiment.py	0e654b5bc9dde79c0bab4dcedb6747de634acafa	419	pending	
+tests/test_experiment.py	0e654b5bc9dde79c0bab4dcedb6747de634acafa	419	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_f64_oracle.py	dd6ad9e09af2697c62b701a6cb87985ecfa7be1f	263	pending	
 tests/test_finite_identity_examples.py	6d6aadf4f82f1032bc03dd4a65d492a40a0c1fe0	43	pending	
 tests/test_fuzz_deterministic.py	cc6b6b889f00fc9f1bb6048b06538b588fdaa12c	228	pending	
@@ -419,7 +419,7 @@ tests/test_operation_catalog.py	8e3cbc88efa05a9227af754373cd3b7ca2b9ca60	179	pen
 tests/test_perf_baseline.py	ca49bde3f3a6393f1f0b36ca8f91b3c29df5933c	70	pending	
 tests/test_pybackend.py	25a9e4e2b0d93ad4d10d51ec06951efbff551c21	190	pending	
 tests/test_quran_explore.py	0d080152bf77dcd24db6dfec80bce4f050ccefd9	24	pending	
-tests/test_receipt.py	03d47c49c255e6d15e5830b3cc801b31482de519	456	pending	
+tests/test_receipt.py	03d47c49c255e6d15e5830b3cc801b31482de519	456	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_regions.py	abae891b0e5665b28ecaf781c806cdb38e417959	497	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_repro_benchmark.py	8564a7af11ea640dff3c3477d9a16ec20aba4108	90	pending	
 tests/test_roadmap_task_graph.py	5b95a8acf253f39822f0e8734096cf55dc0b90b5	294	pending	
@@ -430,7 +430,7 @@ tests/test_s2_5_power.py	ee902a7065a175abdc540a8d63de6a70e49d1947	119	pending
 tests/test_s3_1_contract_doc.py	3b14dd7485311a5491572938a45139d94adabe21	149	pending	
 tests/test_s3_2_contract_doc.py	75c142ae0bbf6134466639ac9cfe64c183ab6c18	103	pending	
 tests/test_s4_2_design_doc.py	769339122f02eb20ccc83ff92bee147bea168bc7	222	pending	
-tests/test_s4_3_finding_replay.py	748dc6fe70223640914f80872c8ff1fa667b4070	333	pending	
+tests/test_s4_3_finding_replay.py	748dc6fe70223640914f80872c8ff1fa667b4070	333	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_scan.py	e189b333511989ee865b5bfeb6422f68b622520e	56	pending	
 tests/test_spearman.py	299c489a19973720d0577a2ab17ffb393ed6f4aa	78	pending	
 tests/test_split.py	8869fdb45a72168b8f01e22aa90bd80761232786	34	pending	
