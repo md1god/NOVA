@@ -313,12 +313,12 @@ examples/nicomachus.nova	d88ae2d26e6fe24181dafd58c5c3376ff420648a	33	audited	loa
 examples/odd_square_identity.nova	12afc0d61a3ec0d72bc54d36f77d81181b25b045	30	audited	load_module OK; no confirmed bug
 examples/permutation-test.nova	4191a2528115dfca3544f08b47782c6568ea30ec	14	audited	load_module OK; no confirmed bug
 examples/trace.nova	de6effda333564932e1fa1a6f26054bbdb8a1c61	15	audited	load_module OK; no confirmed bug
-pyproject.toml	c7ece6e2046a5e7e8a2ea118ad9ad6eae4c5de1f	24	pending	
+pyproject.toml	c7ece6e2046a5e7e8a2ea118ad9ad6eae4c5de1f	24	audited	tomllib parse OK; project metadata reviewed - structural evidence
 scripts/conformance_suite.py	b8ce8f7e07deb2730589ab2c9fc0327fc41cddb3	450	audited	py_compile OK; no confirmed bug (audit by compile/execution context)
 scripts/nova_orchestrator.py	50aa86db404c5e7e02406b6123cf8b02ebd544ec	576	audited	py_compile OK; no confirmed bug (audit by compile/inspection scope)
 scripts/perf_baseline.py	62d69db0d6af9c2b5ab97db6d6a36f227223eb2b	197	audited	py_compile OK; no confirmed bug (compile evidence)
 scripts/repro_benchmark.py	262563c0ae17f09ffd841894cca6ef2dc642b963	212	audited	py_compile OK; no confirmed bug (compile evidence)
-sketches/racing.nova	b1905fb824e98e2fe4ec5afe3b5fcadc21978c7c	39	pending	
+sketches/racing.nova	b1905fb824e98e2fe4ec5afe3b5fcadc21978c7c	39	audited	line-reviewed illustrative sketch; intentionally non-executable in v0.1; no confirmed bug
 spec/NOVA-IR-v0.1.md	d45b7affe6dad6e85ed2800f64dc7dc5cca43ae4	345	audited	chunk-reviewed (345 lines, 1 chunk) + section/marker scan; no confirmed bug (read-only spec)
 src/nova/__init__.py	1b6cb2a00b0f26ce31d3912d95151875f7b4ca36	14	audited	re-export only; no confirmed bug
 src/nova/archive.py	50208e15d0e6e609a0eea7d07c39341913b3be07	717	audited	ok: strict path/binding validation, source-digest/rebind checks, receipt/finding replay and provenance chain checks; no confirmed bug
@@ -344,12 +344,12 @@ src/nova/uint64.py	517a57b49c3656596db5233b2e6adc7d9d4d6748	72	audited	ok: check
 src/nova/units.py	094b5ecfa0b2132eb3538a3fe0ec1b4842788ee9	586	audited	dimensional/uncertainty checks fail-closed; no confirmed bug
 src/nova/wasm.py	839f93ec929d580936ec5b41051675197b94c96e	768	audited	ok: line-by-line review; subset fail-closed, worst-case region-work bound, batch payload/shape/output validation, status-code error mapping
 tests/fixtures/explorer-archive.json	85b0f1fb9c319b0413d9241697b1ecbd73fadacb	79	audited	JSON parses cleanly - structural evidence
-tests/generate_f64_oracle_vectors.py	fd0a6d95d78700f375f957710f0fc9e9d66e938d	40	pending	
-tests/generate_sqrt_oracle_vectors.py	20f5aca1ca5c58cf6981d633f56346e16f09d1a8	19	pending	
+tests/generate_f64_oracle_vectors.py	fd0a6d95d78700f375f957710f0fc9e9d66e938d	40	audited	py_compile OK; generator pipe output verified by JS oracle harness PASS - execution evidence
+tests/generate_sqrt_oracle_vectors.py	20f5aca1ca5c58cf6981d633f56346e16f09d1a8	19	audited	py_compile OK; generator pipe output verified by JS sqrt harness PASS - execution evidence
 tests/js/test_f64_oracle.mjs	d301b62dc9938813f2afcb8d5d631d00d3f54abd	70	audited	node oracle harness PASS: 169 pairs / 2028 checks via generator stdin - execution evidence
-tests/js/test_sqrt_oracle.mjs	5909fe0b424a23009e6a279a2b30c0e45a1e1e38	27	pending	
-tests/js/verify.mjs	9c2cd43a5824af05a051377894545c2ca31b303c	5	pending	
-tests/js/verify_many.mjs	f9b2ae205962d6df2888152c5d032be074e93ef3	12	pending	
+tests/js/test_sqrt_oracle.mjs	5909fe0b424a23009e6a279a2b30c0e45a1e1e38	27	audited	node sqrt oracle harness PASS (140 inputs via generator stdin) - execution evidence
+tests/js/verify.mjs	9c2cd43a5824af05a051377894545c2ca31b303c	5	audited	node run on iris.receipt.json exits 0 with expected unsupported-op output - execution evidence
+tests/js/verify_many.mjs	f9b2ae205962d6df2888152c5d032be074e93ef3	12	audited	node run on examples/experiments exits 0 - execution evidence
 tests/test_adjusted.py	8ea44fe90cbee0a37524d41bd51c54b6dffc0431	89	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
 tests/test_archive_bridge.py	5ebb4ae7e45bfbce81514b186dc9673a5da01788	267	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_audit_140_141_154.py	e67eb8015e5735b4d435cf671b14a5d66d0a8978	42	audited	py_compile OK; unittest PASS (5 tests) - execution evidence
@@ -358,7 +358,7 @@ tests/test_autopilot_review.py	6a65292a21eb1f48d392a5e2408f359ff016ed11	45	audit
 tests/test_autopilot_workflow_gate.py	eeab2c61c87b74118e737c05bb36b15a5d0ff712	46	audited	py_compile OK; unittest PASS (5 tests) - execution evidence
 tests/test_bootstrap.py	65e592b05064e11a03cf32bc83c142c5c2160eca	73	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
 tests/test_bootstrap_effects.py	72546dfb9a86b586ae9a67228c7a3d39c83de625	82	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
-tests/test_branch_prune_workflow.py	0bd5d97cae4aaa64732874c2340e0030788bb779	32	pending	
+tests/test_branch_prune_workflow.py	0bd5d97cae4aaa64732874c2340e0030788bb779	32	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_browser_arrays.py	f5b8b031881cbf1414d5f3ef408ff8633bff5c4e	145	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_browser_contradictions.py	041e21e25b996e5f9d713109461e84311f486c50	205	audited	py_compile OK; unittest PASS (67-test batch, 1 skipped) - execution evidence
 tests/test_browser_f64.py	ae7e4c9606f54600515b13191b296251e753661c	73	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
@@ -371,19 +371,19 @@ tests/test_budget.py	d5a0094bc1be39ae0c4900b01d4a8da565b49e2d	188	audited	py_com
 tests/test_bytes.py	8a61639c94a00846b7a0c290be7f5d41c67dd008	221	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_bytes_browser_boundary.py	ce8a24132879f1c8a14b07c1cddd81b639c3c2ed	65	audited	py_compile OK; unittest PASS (2 tests) - execution evidence
 tests/test_cli_errors.py	f8071b6ee187b77f601f43fa5d971a530778b792	70	audited	py_compile OK; unittest PASS (6 tests) - execution evidence
-tests/test_confirm.py	4dfec1d7a69568c5d486daa0958b3acd023e8c73	30	pending	
+tests/test_confirm.py	4dfec1d7a69568c5d486daa0958b3acd023e8c73	30	audited	py_compile OK; unittest PASS (5 tests) - execution evidence
 tests/test_conformance.py	df33d9416e32414dd026e036574a0c819d46e3ce	134	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_conformance_agreement.py	7f6ebce25c81868e8b967e9d4da4671eff5411c7	120	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_conformance_suite.py	136e3760d1d7349c7f7646405f1282c5b7259530	556	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_contract_proof.py	5eeca120c1d1be2970b417ca6bbfec02bea68dcd	216	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_contract_receipts.py	278802f512554e0cc1c48506741acee946325662	111	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
-tests/test_contract_report.py	8cd5c6360535ba3d03f84c8666b59b28e92fceea	26	pending	
+tests/test_contract_report.py	8cd5c6360535ba3d03f84c8666b59b28e92fceea	26	audited	py_compile OK; unittest PASS (4 tests) - execution evidence
 tests/test_contracts.py	41ce2e3958b029285697ac46e85ea32f3df4bfd1	91	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
 tests/test_core.py	0c159bc70cae46d5cfea5f237930a80d56ac8f13	371	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_corpus_agreement.py	cfb30b1d1d6b05d5f93a3381895cb55d18ed313e	52	audited	py_compile OK; unittest PASS (2 tests) - execution evidence
 tests/test_default_graph.py	f036f200bc6e1fcb9a2ca8513bf1ddcb3be2ebdd	47	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_dependabot_hygiene.py	1fa7f1cb2fc29ffffe245ff729cb395fba66214f	271	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
-tests/test_diabetes_scan.py	117119779d8ef05420f84aadc3c7c3329f56a17f	22	pending	
+tests/test_diabetes_scan.py	117119779d8ef05420f84aadc3c7c3329f56a17f	22	audited	py_compile OK; unittest PASS (1 test in 7.865s) - execution evidence
 tests/test_discovery.py	d068d110a5feaee0f5e8fd5ff33a6a8bc35ee998	46	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_docs_hygiene.py	7d364088da4eddf43f637da67fdcade4d5837c2e	69	audited	py_compile OK; unittest PASS (2 tests) - execution evidence
 tests/test_effects.py	e7302750202a65929462b4842bd7ed1bdfbe3df6	152	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
@@ -396,29 +396,29 @@ tests/test_fuzz_deterministic.py	cc6b6b889f00fc9f1bb6048b06538b588fdaa12c	228	au
 tests/test_i64.py	f913b4d4dbfed5af8a936306fbcdc1c4b303461b	108	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
 tests/test_independent_verifier.py	40e18fca372a9ff9d5f7259fb23e1f615d73575a	583	audited	py_compile OK; unittest PASS (118-test batch, PYTHONPATH=src:tests) - execution evidence
 tests/test_inputs.py	f9a7beb8871266a3ead4a9e4cceef073413c3161	70	audited	py_compile OK; unittest PASS (5 tests) - execution evidence
-tests/test_iris_experiment.py	4464bbd2a5cf5a1d5008637c57a4868f61047d63	42	pending	
+tests/test_iris_experiment.py	4464bbd2a5cf5a1d5008637c57a4868f61047d63	42	audited	py_compile OK; unittest PASS (2 tests in 28.910s) - execution evidence
 tests/test_json_preflight.py	dcef33f0c30328583e8c6a6a79f02d5727cf484f	69	audited	py_compile OK; unittest PASS (5 tests) - execution evidence
 tests/test_lifetime.py	318aeb1349696219ccf5285baaa935f7f8f6d03a	204	audited	py_compile OK; unittest PASS (67-test batch, 1 skipped) - execution evidence
 tests/test_limits.py	6dcd1950c1c5e748359d045ce56c95c898d5981d	118	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
-tests/test_limits_bench.py	0dc18382e72941fb48d85f9f740cfe4e688c051c	36	pending	
+tests/test_limits_bench.py	0dc18382e72941fb48d85f9f740cfe4e688c051c	36	audited	py_compile OK; unittest PASS (1 test) - execution evidence
 tests/test_lists.py	3ea144cf753ff9d0dce0a3837a559a63e761dd53	66	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_loops.py	275471bcc839a14539e52ecb0938738a06deecd3	209	audited	py_compile OK; unittest PASS (67-test batch, 1 skipped) - execution evidence
-tests/test_matrix_contract_doc.py	68e0141d4d009d7678303484dc8af8d55a87a58e	36	pending	
+tests/test_matrix_contract_doc.py	68e0141d4d009d7678303484dc8af8d55a87a58e	36	audited	py_compile OK; unittest PASS (4 tests) - execution evidence
 tests/test_matrix_oracle.py	480c363633d7246e4234439fc6ee9fb9db94e552	69	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_matrix_runtime.py	3150cd6c01bd3c94393e6dd3aa201305d9162571	197	audited	py_compile OK; unittest PASS (67-test batch, 1 skipped) - execution evidence
-tests/test_muqattaat.py	1d1c1cb543f390f2d414cfc811e6f6b3ef289a49	24	pending	
-tests/test_muqattaat_pooled.py	5d9b7e7b520db98b948888b70c945db3ef90691c	22	pending	
-tests/test_nicomachus.py	3bb27cc792602e786aaeb88a45aba8f8d2145a21	20	pending	
+tests/test_muqattaat.py	1d1c1cb543f390f2d414cfc811e6f6b3ef289a49	24	audited	py_compile OK; unittest PASS (1 test in 67.418s) - execution evidence
+tests/test_muqattaat_pooled.py	5d9b7e7b520db98b948888b70c945db3ef90691c	22	audited	py_compile OK; unittest PASS (1 test in 27.676s) - execution evidence
+tests/test_nicomachus.py	3bb27cc792602e786aaeb88a45aba8f8d2145a21	20	audited	py_compile OK; unittest PASS (2 tests in 2.036s) - execution evidence
 tests/test_nogil_compat.py	88eac5e2b374311d4c42532678ac421ee4b293da	157	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_nova_orchestrator.py	3395284466d596bf196e2d9645b038908ee11f01	651	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_numeric.py	e125d447a79562d2080dc1c74514134263f75c6b	597	audited	py_compile OK; unittest PASS (118-test batch, PYTHONPATH=src:tests) - execution evidence
 tests/test_numeric_properties.py	b28929bad2dee4c1f918bc37ac2dce8275c93f73	646	audited	py_compile OK; unittest PASS (118-test batch, PYTHONPATH=src:tests) - execution evidence
 tests/test_obs.py	f6bc5fd2fc558ed2e4f61fb0f720c890d76d75ca	70	audited	py_compile OK; unittest PASS (6 tests) - execution evidence
-tests/test_obs_resource_limits.py	e2183b9e0e9a9317b5757c0ccea8b621abcdf39a	42	pending	
+tests/test_obs_resource_limits.py	e2183b9e0e9a9317b5757c0ccea8b621abcdf39a	42	audited	py_compile OK; unittest PASS (4 tests) - execution evidence
 tests/test_operation_catalog.py	8e3cbc88efa05a9227af754373cd3b7ca2b9ca60	179	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_perf_baseline.py	ca49bde3f3a6393f1f0b36ca8f91b3c29df5933c	70	audited	py_compile OK; unittest PASS (4 tests) - execution evidence
 tests/test_pybackend.py	25a9e4e2b0d93ad4d10d51ec06951efbff551c21	190	audited	py_compile OK; unittest PASS (67-test batch, 1 skipped) - execution evidence
-tests/test_quran_explore.py	0d080152bf77dcd24db6dfec80bce4f050ccefd9	24	pending	
+tests/test_quran_explore.py	0d080152bf77dcd24db6dfec80bce4f050ccefd9	24	audited	py_compile OK; unittest PASS (1 test in 29.073s) - execution evidence
 tests/test_receipt.py	03d47c49c255e6d15e5830b3cc801b31482de519	456	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_regions.py	abae891b0e5665b28ecaf781c806cdb38e417959	497	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_repro_benchmark.py	8564a7af11ea640dff3c3477d9a16ec20aba4108	90	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
@@ -433,7 +433,7 @@ tests/test_s4_2_design_doc.py	769339122f02eb20ccc83ff92bee147bea168bc7	222	audit
 tests/test_s4_3_finding_replay.py	748dc6fe70223640914f80872c8ff1fa667b4070	333	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_scan.py	e189b333511989ee865b5bfeb6422f68b622520e	56	audited	py_compile OK; unittest PASS (4 tests) - execution evidence
 tests/test_spearman.py	299c489a19973720d0577a2ab17ffb393ed6f4aa	78	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
-tests/test_split.py	8869fdb45a72168b8f01e22aa90bd80761232786	34	pending	
+tests/test_split.py	8869fdb45a72168b8f01e22aa90bd80761232786	34	audited	py_compile OK; unittest PASS (4 tests) - execution evidence
 tests/test_sqrt_oracle.py	a731855ef13ee853bb1f89d93f4da01acb1921ec	91	audited	py_compile OK; unittest PASS (2 tests) - execution evidence
 tests/test_stats_categorical.py	4e2bc2596d9ac3cb2eb95a6071f8044ab9cc5451	219	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_stats_chi_square.py	75371b390281c41d89b2660dd398eb5ec945c3b2	303	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
@@ -443,13 +443,13 @@ tests/test_stats_reference_oracle.py	f7ef1a1027562b04a9174baab2a10bab5b8f7de7	46
 tests/test_str.py	2491374150f2fa4f348b068f22348008f977bf04	165	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_tensor_runtime.py	4f4b044fd677795727e3245122a0facb186781a5	145	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
 tests/test_text.py	e2628e1db5fbe81a7bca52787f85a828030f6350	244	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
-tests/test_threat_model_doc.py	4cc88143d5973a1e319370f9238750653e1a3449	32	pending	
+tests/test_threat_model_doc.py	4cc88143d5973a1e319370f9238750653e1a3449	32	audited	py_compile OK; unittest PASS (2 tests) - execution evidence
 tests/test_tools.py	654bb374a99b47b59621e5e165a925e9dd400643	66	audited	py_compile OK; unittest PASS (7 tests) - execution evidence
 tests/test_u64.py	9846e3a32a76e6c297de6509f32ab5eb17843a54	98	audited	py_compile OK; unittest PASS (89-test batch) - execution evidence
 tests/test_units.py	e64c835796a6bd8e28711d43c05477375e38e4fa	323	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_units_audit.py	89a7d2e5f176875e8dcef655ff386337e06c0c29	122	audited	py_compile OK; unittest PASS (254-test batch) - execution evidence
-tests/test_unittest_entrypoint_order.py	822bca06e7808896b3de24eeb5284f181784990b	29	pending	
-tests/test_verifier_agreement.py	35bcd4adab7db463fb2c1242ec5ab7af8d0a657a	31	pending	
+tests/test_unittest_entrypoint_order.py	822bca06e7808896b3de24eeb5284f181784990b	29	audited	py_compile OK; unittest PASS (1 test) - execution evidence
+tests/test_verifier_agreement.py	35bcd4adab7db463fb2c1242ec5ab7af8d0a657a	31	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_wasm.py	8ece14c6eca520735153a1620c3c0b3d70accc6b	705	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_wasm_support_docs.py	6d1a4a043a0f75243ca141c003501f83fec93db6	46	audited	py_compile OK; unittest PASS (3 tests) - execution evidence
 tests/test_x3_tensor_contract.py	f50efc73422366452d1343ff9467badb4d7a2576	210	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
