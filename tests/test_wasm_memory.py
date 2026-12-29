@@ -34,7 +34,7 @@ class WasmMemoryPreflightTests(unittest.TestCase):
 
     def test_rejects_invalid_span_alignment_bounds_and_lengths(self):
         memory = WASM_PAGE_BYTES
-        for pointer, length in ((1, 1), (8, -1), (8, True), (memory, 1), (0xFFFFFFF8, 2), (8, 1_000_001)):
+        for pointer, length in ((0, 0), (8, 0), (8, 1), (1, 1), (8, -1), (8, True), (memory, 1), (0xFFFFFFF8, 2), (16, 1_000_001)):
             with self.subTest(pointer=pointer, length=length), self.assertRaises(NovaError):
                 validate_f64_span(pointer, length, memory)
 
