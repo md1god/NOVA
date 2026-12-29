@@ -1,0 +1,94 @@
+import io
+import unittest
+
+from nova.core import execute_module, NovaError
+from nova.formatter import format_text
+from nova.linter import lint_text
+from nova.lsp import process_message, read_message, write_message
+from nova.text import parse_text
+
+
+SOURCE = """module demo
+graph main {
+value: i32 = const 40
+two: i32 = const 2
+answer: i32 = core.i32.add.checked(left: value, right: two)
+out answer = answer
+}
+"""
+
+
+class NovaLanguageToolingTests(unittest.TestCase):
+    def test_formatter_is_canonical_idempotent_and_semantics_preserving(self):
+        formatted = format_text(SOURCE)
+        self.assertEqual(formatted, (
+            "module demo\\n"
+            "graph main {\\n"
+            "  value: i32 = const 40\\n"
+            "  two: i32 = const 2\\n"
+            "  answer: i32 = core.i32.add.checked(left: value, right: two)\\n"
+            "  out answer = answer\\n"
+            "}\\n"
+        ))
+        self.assertEqual(format_text(formatted), formatted)
+        self.assertEqual(execute_module(parse_text(SOURCE)), execute_module(parse_text(formatted)))
+
+    def test_formatter_rejects_semantically_invalid_graph(self):
+        invalid = "graph main {\\n  bad: bool = const 7\\n  out value = bad\\n}\\n"
+        with self.assertRaises(NovaError):
+            format_text(invalid)
+
+    def test_linter_reports_validation_errors_and_style_warnings(self):
+        diagnostics = lint_text("graph main {\\n\\tvalue: i32 = const 1  \\n  out value = value\\n}\\n")
+        self.assertEqual([item.code for item in diagnostics], [
+            "nova.tabs", "nova.trailing-whitespace",
+        ])
+        broken = lint_text("graph main {\\n  value: i32 = const nope\\n}\\n")
+        self.assertEqual(len(broken), 1)
+        self.assertEqual(broken[0].severity, "error")
+        self.assertEqual(broken[0].line, 2)
+
+    def test_lsp_initialize_and_document_diagnostics(self):
+        documents = {}
+        init, stop = process_message({"jsonrpc": "2.0", "id": 1, "method": "initialize"}, documents)
+        self.assertFalse(stop)
+        self.assertEqual(init[0]["result"]["capabilities"]["textDocumentSync"]["change"], 1)
+        uri = "file:///workspace/main.nova"
+        opened, stop = process_message({
+            "jsonrpc": "2.0", "method": "textDocument/didOpen",
+            "params": {"textDocument": {"uri": uri, "text": SOURCE}},
+        }, documents)
+        self.assertFalse(stop)
+        self.assertEqual(documents[uri], SOURCE)
+        self.assertEqual(opened[0]["params"]["diagnostics"], [])
+        changed, _ = process_message({
+            "jsonrpc": "2.0", "method": "textDocument/didChange",
+            "params": {
+                "textDocument": {"uri": uri},
+                "contentChanges": [{"text": "graph main {\\n  bad: bool = const 1\\n}\\n"}],
+            },
+        }, documents)
+        self.assertEqual(changed[0]["params"]["diagnostics"][0]["range"]["start"]["line"], 1)
+        closed, _ = process_message({
+            "jsonrpc": "2.0", "method": "textDocument/didClose",
+            "params": {"textDocument": {"uri": uri}},
+        }, documents)
+        self.assertNotIn(uri, documents)
+        self.assertEqual(closed[0]["params"]["diagnostics"], [])
+
+    def test_lsp_content_length_framing_round_trips_utf8(self):
+        message = {"jsonrpc": "2.0", "id": 9, "method": "initialize", "params": {"locale": "العربية"}}
+        stream = io.BytesIO()
+        write_message(stream, message)
+        stream.seek(0)
+        self.assertEqual(read_message(stream), message)
+
+    def test_lsp_rejects_truncated_and_oversized_frames(self):
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            read_message(io.BytesIO(b"Content-Length: 10\\r\\n\\r\\n{}"))
+        with self.assertRaisesRegex(ValueError, "size limit"):
+            read_message(io.BytesIO(b"Content-Length: 999999999\\r\\n\\r\\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()
