@@ -124,6 +124,37 @@ graph g {
         self.assertTrue(cap.closed)
         self.assertTrue(cap.revoked)
 
+    def test_auto_release_cleans_up_external_resource_on_success(self):
+        from nova.core import Capability
+
+        events = []
+
+        class ExternalResource:
+            def __call__(self, value):
+                events.append(("write", value))
+
+            def close(self):
+                events.append("closed")
+
+        module = parse_text(
+            """
+graph g {
+  capability log: Trace.Write
+  value: i32 = const 7
+  traced: i32 = core.i32.trace(value: value) using log
+  out result = traced
+}
+"""
+        )
+        cap = Capability("Trace.Write", handler=ExternalResource())
+        result = execute_module(
+            module, None, {"log": cap}, auto_release_capabilities=True
+        )
+        self.assertEqual(result, {"result": 7})
+        self.assertEqual(events, [("write", 7), "closed"])
+        self.assertTrue(cap.closed)
+        self.assertTrue(cap.revoked)
+
     def test_auto_release_cleans_up_on_cancellation(self):
         from nova.core import Capability
 
