@@ -351,7 +351,7 @@ tests/js/test_sqrt_oracle.mjs	5909fe0b424a23009e6a279a2b30c0e45a1e1e38	27	pendin
 tests/js/verify.mjs	9c2cd43a5824af05a051377894545c2ca31b303c	5	pending	
 tests/js/verify_many.mjs	f9b2ae205962d6df2888152c5d032be074e93ef3	12	pending	
 tests/test_adjusted.py	8ea44fe90cbee0a37524d41bd51c54b6dffc0431	89	pending	
-tests/test_archive_bridge.py	5ebb4ae7e45bfbce81514b186dc9673a5da01788	267	pending	
+tests/test_archive_bridge.py	5ebb4ae7e45bfbce81514b186dc9673a5da01788	267	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_audit_140_141_154.py	e67eb8015e5735b4d435cf671b14a5d66d0a8978	42	pending	
 tests/test_autopilot.py	218a8bb4cd5339b2955726be242c75128cb13adc	882	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_autopilot_review.py	6a65292a21eb1f48d392a5e2408f359ff016ed11	45	pending	
@@ -365,7 +365,7 @@ tests/test_browser_f64.py	ae7e4c9606f54600515b13191b296251e753661c	73	pending
 tests/test_browser_i64.py	570f10691a0ea3177e62c25fdfdab457d9daa4ea	70	pending	
 tests/test_browser_matrices.py	42128f2618afbc7c0eda4f142addd17cb0306e05	80	pending	
 tests/test_browser_prototype_keys.py	56a5d3907705449318745596521e8789afe1fc3c	61	pending	
-tests/test_browser_python_whitespace_parity.py	9f26cdf530a9a22ba212f8aaff98f19123e8d263	308	pending	
+tests/test_browser_python_whitespace_parity.py	9f26cdf530a9a22ba212f8aaff98f19123e8d263	308	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_browser_verifier.py	e5bc4644769884be65aa68f887c2160e6cc1c437	582	audited	py_compile OK; unittest PASS (118-test batch, PYTHONPATH=src:tests); note: direct module import needs tests on sys.path (CI discover mode ok)
 tests/test_budget.py	d5a0094bc1be39ae0c4900b01d4a8da565b49e2d	188	pending	
 tests/test_bytes.py	8a61639c94a00846b7a0c290be7f5d41c67dd008	221	pending	
@@ -382,7 +382,7 @@ tests/test_contracts.py	41ce2e3958b029285697ac46e85ea32f3df4bfd1	91	pending
 tests/test_core.py	0c159bc70cae46d5cfea5f237930a80d56ac8f13	371	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_corpus_agreement.py	cfb30b1d1d6b05d5f93a3381895cb55d18ed313e	52	pending	
 tests/test_default_graph.py	f036f200bc6e1fcb9a2ca8513bf1ddcb3be2ebdd	47	pending	
-tests/test_dependabot_hygiene.py	1fa7f1cb2fc29ffffe245ff729cb395fba66214f	271	pending	
+tests/test_dependabot_hygiene.py	1fa7f1cb2fc29ffffe245ff729cb395fba66214f	271	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_diabetes_scan.py	117119779d8ef05420f84aadc3c7c3329f56a17f	22	pending	
 tests/test_discovery.py	d068d110a5feaee0f5e8fd5ff33a6a8bc35ee998	46	pending	
 tests/test_docs_hygiene.py	7d364088da4eddf43f637da67fdcade4d5837c2e	69	pending	
@@ -390,7 +390,7 @@ tests/test_effects.py	e7302750202a65929462b4842bd7ed1bdfbe3df6	152	pending
 tests/test_error_taxonomy.py	86a7e6a197e7c8d3431bd23eefd50642f20fe8ef	388	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_evidence_gaps.py	bb15c159cc408e8a618657fc81f3e8f4e4cfd53d	60	pending	
 tests/test_experiment.py	0e654b5bc9dde79c0bab4dcedb6747de634acafa	419	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
-tests/test_f64_oracle.py	dd6ad9e09af2697c62b701a6cb87985ecfa7be1f	263	pending	
+tests/test_f64_oracle.py	dd6ad9e09af2697c62b701a6cb87985ecfa7be1f	263	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_finite_identity_examples.py	6d6aadf4f82f1032bc03dd4a65d492a40a0c1fe0	43	pending	
 tests/test_fuzz_deterministic.py	cc6b6b889f00fc9f1bb6048b06538b588fdaa12c	228	pending	
 tests/test_i64.py	f913b4d4dbfed5af8a936306fbcdc1c4b303461b	108	pending	
@@ -422,7 +422,7 @@ tests/test_quran_explore.py	0d080152bf77dcd24db6dfec80bce4f050ccefd9	24	pending
 tests/test_receipt.py	03d47c49c255e6d15e5830b3cc801b31482de519	456	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_regions.py	abae891b0e5665b28ecaf781c806cdb38e417959	497	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_repro_benchmark.py	8564a7af11ea640dff3c3477d9a16ec20aba4108	90	pending	
-tests/test_roadmap_task_graph.py	5b95a8acf253f39822f0e8734096cf55dc0b90b5	294	pending	
+tests/test_roadmap_task_graph.py	5b95a8acf253f39822f0e8734096cf55dc0b90b5	294	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_s0_2_exact_rules.py	f15080e54c8b3c0389853e9c933b8232c9a7c961	540	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_s0_3_naming_audit.py	c23e2a1d3cf0ffcc755445b42432400055734842	56	pending	
 tests/test_s1_4_contract_doc.py	c39ae635a7b951eed7df9c0363183c76c489be8b	76	pending	
@@ -436,9 +436,9 @@ tests/test_spearman.py	299c489a19973720d0577a2ab17ffb393ed6f4aa	78	pending
 tests/test_split.py	8869fdb45a72168b8f01e22aa90bd80761232786	34	pending	
 tests/test_sqrt_oracle.py	a731855ef13ee853bb1f89d93f4da01acb1921ec	91	pending	
 tests/test_stats_categorical.py	4e2bc2596d9ac3cb2eb95a6071f8044ab9cc5451	219	pending	
-tests/test_stats_chi_square.py	75371b390281c41d89b2660dd398eb5ec945c3b2	303	pending	
+tests/test_stats_chi_square.py	75371b390281c41d89b2660dd398eb5ec945c3b2	303	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_stats_fisher_exact.py	53c78404780ba92db6abbaaf422780f878920347	188	pending	
-tests/test_stats_median_bootstrap.py	c748a8bd5d4d78eb4b0083235cf17360f8608375	328	pending	
+tests/test_stats_median_bootstrap.py	c748a8bd5d4d78eb4b0083235cf17360f8608375	328	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_stats_reference_oracle.py	f7ef1a1027562b04a9174baab2a10bab5b8f7de7	465	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_str.py	2491374150f2fa4f348b068f22348008f977bf04	165	pending	
 tests/test_tensor_runtime.py	4f4b044fd677795727e3245122a0facb186781a5	145	pending	
@@ -446,7 +446,7 @@ tests/test_text.py	e2628e1db5fbe81a7bca52787f85a828030f6350	244	pending
 tests/test_threat_model_doc.py	4cc88143d5973a1e319370f9238750653e1a3449	32	pending	
 tests/test_tools.py	654bb374a99b47b59621e5e165a925e9dd400643	66	pending	
 tests/test_u64.py	9846e3a32a76e6c297de6509f32ab5eb17843a54	98	pending	
-tests/test_units.py	e64c835796a6bd8e28711d43c05477375e38e4fa	323	pending	
+tests/test_units.py	e64c835796a6bd8e28711d43c05477375e38e4fa	323	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_units_audit.py	89a7d2e5f176875e8dcef655ff386337e06c0c29	122	pending	
 tests/test_unittest_entrypoint_order.py	822bca06e7808896b3de24eeb5284f181784990b	29	pending	
 tests/test_verifier_agreement.py	35bcd4adab7db463fb2c1242ec5ab7af8d0a657a	31	pending	
