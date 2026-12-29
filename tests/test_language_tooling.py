@@ -68,12 +68,12 @@ class NovaLanguageToolingTests(unittest.TestCase):
 
     def test_linter_caps_style_diagnostic_fanout_and_reports_truncation(self):
         source = (
-            "module bounded\\n"
-            "graph main {\\n"
-            + "\\t \\n" * 8
-            + "value: i32 = const 1\\n"
-            + "out value = value\\n"
-            + "}\\n"
+            "module bounded\n"
+            "graph main {\n"
+            + "\t \n" * 8
+            + "value: i32 = const 1\n"
+            + "out value = value\n"
+            + "}\n"
         )
         with patch.object(linter_module, "MAX_DIAGNOSTICS", 4):
             diagnostics = lint_text(source)
