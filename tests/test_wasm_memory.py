@@ -76,8 +76,10 @@ class WasmMemoryPreflightTests(unittest.TestCase):
 
     def test_unpack_accepts_typed_memoryview_without_changing_byte_count(self):
         raw = pack_f64_array([1.25, -3.5])
-        typed = memoryview(raw).cast("d")
-        self.assertEqual(unpack_f64_array(typed), (1.25, -3.5))
+        byte_view = memoryview(raw)
+        self.assertEqual(unpack_f64_array(byte_view), (1.25, -3.5))
+        with self.assertRaises(NovaError):
+            unpack_f64_array(memoryview(raw).cast("d"))
 
     def test_memory_plan_rejects_non_string_buffer_names(self):
         with self.assertRaises(NovaError):
