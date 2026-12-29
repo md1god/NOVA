@@ -67,7 +67,7 @@ immutable borrow while mutable borrow active.
 
 ### 3.3 Borrow-state consistency
 
-The explicit lifetime state and borrow counters MUST describe the same state:
+The explicit lifetime state and borrow counters MUST describe the same state. Borrow counts are plain non-negative integers; booleans and floating-point values are rejected:
 
 - `live`: zero active immutable and mutable borrows;
 - `borrowed_immutable`: one or more immutable borrows and zero mutable borrows;
