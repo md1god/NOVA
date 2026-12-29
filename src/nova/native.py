@@ -173,7 +173,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             if nid in graph.get("requires", []):
                 lines.extend([
                     f"  if ({dst} == 0) {{",
-                    f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\n\");",
+                    f"    fputs({_c_string(f'Graph {selected}: precondition failed: {nid}.')}, stderr);",
+                    "    fputc('\\n', stderr);",
                     "    return 2;",
                     "  }",
                 ])
@@ -207,7 +208,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             if operator == "/":
                 lines.extend([
                     f"  if (wide_{local[nid]} < INT32_MIN || wide_{local[nid]} > INT32_MAX) {{",
-                    f"    fprintf(stderr, \"%s: checked arithmetic overflow.\\n\", {where});",
+                    f"    fputs({_c_string(f'Node {nid}: checked arithmetic overflow.')}, stderr);",
+                    "    fputc('\\n', stderr);",
                     "    return 2;",
                     "  }",
                 ])
@@ -242,7 +244,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         if nid in graph.get("requires", []):
             lines.extend([
                 f"  if ({dst} == 0) {{",
-                f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\n\");",
+                f"    fputs({_c_string(f'Graph {selected}: precondition failed: {nid}.')}, stderr);",
+                "    fputc('\\n', stderr);",
                 "    return 2;",
                 "  }",
             ])
