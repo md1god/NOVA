@@ -14,6 +14,7 @@
 
 ## Verification
 - Focused tests cover supported valid fixtures, runtime failures that must not be skipped, and an unsupported f64 fixture.
-- The full native fixture corpus is run as a separate CI step. Exact pass/skip counts will be recorded after PR CI completes.
+- PR CI run [52561970159](https://github.com/md1god/NOVA/actions/runs/52561970159) passed on the code commit: Native 95/146 fixtures passed, 51 explicitly unsupported cases skipped, and zero failures. This result repeated on Python 3.10, 3.12, and 3.13. Each Python job passed 1,441 unit tests (five optional skips); interpreter and Python conformance were 146/146 each; WASM was 102/146 with 44 unsupported skips and zero failures. f64 oracle jobs passed on Ubuntu x64 and ARM64.
+- Read-only audit [52561970836](https://github.com/md1god/NOVA/actions/runs/52561970836): actionlint and zizmor succeeded. Trivy ran but reported no scan targets; this is not claimed as a complete dependency vulnerability scan.
 
-STATUS: in_progress
+STATUS: verified (partial)

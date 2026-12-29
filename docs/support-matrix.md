@@ -5,7 +5,7 @@ What each executor accepts today (checked against the code; update with every ch
 
 | Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) | WASM backend (Node, subset) | Native AOT (C11 subset) |
 |---|---|---|---|---|---|---|
-| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes | partial: checked add/sub/mul/div/rem; wrapping add/sub/mul; i32 comparisons; bool logic/select; shared conformance runner available |
+| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes | partial: checked add/sub/mul/div/rem; wrapping add/sub/mul; i32 comparisons; bool logic/select; conformance 95/146, 51 unsupported skipped, 0 failed ([52561970159](https://github.com/md1god/NOVA/actions/runs/52561970159)) |
 | Runtime inputs (`i32`, `i64`, `u64`, `bool`, `f64`, `f64[]`, `str`) | yes | yes | yes | partial (`i32`/`i64`/`u64`/`bool`/`f64` and basic `f64[]` subset; max 1,000,000 elements; `str` unsupported) | partial (bool/i32/i64/u64 only) | partial: positional i32/bool CLI arguments |
 | `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes | unsupported |
 | `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | yes | partial (all listed scalar u64 operations; loops/regions retain their separate limits) | unsupported |
