@@ -61,9 +61,18 @@ class DiffGuardTests(unittest.TestCase):
         self.assertEqual(diff_guard.parse_diff(diff), [])
 
     def test_cli_range_mode(self):
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "diff_guard.py"), "--range", "HEAD..HEAD"],
-            capture_output=True, text=True, cwd=ROOT,
-        )
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as td:
+            subprocess.run(["git", "init"], cwd=td, capture_output=True, text=True, check=True)
+            subprocess.run(["git", "config", "user.email", "t@t.invalid"], cwd=td, capture_output=True, text=True, check=True)
+            subprocess.run(["git", "config", "user.name", "t"], cwd=td, capture_output=True, text=True, check=True)
+            env = dict(os.environ)
+            env.pop("GIT_DIR", None)
+            env.pop("GIT_WORK_TREE", None)
+            subprocess.run(["git", "commit", "--allow-empty", "-m", "init"], cwd=td, capture_output=True, text=True, check=True, env=env)
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "tools" / "diff_guard.py"), "--range", "HEAD..HEAD"],
+                capture_output=True, text=True, cwd=td, env=env,
+            )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("no removed/weakened", proc.stdout)
