@@ -165,6 +165,9 @@ Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics
 | Python validator rejects unknown fields and a non-integer `version`, closing two disagreements with the browser verifier · المدقّق يرفض الحقول المجهولة و`version` غير العددي | `tests/test_verifier_agreement.py` |
 | On the conformance corpus the browser verifier never contradicts Python: 31 valid receipts verified, 13 unsupported, no invalid case accepted (cases needing grants or rejected by the parser are not covered) · مدقق المتصفح لا يناقض بايثون على حالات المطابقة المفحوصة | `tests/test_conformance_agreement.py` |
 
+- 2026-12-29: U0-2 reconciliation refresh (verified documentation state, complete): the U0-1 content review is present on main after PR #400; the reconciliation ledger is rebased on `ff1355f3`, and distinguishes historical S3-2 text from current bytes/File.Read implementation. Audio.Read, Explorer round-trip, and WASM matrix support remain correctly marked open rather than claimed complete. · تحديث التوافق U0-2 (حالة توثيقية متحقق منها): أصبحت مراجعة U0-1 موجودة في main بعد PR #400، وأُعيد ضبط سجل التوافق على `ff1355f3`، مع التمييز بين خط أساس S3-2 التاريخي وتنفيذ bytes/File.Read الحالي. بقيت Audio.Read وتكامل Explorer ومصفوفات WASM مهامًا مفتوحة بوضوح.
+
+
 ## Discovered · مكتشَف
 
 **No new scientific discovery has been established so far. · لم يثبت حتى الآن أي اكتشاف علمي جديد.**
