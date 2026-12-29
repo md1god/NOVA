@@ -28,6 +28,21 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
         self.assertNotIn("  trigger-autopilot:", workflow)
 
+    def test_autopilot_chains_only_when_auto_commit_merged(self):
+        workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
+        # chain step is at end and only runs after a successful run that moved main to an auto( commit
+        self.assertIn("Record main SHA before autopilot", workflow)
+        self.assertIn("steps.before.outputs.sha_before", workflow)
+        self.assertIn("Continue autopilot if this run merged an auto commit", workflow)
+        self.assertIn("if: ${{ success() }}", workflow)
+        self.assertIn("git fetch origin main --quiet", workflow)
+        self.assertIn("grep -q '^auto('", workflow)
+        self.assertIn("gh workflow run autopilot.yml", workflow)
+        # still no schedule/trigger/concurrency/if-job changes
+        self.assertIn("cron: '0 * * * *'", workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn("if: ${{ github.ref == 'refs/heads/main' }}", workflow)
+
     def test_stale_test_janitor_never_cancels_autopilot_runs(self):
         workflow = (ROOT / ".github" / "workflows" / "drain-stale-tests.yml").read_text(encoding="utf-8")
         self.assertIn('workflow_id: "tests.yml"', workflow)
