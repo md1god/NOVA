@@ -33,6 +33,21 @@ class NovaLanguageToolingTests(unittest.TestCase):
         self.assertEqual(format_text(formatted), formatted)
         self.assertEqual(execute_module(parse_text(SOURCE)), execute_module(parse_text(formatted)))
 
+    def test_formatter_preserves_comments_on_graph_and_statements(self):
+        source = (
+            "module comments\n"
+            "graph main { # graph comment\n"
+            "value: i32 = const 1  # node comment\n"
+            "out answer = value # output comment\n"
+            "} # close comment\n"
+        )
+        formatted = format_text(source)
+        self.assertIn("graph main {  # graph comment", formatted)
+        self.assertIn("  value: i32 = const 1  # node comment", formatted)
+        self.assertIn("  out answer = value  # output comment", formatted)
+        self.assertIn("}  # close comment", formatted)
+        self.assertEqual(format_text(formatted), formatted)
+
     def test_formatter_rejects_semantically_invalid_graph(self):
         invalid = "graph main {\\n  bad: bool = const 7\\n  out value = bad\\n}\\n"
         with self.assertRaises(NovaError):
