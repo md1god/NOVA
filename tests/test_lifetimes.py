@@ -84,6 +84,13 @@ class MemorySafetyContractDocTest(unittest.TestCase):
 
 
 class LifetimeModelTest(unittest.TestCase):
+    def test_borrow_counts_reject_bool_and_float_values(self):
+        for immutable, mutable in ((True, 0), (0, False), (1.0, 0), (0, 1.0)):
+            with self.subTest(immutable=immutable, mutable=mutable), self.assertRaisesRegex(
+                ValueError, "plain integers"
+            ):
+                BorrowState(immutable, mutable)
+
     def test_contract_summary_names_required_categories(self):
         summary = contract_summary()
         self.assertEqual(summary["decision"], "D-U3-1")
