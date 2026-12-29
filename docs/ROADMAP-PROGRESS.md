@@ -1,7 +1,7 @@
 # NOVA roadmap progress ledger
 
 **Scope:** every unchecked item in [docs/roadmap.md](roadmap.md). The last full item-by-item reconciliation baseline is `f471c915944b58f3446081c04722c9c12d647e26`. PRs #278–#290 include later checkpoint, runtime, security, maintenance, and registry work; the task registry was reconciled after #288, but this roadmap ledger still needs a complete item-by-item refresh beyond the specific evidence updates recorded below.
-**Snapshot:** 2026-12-27. **Last full reconciliation:** after PRs #275–#277. This ledger records partial implementation honestly; merge does not imply that a roadmap item is complete.
+**Snapshot:** 2026-12-29 (checkpoint refresh only). **Last full item-by-item reconciliation:** after PRs #275–#277; the full ledger refresh remains outstanding. This ledger records partial implementation honestly; merge does not imply that a roadmap item is complete.
 **Status vocabulary:** `DONE` (success criterion met with linked evidence), `IN_PROGRESS` (focused work started), `READY` (human decision blocker recorded as experimental and no longer blocks; queued in the implementation order below, not yet done), `BLOCKED` (external approval, deferred decision, or other named dependency prevents completion; evidence linked).
 
 ## Historical baseline verification (before the latest merges)
@@ -91,3 +91,12 @@ The following merged changes landed after the last full item-by-item ledger reco
 ## Update rule
 
 Update this ledger in every item PR after the item's tests, conformance runs, and documentation updates. Do not change an item to `DONE` without a linked test/command result and documentation evidence. Do not describe `ACCEPTED-EXPERIMENTAL` decisions as frozen or independently reviewed.
+
+
+## Post-#415 checkpoint (2026-12-29; evidence-only refresh)
+
+- Current `main` at inspection: `8308451accd39620545e24029a09393dd9e416df` (PR #415, CI workflow maintenance fix). Open pull requests: 0. Remote branch listing: `main` only. This is a point-in-time repository snapshot, not a claim that all historical or roadmap work branches have been audited beyond the branch listing returned by GitHub.
+- Native AOT bootstrap PR #413 and shared conformance adapter PR #414 are merged. Run [52561970159](https://github.com/md1god/NOVA/actions/runs/52561970159) passed on Python 3.10/3.12/3.13: Native 95/146 fixtures supported and passed, 51 unsupported skipped, 0 failed; Interpreter/Python 146/146; WASM 102/146 with 44 unsupported skips; 1,441 unit tests per Python version (five optional skips); f64 oracle jobs passed on Ubuntu x64 and ARM64. These are partial-backend results, not general native compiler coverage.
+- The NOVA autopilot workflow `.github/workflows/autopilot.yml` is enabled (`state=active`) with an hourly schedule and manual dispatch. The latest repository-maintenance run for this main head, [52573587670](https://github.com/md1god/NOVA/actions/runs/52573587670), completed successfully. This maintenance run is not an Autopilot execution; no scheduled Autopilot run was returned for this exact commit by the commit-run query. Provider credentials/quota and actual model execution remain separate gates.
+- The task registry currently contains 39 entries: 24 `done`, 8 `partial`, 3 `in_progress`, 3 `blocked`, and 1 `ready`. The registry and this roadmap table are not yet fully reconciled item-by-item; 10 registry IDs are not represented as rows in the current roadmap ledger. Do not infer completion from this summary. The strategic roadmap remains authoritative for intended scope; the registry and FINDINGS remain evidence/status records.
+- This checkpoint updates only the known merged work and current repository evidence. It does not close remaining work such as WASM matrix parity (S1-4), statistical parity (S2-3), power/MDE calibration and WASM scope (S2-5), runtime ownership/resource cleanup (S2-1), broader normative semantics (S0-2), and the documented blocked proof-system items (S5-5/S5-6).
