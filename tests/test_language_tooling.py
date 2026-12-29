@@ -66,6 +66,29 @@ class NovaLanguageToolingTests(unittest.TestCase):
         self.assertEqual(broken[0].severity, "error")
         self.assertEqual(broken[0].line, 2)
 
+    def test_linter_caps_style_diagnostic_fanout_and_reports_truncation(self):
+        source = (
+            "module bounded\\n"
+            "graph main {\\n"
+            + "\\t \\n" * 8
+            + "value: i32 = const 1\\n"
+            + "out value = value\\n"
+            + "}\\n"
+        )
+        with patch.object(linter_module, "MAX_DIAGNOSTICS", 4):
+            diagnostics = lint_text(source)
+        self.assertEqual(len(diagnostics), 4)
+        self.assertEqual(
+            [item.code for item in diagnostics],
+            [
+                "nova.trailing-whitespace",
+                "nova.tabs",
+                "nova.trailing-whitespace",
+                "nova.diagnosticsTruncated",
+            ],
+        )
+        self.assertIn("4-diagnostic limit", diagnostics[-1].message)
+
     def test_lsp_initialize_and_document_diagnostics(self):
         documents = {}
         init, stop = process_message({"jsonrpc": "2.0", "id": 1, "method": "initialize"}, documents)
