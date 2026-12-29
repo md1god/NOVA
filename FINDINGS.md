@@ -12,6 +12,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 </div>
 
 ## Implemented · منفَّذ
+- 2026-12-29: S1-4 WASM host-memory preflight (implemented, partial; tests added, CI pending): `src/nova/wasm_memory.py` adds bounded 64-MiB wasm32 memory sizing, 8-byte pointer/length span checks, deterministic sorted buffer allocation, and little-endian finite f64[] packing/unpacking. `tests/test_wasm_memory.py` covers subnormals, signed zero, invalid/non-finite host values, memory alignment, non-overlapping spans and budget exhaustion. Not integrated into the WebAssembly lowering or Node runner; f64[]/transpose/matmul remain unsupported and fail closed. · تمهيد ذاكرة WASM في S1-4 (منفذ جزئيًا والاختبارات مضافة وCI معلق): أُضيف التحقق من الذاكرة والمؤشرات وترميز f64[] واختباراته، لكن لم يُدمج بعد في lowering أو Node runner؛ وتبقى المصفوفات غير مدعومة.
+
 - 2026-12-29: S3-2 contract/test reconciliation (partial, no overclaim): refreshed the contract status and regression test to reflect the current bounded `core.file.read.bytes` implementation and Core `bytes` type; Audio.Read, general C8 expiry/delegation wire format, long-lived audio handles, and OS sandbox guarantees remain unimplemented/open. CI failure root cause was a stale documentation assertion, not a runtime failure. · مواءمة عقد واختبار S3-2 (جزئية ودون مبالغة): تحديث الحالة والاختبار ليعكسا تنفيذ File.Read المحدود ونوع bytes؛ وتبقى Audio.Read ودورة حياة C8 العامة ومقابض الصوت والعزل غير منفذة.
 
 
