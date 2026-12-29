@@ -58,7 +58,7 @@ class S32FileAudioCapabilityContractDocTests(unittest.TestCase):
             "`bytes` type/runtime representation | IMPLEMENTED / partial",
             "Runtime handle/resource object model | BLOCKED",
             "C8 grant scope/expiry/revocation wire format | PARTIAL",
-            "C9 cancellation/timeout contract surface | BLOCKED",
+            "C9 cancellation/timeout contract surface | PARTIAL",
             "bounded `core.file.read.bytes` returns this type",
             "String/path scope model | PARTIAL",
         ):
