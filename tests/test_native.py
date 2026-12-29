@@ -52,17 +52,65 @@ graph main {
 
     def test_wrapping_arithmetic_uses_twos_complement_semantics(self):
         source = """graph main {
-  max: i32 = const 2147483647
-  one: i32 = const 1
-  wrapped: i32 = core.i32.add.wrapping(left: max, right: one)
-  out value = wrapped
+  input x: i32
+  input y: i32
+  wrapped_add: i32 = core.i32.add.wrapping(left: x, right: y)
+  wrapped_sub: i32 = core.i32.sub.wrapping(left: x, right: y)
+  wrapped_mul: i32 = core.i32.mul.wrapping(left: x, right: y)
+  out add = wrapped_add
+  out sub = wrapped_sub
+  out mul = wrapped_mul
 }
 """
         with tempfile.TemporaryDirectory() as directory:
             executable, _ = self.build(source, directory)
-            result = self.run_program(executable)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(result.stdout), {"value": -2147483648})
+            for x, y in [
+                (2147483647, 1),
+                (-2147483648, 1),
+                (0, -1),
+                (-2147483648, -1),
+                (2147483647, 2147483647),
+                (-2147483648, 2147483647),
+            ]:
+                result = self.run_program(executable, x, y)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = {
+                    "add": (x + y + 2**31) % 2**32 - 2**31,
+                    "sub": (x - y + 2**31) % 2**32 - 2**31,
+                    "mul": (x * y + 2**31) % 2**32 - 2**31,
+                }
+                self.assertEqual(json.loads(result.stdout), expected)
+
+    def test_i32_minimum_division_overflow_and_remainder(self):
+        div_source = """graph main {
+  minimum: i32 = const -2147483648
+  negative_one: i32 = const -1
+  quotient: i32 = core.i32.div.checked(left: minimum, right: negative_one)
+  out value = quotient
+}
+"""
+        rem_source = """graph main {
+  minimum: i32 = const -2147483648
+  negative_one: i32 = const -1
+  remainder: i32 = core.i32.rem.checked(left: minimum, right: negative_one)
+  out value = remainder
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            div_executable, div_module = self.build(div_source, directory, "divide")
+            with self.assertRaisesRegex(NovaError, "out of range|overflow"):
+                execute_module(div_module)
+            divided = self.run_program(div_executable)
+            self.assertEqual(divided.returncode, 2)
+            self.assertIn("checked arithmetic overflow", divided.stderr)
+            self.assertEqual(divided.stdout, "")
+
+            rem_executable, rem_module = self.build(rem_source, directory, "remainder")
+            expected = execute_module(rem_module)
+            remainder = self.run_program(rem_executable)
+            self.assertEqual(remainder.returncode, 0, remainder.stderr)
+            self.assertEqual(json.loads(remainder.stdout), expected)
+            self.assertEqual(expected, {"value": 0})
 
     def test_checked_overflow_is_a_runtime_error(self):
         source = """graph main {
