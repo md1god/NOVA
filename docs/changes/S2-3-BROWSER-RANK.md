@@ -8,7 +8,7 @@
 
 ## Evidence
 - Implementation: \web/nova-verify.mjs\ adds OPS entries and JS implementations for rank average, Pearson/Spearman correlation (with Python-matching normal-path and scaling fallback using exact-sum units), and row-major scan r/spearman-r.
-- Tests (Codespace \humble-invention-97xqqwggw5jv37w9r\, branch \gent/cs/s2-3-browser-rank-spearman\):
+- Tests (Codespace \humble-invention-97xqqwggw5jv37w9r\, branch \agent/cs/s2-3-browser-rank-spearman\):
   - Failing-first: the 3 new browser tests failed as \unsupported\ before implementation.
   - After implementation: \PYTHONPATH=src:tests python3 -m unittest tests.test_browser_verifier.BrowserVerifierTests.test_rank_and_spearman_match_python_reference_in_browser tests.test_browser_verifier.BrowserVerifierTests.test_scan_corr_and_spearman_r_match_python_reference_in_browser tests.test_browser_verifier.BrowserVerifierTests.test_rank_spearman_scan_invalid_inputs_fail_closed_in_browser\ → OK.
   - \
