@@ -65,7 +65,7 @@ External file/stream/audio handles are host-managed resources with explicit life
 - **Valid-use window.** Creation/open, valid use, and close/release are observable contract points. Use-after-close, use-after-revoke, or use-after-expiry is fail-closed.
 - **Cleanup.** Close/release must be attempted on success, error, cancellation, and host-loss/cleanup paths where possible. Unreleased-resource risk must be reported when cleanup cannot be proven; cleanup failure must not silently authorize further reads.
 - **Close semantics.** Idempotent close vs explicit double-close diagnosis is **TBD** (contract decision required before implementation).
-- **Representation BLOCKED.** Any concrete handle/resource representation (opaque id, typed handle object, host token, stream descriptor) is **BLOCKED / TBD** until C7/C11/runtime representation decisions are made.
+- **Representation BLOCKED.** Concrete handle/resource representation is BLOCKED/TBD (opaque id, typed handle object, host token, or stream descriptor) until C7/C11/runtime representation decisions are made.
 
 ## 5. Deterministic boundary
 
