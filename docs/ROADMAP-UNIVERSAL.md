@@ -524,6 +524,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [ ] Add typed errors, explicit casts, and diagnostics.
 - [ ] Add formatter, linter, documentation comments, and language server.
 - [ ] Keep syntax lowering to the existing semantic Core; no second execution model.
+- [ ] Add refinement value types: a named type with a decidable predicate (for example a month is a `u8` from 1 to 12) checked at validation and at ingress, with typed errors (idea from Blood; a check is evidence for a value, not a proof).
 
 **Exit:** build useful command-line applications and multi-module programs with stable tests and diagnostics.
 
@@ -536,6 +537,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [ ] Generalize capabilities and effects with scope, attenuation, expiry, resource identity, and quotas.
 - [ ] Add CPU, memory, recursion, file, network, and device budgets.
 - [ ] Implement host-enforced sandboxing separately from language validation.
+- [ ] Add service effects: graphs declare the services they need, tests and receipts supply deterministic providers, and a receipt records which provider ran (idea from Blood `needs`/`provide`).
 
 **Exit:** memory and effect semantics are specified and enforced; adversarial tests demonstrate the stated isolation boundary.
 
@@ -593,6 +595,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 - [ ] Core Graph visualizer and source-to-machine inspection.
 - [ ] Receipt/proof inspector and diagnostic explanations.
 - [ ] Accessibility, localization, and cross-platform packaging.
+- [ ] Add incremental verification: a content-addressed cache that skips unchanged graphs, tests and receipts, proven equal to a full run (idea from Blood incremental check/test).
 
 **Exit:** an independent developer can create, debug, test, package, and publish a project without hand-building the toolchain.
 
