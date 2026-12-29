@@ -11,6 +11,8 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 - 2026-12-29: S3-2 File.Read/Audio.Read (partial, File.Read first): fail-closed capability-gated core.file.read.bytes is implemented/tested (explicit scoped grant, traversal/symlink/absolute rejection, bounded read) in interpreter/pybackend/CLI; Audio.Read and broader C8 scope/expiry/delegation wire format remain blocked by spec deps. See docs/changes/S3-2.md and docs/proposals/S3-2.md. · S3-2 قراءة الملفات/الصوت (جزئي، File.Read أولًا): عملية core.file.read.bytes منفذة/مختبرة بفشل-مغلق ومنح صلاحية صريحة ذات نطاق ورفض traversal/symlink/المسارات المطلقة والحدود؛ Audio.Read وبقية صيغة نطاق/انتهاء/تفويض C8 ما زالت محجوبة بتبعيات المواصفة. راجع docs/changes/S3-2.md وdocs/proposals/S3-2.md.
 
+- 2026-12-29: U0-4 release/version/contribution/RFC/evidence policies defined (policy docs + tests; no roadmap checkbox change). ? U0-4: ????? ?????? ???????/?????/????????/RFC/?????? (????? ????? + ????????? ??? ????? ???? ????? ??????).
+
 - 2026-12-29: S2-5 oracle calibration extension (partial): added an independent exact-Fisher oracle grid for two-proportion power/MDE (null/endpoint/signed-seed/MDE-boundary cases); S2-5 remains partial (broader calibration + WASM scope). · توسيع معايرة S2-5 (جزئي): إضافة شبكة تحقق مقابل oracle مستقل (Fisher الدقيق) لحالات power/MDE تشمل null/endpoint/boundary؛ S2-5 يبقى جزئيًا.
 
 - 2026-12-29: S2-4 Explorer structural permutation conformance (partial): Python port reproduces MDM1.org Explorer structural permutation test (FNV-1a/xorshift32/Fisher-Yates/BH) and matches a fixture generated from Explorer's own JS; regeneration script included. · توافق اختبار التبديل البنيوي من Explorer (جزئي): منفذ Python يطابق خوارزمية Explorer (FNV-1a/xorshift32/Fisher-Yates/BH) ويتطابق مع fixture مُولّد من كود Explorer JS؛ مع سكربت إعادة توليد.
@@ -1471,6 +1473,8 @@ These are proposed next steps, not claims about implemented behavior:
 ## Contributing
 
 A proposal should include the problem, exact semantics, input/output types, effects and authority requirements, failure cases, security implications, a minimal example, conformance tests, and expected performance costs. Do not describe a feature as implemented until code and tests demonstrate it.
+
+Project policies: [release and versioning](docs/policies/release-versioning.md) ? [contribution, RFC, and evidence](docs/policies/contribution-rfc-evidence.md).
 
 <div dir="rtl" lang="ar">
 
