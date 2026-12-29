@@ -349,7 +349,8 @@
       "executors": [
         "nova-native",
         "c11-bootstrap-backend",
-        "host-c-compiler"
+        "host-c-compiler",
+        "nova-conformance --backend native"
       ],
       "limits": [
         "Only bool/i32 inputs, constants, checked/wrapping i32 arithmetic, i32 comparisons, and boolean operations are supported.",

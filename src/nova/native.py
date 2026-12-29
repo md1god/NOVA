@@ -18,6 +18,7 @@ from typing import Any
 
 from . import core
 from .core import NovaError
+from .errors import ErrorCategory, ErrorCode
 
 
 SUPPORTED_TYPES = {"bool", "i32"}
@@ -36,6 +37,15 @@ MAX_NATIVE_SOURCE_BYTES = 64 * 1024 * 1024
 
 class NativeUnsupported(NovaError):
     """The selected graph uses semantics not implemented by this native backend."""
+
+    unsupported_by_backend = True
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message,
+            code=ErrorCode.UNSUPPORTED_BACKEND,
+            category=ErrorCategory.UNSUPPORTED,
+        )
 
 
 @dataclass(frozen=True)
@@ -341,6 +351,81 @@ def build_executable(
             raise NovaError(f"Could not publish native executable: {str(exc)[:300]}") from None
 
     return NativeBuild(target, program.graph, cc, len(program.source.encode("utf-8")))
+
+
+def execute_module_native(
+    module: dict[str, Any],
+    graph_name: str | None = None,
+    capabilities: dict[str, Any] | None = None,
+    inputs: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute the supported scalar subset using a temporary host-native binary.
+
+    This adapter is for differential conformance, not a persistent runtime. Unsupported
+    graph semantics raise NativeUnsupported so the harness reports them as skipped.
+    """
+    del capabilities  # Graphs declaring capabilities/effects are rejected by compile_graph.
+    program = compile_graph(module, graph_name)
+    graphs = {graph["name"]: graph for graph in module["graphs"]}
+    graph = graphs[program.graph]
+    bound = core.bind_inputs(graph, inputs, core.DEFAULT_LIMITS)
+
+    with tempfile.TemporaryDirectory(prefix="nova-native-conformance-") as directory:
+        executable = Path(directory) / ("nova-program.exe" if os.name == "nt" else "nova-program")
+        build_executable(module, executable, graph_name=program.graph)
+        arguments: list[str] = []
+        for name, value_type in program.params:
+            value = bound[name]
+            arguments.append(("true" if value else "false") if value_type == "bool" else str(value))
+        try:
+            result = subprocess.run(
+                [str(executable), *arguments],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise NovaError(
+                "Native conformance executable exceeded the 10-second runtime timeout.",
+                code=ErrorCode.EXECUTION_ERROR,
+                category=ErrorCategory.EXECUTION,
+            ) from None
+        except OSError as exc:
+            raise NovaError(
+                f"Could not run native conformance executable: {str(exc)[:300]}",
+                code=ErrorCode.EXECUTION_ERROR,
+                category=ErrorCategory.EXECUTION,
+            ) from None
+
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        if not detail:
+            detail = f"Native executable exited with status {result.returncode}."
+        # Keep human-readable runtime errors for fixture matching. The full C6 payload
+        # contract is intentionally tracked separately.
+        raise NovaError(
+            detail,
+            code=ErrorCode.EXECUTION_ERROR,
+            category=ErrorCategory.EXECUTION,
+        )
+    try:
+        output = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise NovaError(
+            f"Native executable returned invalid JSON output: {exc.msg}.",
+            code=ErrorCode.EXECUTION_ERROR,
+            category=ErrorCategory.EXECUTION,
+        ) from None
+    if not isinstance(output, dict):
+        raise NovaError(
+            "Native executable output must be a JSON object.",
+            code=ErrorCode.EXECUTION_ERROR,
+            category=ErrorCategory.EXECUTION,
+        )
+    return output
 
 
 def main(argv: list[str] | None = None) -> int:

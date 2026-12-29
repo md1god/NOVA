@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="Run NOVA conformance fixtures against a backend.")
     parser.add_argument("directory", nargs="?", default="conformance", help="Fixture root (default: ./conformance)")
-    parser.add_argument("--backend", choices=("interpreter", "python", "wasm"), default="interpreter")
+    parser.add_argument("--backend", choices=("interpreter", "python", "wasm", "native"), default="interpreter")
     parser.add_argument("-v", "--verbose", action="store_true", help="List every case, not only failures")
     args = parser.parse_args(argv)
     try:
@@ -136,6 +136,12 @@ def main(argv: list[str] | None = None) -> int:
             print("The wasm backend needs Node.js (`node`) on PATH.")
             return 2
         execute = wasm.execute_module_wasm
+    elif args.backend == "native":
+        from . import native
+        if native.compiler_path() is None:
+            print("The native backend needs a host C compiler (`cc`) on PATH.")
+            return 2
+        execute = native.execute_module_native
     failures = skipped = 0
     for case in cases:
         try:
