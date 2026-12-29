@@ -210,16 +210,16 @@ conformance/valid/wrapping-boundaries.expected.json	15c6850d4e59af160740052b5a96
 conformance/valid/wrapping-boundaries.nova	f022ef0ec8149ae770d6d712a95763b4bd4a30e4	22	pending	
 conformance/valid/wrapping-with-inputs.expected.json	60e49482341f46cafd07f9386e7a2f004a7a5dac	9	audited	ok: wrapping-with-inputs expected fixture; no confirmed bug
 conformance/valid/wrapping-with-inputs.nova	4488d9c34f8a377a4f4a1825ab8a52f5a33d2df0	6	audited	ok: wrapping-with-inputs valid fixture; no confirmed bug
-docs/AUDIT-BASELINE.md	db53a170840956d337ea6aea1a919032baf1ea5e	329	pending	
+docs/AUDIT-BASELINE.md	db53a170840956d337ea6aea1a919032baf1ea5e	329	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/BLOCKERS-AND-ALTERNATIVES-2026-12-25.md	ba8e20858c56f177a7d5f03b7acb69f50e8f69e6	196	pending	
 docs/CORE-V1-DECISION-QUEUE.ar.md	1ae0dc5213fd4aa3689f12395ff33d8d412e5054	55	pending	
 docs/CORE-V1-DECISION-QUEUE.md	a6f02481d6a14ba578d4182925bc847de9c7fd16	65	pending	
 docs/CORE-V1-EXPERIMENTAL-ADRS.md	86f8db0bb05202872155c3658e9fafba91048975	136	pending	
 docs/CORE-V1-SEMANTIC-DESIGN.md	090df245b61d092f471b06c5714c994f0d297b3e	201	pending	
 docs/DECISION_REGISTER.md	2cb75bceb057ecc04408724fc1c7c7a723ddfe3a	165	pending	
-docs/ENGINEERING-JOURNAL.md	d96cd0eedde7d7ff14202b6922b58022666d7885	258	pending	
+docs/ENGINEERING-JOURNAL.md	d96cd0eedde7d7ff14202b6922b58022666d7885	258	audited	chunk-reviewed + red-flag scan; no confirmed bug
 docs/ERROR-TAXONOMY.md	62fe252bc0052d67b62deaa9711e3f3b84b13a36	64	pending	
-docs/FEATURE-STATUS.json	43e3df55ea973459f7cf37bc529c36e4ebfd504d	346	pending	
+docs/FEATURE-STATUS.json	43e3df55ea973459f7cf37bc529c36e4ebfd504d	346	audited	JSON parsed (dict: schema/as_of/project/baseline/status_definitions/features); no confirmed bug
 docs/LANGUAGE-RESEARCH-MATRIX.md	87181bd9114031698a34383a736c2ad01ef9a3f8	109	pending	
 docs/LIFETIME-AND-RESOURCE-CLEANUP.md	a05dd3a75679e3955bc2d788a58646ab652b8ae5	88	pending	
 docs/OPERATION-REGISTRY-TEST-TRACE.ar.md	9291465256dc83b788818c31515c6c4900ebf53b	93	pending	
@@ -264,10 +264,10 @@ docs/design-influences.md	32f4d7c82a5080c02814dbd5b8e728d5d881de00	56	pending
 docs/explorer-integration.md	713ff75267c6cee1ea889e52bcf4fc762d35cde1	92	pending	
 docs/orchestration/README.md	077fbeb12b047e9b67c5ab81087491d3b593c2d7	80	pending	
 docs/orchestration/task-registry.json	61332a1627652b91cb0816c43db7d5399564deb3	709	audited	parsed as JSON (dict, keys schema/updated_at/source/tasks); no confirmed bug found
-docs/roadmap.md	6b527a9ee37b31896e410bf5befe03ca4aa717dc	239	pending	
+docs/roadmap.md	6b527a9ee37b31896e410bf5befe03ca4aa717dc	239	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/schemas/nova-experiment-0.1.schema.json	f71c27f8cfab085e7a3b462dfe9822592ba00d5d	90	pending	
 docs/schemas/nova-finding-0.1.schema.json	8d01be6e3782e3d0d88c831264a77f2a9c8e0a62	45	pending	
-docs/schemas/nova-proof-artifact-0.1.schema.json	e2e3ff8d31bfef6b900d30fcc729d234f2b66908	246	pending	
+docs/schemas/nova-proof-artifact-0.1.schema.json	e2e3ff8d31bfef6b900d30fcc729d234f2b66908	246	audited	JSON schema parsed (dict keys $schema/$id/title/...); no confirmed bug
 docs/schemas/nova-tensor-descriptor-0.1.schema.json	a4d362d08bb52640984fc8c3f2a66aa739042a20	59	pending	
 docs/security/CYBER_GUARDIAN_CENTRAL_DESIGN.md	0e8b7ef08215202e5a01ed74469b2b0e974a7fbe	98	pending	
 docs/security/CYBER_GUARDIAN_NOVA_BASELINE.md	3f41b5987f53a6d381d5579111aa14ac4518f1d2	96	pending	
@@ -276,7 +276,7 @@ docs/spec/matrix-contract.md	19d22f0fbf6b76916d5700cf875248e5563c2fc7	66	pending
 docs/spec/s1-4-collections-text-contract.md	96355cea9838a00146c8c50476cb0fc7607dff63	167	pending	
 docs/spec/s3-1-fft-filter-ngram-contract.md	180968baa4547466864150c6083024fa4838f212	104	pending	
 docs/spec/s3-2-file-audio-capability-contract.md	9c54745883c352c82ef0ed8c68e3b466e2f2a67d	150	pending	
-docs/spec/s4-2-stream-operator-design.md	3512d983ebcd1426284778abe61d8b705027ade5	253	pending	
+docs/spec/s4-2-stream-operator-design.md	3512d983ebcd1426284778abe61d8b705027ade5	253	audited	chunk-reviewed + red-flag scan; no confirmed bug
 docs/spec/typed-stream-tensor-contract.md	226ce25620c0286244d4cac194ec8c96ab5f8625	164	pending	
 docs/statistical-power-contract.md	27322573763bdb4cb8353acdbbf1d75fcafaee06	53	pending	
 docs/support-matrix.md	d966e8bc361243cc11fcd30f49524efcff23c5e3	88	pending	
@@ -298,7 +298,7 @@ examples/experiments/muqattaat/muqattaat.receipt.json	7751d7b450239e0cba3a370ddb
 examples/experiments/muqattaat/pooled.nova	bc899d46238b95270541346829c65f10b3472a9d	170	pending	
 examples/experiments/muqattaat/pooled.receipt.json	80d13a108e8fb8342c3785d31ca0a047db45b9e0	4889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/pooled_report.json	0d5a39e7e1fa4307b77246e2d8853964fd0b68d4	38	pending	
-examples/experiments/muqattaat/report.json	c7fccadb10d6bab632b8033e64f832387ad866d6	252	pending	
+examples/experiments/muqattaat/report.json	c7fccadb10d6bab632b8033e64f832387ad866d6	252	audited	JSON parsed (dict keys letters_tested/untestable_single_sura/permutations/fdr/leads/rows); no confirmed bug
 examples/experiments/quran-explore/README.md	68fe33ab394c42e21efdebf233eb12a77de2c008	50	pending	
 examples/experiments/quran-explore/mim_followup.json	1929d7bcd358dbef1af4620c2c665332c2a5456f	18	pending	
 examples/experiments/quran-explore/report.json	10758b52186a167e3ae4cfd801b9efe190816386	138	pending	
@@ -319,7 +319,7 @@ scripts/nova_orchestrator.py	50aa86db404c5e7e02406b6123cf8b02ebd544ec	576	pendin
 scripts/perf_baseline.py	62d69db0d6af9c2b5ab97db6d6a36f227223eb2b	197	pending	
 scripts/repro_benchmark.py	262563c0ae17f09ffd841894cca6ef2dc642b963	212	pending	
 sketches/racing.nova	b1905fb824e98e2fe4ec5afe3b5fcadc21978c7c	39	pending	
-spec/NOVA-IR-v0.1.md	d45b7affe6dad6e85ed2800f64dc7dc5cca43ae4	345	pending	
+spec/NOVA-IR-v0.1.md	d45b7affe6dad6e85ed2800f64dc7dc5cca43ae4	345	audited	chunk-reviewed (345 lines, 1 chunk) + section/marker scan; no confirmed bug (read-only spec)
 src/nova/__init__.py	1b6cb2a00b0f26ce31d3912d95151875f7b4ca36	14	audited	re-export only; no confirmed bug
 src/nova/archive.py	50208e15d0e6e609a0eea7d07c39341913b3be07	717	audited	ok: strict path/binding validation, source-digest/rebind checks, receipt/finding replay and provenance chain checks; no confirmed bug
 src/nova/bytes.py	9dbb45056bea8ae061441e22afc133487f2cf09c	122	audited	ok: validates bytes type/range/length bounds, index/slice checks, concat budget; no confirmed bug

@@ -9,6 +9,8 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 > **Status: experimental v0.1 prototype.** This repository contains a versioned JSON-graph validator, Python reference interpreter and backend, a limited NOVA Text authoring syntax, scalar `i32`/`i64`/`u64`/`f64`, boolean, and limited `str` operations, one-dimensional `f64[]` scientific operations, an experimental bounded scalar loop-fold, and a browser receipt verifier for a narrower supported subset. These features have explicit executor-specific limits; they do not make NOVA a general-purpose production language yet. NOVA is not a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
 
+- 2026-12-29: Audit docs/spec/examples batch 2 (8 files, 2268 lines): JSON parsed (feature-status/report/proof schema) + md chunk-reviewed (spec/roadmap/audit-baseline/journal/S4-2 design). No confirmed bug. ? ????? docs/spec/examples ???? 2: ??? JSON + ?????? chunked ??????? ?????? ???? bug ????.
+
 - 2026-12-29: Audit docs/examples batch 1 (2744 lines): reviewed ROADMAP-UNIVERSAL.md/ar, task-registry.json (JSON parse), stage1_discovery.nova (load_module). No confirmed bug. ? ????? docs/examples ???? 1: ??????/??? ??????? ??????? ???? bug ????.
 
 - 2026-12-29: Audit receipts batch 5: verified 2 receipts (stage2_holdout 1889 lines, iris 1248 lines) with `nova.receipt.verify_receipt` (0 errors each); ledger updated. ? ????? ??????? 5: ???? ??????? ??????? (0 ????? ??? ?????) ?????? LEDGER.
