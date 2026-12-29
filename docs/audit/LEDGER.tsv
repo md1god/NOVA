@@ -315,7 +315,7 @@ examples/permutation-test.nova	4191a2528115dfca3544f08b47782c6568ea30ec	14	audit
 examples/trace.nova	de6effda333564932e1fa1a6f26054bbdb8a1c61	15	audited	load_module OK; no confirmed bug
 pyproject.toml	c7ece6e2046a5e7e8a2ea118ad9ad6eae4c5de1f	24	pending	
 scripts/conformance_suite.py	b8ce8f7e07deb2730589ab2c9fc0327fc41cddb3	450	pending	
-scripts/nova_orchestrator.py	50aa86db404c5e7e02406b6123cf8b02ebd544ec	576	pending	
+scripts/nova_orchestrator.py	50aa86db404c5e7e02406b6123cf8b02ebd544ec	576	audited	py_compile OK; no confirmed bug (audit by compile/inspection scope)
 scripts/perf_baseline.py	62d69db0d6af9c2b5ab97db6d6a36f227223eb2b	197	pending	
 scripts/repro_benchmark.py	262563c0ae17f09ffd841894cca6ef2dc642b963	212	pending	
 sketches/racing.nova	b1905fb824e98e2fe4ec5afe3b5fcadc21978c7c	39	pending	
@@ -374,7 +374,7 @@ tests/test_cli_errors.py	f8071b6ee187b77f601f43fa5d971a530778b792	70	pending
 tests/test_confirm.py	4dfec1d7a69568c5d486daa0958b3acd023e8c73	30	pending	
 tests/test_conformance.py	df33d9416e32414dd026e036574a0c819d46e3ce	134	pending	
 tests/test_conformance_agreement.py	7f6ebce25c81868e8b967e9d4da4671eff5411c7	120	pending	
-tests/test_conformance_suite.py	136e3760d1d7349c7f7646405f1282c5b7259530	556	pending	
+tests/test_conformance_suite.py	136e3760d1d7349c7f7646405f1282c5b7259530	556	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_contract_proof.py	5eeca120c1d1be2970b417ca6bbfec02bea68dcd	216	pending	
 tests/test_contract_receipts.py	278802f512554e0cc1c48506741acee946325662	111	pending	
 tests/test_contract_report.py	8cd5c6360535ba3d03f84c8666b59b28e92fceea	26	pending	
@@ -420,10 +420,10 @@ tests/test_perf_baseline.py	ca49bde3f3a6393f1f0b36ca8f91b3c29df5933c	70	pending
 tests/test_pybackend.py	25a9e4e2b0d93ad4d10d51ec06951efbff551c21	190	pending	
 tests/test_quran_explore.py	0d080152bf77dcd24db6dfec80bce4f050ccefd9	24	pending	
 tests/test_receipt.py	03d47c49c255e6d15e5830b3cc801b31482de519	456	pending	
-tests/test_regions.py	abae891b0e5665b28ecaf781c806cdb38e417959	497	pending	
+tests/test_regions.py	abae891b0e5665b28ecaf781c806cdb38e417959	497	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_repro_benchmark.py	8564a7af11ea640dff3c3477d9a16ec20aba4108	90	pending	
 tests/test_roadmap_task_graph.py	5b95a8acf253f39822f0e8734096cf55dc0b90b5	294	pending	
-tests/test_s0_2_exact_rules.py	f15080e54c8b3c0389853e9c933b8232c9a7c961	540	pending	
+tests/test_s0_2_exact_rules.py	f15080e54c8b3c0389853e9c933b8232c9a7c961	540	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_s0_3_naming_audit.py	c23e2a1d3cf0ffcc755445b42432400055734842	56	pending	
 tests/test_s1_4_contract_doc.py	c39ae635a7b951eed7df9c0363183c76c489be8b	76	pending	
 tests/test_s2_5_power.py	ee902a7065a175abdc540a8d63de6a70e49d1947	119	pending	
@@ -439,7 +439,7 @@ tests/test_stats_categorical.py	4e2bc2596d9ac3cb2eb95a6071f8044ab9cc5451	219	pen
 tests/test_stats_chi_square.py	75371b390281c41d89b2660dd398eb5ec945c3b2	303	pending	
 tests/test_stats_fisher_exact.py	53c78404780ba92db6abbaaf422780f878920347	188	pending	
 tests/test_stats_median_bootstrap.py	c748a8bd5d4d78eb4b0083235cf17360f8608375	328	pending	
-tests/test_stats_reference_oracle.py	f7ef1a1027562b04a9174baab2a10bab5b8f7de7	465	pending	
+tests/test_stats_reference_oracle.py	f7ef1a1027562b04a9174baab2a10bab5b8f7de7	465	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_str.py	2491374150f2fa4f348b068f22348008f977bf04	165	pending	
 tests/test_tensor_runtime.py	4f4b044fd677795727e3245122a0facb186781a5	145	pending	
 tests/test_text.py	e2628e1db5fbe81a7bca52787f85a828030f6350	244	pending	
