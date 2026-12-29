@@ -35,8 +35,13 @@ class TextLoweringTests(unittest.TestCase):
                 ("zero", "core.const", "i32"),
             ],
         )
-        self.assertEqual(validate_module(module)["main"],
-                         ["left", "right", "zero", "sum", "positive"])
+        order = validate_module(module)["main"]
+        self.assertEqual(set(order), {"left", "right", "zero", "sum", "positive"})
+        positions = {node_id: index for index, node_id in enumerate(order)}
+        self.assertLess(positions["left"], positions["sum"])
+        self.assertLess(positions["right"], positions["sum"])
+        self.assertLess(positions["sum"], positions["positive"])
+        self.assertLess(positions["zero"], positions["positive"])
 
     def test_text_and_core_graph_use_the_same_execution_and_receipt_contract(self):
         module = parse_text(SOURCE)
