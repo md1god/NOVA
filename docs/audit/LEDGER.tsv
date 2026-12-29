@@ -291,7 +291,7 @@ examples/experiments/diabetes-scan/diabetes.nova	2b0efa183e395c3eb25239b9a2b05d4
 examples/experiments/diabetes-scan/diabetes.receipt.json	55908628a876ea36e5aa0eed6716dd9800a31471	6697	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/diabetes-scan/features.json	f1954480509a24f4eb70966208be9791c13e8a7f	1	pending	
 examples/experiments/iris.nova	cc4299ff961d0e2493ab1c20cc648a427c489e19	53	pending	
-examples/experiments/iris.receipt.json	b93d1e199a03e3aeff686885030757ae04e2149e	1248	pending	
+examples/experiments/iris.receipt.json	b93d1e199a03e3aeff686885030757ae04e2149e	1248	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/README.md	e8fed3b1fc60491c092f1f48daf8a5cde503e484	35	pending	
 examples/experiments/muqattaat/muqattaat.nova	c24c0119b56aa47a55fd6e3276f9f9861a4b232f	239	pending	
 examples/experiments/muqattaat/muqattaat.receipt.json	7751d7b450239e0cba3a370ddb7f70fa4c45f682	7280	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
@@ -305,7 +305,7 @@ examples/experiments/quran-explore/report.json	10758b52186a167e3ae4cfd801b9efe19
 examples/experiments/quran-explore/stage1_discovery.nova	800bbc225eeb22fe037c4f6cb0e1a2c65ba77fcd	633	pending	
 examples/experiments/quran-explore/stage1_discovery.receipt.json	6e9f051cc980a942a158de7288559b0088a93ffd	12710	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/quran-explore/stage2_holdout.nova	80b7f2e7e7117d4d47ce1b24792c62e0435a5c5e	90	pending	
-examples/experiments/quran-explore/stage2_holdout.receipt.json	fd2149df12a732037b3b01b1fba9f23cafc627b4	1889	pending	
+examples/experiments/quran-explore/stage2_holdout.receipt.json	fd2149df12a732037b3b01b1fba9f23cafc627b4	1889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/gauss_sum_identity.nova	39ce849c18f3e37c41790d20bfb79b4da02762ab	31	pending	
 examples/inputs.nova	ce68259d0a692ccbe0e534af2e2d1ef3f1e21632	10	pending	
 examples/nested_conditional_region.nova	bfde500e49972100d20fd332d4ad2dd418a81a66	51	pending	
