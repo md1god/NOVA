@@ -114,6 +114,11 @@ OPS["core.f64a.rank"] = [["array"], ["f64[]"], "f64[]"];
 OPS["core.f64a.corr.spearman"] = [["x", "y"], ["f64[]", "f64[]"], "f64"];
 OPS["core.stats.scan.corr.r"] = [["target", "matrix", "columns"], ["f64[]", "f64[]", "i32"], "f64[]"];
 OPS["core.stats.scan.spearman.r"] = [["target", "matrix", "columns"], ["f64[]", "f64[]", "i32"], "f64[]"];
+OPS["core.f64a.var.sample"] = [["array"], ["f64[]"], "f64"];
+OPS["core.f64a.std.sample"] = [["array"], ["f64[]"], "f64"];
+OPS["core.f64a.append"] = [["array", "value"], ["f64[]", "f64"], "f64[]"];
+OPS["core.f64a.corr.pearson"] = [["x", "y"], ["f64[]", "f64[]"], "f64"];
+OPS["core.stats.cohens_d"] = [["x", "y"], ["f64[]", "f64[]"], "f64"];
 OPS["core.stats.chi_square"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
 OPS["core.stats.p_adjust.bonferroni"] = [["p"], ["f64[]"], "f64[]"];
 OPS["core.stats.p_adjust.bh"] = [["p"], ["f64[]"], "f64[]"];
@@ -1014,6 +1019,84 @@ function scanSpearmanR(values, id) {
   return scanColumns(target, matrix, k, id).map((col) => corrSpearman(col, target, id));
 }
 
+function varSample(values, id) {
+  if (values.length < 2) fail(`Node ${id}: sample variance needs at least 2 elements, got ${values.length}.`);
+  try {
+    const mean = fsum(values) / values.length;
+    const diffs = values.map((v) => v - mean);
+    const ss = fsum(diffs.map((v) => v * v));
+    if (ss >= MIN_NORMAL && Number.isFinite(ss)) return ss / (values.length - 1);
+    if (ss === 0) return 0.0;
+  } catch (_) {
+    // retry after scaling
+  }
+  if (!values.every(Number.isFinite)) fail(`Node ${id}: variance requires finite input values.`);
+  let scale = 0;
+  for (const v of values) { const a = Math.abs(v); if (a > scale) scale = a; }
+  if (scale === 0) return 0.0;
+  const scaled = values.map((v) => v / scale);
+  const mean = fsum(scaled) / scaled.length;
+  const ss = fsum(scaled.map((v) => { const d = v - mean; return d * d; }));
+  const scaledVar = ss / (values.length - 1);
+  const out = (scale * scale) * scaledVar;
+  if (!Number.isFinite(out)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+  return out;
+}
+function stdSample(values, id) {
+  if (values.length < 2) fail(`Node ${id}: sample standard deviation needs at least 2 elements, got ${values.length}.`);
+  try {
+    const v = varSample(values, id);
+    if (v >= MIN_NORMAL && Number.isFinite(v)) return Math.sqrt(v);
+    if (v === 0) return 0.0;
+  } catch (_) {}
+  if (!values.every(Number.isFinite)) fail(`Node ${id}: standard deviation requires finite input values.`);
+  let scale = 0;
+  for (const v of values) { const a = Math.abs(v); if (a > scale) scale = a; }
+  if (scale === 0) return 0.0;
+  const scaled = values.map((v) => v / scale);
+  const mean = fsum(scaled) / scaled.length;
+  const ss = fsum(scaled.map((v) => { const d = v - mean; return d * d; }));
+  const scaledVar = ss / (values.length - 1);
+  const out = scale * Math.sqrt(scaledVar);
+  if (!Number.isFinite(out)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+  return out;
+}
+function cohensD(x, y, id) {
+  if (x.length < 2 || y.length < 2) fail(`Node ${id}: Cohen's d needs at least 2 values in each array.`);
+  const nx = x.length, ny = y.length;
+  try {
+    const mx = fsum(x) / nx;
+    const my = fsum(y) / ny;
+    const ssx = fsum(x.map((v) => { const d = v - mx; return d * d; }));
+    const ssy = fsum(y.map((v) => { const d = v - my; return d * d; }));
+    const pooled = ssx + ssy;
+    if (pooled >= MIN_NORMAL && Number.isFinite(pooled) && Number.isFinite(ssx) && Number.isFinite(ssy)) {
+      const denom = Math.sqrt(pooled / (nx + ny - 2));
+      const out = (mx - my) / denom;
+      if (Number.isFinite(out) && denom !== 0) return out;
+    }
+  } catch (_) {}
+  if (!x.every(Number.isFinite) || !y.every(Number.isFinite)) fail(`Node ${id}: Cohen's d requires finite input values.`);
+  let scale = 0;
+  for (const v of x) { const a = Math.abs(v); if (a > scale) scale = a; }
+  for (const v of y) { const a = Math.abs(v); if (a > scale) scale = a; }
+  if (scale === 0) {
+    // both constant and same constant => 0/0 in effect size? Python raises; handle via check
+  }
+  const sx = scale === 0 ? x.slice() : x.map((v) => v / scale);
+  const sy = scale === 0 ? y.slice() : y.map((v) => v / scale);
+  const mx = fsum(sx) / nx;
+  const my = fsum(sy) / ny;
+  const ssx = fsum(sx.map((v) => { const d = v - mx; return d * d; }));
+  const ssy = fsum(sy.map((v) => { const d = v - my; return d * d; }));
+  const pooled = ssx + ssy;
+  if (!(pooled > 0) || !Number.isFinite(pooled)) fail(`Node ${id}: Cohen's d is undefined when both samples are constant.`);
+  const denom = Math.sqrt(pooled / (nx + ny - 2));
+  const out = (mx - my) / denom;
+  if (!Number.isFinite(out)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+  return out;
+}
+
 function fromUnits(a) {
   const length = a.toString(2).length;
   if (length <= 53) return Number(a) * 2 ** -1074;
@@ -1536,6 +1619,16 @@ function run(info, val, infos, meter) {
       case "core.f64a.corr.spearman": r = corrSpearman(a[0], a[1], id); break;
       case "core.stats.scan.corr.r": r = scanCorrR(a, id); break;
       case "core.stats.scan.spearman.r": r = scanSpearmanR(a, id); break;
+      case "core.f64a.var.sample": r = varSample(a[0], id); break;
+      case "core.f64a.std.sample": r = stdSample(a[0], id); break;
+      case "core.f64a.append": {
+        const arr = asArray(a[0]); if (arr === null) unsupported(`Node ${id}: append needs a finite f64[] input.`);
+        const v = asF64(a[1]); if (v === null) fail(`Node ${id}: append value must be finite f64.`);
+        if (arr.length + 1 > MAX_ARRAY) unsupported(`Node ${id}: f64[] has ${arr.length + 1} elements; the browser verifier supports at most ${MAX_ARRAY}.`);
+        r = arr.concat([v]); break;
+      }
+      case "core.f64a.corr.pearson": r = corrPearson(a[0], a[1], id); break;
+      case "core.stats.cohens_d": r = cohensD(a[0], a[1], id); break;
       case "core.f64a.len": r = BigInt(a[0].length); break;
       case "core.f64a.get":
         if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);
