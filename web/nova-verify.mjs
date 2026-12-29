@@ -125,6 +125,15 @@ OPS["core.stats.p_adjust.bh"] = [["p"], ["f64[]"], "f64[]"];
 OPS["core.stats.confirm.bh"] = [["p_discovery", "effect_discovery", "p_holdout", "effect_holdout", "alpha"], ["f64[]", "f64[]", "f64[]", "f64[]", "f64"], "f64[]"];
 OPS["core.stats.split.discovery"] = [["x", "holdout_percent", "seed"], ["f64[]", "i32", "i32"], "f64[]"];
 OPS["core.stats.split.holdout"] = [["x", "holdout_percent", "seed"], ["f64[]", "i32", "i32"], "f64[]"];
+OPS["core.stats.permutation_test.corr"] = [["x", "y", "permutations", "seed"], ["f64[]", "f64[]", "i32", "i32"], "f64"];
+OPS["core.stats.permutation_test.mean_diff"] = [["x", "y", "permutations", "seed"], ["f64[]", "f64[]", "i32", "i32"], "f64"];
+OPS["core.stats.permutation_test.spearman"] = [["x", "y", "permutations", "seed"], ["f64[]", "f64[]", "i32", "i32"], "f64"];
+OPS["core.stats.bootstrap_ci.mean"] = [["x", "resamples", "seed", "alpha"], ["f64[]", "i32", "i32", "f64"], "f64[]"];
+OPS["core.stats.bootstrap_ci.corr"] = [["x", "y", "resamples", "seed", "alpha"], ["f64[]", "f64[]", "i32", "i32", "f64"], "f64[]"];
+OPS["core.stats.bootstrap_ci.mean_diff"] = [["x", "y", "resamples", "seed", "alpha"], ["f64[]", "f64[]", "i32", "i32", "f64"], "f64[]"];
+OPS["core.stats.bootstrap_ci.median"] = [["x", "resamples", "seed", "alpha"], ["f64[]", "i32", "i32", "f64"], "f64[]"];
+OPS["core.stats.scan.corr.p"] = [["target", "matrix", "columns", "permutations", "seed"], ["f64[]", "f64[]", "i32", "i32", "i32"], "f64[]"];
+OPS["core.stats.scan.spearman.p"] = [["target", "matrix", "columns", "permutations", "seed"], ["f64[]", "f64[]", "i32", "i32", "i32"], "f64[]"];
 OPS["core.f64a.get"] = [["array", "index"], ["f64[]", "i32"], "f64"];
 OPS["core.f64a.dot"] = [["left", "right"], ["f64[]", "f64[]"], "f64"];
 OPS["core.f64m.transpose"] = [["matrix", "rows", "columns"], ["f64[]", "i32", "i32"], "f64[]"];
@@ -781,6 +790,166 @@ function checkPowerInputs(control, treatment, sampleSize, simulations, seed, alp
   if (work > MAX_POWER_REPLAY_WORK)
     unsupported(`Node ${id}: power simulation work ${work} exceeds the browser replay limit of ${MAX_POWER_REPLAY_WORK}.`);
   return {n, count};
+}
+const TIE_RTOL = 1e-12;
+function atLeastAsExtreme(candidate, observed) {
+  return Math.abs(candidate) >= Math.abs(observed) * (1.0 - TIE_RTOL);
+}
+function checkResampling(b, n, id) {
+  if (typeof b !== "bigint" || b < 1n || b > BigInt(MAX_PERMUTATIONS))
+    fail(`Node ${id}: permutations must be between 1 and ${MAX_PERMUTATIONS}, got ${b}.`);
+  const B = Number(b);
+  if (B * n > MAX_PERMUTATION_WORK)
+    fail(`Node ${id}: permutations x length = ${B * n} exceeds the work limit of ${MAX_PERMUTATION_WORK}.`);
+  return B;
+}
+function meanDiff(pooled, nx, id) {
+  const mx = stableMean(pooled.slice(0, nx));
+  const my = stableMean(pooled.slice(nx));
+  const out = mx - my;
+  if (!Number.isFinite(out)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+  return out;
+}
+function permutationCorr(values, id) {
+  const [x, y, b, seed] = values;
+  const {xc, yc, den} = corrSetup(x, y, id);
+  const B = checkResampling(b, x.length, id);
+  const observed = corrValue(xc, yc, den);
+  const rng = new SplitMix64(seed);
+  const order = Array.from({length: y.length}, (_, i) => i);
+  let count = 0;
+  for (let i = 0; i < B; i++) {
+    rng.shuffle(order);
+    const yPerm = order.map((j) => yc[j]);
+    if (atLeastAsExtreme(corrValue(xc, yPerm, den), observed)) count++;
+  }
+  return (1 + count) / (B + 1);
+}
+function permutationMeanDiff(values, id) {
+  const [x, y, b, seed] = values;
+  if (x.length < 2) fail(`Node ${id}: mean-difference test (first sample) needs at least 2 elements, got ${x.length}.`);
+  if (y.length < 2) fail(`Node ${id}: mean-difference test (second sample) needs at least 2 elements, got ${y.length}.`);
+  const pooled = x.concat(y);
+  const B = checkResampling(b, pooled.length, id);
+  const observed = meanDiff(pooled, x.length, id);
+  const rng = new SplitMix64(seed);
+  let count = 0;
+  for (let i = 0; i < B; i++) {
+    rng.shuffle(pooled);
+    if (atLeastAsExtreme(meanDiff(pooled, x.length, id), observed)) count++;
+  }
+  return (1 + count) / (B + 1);
+}
+function permutationSpearman(values, id) {
+  const [x, y, b, seed] = values;
+  if (x.length !== y.length) fail(`Node ${id}: arrays must have equal length (${x.length} vs ${y.length}).`);
+  return permutationCorr([rankAverage(x, id), rankAverage(y, id), b, seed], id);
+}
+function percentileInterval(values, b, alpha) {
+  values.sort((a, b2) => (a < b2 ? -1 : a > b2 ? 1 : 0));
+  const k = Math.floor((alpha / 2) * b);
+  return [values[k], values[b - 1 - k]];
+}
+function bootstrapCiMean(values, id) {
+  const [x, b, seed, alpha] = values;
+  if (x.length < 2) fail(`Node ${id}: bootstrap needs at least 2 elements, got ${x.length}.`);
+  if (!(alpha > 0 && alpha < 1)) fail(`Node ${id}: alpha must be strictly between 0 and 1, got ${alpha}.`);
+  const B = checkResampling(b, x.length, id);
+  const rng = new SplitMix64(seed);
+  const n = x.length;
+  const means = [];
+  for (let i = 0; i < B; i++) {
+    const sample = new Array(n);
+    for (let j = 0; j < n; j++) sample[j] = x[rng.below(n)];
+    means.push(stableMean(sample));
+  }
+  return percentileInterval(means, B, alpha);
+}
+function bootstrapCiCorr(values, id) {
+  const [x, y, b, seed, alpha] = values;
+  corrSetup(x, y, id);
+  if (!(alpha > 0 && alpha < 1)) fail(`Node ${id}: alpha must be strictly between 0 and 1, got ${alpha}.`);
+  const B = checkResampling(b, x.length, id);
+  const rng = new SplitMix64(seed);
+  const n = x.length;
+  const out = [];
+  for (let i = 0; i < B; i++) {
+    const xs = new Array(n);
+    const ys = new Array(n);
+    for (let j = 0; j < n; j++) { const idx = rng.below(n); xs[j] = x[idx]; ys[j] = y[idx]; }
+    out.push(corrPearson(xs, ys, id));
+  }
+  return percentileInterval(out, B, alpha);
+}
+function bootstrapCiMeanDiff(values, id) {
+  const [x, y, b, seed, alpha] = values;
+  if (x.length < 2) fail(`Node ${id}: bootstrap (first sample) needs at least 2 elements, got ${x.length}.`);
+  if (y.length < 2) fail(`Node ${id}: bootstrap (second sample) needs at least 2 elements, got ${y.length}.`);
+  if (!(alpha > 0 && alpha < 1)) fail(`Node ${id}: alpha must be strictly between 0 and 1, got ${alpha}.`);
+  const B = checkResampling(b, x.length + y.length, id);
+  const rng = new SplitMix64(seed);
+  const nx = x.length, ny = y.length;
+  const out = [];
+  for (let i = 0; i < B; i++) {
+    const sx = new Array(nx);
+    const sy = new Array(ny);
+    for (let j = 0; j < nx; j++) sx[j] = x[rng.below(nx)];
+    for (let j = 0; j < ny; j++) sy[j] = y[rng.below(ny)];
+    const diff = stableMean(sx) - stableMean(sy);
+    if (!Number.isFinite(diff)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+    out.push(diff);
+  }
+  return percentileInterval(out, B, alpha);
+}
+function medianMidpoint(a, b) {
+  if (a === 0.0 && b === 0.0) {
+    if (Object.is(a, -0) && Object.is(b, -0)) return -0.0;
+    return 0.0;
+  }
+  if (a === b) return a;
+  if ((a < 0) !== (b < 0)) return (a + b) / 2.0;
+  return a + (b - a) / 2.0;
+}
+function bootstrapCiMedian(values, id) {
+  const [x, b, seed, alpha] = values;
+  if (x.length < 1) fail(`Node ${id}: bootstrap median needs at least 1 element, got ${x.length}.`);
+  if (!(alpha > 0 && alpha < 1)) fail(`Node ${id}: alpha must be strictly between 0 and 1, got ${alpha}.`);
+  const B = checkResampling(b, x.length, id);
+  const rng = new SplitMix64(seed);
+  const n = x.length;
+  const out = [];
+  for (let i = 0; i < B; i++) {
+    const sample = new Array(n);
+    for (let j = 0; j < n; j++) sample[j] = x[rng.below(n)];
+    sample.sort((a, b2) => (a < b2 ? -1 : a > b2 ? 1 : 0));
+    const mid = Math.floor(n / 2);
+    if (n % 2 === 1) out.push(sample[mid]);
+    else {
+      const v = medianMidpoint(sample[mid - 1], sample[mid]);
+      if (!Number.isFinite(v)) fail(`Node ${id}: floating-point result is not finite (overflow or invalid operation).`);
+      out.push(v);
+    }
+  }
+  return percentileInterval(out, B, alpha);
+}
+function scanCorrP(values, id) {
+  const [target, matrix, k, b, seed] = values;
+  const cols = scanColumns(target, matrix, k, id);
+  const B = checkResampling(b, target.length, id);
+  const work = cols.length * B * target.length;
+  if (work > MAX_PERMUTATION_WORK)
+    fail(`Node ${id}: columns x permutations x length = ${work} exceeds the work limit of ${MAX_PERMUTATION_WORK}.`);
+  return cols.map((col, j) => permutationCorr([col, target, b, BigInt(seed) + BigInt(j)], id));
+}
+function scanSpearmanP(values, id) {
+  const [target, matrix, k, b, seed] = values;
+  const cols = scanColumns(target, matrix, k, id);
+  const B = checkResampling(b, target.length, id);
+  const work = cols.length * B * target.length;
+  if (work > MAX_PERMUTATION_WORK)
+    fail(`Node ${id}: columns x permutations x length = ${work} exceeds the work limit of ${MAX_PERMUTATION_WORK}.`);
+  const ry = rankAverage(target, id);
+  return cols.map((col, j) => permutationCorr([rankAverage(col, id), ry, b, BigInt(seed) + BigInt(j)], id));
 }
 function powerSimulation(control, treatment, n, simulations, seed, alphaExact, id) {
   // Python uses int(p * 2**53); both language runtimes round that multiplication to binary64.
@@ -1619,6 +1788,15 @@ function run(info, val, infos, meter) {
       case "core.f64a.corr.spearman": r = corrSpearman(a[0], a[1], id); break;
       case "core.stats.scan.corr.r": r = scanCorrR(a, id); break;
       case "core.stats.scan.spearman.r": r = scanSpearmanR(a, id); break;
+      case "core.stats.scan.corr.p": r = scanCorrP(a, id); break;
+      case "core.stats.scan.spearman.p": r = scanSpearmanP(a, id); break;
+      case "core.stats.permutation_test.corr": r = permutationCorr(a, id); break;
+      case "core.stats.permutation_test.mean_diff": r = permutationMeanDiff(a, id); break;
+      case "core.stats.permutation_test.spearman": r = permutationSpearman(a, id); break;
+      case "core.stats.bootstrap_ci.mean": r = bootstrapCiMean(a, id); break;
+      case "core.stats.bootstrap_ci.corr": r = bootstrapCiCorr(a, id); break;
+      case "core.stats.bootstrap_ci.mean_diff": r = bootstrapCiMeanDiff(a, id); break;
+      case "core.stats.bootstrap_ci.median": r = bootstrapCiMedian(a, id); break;
       case "core.f64a.var.sample": r = varSample(a[0], id); break;
       case "core.f64a.std.sample": r = stdSample(a[0], id); break;
       case "core.f64a.append": {
