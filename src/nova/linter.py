@@ -25,6 +25,7 @@ class Diagnostic:
 
 
 _LINE = re.compile(r"\bline\s+(\d+)\b", re.IGNORECASE)
+MAX_DIAGNOSTICS = 8192
 
 
 def _error_line(message: str) -> int:
@@ -42,11 +43,28 @@ def lint_text(source: str) -> list[Diagnostic]:
         return [Diagnostic(_error_line(message), "error", "nova.validation", message)]
 
     diagnostics: list[Diagnostic] = []
+
+    def add(diagnostic: Diagnostic) -> bool:
+        # Reserve one slot for an explicit truncation marker. The cap is applied
+        # while scanning, before constructing an unbounded diagnostics list.
+        if len(diagnostics) >= MAX_DIAGNOSTICS - 1:
+            diagnostics.append(Diagnostic(
+                diagnostic.line,
+                "warning",
+                "nova.diagnosticsTruncated",
+                f"Additional diagnostics omitted after the {MAX_DIAGNOSTICS}-diagnostic limit.",
+            ))
+            return False
+        diagnostics.append(diagnostic)
+        return True
+
     for number, line in enumerate(source.splitlines(), start=1):
         if line.endswith((" ", "\t")):
-            diagnostics.append(Diagnostic(number, "warning", "nova.trailing-whitespace",
-                                          "Remove trailing whitespace."))
+            if not add(Diagnostic(number, "warning", "nova.trailing-whitespace",
+                                  "Remove trailing whitespace.")):
+                return diagnostics
         if "\t" in line[: len(line) - len(line.lstrip())]:
-            diagnostics.append(Diagnostic(number, "warning", "nova.tabs",
-                                          "Use spaces for NOVA Text indentation."))
+            if not add(Diagnostic(number, "warning", "nova.tabs",
+                                  "Use spaces for NOVA Text indentation.")):
+                return diagnostics
     return diagnostics
