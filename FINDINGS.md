@@ -15,6 +15,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 | Item · البند | Evidence · الدليل |
 |---|---|
+| Audit src/tests batch 11 (1438 lines): 23 test modules compile/run OK (87 tests). ? ???? 11 ?????. | `tests/test_browser_i64.py`, `tests/test_autopilot_*.py`, `docs/audit/LEDGER.tsv` |
 | Audit src/tests batch 10 (1510 lines): 15 test modules compile/run OK (89 + 2 tests), explorer-archive.json parses, JS f64 oracle 2028 checks + sqrt 140 inputs PASS. ? ???? 10 ?????. | `tests/test_limits.py`, `tests/test_browser_f64.py`, `tests/js/test_f64_oracle.mjs`, `docs/audit/LEDGER.tsv` |
 | Audit docs/conformance/examples batch 7 (27 files, 1517 lines): JSON/schema parsed, 3 nova files load_module OK, 17 docs chunk-reviewed. No confirmed bug. ? ????? ???? 7 ???? bug ????. | `conformance/valid/*`, `examples/nested_conditional_region.nova`, `docs/audit/LEDGER.tsv` |
 | Audit docs/spec/bench/examples batch 6 (17 files, 1504 lines): wasm_collatz.py py_compile OK; stage2_holdout.nova load_module OK; 2 JSON parsed; 13 docs chunk-reviewed. No confirmed bug. ? ????? ???? 6 ???? bug ????. | `docs/ROADMAP-PROGRESS.md`, `docs/support-matrix.md`, `benchmarks/wasm_collatz.py`, `docs/audit/LEDGER.tsv` |
