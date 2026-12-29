@@ -542,8 +542,9 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 **Exit:** memory and effect semantics are specified and enforced; adversarial tests demonstrate the stated isolation boundary.
 
 ### Stage 4 — Native compiler and executable programs
-**Status: No native backend yet; Python backend remains experimental.**
+**Status: Experimental C11 bootstrap native AOT path exists for a restricted `i32`/`bool` subset; the general native compiler and final backend architecture remain planned.**
 
+- [x] Prototype a restricted native AOT build path through generated C11 and the host compiler (experimental subset only; see `docs/design/native-backend-bootstrap.md`).
 - [ ] Prototype LLVM, MLIR, and Cranelift paths against the same representative workloads.
 - [ ] Select backend(s) by written decision record.
 - [ ] Implement native code generation, linker integration, debug symbols, and source mapping.
@@ -576,9 +577,9 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 **Exit:** NOVA applications can safely reuse established libraries without hiding foreign-code trust boundaries.
 
 ### Stage 7 — WebAssembly and web development
-**Status: Planned.**
+**Status: Experimental backend and CLI build path exist for a restricted scalar subset; full stage remains planned.**
 
-- [ ] WASM backend and independent runtime conformance.
+- [ ] Expand WASM backend coverage and establish independent runtime conformance.
 - [ ] WASI and browser capability profiles.
 - [ ] DOM/browser API interop and JavaScript boundary.
 - [ ] HTTP, WebSocket, server APIs, and database adapters.
