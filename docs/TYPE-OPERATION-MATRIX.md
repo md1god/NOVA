@@ -28,7 +28,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | Constants and caller inputs | Implemented for the type subsets above |
 | Checked and wrapping i32 arithmetic | Implemented |
 | i32 comparisons and boolean logic/select | Implemented |
-| Native AOT build path (`nova-native`) | Experimental: restricted scalar `i32`/`bool` Core subset lowered to generated C11 and compiled for the host; checked/wrapping arithmetic, comparisons, bool logic/select, runtime inputs, and graph contracts; no `i64`/`u64`/`f64`, arrays, loops, regions, effects, or stable ABI/FFI |
+| Native AOT build path (`nova-native`) | Experimental: restricted scalar `i32`/`bool` Core subset lowered to generated C11 and compiled for the host; checked add/sub/mul/div/rem; wrapping add/sub/mul; comparisons, bool logic/select, runtime inputs, and graph contracts; no `i64`/`u64`/`f64`, arrays, loops, regions, effects, or stable ABI/FFI |
 | Capability-gated trace effect | Narrow experimental slice |
 | f64 scalar arithmetic/comparison | Implemented in Python paths; browser verifier supports the documented scalar subset |
 | f64[] array access/aggregation, dot product, and selected matrix operations | Implemented in Python paths; browser verifier supports `len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, `core.f64m.transpose`, and `core.f64m.matmul` (the matrix operations use explicit row-major shapes and bounded work) |

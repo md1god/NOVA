@@ -11,7 +11,7 @@ class NativeAOTDocumentationTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("`nova-native`", readme)
         self.assertIn("C11", readme)
-        self.assertIn("مترجم AOT أصلي تجريبي", readme)
+        self.assertIn("مسار AOT أصليًا تجريبيًا محدودًا", readme)
         self.assertNotIn("Native CPU/GPU lowering remains future work", readme)
         self.assertNotIn("No native compiler backend", readme)
         self.assertNotIn("لا يوجد backend أصلي", readme)
@@ -19,6 +19,11 @@ class NativeAOTDocumentationTests(unittest.TestCase):
     def test_support_matrix_has_an_explicit_native_executor_column_and_limits(self):
         support = (ROOT / "docs" / "support-matrix.md").read_text(encoding="utf-8")
         self.assertIn("Native AOT (C11 subset)", support)
+        rows = [line for line in support.splitlines() if line.startswith("|")]
+        self.assertEqual(len(rows[0].split("|")) - 2, 7)
+        self.assertEqual(rows[1], "|---|---|---|---|---|---|---|")
+        self.assertIn("wrapping add/sub/mul", support)
+        self.assertIn("checked i32 add/sub/mul/div/rem", support)
         self.assertIn("**Native AOT boundary.**", support)
         self.assertIn("LLVM/MLIR/Cranelift selection remains deferred", support)
         self.assertIn("cross-compilation", support)
