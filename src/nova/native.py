@@ -116,7 +116,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         "",
         "int main(int argc, char **argv) {",
         f"  if (argc != {len(params) + 1}) {{",
-        f"    fprintf(stderr, \"NOVA native: expected {len(params)} input argument(s).\\n\");",
+        f"    fputs({_c_string(f'NOVA native: expected {len(params)} input argument(s).')}, stderr);",
+        "    fputc('\\n', stderr);",
         "    return 64;",
         "  }",
     ]
@@ -129,7 +130,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
                 f"  if (strcmp(argv[{index}], \"true\") == 0 || strcmp(argv[{index}], \"1\") == 0) {variable} = 1;",
                 f"  else if (strcmp(argv[{index}], \"false\") == 0 || strcmp(argv[{index}], \"0\") == 0) {variable} = 0;",
                 "  else {",
-                f"    fprintf(stderr, \"NOVA native: invalid bool input {name}.\\n\");",
+                f"    fputs({_c_string(f'NOVA native: invalid bool input {name}.')}, stderr);",
+                "    fputc('\\n', stderr);",
                 "    return 64;",
                 "  }",
             ])
@@ -141,7 +143,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
                 "    errno = 0;",
                 f"    long long parsed = strtoll(argv[{index}], &end, 10);",
                 f"    if (errno == ERANGE || end == argv[{index}] || *end != '\\0' || parsed < {I32_MIN}LL || parsed > {I32_MAX}LL) {{",
-                f"      fprintf(stderr, \"NOVA native: invalid i32 input {name}.\\n\");",
+                f"      fputs({_c_string(f'NOVA native: invalid i32 input {name}.')}, stderr);",
+                "      fputc('\\n', stderr);",
                 "      return 64;",
                 "    }",
                 f"    {variable} = (int32_t)parsed;",
@@ -156,7 +159,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             if nid in graph.get("requires", []):
                 lines.extend([
                     f"  if ({dst} == 0) {{",
-                    f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\n\");",
+                    f"    fputs({_c_string(f'Graph {selected}: precondition failed: {nid}.')}, stderr);",
+                    "    fputc('\\n', stderr);",
                     "    return 2;",
                     "  }",
                 ])
@@ -178,14 +182,14 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         input_names = core.OPS[op][0]
         args = [local[core._split_ref(node["inputs"][key], nid)[0]] for key in input_names]
         a = args[0]
-        where = _c_string(f"Node {nid}")
         if op in {"core.i32.add.checked", "core.i32.sub.checked", "core.i32.mul.checked"}:
             operator = {"core.i32.add.checked": "+", "core.i32.sub.checked": "-", "core.i32.mul.checked": "*"}[op]
             tmp = f"wide_{local[nid]}"
             lines.extend([
                 f"  int64_t {tmp} = (int64_t){a} {operator} (int64_t){args[1]};",
                 f"  if ({tmp} < INT32_MIN || {tmp} > INT32_MAX) {{",
-                f"    fprintf(stderr, \"%s: checked arithmetic overflow.\\n\", {where});",
+                f"    fputs({_c_string(f'Node {nid}: checked arithmetic overflow.')}, stderr);",
+                "    fputc('\\n', stderr);",
                 "    return 2;",
                 "  }",
                 f"  int32_t {dst} = (int32_t){tmp};",
@@ -194,7 +198,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             operator = "/" if op.endswith("div.checked") else "%"
             lines.extend([
                 f"  if ({args[1]} == 0) {{",
-                f"    fprintf(stderr, \"%s: division by zero.\\n\", {where});",
+                f"    fputs({_c_string(f'Node {nid}: division by zero.')}, stderr);",
+                "    fputc('\\n', stderr);",
                 "    return 2;",
                 "  }",
                 f"  int64_t wide_{local[nid]} = (int64_t){a} {operator} (int64_t){args[1]};",
@@ -245,7 +250,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
     for ensured in graph.get("ensures", []):
         lines.extend([
             f"  if ({local[ensured]} == 0) {{",
-            f"    fprintf(stderr, \"Graph {selected}: postcondition failed: {ensured}.\\n\");",
+            f"    fputs({_c_string(f'Graph {selected}: postcondition failed: {ensured}.')}, stderr);",
+            "    fputc('\\n', stderr);",
             "    return 2;",
             "  }",
         ])
