@@ -68,7 +68,7 @@ Each stage must produce a runnable or reviewable artifact and pass explicit acce
 
 ## Stage 3 — First native CPU backend
 
-Baseline harness exists (`benchmarks/`, Python-only baselines; no C/C++/Rust baselines yet). Started (not native): `src/nova/pybackend.py` lowers the implemented subset to Python and is differentially tested against the interpreter and the conformance suite. Planned: lower a subset of the Core Graph to an existing native compiler/runtime, retain the interpreter as reference semantics, add backend conformance tests, and establish baselines against equivalent C, C++, Rust, and Python implementations where appropriate.
+Baseline harness exists (`benchmarks/`, Python-only baselines; no C/C++/Rust baselines yet). Implemented (experimental subset): src/nova/native.py lowers scalar i32/bool Core graphs to C11 and invokes the host compiler; nova-conformance --backend native runs this subset through shared differential fixtures and counts unsupported features as skipped rather than passes. The interpreter remains the reference semantics. Planned: broaden native types/control flow, establish stable ABI/FFI and linker/debug support, and compare against equivalent C, C++, Rust, and Python implementations with reproducible workloads. No performance superiority is claimed without evidence.
 
 **Exit criteria:** backend and interpreter agree on conformance tests; unsupported operations fail explicitly; benchmarks disclose workload, compiler flags, hardware, warm-up, and variance. No performance superiority is claimed without reproducible evidence.
 

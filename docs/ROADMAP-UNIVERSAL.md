@@ -545,6 +545,7 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 **Status: Experimental C11 bootstrap native AOT path exists for a restricted `i32`/`bool` subset; the general native compiler and final backend architecture remain planned.**
 
 - [x] Prototype a restricted native AOT build path through generated C11 and the host compiler (experimental subset only; see `docs/design/native-backend-bootstrap.md`).
+- [x] Run the implemented scalar native subset through the shared conformance harness; report unsupported fixtures as skipped, not passed.
 - [ ] Prototype LLVM, MLIR, and Cranelift paths against the same representative workloads.
 - [ ] Select backend(s) by written decision record.
 - [ ] Implement native code generation, linker integration, debug symbols, and source mapping.
