@@ -1,21 +1,21 @@
 # Refinement value types — bounded integer interval slice
 
 **Status:** partial implementation primitive; not integrated into the Core Graph schema or NOVA Text parser.  
-**Motivation:** a named type such as Month = i32 where 1 <= value <= 12 can make a local invariant explicit and checkable. This is inspired by refinement-type ideas; the implementation below does not copy a general predicate language.
+**Motivation:** a named type such as Month = u8 where 1 <= value <= 12 can make a local invariant explicit and checkable. This is inspired by refinement-type ideas; the implementation below does not copy a general predicate language.
 
 ## 1. Deliberately restricted predicate model
 
-The first slice supports only inclusive integer intervals over i32, i64 and u64. A refinement is the immutable tuple:
+The first slice supports only inclusive integer intervals over u8, i32, i64 and u64. A refinement is the immutable tuple:
 
 - an ASCII type name beginning with an uppercase letter;
-- one integer base type (i32, i64 or u64);
+- one integer base type (u8, i32, i64 or u64);
 - a constant inclusive minimum and maximum that fit the base type.
 
 There is no user-supplied expression, lambda, plugin, callback or eval. A check performs a fixed number of type/range comparisons, so it terminates and has constant work. Boolean values are not accepted as integers even though Python's bool is an int subclass.
 
 Example:
 
-    month = RefinementType("Month", "i32", 1, 12)
+    month = RefinementType("Month", "u8", 1, 12)
     result = try_construct(month, 6)
     assert result.ok
 
@@ -38,7 +38,7 @@ Next integration work must define canonical serialization and type identity, mak
 
 **الحالة:** تنفيذ جزئي لأدوات الأنواع المقيدة، دون دمجها بعد في مخطط Core Graph أو محلل NOVA Text.
 
-يدعم الإصدار الأول مجالًا صحيحًا مغلقًا فقط: اسم نوع، ونوع أساس i32 أو i64 أو u64، وحد أدنى وأقصى صحيحان ثابتان. لا توجد تعبيرات أو دوال يكتبها المستخدم ولا استخدام لـ eval؛ لذا فإن الفحص محدود وينتهي بعد عدد ثابت من مقارنات النوع والنطاق. تُرفض القيم المنطقية صراحةً حتى لا تُعامل كأعداد صحيحة.
+يدعم الإصدار الأول مجالًا صحيحًا مغلقًا فقط: اسم نوع، ونوع أساس u8 أو i32 أو i64 أو u64، وحد أدنى وأقصى صحيحان ثابتان. لا توجد تعبيرات أو دوال يكتبها المستخدم ولا استخدام لـ eval؛ لذا فإن الفحص محدود وينتهي بعد عدد ثابت من مقارنات النوع والنطاق. تُرفض القيم المنطقية صراحةً حتى لا تُعامل كأعداد صحيحة.
 
 تقدم الوحدة check_value للتحقق الذي يرفع NovaError، وtry_construct الذي يعيد نتيجة صريحة دون رفع خطأ عند إخفاق شرط المجال، وسجلًا يرفض الأسماء المكررة. نجاح الفحص دليل على قيمة واحدة فقط، وليس برهانًا على البرنامج كله.
 

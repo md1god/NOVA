@@ -147,7 +147,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-26) the 111 open items of the universal roadmap are autopilot tasks `U0-1` … `U18-6`; none is complete yet, and each is ticked only from a change note with `STATUS: complete` and evidence. · البنود الـ111 المفتوحة في الخارطة الشاملة صارت مهام للـautopilot؛ لم يكتمل أيٌّ منها بعد، ولا يُعلَّم إلا من ملاحظة تغيير فيها `STATUS: complete` مع دليل.
 
-(2026-12-29) Blood lessons queued as three new autopilot tasks, none implemented: `U2-7` refinement value types, `U3-7` service effects (needs/provide-style deterministic providers), `U8-6` incremental verification. Source: Blood README v0.0.19; the `where` refinement syntax appears only in a video summary and is unverified. The universal roadmap is now 114 items. · دروس Blood في الطابور كثلاث مهام جديدة للطيار الآلي، ولم يُنفَّذ أيٌّ منها: `U2-7` أنواع مقيّدة، `U3-7` آثار خدمات بمزوّدات حتمية، `U8-6` تحقق تزايدي. المصدر README الإصدار v0.0.19؛ صيغة `where` مذكورة في ملخص فيديو فقط وغير مؤكدة. الخارطة صارت 114 بندًا.
+(2026-12-29) U2-7 refinement value types implemented as a partial host-side primitive: bounded integer intervals over u8/i32/i64/u64, checked construction, C6 validation errors and deterministic registry. Core Graph/NOVA Text integration and cross-backend enforcement remain open; CI for this branch is pending. U3-7 service effects and U8-6 incremental verification remain queued. · نُفذت أنواع U2-7 المقيدة جزئيًا كبدائيات على حدود المضيف؛ وما زال دمج Core/Text وتكافؤ الخلفيات مفتوحًا، وCI معلق. تبقى U3-7 وU8-6 في الطابور.
 
 ## Rattle research · أبحاث Rattle
 

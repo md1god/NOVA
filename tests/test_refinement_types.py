@@ -6,6 +6,8 @@ from nova.refinement import (
     RefinementType,
     check_value,
     try_construct,
+    RefinedValue,
+    RefinementResult,
 )
 
 
@@ -59,10 +61,40 @@ class RefinementTypeTests(unittest.TestCase):
         self.assertIn("HostValue", str(caught.exception))
         self.assertEqual(caught.exception.code, ErrorCode.INVALID_INPUT)
 
+    def test_refinement_result_enforces_exactly_one_outcome(self):
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            RefinementResult()
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            RefinementResult(value=RefinedValue(self.month, 1), error=NovaError("bad"))
+
+    def test_validation_context_and_registry_names_are_plain_strings(self):
+        class HostContext:
+            def __str__(self):
+                raise AssertionError("host string conversion must not run")
+
+        with self.assertRaisesRegex(ValueError, "where must be a string"):
+            check_value(self.month, 0, where=HostContext())
+        with self.assertRaisesRegex(TypeError, "name must be a string"):
+            RefinementRegistry([self.month]).get([])
+
+    def test_u8_base_supports_the_month_example_and_full_byte_range(self):
+        month = RefinementType("Month", "u8", 1, 12)
+        self.assertEqual(check_value(month, 1).value, 1)
+        self.assertEqual(check_value(month, 12).value, 12)
+        for value in (0, 13, 256, True, 1.0):
+            with self.subTest(value=value), self.assertRaises(NovaError):
+                check_value(month, value)
+
+        byte = RefinementType("Byte", "u8", 0, 255)
+        self.assertEqual(check_value(byte, 0).value, 0)
+        self.assertEqual(check_value(byte, 255).value, 255)
+
     def test_unsafe_or_unbounded_predicate_shapes_are_not_accepted(self):
         for args in (
             ("bad-name", "i32", 1, 12),
             ("Month", "f64", 1, 12),
+            ("Month", "u8", -1, 12),
+            ("Month", "u8", 1, 256),
             ("Month", "i32", True, 12),
             ("Month", "i32", 12, 1),
             ("Month", "u64", -1, 12),
