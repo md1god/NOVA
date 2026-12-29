@@ -16,6 +16,8 @@ nova-conformance = "nova.conformance:main"
 nova-receipt = "nova.receipt:main"
 nova-obs = "nova.obs:main"
 nova-experiment = "nova.experiment:main"
+nova-build = "nova.build:main"
+nova-native = "nova.native:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
