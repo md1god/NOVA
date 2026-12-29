@@ -14,7 +14,7 @@ README.md	104c8da7a4995ffd952ec7d3e419b52d16b73bed	1585	pending
 benchmarks/LIMITS.md	c99cf8715298b0e2525efdc364becb285dda463e	24	pending	
 benchmarks/RESULTS.md	a4c1f660429f5292c28d7df28f875432152227c4	37	pending	
 benchmarks/bench.py	ef0787dc9d479756e8c3a867f68e8717ce2b44df	154	pending	
-benchmarks/limits_bench.py	7aeb5c00e46328759d6ed3871f2681e80a5eadda	233	pending	
+benchmarks/limits_bench.py	7aeb5c00e46328759d6ed3871f2681e80a5eadda	233	audited	py_compile OK; no confirmed bug
 benchmarks/results-limits-2026-12-23.json	67372bf9d2fef6a4cd9a4bcd9b5fda20f8b3951c	91	pending	
 benchmarks/results-sandbox-2026-12-20.json	c5067b33ac8547b74048bc808f3875d2462def58	148	pending	
 benchmarks/results-wasm-collatz-2026-12-23.json	2a9af6f21ea7a80aaa62462ba1570344b55ef40a	28	pending	
@@ -211,11 +211,11 @@ conformance/valid/wrapping-boundaries.nova	f022ef0ec8149ae770d6d712a95763b4bd4a3
 conformance/valid/wrapping-with-inputs.expected.json	60e49482341f46cafd07f9386e7a2f004a7a5dac	9	audited	ok: wrapping-with-inputs expected fixture; no confirmed bug
 conformance/valid/wrapping-with-inputs.nova	4488d9c34f8a377a4f4a1825ab8a52f5a33d2df0	6	audited	ok: wrapping-with-inputs valid fixture; no confirmed bug
 docs/AUDIT-BASELINE.md	db53a170840956d337ea6aea1a919032baf1ea5e	329	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
-docs/BLOCKERS-AND-ALTERNATIVES-2026-12-25.md	ba8e20858c56f177a7d5f03b7acb69f50e8f69e6	196	pending	
+docs/BLOCKERS-AND-ALTERNATIVES-2026-12-25.md	ba8e20858c56f177a7d5f03b7acb69f50e8f69e6	196	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/CORE-V1-DECISION-QUEUE.ar.md	1ae0dc5213fd4aa3689f12395ff33d8d412e5054	55	pending	
 docs/CORE-V1-DECISION-QUEUE.md	a6f02481d6a14ba578d4182925bc847de9c7fd16	65	pending	
 docs/CORE-V1-EXPERIMENTAL-ADRS.md	86f8db0bb05202872155c3658e9fafba91048975	136	pending	
-docs/CORE-V1-SEMANTIC-DESIGN.md	090df245b61d092f471b06c5714c994f0d297b3e	201	pending	
+docs/CORE-V1-SEMANTIC-DESIGN.md	090df245b61d092f471b06c5714c994f0d297b3e	201	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/DECISION_REGISTER.md	2cb75bceb057ecc04408724fc1c7c7a723ddfe3a	165	pending	
 docs/ENGINEERING-JOURNAL.md	d96cd0eedde7d7ff14202b6922b58022666d7885	258	audited	chunk-reviewed + red-flag scan; no confirmed bug
 docs/ERROR-TAXONOMY.md	62fe252bc0052d67b62deaa9711e3f3b84b13a36	64	pending	
@@ -226,20 +226,20 @@ docs/OPERATION-REGISTRY-TEST-TRACE.ar.md	9291465256dc83b788818c31515c6c4900ebf53
 docs/OPERATION-REGISTRY-TEST-TRACE.md	fcbfc77a85eab39e8b69de1e99e29e787691559f	93	pending	
 docs/PARALLEL-EXECUTION-PLAN.ar.md	9b77d965a36dc2a802b10ab925327e2da9facc6e	114	pending	
 docs/PARALLEL-EXECUTION-PLAN.md	09948467f25acca5e28379afad6bd0a378615cdb	114	pending	
-docs/PARALLEL-EXECUTION-STATUS.json	7eeaa29d6d492c53e1e11692312ed405be1a09c0	213	pending	
+docs/PARALLEL-EXECUTION-STATUS.json	7eeaa29d6d492c53e1e11692312ed405be1a09c0	213	audited	JSON parsed (dict keys schema/as_of/baseline/status_definitions/workstreams/policy); no confirmed bug
 docs/PARALLEL-RESEARCH-W2-W4.ar.md	07794fa3247d6e980803d4bd2580e8f5727d9b90	112	pending	
 docs/PARALLEL-RESEARCH-W2-W4.md	8d75504b9dd7fbc8b0aba251c9045b3740469097	112	pending	
 docs/PARALLEL-RESEARCH-W5-W7.ar.md	78f2d893bc88fd74fb29e8a09b704ce00c2f027b	76	pending	
 docs/PARALLEL-RESEARCH-W5-W7.md	78153886c4ffa950b0153a78491621eaa66a2013	76	pending	
 docs/PARALLEL-RESEARCH-W8-W10.ar.md	d029df54f5dc6b15e6ae381337e35dfd066bc46b	96	pending	
 docs/PARALLEL-RESEARCH-W8-W10.md	728ca67bd6552b7917e5b1dd176ab4f9c9265dfa	96	pending	
-docs/PROOF-ARTIFACTS-001.md	3f7f6961b20bb29630ac3906bcec9607e0b0893e	185	pending	
+docs/PROOF-ARTIFACTS-001.md	3f7f6961b20bb29630ac3906bcec9607e0b0893e	185	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/RFC-CONTROL-FLOW-001.md	fd9c6bd25735cc69add5c9b5b187c57185ba4170	158	pending	
 docs/ROADMAP-PROGRESS.md	bc2ea52a4bafba71a7c69664136bb9c76a72c615	93	pending	
 docs/ROADMAP-UNIVERSAL.ar.md	3fe1dd10f0c4b791eae0552b911b2c83f34e67ec	568	audited	chunk-reviewed (<=400-line chunks) + red-flag scan; no confirmed bug found
 docs/ROADMAP-UNIVERSAL.md	5c7bdab482f066b659a4bdb965d5d565743bb2d0	834	audited	chunk-reviewed (<=400-line chunks) + red-flag scan; no confirmed bug found
 docs/S0-1-EVIDENCE-PACKAGE.md	6c259a4b03957d5c5c4f24caec4b63dced4d7dfe	94	pending	
-docs/S0-2-EXACT-RULES.md	854f4bbc9722233ac10fdc4fded0b05de152d895	193	pending	
+docs/S0-2-EXACT-RULES.md	854f4bbc9722233ac10fdc4fded0b05de152d895	193	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/S0-3-NAMING-AUDIT.md	c0c21673c5c3148a11f9544894a9d3602f49951b	162	pending	
 docs/S0-4-INDEPENDENT-VERIFIER-PROTOTYPE.md	e29705ec6c16e5a7af3e7952b788b3e187a281f9	86	pending	
 docs/S4-1-NOGIL-VALIDATION.md	46f8f20903d1243919c05fb8190f2ee4d04a499e	82	pending	
@@ -293,9 +293,9 @@ examples/experiments/diabetes-scan/features.json	f1954480509a24f4eb70966208be979
 examples/experiments/iris.nova	cc4299ff961d0e2493ab1c20cc648a427c489e19	53	pending	
 examples/experiments/iris.receipt.json	b93d1e199a03e3aeff686885030757ae04e2149e	1248	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/README.md	e8fed3b1fc60491c092f1f48daf8a5cde503e484	35	pending	
-examples/experiments/muqattaat/muqattaat.nova	c24c0119b56aa47a55fd6e3276f9f9861a4b232f	239	pending	
+examples/experiments/muqattaat/muqattaat.nova	c24c0119b56aa47a55fd6e3276f9f9861a4b232f	239	audited	load_module OK (1 graph); no confirmed bug
 examples/experiments/muqattaat/muqattaat.receipt.json	7751d7b450239e0cba3a370ddb7f70fa4c45f682	7280	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
-examples/experiments/muqattaat/pooled.nova	bc899d46238b95270541346829c65f10b3472a9d	170	pending	
+examples/experiments/muqattaat/pooled.nova	bc899d46238b95270541346829c65f10b3472a9d	170	audited	load_module OK (1 graph); no confirmed bug
 examples/experiments/muqattaat/pooled.receipt.json	80d13a108e8fb8342c3785d31ca0a047db45b9e0	4889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/pooled_report.json	0d5a39e7e1fa4307b77246e2d8853964fd0b68d4	38	pending	
 examples/experiments/muqattaat/report.json	c7fccadb10d6bab632b8033e64f832387ad866d6	252	audited	JSON parsed (dict keys letters_tested/untestable_single_sura/permutations/fdr/leads/rows); no confirmed bug
