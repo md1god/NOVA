@@ -366,18 +366,20 @@
     {
       "id": "S4-3",
       "title": "Replay experiment from archive to identical Finding (S4)",
-      "status": "ready",
+      "status": "done",
       "owner": "runtime/archive",
       "depends_on": [
         "S4-2"
       ],
       "paths": [
-        "tests/test_archive_replay.py"
+        "src/nova/archive.py",
+        "tests/test_archive_bridge.py",
+        "docs/changes/S4-3.md"
       ],
       "blocked_reason": "",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (READY)",
-        "Queued at implementation order 6, after S4-2; experiment archive format not yet defined in code. |"
+        "docs/ROADMAP-PROGRESS.md (DONE)",
+        "`src/nova/archive.py` implements `replay_archive_finding`/`replay_archive_execution`; `docs/changes/S4-3.md` STATUS: complete. `tests/test_archive_bridge.py` passes (23 tests, including replay-from-archive cases). Deterministic replay/receipt comparison evidence only; not proof of scientific truth or authorship."
       ]
     },
     {
@@ -535,18 +537,21 @@
     {
       "id": "S6-1",
       "title": "Machine-readable catalog of experiment operations; LLM proposes and validator/replay judges (S6)",
-      "status": "ready",
+      "status": "partial",
       "owner": "tooling/authoring",
       "depends_on": [
         "S4-3"
       ],
       "paths": [
-        "tools/model_proposal_policy.py"
+        "src/nova/catalog.py",
+        "tools/op_catalog.py",
+        "tests/test_operation_catalog.py",
+        "docs/changes/S6-1.md"
       ],
       "blocked_reason": "",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (READY)",
-        "Model policy accepted experimentally (ADR-0032): no ambient/paid model execution, JSON proposals validated/replayed locally. Still requires S4-3 implementation; queued at implementation order 7. |"
+        "docs/ROADMAP-PROGRESS.md (partial slice)",
+        "`src/nova/catalog.py` builds deterministic `nova.operation-catalog/0.1` from registered op signatures; `tools/op_catalog.py` validates/replays proposals. `docs/changes/S6-1.md` STATUS: partial. `tests/test_operation_catalog.py` passes (10 tests). Limits: derivation replay only (`derived=true`, `p_values_recomputed=false`); no raw-data p-value recomputation, no statistical execution, no model call/trust."
       ]
     },
     {

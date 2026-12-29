@@ -188,8 +188,8 @@ alpha, test or data after seeing results (a change creates a *new* experiment, l
 without the number of tests that were run.
 
 - [x] Experiment/Finding schema and validator. `src/nova/experiment.py` and `nova-experiment` validate strict `nova.experiment/0.1` / `nova.finding/0.1` JSON: hypothesis, explicit null model, preregistered alpha/test/permutations/seed, hashed data references, declared comparison family, canonical experiment-digest binding, recomputed correction values, and fail-closed status/evidence rules. Tests: `tests/test_experiment.py`. This is schema/consistency validation, not an experiment engine or replay.
-- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS. Partial explicit bridge: `src/nova/archive.py` binds validated `raw`/`measurements` paths to caller-supplied graph inputs and exports verified receipts as `analysis.receipt`; it does not infer graphs or implement S4-3 archive-only replay.
-- [ ] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding.
+- [ ] Executable archives: Explorer's NOVA-OBS observations become runnable graphs, and graphs export NOVA-OBS. Partial explicit bridge: `src/nova/archive.py` binds validated `raw`/`measurements` paths to caller-supplied graph inputs and exports verified receipts as `analysis.receipt`; it does not infer graphs or make S4-2 complete.
+- [x] Replay: anyone can re-run an experiment from its archive and obtain the identical Finding. Bounded implementation: `replay_archive_finding`/`replay_archive_execution` replay archive bytes containing the original archived source bytes (`docs/changes/S4-3.md`, `tests/test_archive_bridge.py`, 23 tests pass). Deterministic replay/receipt comparison evidence only; not proof of scientific truth or authorship.
 
 **Exit criteria:** an independent party can re-run a published experiment from its archive alone and get the identical result; attempts to p-hack are rejected by the validator, with tests.
 
@@ -208,6 +208,7 @@ without the number of tests that were run.
 
 - [ ] A machine-readable catalog of experiment operations; language models propose experiments, the validator and
       experiment engine are the judges. Nothing a model proposes is accepted without validation and replay.
+      Partial slice (`docs/changes/S6-1.md`, STATUS: partial): deterministic `nova.operation-catalog/0.1` catalog and proposal validation/derivation replay exist (`src/nova/catalog.py`, `tools/op_catalog.py`, `tests/test_operation_catalog.py`, 10 tests pass). Missing: raw-data p-value recomputation/execution, full model-proposal workflow, and any model call/trust.
 
 ### S7 — Backends and performance
 
