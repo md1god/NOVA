@@ -55,12 +55,12 @@ class S32FileAudioCapabilityContractDocTests(unittest.TestCase):
         text = DOC.read_text(encoding="utf-8")
         for marker in (
             "## 10. BLOCKED / implementation dependencies",
-            "`bytes` type/runtime representation | BLOCKED / dep",
+            "`bytes` type/runtime representation | IMPLEMENTED / partial",
             "Runtime handle/resource object model | BLOCKED",
-            "C8 grant scope/expiry/revocation wire format | BLOCKED",
+            "C8 grant scope/expiry/revocation wire format | PARTIAL",
             "C9 cancellation/timeout contract surface | BLOCKED",
-            "S1-4 bytes contract is spec-only",
-            "String/path scope model | BLOCKED",
+            "bounded `core.file.read.bytes` returns this type",
+            "String/path scope model | PARTIAL",
         ):
             self.assertIn(marker, text)
 
@@ -87,6 +87,14 @@ class S32FileAudioCapabilityContractDocTests(unittest.TestCase):
         ):
             self.assertIn(marker, text)
 
+    def test_current_baseline_distinguishes_file_read_from_audio_read(self):
+        text = DOC.read_text(encoding="utf-8")
+        self.assertIn("The Core value universe includes `bytes`", text)
+        self.assertIn("A narrow File.Read slice is implemented", text)
+        self.assertIn("Audio.Read remains blocked", text)
+        self.assertNotIn("no bytes implementation on origin/main", text)
+        self.assertNotIn("S1-4 bytes contract is spec-only", text)
+
     def test_no_overclaims(self):
         text = DOC.read_text(encoding="utf-8")
         for marker in (
@@ -94,7 +102,8 @@ class S32FileAudioCapabilityContractDocTests(unittest.TestCase):
             "No claim of sandboxing, kernel isolation, TEE, or side-channel resistance from Core validation alone.",
             "No claim of determinism for environment-dependent reads.",
             "No silent partial success.",
-            "This slice does **not** claim File.Read or Audio.Read is implemented.",
+            "File.Read is implemented in a bounded, scoped experimental slice",
+            "Audio.Read remains blocked by unresolved C8 lifecycle and C11 effect-registration decisions.",
         ):
             self.assertIn(marker, text)
 
