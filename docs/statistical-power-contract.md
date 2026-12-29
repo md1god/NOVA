@@ -1,6 +1,6 @@
 # S2-5: Two-proportion power and MDE contract (partial runtime)
 
-**Status:** Python interpreter and compiled-Python implementation slice; Browser/WASM unsupported.
+**Status:** Python interpreter, compiled-Python, and browser verifier implementation slice; WASM unsupported.
 
 ## Operations
 
@@ -36,18 +36,18 @@
 - simulations is in [1, Limits.max_permutations].
 - Power work is conservatively budgeted as 3 * B * n to cover sampling and exact-test support evaluation.
 - MDE reserves 25 * 3 * B * n before beginning. The shared limit is Limits.max_permutation_work.
-- Browser and WASM do not implement these operations and must reject them as unsupported; they must not silently substitute an approximation.
+- The browser verifier enforces the same input checks and default Limits, replays the exact SplitMix64 stream, exact rational Fisher decision, and 24-step bisection, and reports `unsupported` when the reserved simulation work exceeds its 5,000,000-unit browser replay budget (it never substitutes an approximation). WASM does not implement these operations and must reject them as unsupported.
 
 ## Verification
 
-tools/power_reference_oracle.py independently implements SplitMix64, Bernoulli generation, and the exact probability-ordering Fisher test using only the Python standard library and exact fractions. tests/test_s2_5_power.py compares seeded power and MDE against that oracle, exercises both Python execution paths, and covers invalid inputs and work exhaustion.
+tools/power_reference_oracle.py independently implements SplitMix64, Bernoulli generation, and the exact probability-ordering Fisher test using only the Python standard library and exact fractions. tests/test_s2_5_power.py compares seeded power and MDE against that oracle, exercises both Python execution paths, and covers invalid inputs and work exhaustion. tests/test_browser_verifier.py and tests/test_conformance_agreement.py compare browser replay with Python receipts on seeded and edge-grid power/MDE cases, check invalid-input rejection, and check the browser replay cap.
 
 ## العربية
 
-**الحالة:** تنفيذ جزئي في المفسّر وواجهة Python المترجمة؛ المتصفح وWASM لا يدعمان العمليتين.
+**الحالة:** تنفيذ جزئي في المفسّر وواجهة Python المترجمة ومتحقق المتصفح؛ WASM لا يدعم العمليتين.
 
 تعمل العمليتان على مجموعتين مستقلتين متساويتين في الحجم، ونتائج برنولي باحتمالي نجاح p0 وp1. تُقيّم كل محاكاة باختبار Fisher الدقيق ثنائي الطرف وفق ترتيب الاحتمالات. تُقارن قيمة p الكسرية الدقيقة بقيمة alpha الثنائية الدقيقة دون تقريب وسيط إلى f64، لتجنب فقد القيم الصغيرة بسبب underflow. القدرة المقدرة هي نسبة حالات الرفض إلى عدد المحاكاة؛ وليست مجال ثقة ولا ضمانًا لقوة دراسة مستقبلية.
 
 يستخدم التنفيذ SplitMix64 بالبذرة المحددة، ويحوّل كل احتمال إلى عتبة صحيحة floor(p * 2^53) تقارن بأعلى 53 بت من الكلمة العشوائية. يبحث MDE عن زيادة موجبة فقط فوق نسبة الأساس عبر 24 خطوة بحث ثنائي مع إعادة استخدام تدفق البذرة نفسه، ويفترض ازدياد القدرة المقدرة مع احتمال المعالجة. قد تكسر ضوضاء مونت كارلو هذا الافتراض في بعض العينات. دقته (1-p0)/2^24. يختبر أولًا إمكانية بلوغ الهدف عند p1=1، ثم ينفذ 24 تقييمًا؛ لذلك يحجز ميزانية 25 تشغيلًا كاملًا قبل البدء.
 
-حجم كل مجموعة بين 2 و1000، وعدد المحاكاة وحد العمل مقيدان بـLimits. تُحسب ميزانية القدرة على أساس 3*B*n لتشمل توليد العينات وتقييم دعم اختبار Fisher؛ ويحجز MDE ميزانية 25 ضعف ذلك قبل البدء. إذا لم تبلغ المحاكاة حتى عند p1=1 القوة المستهدفة، يفشل التنفيذ بوضوح. يجب على المتصفح وWASM رفض العمليتين باعتبارهما غير مدعومتين إلى أن ينفذ عقدهما ويُختبر.
+حجم كل مجموعة بين 2 و1000، وعدد المحاكاة وحد العمل مقيدان بـLimits. تُحسب ميزانية القدرة على أساس 3*B*n لتشمل توليد العينات وتقييم دعم اختبار Fisher؛ ويحجز MDE ميزانية 25 ضعف ذلك قبل البدء. إذا لم تبلغ المحاكاة حتى عند p1=1 القوة المستهدفة، يفشل التنفيذ بوضوح. يفرض متحقق المتصفح فحوص المدخلات وحدود Limits الافتراضية نفسها، ويعيد تدفق SplitMix64 الدقيق وقرار Fisher الكسري الدقيق والبحث الثنائي في 24 خطوة، ويبلّغ unsupported إذا تجاوز العمل المحجوز ميزانية إعادة التشغيل في المتصفح البالغة 5,000,000 وحدة. لا ينفذ WASM العمليتين ويجب أن يرفضهما باعتبارهما غير مدعومتين.

@@ -103,8 +103,13 @@ const VALUE_TYPES = new Set([...SCALAR_TYPES, "f64[]"]);
 const MAX_ARRAY = 1000000;
 const MAX_MATRIX_WORK = 20000000;
 const MAX_EXACT_F64_INTEGER = 2n ** 53n;
+const MAX_PERMUTATIONS = 100000;
+const MAX_PERMUTATION_WORK = 20000000;
+const MAX_POWER_REPLAY_WORK = 5000000;
 OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
 OPS["core.stats.fisher_exact"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
+OPS["core.stats.power.two_proportion"] = [["control_probability", "treatment_probability", "sample_size", "simulations", "seed", "alpha"], ["f64", "f64", "i32", "i32", "i32", "f64"], "f64"];
+OPS["core.stats.mde.two_proportion"] = [["control_probability", "target_power", "sample_size", "simulations", "seed", "alpha"], ["f64", "f64", "i32", "i32", "i32", "f64"], "f64"];
 OPS["core.stats.chi_square"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
 OPS["core.stats.p_adjust.bonferroni"] = [["p"], ["f64[]"], "f64[]"];
 OPS["core.stats.p_adjust.bh"] = [["p"], ["f64[]"], "f64[]"];
@@ -703,6 +708,123 @@ function fisherExact2x2(values, id) {
   }
   return ratioToF64(numerator, denominator);
 }
+// Exact rational value of a finite binary64, used to compare exact Fisher p-values
+// against alpha without rounding the probability or alpha to binary64.
+function f64ExactRatio(value) {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  const bits = view.getBigUint64(0);
+  const negative = (bits >> 63n) !== 0n;
+  const exponent = Number((bits >> 52n) & 0x7ffn);
+  const fraction = bits & 0xfffffffffffffn;
+  if (exponent === 0 && fraction === 0n) return {numerator: 0n, denominator: 1n};
+  let significand, scale;
+  if (exponent === 0) {
+    significand = fraction;
+    scale = -1074;
+  } else {
+    significand = fraction | 0x10000000000000n;
+    scale = exponent - 1075;
+  }
+  if (negative) significand = -significand;
+  if (scale >= 0) return {numerator: significand << BigInt(scale), denominator: 1n};
+  return {numerator: significand, denominator: 1n << BigInt(-scale)};
+}
+// Exact Fisher probability-ordering p-value as an unreduced rational number.
+function fisherExactRatio(a, b, c, d, id) {
+  for (const [name, value] of [["a", a], ["b", b], ["c", c], ["d", d]]) {
+    if (value < 0n || value > I32_MAX) fail(`Node ${id}: ${name} must be a non-negative i32 count.`);
+  }
+  const row1 = a + b, row2 = c + d, col1 = a + c, col2 = b + d, n = row1 + row2;
+  if (row1 === 0n || row2 === 0n || col1 === 0n || col2 === 0n)
+    fail(`Node ${id}: every row and column total must be non-zero.`);
+  if (n > 10000n)
+    fail(`Node ${id}: total count ${n} exceeds the 10000-cell limit for exact 2x2 tests.`);
+  const lo = col1 > row2 ? col1 - row2 : 0n;
+  const hi = row1 < col1 ? row1 : col1;
+  const denominator = fisherCombination(n, col1);
+  const probabilityNumerator = (x) => fisherCombination(row1, x) * fisherCombination(row2, col1 - x);
+  const observed = probabilityNumerator(a);
+  let numerator = 0n;
+  for (let x = lo; x <= hi; x++) {
+    const p = probabilityNumerator(x);
+    if (p <= observed) numerator += p;
+  }
+  return {numerator, denominator};
+}
+function checkPowerInputs(control, treatment, sampleSize, simulations, seed, alpha, id, workMultiplier) {
+  for (const [name, value] of [["control_probability", control], ["treatment_probability", treatment]]) {
+    if (!Number.isFinite(value) || value < 0 || value > 1)
+      fail(`Node ${id}: ${name} must be a finite number in [0, 1].`);
+  }
+  if (seed < I32_MIN || seed > I32_MAX)
+    fail(`Node ${id}: seed must be a signed i32.`);
+  if (sampleSize < 2n || sampleSize > 1000n)
+    fail(`Node ${id}: sample_size must be an integer in [2, 1000].`);
+  if (simulations < 1n || simulations > BigInt(MAX_PERMUTATIONS))
+    fail(`Node ${id}: simulations must be between 1 and ${MAX_PERMUTATIONS}.`);
+  if (!Number.isFinite(alpha) || !(alpha > 0 && alpha < 1))
+    fail(`Node ${id}: alpha must be finite and strictly between 0 and 1.`);
+  const n = Number(sampleSize), count = Number(simulations);
+  const work = workMultiplier * count * n * 3;
+  if (work > MAX_PERMUTATION_WORK)
+    fail(`Node ${id}: power simulation work ${work} exceeds the limit of ${MAX_PERMUTATION_WORK}.`);
+  if (work > MAX_POWER_REPLAY_WORK)
+    unsupported(`Node ${id}: power simulation work ${work} exceeds the browser replay limit of ${MAX_POWER_REPLAY_WORK}.`);
+  return {n, count};
+}
+function powerSimulation(control, treatment, n, simulations, seed, alphaExact, id) {
+  // Python uses int(p * 2**53); both language runtimes round that multiplication to binary64.
+  const controlCut = BigInt(Math.trunc(control * 2 ** 53));
+  const treatmentCut = BigInt(Math.trunc(treatment * 2 ** 53));
+  const rng = new SplitMix64(seed);
+  let rejected = 0;
+  for (let simulation = 0; simulation < simulations; simulation++) {
+    let controlSuccess = 0, treatmentSuccess = 0;
+    for (let i = 0; i < n; i++) {
+      if ((rng.nextU64() >> 11n) < controlCut) controlSuccess++;
+    }
+    for (let i = 0; i < n; i++) {
+      if ((rng.nextU64() >> 11n) < treatmentCut) treatmentSuccess++;
+    }
+    const treatmentFailure = n - treatmentSuccess, controlFailure = n - controlSuccess;
+    if (treatmentSuccess + controlSuccess === 0 || treatmentFailure + controlFailure === 0)
+      continue; // degenerate margins have p = 1, which is never <= alpha in (0, 1)
+    const p = fisherExactRatio(BigInt(treatmentSuccess), BigInt(treatmentFailure),
+                               BigInt(controlSuccess), BigInt(controlFailure), id);
+    if (p.numerator * alphaExact.denominator <= alphaExact.numerator * p.denominator)
+      rejected++;
+  }
+  return rejected / simulations;
+}
+function powerTwoProportion(values, id) {
+  const [control, treatment, sampleSize, simulations, seed, alpha] = values;
+  const {n, count} = checkPowerInputs(control, treatment, sampleSize, simulations, seed, alpha, id, 1);
+  return powerSimulation(control, treatment, n, count, seed, f64ExactRatio(alpha), id);
+}
+function mdeTwoProportion(values, id) {
+  const [control, targetPower, sampleSize, simulations, seed, alpha] = values;
+  if (!Number.isFinite(control) || !(control >= 0 && control < 1))
+    fail(`Node ${id}: control_probability must be finite and in [0, 1).`);
+  if (!Number.isFinite(targetPower) || !(targetPower > 0 && targetPower < 1))
+    fail(`Node ${id}: target_power must be finite and strictly between 0 and 1.`);
+  const {n, count} = checkPowerInputs(control, control, sampleSize, simulations, seed, alpha, id, 25);
+  const alphaExact = f64ExactRatio(alpha);
+  const powerAt = (treatment) => {
+    if (!Number.isFinite(treatment) || treatment < 0 || treatment > 1)
+      fail(`Node ${id}: treatment_probability must be a finite number in [0, 1].`);
+    return powerSimulation(control, treatment, n, count, seed, alphaExact, id);
+  };
+  let low = 0.0, high = 1.0 - control;
+  if (powerAt(1.0) < targetPower)
+    fail(`Node ${id}: target power is not reached even at treatment probability 1.`);
+  for (let step = 0; step < 24; step++) {
+    const middle = (low + high) / 2.0;
+    if (powerAt(control + middle) >= targetPower) high = middle;
+    else low = middle;
+  }
+  return high;
+}
 function roundRatioToEven(numerator, denominator) {
   let quotient = numerator / denominator;
   const remainder = numerator % denominator;
@@ -1291,6 +1413,8 @@ function run(info, val, infos, meter) {
       case "core.stats.confirm.bh": r = confirmBh(a, id); break;
       case "core.stats.split.discovery": r = splitPart(a, false, id); break;
       case "core.stats.split.holdout": r = splitPart(a, true, id); break;
+      case "core.stats.power.two_proportion": r = powerTwoProportion(a, id); break;
+      case "core.stats.mde.two_proportion": r = mdeTwoProportion(a, id); break;
       case "core.f64a.len": r = BigInt(a[0].length); break;
       case "core.f64a.get":
         if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);

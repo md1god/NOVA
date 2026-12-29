@@ -223,13 +223,18 @@
       "owner": "runtime/stats",
       "depends_on": [],
       "paths": [
-        "tests/test_power_mde.py",
-        "tools/power_mde_reference_oracle.py"
+        "web/nova-verify.mjs",
+        "tests/test_s2_5_power.py",
+        "tests/test_browser_verifier.py",
+        "tests/test_conformance_agreement.py",
+        "tools/power_reference_oracle.py",
+        "docs/statistical-power-contract.md",
+        "docs/changes/S2-5-BROWSER.md"
       ],
       "blocked_reason": "",
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (IN_PROGRESS (partial runtime))",
-        "Adds `core.stats.power.two_proportion` and `core.stats.mde.two_proportion` for equal-sized groups using a seeded Monte Carlo two-sided Fisher exact test. MDE searches positive risk increase over baseline by deterministic 24-step bisection with common random numbers. Work is bounded; outputs are empirical estimates, not confidence intervals. Independent stdlib oracle and Python interpreter/compiled-backend tests added. Browser/WASM remain unsupported; not complete. |"
+        "Adds `core.stats.power.two_proportion` and `core.stats.mde.two_proportion` for equal-sized groups using a seeded Monte Carlo two-sided Fisher exact test. MDE searches positive risk increase over baseline by deterministic 24-step bisection with common random numbers. Work is bounded; outputs are empirical estimates, not confidence intervals. Independent stdlib oracle and Python interpreter/compiled-backend tests added. Browser verifier parity added with exact rational Fisher decision, exact binary64 alpha comparison, seeded Python-vs-browser cases, invalid-input checks, and a 5,000,000-work-unit replay cap. WASM remains unsupported; not complete. |"
       ]
     },
     {

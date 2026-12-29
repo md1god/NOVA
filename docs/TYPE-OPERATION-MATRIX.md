@@ -67,10 +67,10 @@ The unsigned 64-bit operations (checked add/sub/mul/div/rem, six comparisons, an
 
 | Operation | Python interpreter | Compiled Python | Browser verifier | WASM |
 |---|---|---|---|---|
-| `core.stats.power.two_proportion` | Supported | Supported | Unsupported | Unsupported |
-| `core.stats.mde.two_proportion` | Supported | Supported | Unsupported | Unsupported |
+| `core.stats.power.two_proportion` | Supported | Supported | Supported | Unsupported |
+| `core.stats.mde.two_proportion` | Supported | Supported | Supported | Unsupported |
 
-The operations use a seeded Monte Carlo two-sided Fisher exact test; they return an empirical power estimate or positive-increase MDE estimate, not a confidence interval.
+The operations use a seeded Monte Carlo two-sided Fisher exact test; they return an empirical power estimate or positive-increase MDE estimate, not a confidence interval. The browser verifier mirrors the SplitMix64 stream, exact rational Fisher comparison against exact binary64 alpha, and common-random-numbers bisection; it enforces the default input/work limits and reports `unsupported` above its 5,000,000-work-unit replay budget.
 
 
 ### Matrix operations (partial S1-4)
