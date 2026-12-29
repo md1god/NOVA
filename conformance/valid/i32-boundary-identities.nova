@@ -1,0 +1,18 @@
+module boundary
+graph main {
+  min: i32 = const -2147483648
+  max: i32 = const 2147483647
+  zero: i32 = const 0
+  one: i32 = const 1
+  neg_one: i32 = const -1
+  min_plus_zero: i32 = core.i32.add.checked(left: min, right: zero)
+  max_minus_zero: i32 = core.i32.sub.checked(left: max, right: zero)
+  max_times_one: i32 = core.i32.mul.checked(left: max, right: one)
+  min_div_one: i32 = core.i32.div.checked(left: min, right: one)
+  rem_boundary: i32 = core.i32.rem.checked(left: max, right: neg_one)
+  out min_plus_zero = min_plus_zero
+  out max_minus_zero = max_minus_zero
+  out max_times_one = max_times_one
+  out min_div_one = min_div_one
+  out rem_boundary = rem_boundary
+}

@@ -665,3 +665,63 @@ class DifferentialU14Tests(unittest.TestCase):
                 b = rng.choice(U64_BOUNDARIES + [rng.getrandbits(64) for _ in range(3)])
                 with self.subTest(op=op, a=a, b=b):
                     self.assert_same_as_interpreter(module, {"x0": a, "x1": b}, wasm_ok=False)
+
+    def test_seeded_random_i64_u64_shrink_wiring_on_mismatch_path(self):
+        # Range/evidence: wires shrink_op_and_inputs into i64 and u64 seeded mismatch paths.
+        # Deterministic; no mismatch expected. The shrink path is exercised via a synthetic predicate.
+        rng = random.Random(1404)
+        # i64: exercise op/structure shrink helper on a compatible 2-input op family
+        def make_i64(op, n_inputs=2):
+            if n_inputs == 1:
+                # reduce to a trivial unary-like form not in core.i64; keep as structure-shrink evidence only
+                raise ValueError("no unary i64 in this harness")
+            return make_scalar_module_i64(op)
+        # synthetic predicate to exercise shrinker deterministically (evidence-only)
+        def pred_i64(module, inp):
+            out = outcome(lambda: execute_module(module, "main", inputs=inp))
+            return out[0] == "ok" and inp.get("x0", 0) != 0
+        sop, sinp, _ = shrink_op_and_inputs("mul", 2, {"x0": 99, "x1": 7}, make_i64, I64_BOUNDARIES, pred_i64)
+        self.assertIn("x0", sinp)
+        self.assertEqual(sinp["x0"], 1)
+        # real i64 differential path with input shrinking on mismatch (seeded)
+        for i in range(30):
+            op = ["add", "sub", "mul", "div", "eq"][i % 5]
+            module = make_scalar_module_i64(op)
+            vals = [rng.choice(I64_BOUNDARIES) if rng.random() < 0.4 else rng.randint(-2**63, 2**63 - 1) for _ in range(2)]
+            inputs = {"x0": vals[0], "x1": vals[1]}
+            interp = outcome(lambda: execute_module(module, "main", inputs=inputs))
+            py = outcome(lambda: execute_module_compiled(module, "main", inputs=inputs))
+            if normalize_outcome(py) != normalize_outcome(interp):
+                def pred(cand, m=module):
+                    i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                    p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                    return normalize_outcome(p2) != normalize_outcome(i2)
+                shrunk = shrink_input_dict(inputs, pred, int_boundaries=I64_BOUNDARIES)
+                # also attempt op/structure shrink for richer report
+                def pred_mm(m, cand):
+                    i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                    p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                    return normalize_outcome(p2) != normalize_outcome(i2)
+                sop2, sinp2, _ = shrink_op_and_inputs(op, 2, inputs, make_i64, I64_BOUNDARIES, pred_mm)
+                self.fail(f"mismatch op={op}->{sop2} inputs={inputs} shrunk={shrunk} op_shrunk={sinp2}\ninterp={interp}\npy={py}")
+        # u64: wire shrink_op_and_inputs into a real mismatch path
+        def make_u64(op, n_inputs=2):
+            return make_scalar_module_u64(op)
+        for i in range(30):
+            op = ["add", "sub", "mul", "div", "rem", "eq", "lt"][i % 7]
+            module = make_scalar_module_u64(op)
+            inputs = {"x0": rng.choice(U64_BOUNDARIES), "x1": rng.choice(U64_BOUNDARIES)}
+            interp = outcome(lambda: execute_module(module, "main", inputs=inputs))
+            py = outcome(lambda: execute_module_compiled(module, "main", inputs=inputs))
+            if normalize_outcome(py) != normalize_outcome(interp):
+                def pred(cand, m=module):
+                    i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                    p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                    return normalize_outcome(p2) != normalize_outcome(i2)
+                shrunk = shrink_input_dict(inputs, pred, int_boundaries=[0,1,2**64-1])
+                def pred_mm(m, cand):
+                    i2 = outcome(lambda: execute_module(m, "main", inputs=cand))
+                    p2 = outcome(lambda: execute_module_compiled(m, "main", inputs=cand))
+                    return normalize_outcome(p2) != normalize_outcome(i2)
+                sop2, sinp2, _ = shrink_op_and_inputs(op, 2, inputs, make_u64, [0,1,2**64-1], pred_mm)
+                self.fail(f"mismatch op={op}->{sop2} inputs={inputs} shrunk={shrunk} op_shrunk={sinp2}\ninterp={interp}\npy={py}")

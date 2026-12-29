@@ -1,0 +1,6 @@
+# expect-error: invalid constant literal
+module m
+graph main {
+  a: f64 = const NaN
+  out a = a
+}

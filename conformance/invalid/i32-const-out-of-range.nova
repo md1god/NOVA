@@ -1,0 +1,6 @@
+# expect-error: i32 range
+module m
+graph main {
+  a: i32 = const 2147483648
+  out a = a
+}
