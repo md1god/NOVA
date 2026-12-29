@@ -116,7 +116,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         "",
         "int main(int argc, char **argv) {",
         f"  if (argc != {len(params) + 1}) {{",
-        f"    fprintf(stderr, \"NOVA native: expected {len(params)} input argument(s).\\\\n\");",
+        f"    fprintf(stderr, \"NOVA native: expected {len(params)} input argument(s).\\n\");",
         "    return 64;",
         "  }",
     ]
@@ -129,22 +129,22 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
                 f"  if (strcmp(argv[{index}], \"true\") == 0 || strcmp(argv[{index}], \"1\") == 0) {variable} = 1;",
                 f"  else if (strcmp(argv[{index}], \"false\") == 0 || strcmp(argv[{index}], \"0\") == 0) {variable} = 0;",
                 "  else {",
-                f"    fprintf(stderr, \"NOVA native: invalid bool input {name}.\\\\n\");",
+                f"    fprintf(stderr, \"NOVA native: invalid bool input {name}.\\n\");",
                 "    return 64;",
                 "  }",
             ])
         else:
             lines.extend([
+                f"  int32_t {variable};",
                 "  {",
                 "    char *end = NULL;",
                 "    errno = 0;",
                 f"    long long parsed = strtoll(argv[{index}], &end, 10);",
                 f"    if (errno == ERANGE || end == argv[{index}] || *end != '\\0' || parsed < {I32_MIN}LL || parsed > {I32_MAX}LL) {{",
-                f"      fprintf(stderr, \"NOVA native: invalid i32 input {name}.\\\\n\");",
+                f"      fprintf(stderr, \"NOVA native: invalid i32 input {name}.\\n\");",
                 "      return 64;",
                 "    }",
-                f"    int32_t {variable} = (int32_t)parsed;",
-                f"    (void){variable};",
+                f"    {variable} = (int32_t)parsed;",
                 "  }",
             ])
         lines.append(f"  (void){variable};")
@@ -153,12 +153,26 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         nid, op, typ = node["id"], node["op"], _value_type(node)
         dst = local[nid]
         if op == "core.input":
+            if nid in graph.get("requires", []):
+                lines.extend([
+                    f"  if ({dst} == 0) {{",
+                    f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\n\");",
+                    "    return 2;",
+                    "  }",
+                ])
             continue
         if op == "core.const":
             value = node["attributes"]["value"]
             literal = ("1" if value else "0") if typ == "bool" else str(value)
             lines.append(f"  int32_t {dst} = (int32_t)({literal});")
             lines.append(f"  (void){dst};")
+            if nid in graph.get("requires", []):
+                lines.extend([
+                    f"  if ({dst} == 0) {{",
+                    f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\n\");",
+                    "    return 2;",
+                    "  }",
+                ])
             continue
 
         input_names = core.OPS[op][0]
@@ -171,7 +185,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             lines.extend([
                 f"  int64_t {tmp} = (int64_t){a} {operator} (int64_t){args[1]};",
                 f"  if ({tmp} < INT32_MIN || {tmp} > INT32_MAX) {{",
-                f"    fprintf(stderr, \"%s: checked arithmetic overflow.\\\\n\", {where});",
+                f"    fprintf(stderr, \"%s: checked arithmetic overflow.\\n\", {where});",
                 "    return 2;",
                 "  }",
                 f"  int32_t {dst} = (int32_t){tmp};",
@@ -180,7 +194,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             operator = "/" if op.endswith("div.checked") else "%"
             lines.extend([
                 f"  if ({args[1]} == 0) {{",
-                f"    fprintf(stderr, \"%s: division by zero.\\\\n\", {where});",
+                f"    fprintf(stderr, \"%s: division by zero.\\n\", {where});",
                 "    return 2;",
                 "  }",
                 f"  int64_t wide_{local[nid]} = (int64_t){a} {operator} (int64_t){args[1]};",
@@ -188,7 +202,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             if operator == "/":
                 lines.extend([
                     f"  if (wide_{local[nid]} < INT32_MIN || wide_{local[nid]} > INT32_MAX) {{",
-                    f"    fprintf(stderr, \"%s: checked arithmetic overflow.\\\\n\", {where});",
+                    f"    fprintf(stderr, \"%s: checked arithmetic overflow.\\n\", {where});",
                     "    return 2;",
                     "  }",
                 ])
@@ -223,7 +237,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         if nid in graph.get("requires", []):
             lines.extend([
                 f"  if ({dst} == 0) {{",
-                f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\\\n\");",
+                f"    fprintf(stderr, \"Graph {selected}: precondition failed: {nid}.\\n\");",
                 "    return 2;",
                 "  }",
             ])
@@ -231,7 +245,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
     for ensured in graph.get("ensures", []):
         lines.extend([
             f"  if ({local[ensured]} == 0) {{",
-            f"    fprintf(stderr, \"Graph {selected}: postcondition failed: {ensured}.\\\\n\");",
+            f"    fprintf(stderr, \"Graph {selected}: postcondition failed: {ensured}.\\n\");",
             "    return 2;",
             "  }",
         ])
@@ -247,9 +261,9 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             lines.append(f"  fputs({local[producer]} ? \"true\" : \"false\", stdout);")
         else:
             lines.append(f"  printf(\"%\" PRId32, {local[producer]});")
-    lines.extend(["  fputs(\"}\\\\n\", stdout);", "  return 0;", "}", ""])
+    lines.extend(["  fputs(\"}\\n\", stdout);", "  return 0;", "}", ""])
 
-    return NativeProgram("\\n".join(lines), selected, params, tuple(outputs))
+    return NativeProgram("\n".join(lines), selected, params, tuple(outputs))
 
 
 def build_executable(
