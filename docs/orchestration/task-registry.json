@@ -106,9 +106,7 @@
       "title": "Matrices and reproducible numeric policy (interpreter/Python/browser; WASM parity outstanding)",
       "status": "in_progress",
       "owner": "runtime/numeric",
-      "depends_on": [
-        "S1-3"
-      ],
+      "depends_on": [],
       "paths": [
         "tests/test_matrix_runtime.py",
         "tests/test_matrix_oracle.py",
@@ -119,7 +117,7 @@
         "docs/spec/matrix-contract.md",
         "docs/TYPE-OPERATION-MATRIX.md"
       ],
-      "blocked_reason": "",
+      "blocked_reason": "None from S1-3: f64/f64[] and the existing matrix numeric contract are already implemented. Remaining WASM array ABI and exact-accumulator work is self-contained; units/uncertainty library completion is not a matrix prerequisite.",
       "evidence": [
         "docs/ROADMAP-PROGRESS.md: S1-4 remains IN_PROGRESS (partial runtime); WASM parity and cross-backend conformance are outstanding.",
         "docs/CORE-V1-EXPERIMENTAL-ADRS.md: ADR-0016 and ADR-0028 are accepted-experimental; no independent review or frozen ABI is claimed.",
@@ -130,7 +128,8 @@
         "PR #293 merged (114a96d62efaddc160e775943b1e6843e607da35): corrected browser matrix coverage and matrix contract documentation.",
         "tests/test_matrix_runtime.py and tests/test_matrix_oracle.py: interpreter/compiled-Python runtime, bounds, and independent exact-rational oracle coverage.",
         "tests/test_browser_matrices.py: generated/adversarial browser matrix replay compared to the independent exact-rational oracle; malformed resealed shape rejection.",
-        "tests/test_wasm.py and tests/test_wasm_support_docs.py: WASM continues to reject f64 arrays and matrix operations fail closed."
+        "tests/test_wasm.py and tests/test_wasm_support_docs.py: WASM continues to reject f64 arrays and matrix operations fail closed.",
+        "Dependency review (2026-12-29): matrix inputs are the existing f64[] and explicit i32 dimensions; units/uncertainty work is a separate S1-3 library remainder and is not used by transpose/matmul."
       ]
     },
     {
@@ -307,8 +306,7 @@
       "status": "partial",
       "owner": "runtime/effects",
       "depends_on": [
-        "S1-2",
-        "S1-4"
+        "S1-2"
       ],
       "paths": [
         "docs/spec/s3-2-file-audio-capability-contract.md",
@@ -319,12 +317,13 @@
         "tests/test_file_audio_effects.py",
         "docs/changes/S3-2-FILE-READ-HARDENING.md"
       ],
-      "blocked_reason": "Audio.Read and broader C8 scope/expiry wire format remain blocked by spec deps (S1-4/types, C8 lifecycle wiring). File.Read slice is implemented.",
+      "blocked_reason": "File.Read slice is implemented and does not depend on S1-4 matrix lowering. Audio.Read and broader C8 scope/expiry/handle lifecycle wire format remain blocked by those separate decisions.",
       "evidence": [
         "docs/spec/s3-2-file-audio-capability-contract.md (File.Read first; Audio.Read blocked)",
         "src/nova/files.py + core/pybackend/cli wiring for core.file.read.bytes (explicit scope root, reject absolute/traversal/NUL/symlink escapes, bounded read, max_bytes+1 growth check)",
         "tests/test_file_audio_effects.py (fail-closed + scoped-read + pybackend parity + wasm reject; hardened cases)",
-        "docs/changes/S3-2-FILE-READ-HARDENING.md"
+        "docs/changes/S3-2-FILE-READ-HARDENING.md",
+        "Dependency review (2026-12-29): File.Read uses existing str path input, bytes output, explicit File.Read capability and bounded host adapter; it does not consume matrix operations. S1-4 is not a prerequisite for this slice."
       ]
     },
     {
