@@ -186,14 +186,8 @@
       ],
       "blocked_reason": "",
       "evidence": [
-        "PR #167 merged at 3c6cc348: core.stats.fisher_exact, core.stats.chi_square, core.stats.bootstrap_ci.median",
-        "PR #171 merged at 3c6cc348: independent stdlib-only Fraction/Decimal/SplitMix64 oracle",
-        "tests/test_stats_fisher_exact.py",
-        "tests/test_stats_chi_square.py",
-        "tests/test_stats_median_bootstrap.py",
-        "tests/test_numeric_properties.py",
-        "Conformance 138/138 interpreter and Python backend; browser/WASM unsupported",
-        "Merged PR #174 at da9dea9: chi-square valid golden vector and zero-margin invalid conformance fixtures; support matrix and feature status corrected"
+        "docs/ROADMAP-PROGRESS.md (IN_PROGRESS partial)",
+        "PR #167 merged `3c6cc348`: fisher_exact, chi_square, bootstrap_ci.median in Python interpreter/backend + oracle. Browser verifier replays deterministic subset including rank/spearman/scan.r plus fisher_exact/chi_square/p_adjust/confirm/split; PRNG-dependent stats and WASM remain unsupported/fail-closed. S2-3 not complete."
       ]
     },
     {

@@ -340,6 +340,99 @@ graph main {
         expected.update({"replay_cap": "unsupported", "mde_replay_cap": "unsupported"})
         self.assertEqual(got, expected)
 
+    def _rank_module(self):
+        return parse_text("""module rank
+graph main {
+  input x: f64[]
+  result: f64[] = core.f64a.rank(array: x)
+  out result = result
+}
+""")
+
+    def _spearman_module(self):
+        return parse_text("""module spearman
+graph main {
+  input x: f64[]
+  input y: f64[]
+  result: f64 = core.f64a.corr.spearman(x: x, y: y)
+  out result = result
+}
+""")
+
+    def _scan_corr_r_module(self):
+        return parse_text("""module scanr
+graph main {
+  input target: f64[]
+  input matrix: f64[]
+  input columns: i32
+  result: f64[] = core.stats.scan.corr.r(target: target, matrix: matrix, columns: columns)
+  out result = result
+}
+""")
+
+    def _scan_spearman_r_module(self):
+        return parse_text("""module scansr
+graph main {
+  input target: f64[]
+  input matrix: f64[]
+  input columns: i32
+  result: f64[] = core.stats.scan.spearman.r(target: target, matrix: matrix, columns: columns)
+  out result = result
+}
+""")
+
+    def test_rank_and_spearman_match_python_reference_in_browser(self):
+        rank_mod = self._rank_module()
+        sp_mod = self._spearman_module()
+        cases = {
+            "rank_simple": make_receipt(rank_mod, inputs={"x": [3.0, 1.0, 2.0]}),
+            "rank_ties": make_receipt(rank_mod, inputs={"x": [10.0, 20.0, 20.0, 30.0]}),
+            "rank_neg": make_receipt(rank_mod, inputs={"x": [-1.0, -3.0, -2.0, -2.0]}),
+            "rank_const": make_receipt(rank_mod, inputs={"x": [5.0, 5.0, 5.0]}),
+            "spearman_simple": make_receipt(sp_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0], "y": [10.0, 20.0, 30.0, 40.0]}),
+            "spearman_inverse": make_receipt(sp_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0], "y": [40.0, 30.0, 20.0, 10.0]}),
+            "spearman_ties": make_receipt(sp_mod, inputs={"x": [1.0, 2.0, 2.0, 3.0], "y": [1.0, 2.0, 3.0, 4.0]}),
+            "spearman_ranked": make_receipt(sp_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0, 5.0], "y": [5.0, 6.0, 7.0, 8.0, 7.0]}),
+            "spearman_large": make_receipt(sp_mod, inputs={"x": [1e200, 2e200, 3e200, 4e200], "y": [1e200, 2e200, 3e200, 4e200]}),
+            "spearman_large_inv": make_receipt(sp_mod, inputs={"x": [1e200, 2e200, 3e200, 4e200], "y": [4e200, 3e200, 2e200, 1e200]}),
+        }
+        self.assertEqual(run_js(cases), {k: "verified" for k in cases})
+
+    def test_scan_corr_and_spearman_r_match_python_reference_in_browser(self):
+        corr_mod = self._scan_corr_r_module()
+        sp_mod = self._scan_spearman_r_module()
+        target = [1.0, 2.0, 3.0, 4.0, 5.0]
+        # 5 rows x 3 columns, row-major
+        matrix = [
+            1.0, 5.0, 2.0,
+            2.0, 4.0, 1.0,
+            3.0, 3.0, 3.0,
+            4.0, 2.0, 2.0,
+            5.0, 1.0, 5.0,
+        ]
+        cases = {
+            "scan_corr": make_receipt(corr_mod, inputs={"target": target, "matrix": matrix, "columns": 3}),
+            "scan_spear": make_receipt(sp_mod, inputs={"target": target, "matrix": matrix, "columns": 3}),
+        }
+        self.assertEqual(run_js(cases), {k: "verified" for k in cases})
+
+    def test_rank_spearman_scan_invalid_inputs_fail_closed_in_browser(self):
+        rank_mod = self._rank_module()
+        sp_mod = self._spearman_module()
+        corr_scan_mod = self._scan_corr_r_module()
+        rank = make_receipt(rank_mod, inputs={"x": [1.0, 2.0, 3.0]})
+        sp = make_receipt(sp_mod, inputs={"x": [1.0, 2.0, 3.0], "y": [1.0, 2.0, 3.0]})
+        scan = make_receipt(corr_scan_mod, inputs={"target": [1.0, 2.0, 3.0], "matrix": [1.0, 2.0, 3.0], "columns": 1})
+        cases = {
+            "rank_empty": self._forge_inputs(rank, {"x": []}),
+            "spearman_length_mismatch": self._forge_inputs(sp, {"x": [1.0, 2.0], "y": [1.0, 2.0, 3.0]}),
+            "spearman_constant": self._forge_inputs(sp, {"x": [1.0, 1.0, 1.0], "y": [1.0, 2.0, 3.0]}),
+            "scan_bad_shape": self._forge_inputs(scan, {"target": [1.0, 2.0, 3.0], "matrix": [1.0, 2.0], "columns": 1}),
+            "scan_bad_columns": self._forge_inputs(scan, {"target": [1.0, 2.0, 3.0], "matrix": [1.0, 2.0, 3.0], "columns": 0}),
+        }
+        got = run_js(cases)
+        self.assertEqual(got, {k: "failed" for k in cases})
+
     def test_fisher_exact_rejects_invalid_margins_in_browser(self):
         module = parse_text("""module fisher
 graph main {
