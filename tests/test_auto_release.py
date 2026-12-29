@@ -63,6 +63,30 @@ class AutoReleaseTests(unittest.TestCase):
         self.assertTrue(cap.closed)
         self.assertEqual(released, ['closed'])
 
+    def test_execute_module_compiled_auto_releases_on_cancellation(self):
+        released = []
+        cap = Capability('Trace.Write', self._handler(released))
+        observed = []
+
+        class RecordingHandler:
+            def __call__(self, value):
+                observed.append(value)
+
+            def close(self):
+                released.append("closed")
+
+        cap = Capability('Trace.Write', RecordingHandler())
+        with self.assertRaises(Exception) as caught:
+            execute_module_compiled(
+                self._module(), "main", capabilities={"c": cap}, inputs={"x": 1},
+                cancelled=lambda: True, auto_release_capabilities=True,
+            )
+        self.assertEqual(getattr(caught.exception, "code", None), "nova.cancellation.cancelled")
+        self.assertEqual(observed, [])  # cancellation is checked before the effect
+        self.assertTrue(cap.closed)
+        self.assertTrue(cap.revoked)
+        self.assertEqual(released, ["closed"])
+
     def test_execute_module_compiled_auto_releases_on_error(self):
         released = []
         mod = {
