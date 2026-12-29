@@ -1,5 +1,5 @@
 ﻿import unittest
-from nova.core import Capability, execute_module
+from nova.core import Capability, NovaError, execute_module
 from nova.pybackend import execute_module_compiled
 
 class AutoReleaseTests(unittest.TestCase):
@@ -65,7 +65,6 @@ class AutoReleaseTests(unittest.TestCase):
 
     def test_execute_module_compiled_auto_releases_on_cancellation(self):
         released = []
-        cap = Capability('Trace.Write', self._handler(released))
         observed = []
 
         class RecordingHandler:
@@ -76,7 +75,7 @@ class AutoReleaseTests(unittest.TestCase):
                 released.append("closed")
 
         cap = Capability('Trace.Write', RecordingHandler())
-        with self.assertRaises(Exception) as caught:
+        with self.assertRaises(NovaError) as caught:
             execute_module_compiled(
                 self._module(), "main", capabilities={"c": cap}, inputs={"x": 1},
                 cancelled=lambda: True, auto_release_capabilities=True,
