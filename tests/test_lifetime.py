@@ -109,6 +109,74 @@ graph g {
         release_capabilities({"log": cap})
         self.assertEqual(seen, [1, 1, "closed"])
 
+    def test_capability_context_manager_releases_on_exit(self):
+        from nova.core import Capability
+
+        events = []
+
+        class Handle:
+            def close(self):
+                events.append("closed")
+
+        with Capability("Trace.Write", handler=Handle()) as cap:
+            self.assertFalse(cap.closed)
+        self.assertEqual(events, ["closed"])
+        self.assertTrue(cap.closed)
+        self.assertTrue(cap.revoked)
+
+    def test_auto_release_cleans_up_on_cancellation(self):
+        from nova.core import Capability
+
+        events = []
+        module = parse_text(
+            "\n".join([
+                "graph g {",
+                "  capability log: Trace.Write",
+                "  a: i32 = const 1",
+                "  t: i32 = core.i32.trace(value: a) using log",
+                "  out t = t",
+                "}",
+            ])
+        )
+        cap = Capability("Trace.Write", handler=lambda v: events.append(("trace", v)))
+        with self.assertRaises(NovaError) as ctx:
+            execute_module(module, None, {"log": cap}, cancelled=lambda: True, auto_release_capabilities=True)
+        self.assertEqual(ctx.exception.code, "nova.cancellation.cancelled")
+        self.assertEqual(events, [])  # no effect ran
+        self.assertTrue(cap.closed)
+        self.assertTrue(cap.revoked)
+
+    def test_auto_release_cleans_up_external_resource_handler_on_error(self):
+        from nova.core import Capability
+
+        events = []
+
+        class ExternalResource:
+            def __call__(self, value):
+                events.append(("write", value))
+
+            def close(self):
+                events.append("closed")
+
+        module = parse_text(
+            "\n".join([
+                "graph g {",
+                "  capability log: Trace.Write",
+                "  value: i32 = const 1",
+                "  traced: i32 = core.i32.trace(value: value) using log",
+                "  zero: i32 = const 0",
+                "  boom: i32 = core.i32.div.checked(left: traced, right: zero)",
+                "  out boom = boom",
+                "}",
+            ])
+        )
+        cap = Capability("Trace.Write", handler=ExternalResource())
+        with self.assertRaises(NovaError):
+            execute_module(module, None, {"log": cap}, auto_release_capabilities=True)
+        # effect happened before error, then resource was deterministically closed
+        self.assertEqual(events, [("write", 1), "closed"])
+        self.assertTrue(cap.closed)
+
     def test_f64a_input_is_copied_and_caller_list_not_mutated(self):
         module = parse_text(
             """

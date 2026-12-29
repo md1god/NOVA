@@ -176,6 +176,12 @@ class Capability:
                 self._releasing = False
         self.closed = True
 
+    def __enter__(self) -> "Capability":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
 
 def release_capabilities(capabilities: Mapping[str, Capability] | None) -> None:
     """Deterministically close capability-owned resources.

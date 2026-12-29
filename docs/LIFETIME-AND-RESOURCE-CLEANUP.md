@@ -1,6 +1,6 @@
 ﻿# Lifetime and Resource Cleanup (S2-1)
 
-**Status:** normative draft for S2-1 (docs/tests only; no runtime code change)  
+**Status:** normative draft for S2-1 (docs/tests + small runtime cleanup API; no frozen semantics)  
 **Decision basis:** NOVA-ADR-0020 (C7, `ACCEPTED-EXPERIMENTAL`, not frozen) in `docs/CORE-V1-EXPERIMENTAL-ADRS.md`; NOVA-ADR-0008 remains the deferred parent decision.  
 **Scope:** observable lifetime/cleanup rules for NOVA values, capability handles, effects, receipts/artifacts, and failure paths. This document does **not** freeze Core v1 memory semantics.
 
@@ -44,7 +44,7 @@ This direction is experimental. A conforming frozen rule set still requires the 
 - Revocation MUST fail closed: an effect attempted with a missing, wrong-authority, or revoked capability MUST raise a validation/runtime error and MUST NOT perform the effect.
 - Capability lifetime/validity is host-controlled but NOVA-visible through the check-at-use rule. Handlers MUST NOT assume a capability remains valid after a failed check.
 
-**Implemented now:** `Capability(authority, handler, revoked, closed)` is a mutable host-side handle. `execute_module` checks declared capabilities at graph start and re-checks at each effect (`checked_grant`). Missing/wrong/revoked capabilities fail closed with `NovaError`. `Capability.close()` deterministically releases a handler-owned resource (calls handler `close()`/`release()` once, marks the capability closed/revoked, idempotent). `release_capabilities(...)` closes capabilities in deterministic sorted-name order and attempts all handles before re-raising the first cleanup error. The `nova` CLI releases granted trace capabilities on both success and error paths. `execute_module`/`execute_module_compiled` also accept opt-in `auto_release_capabilities=True` to release granted capabilities on execution-scope success or error (original execution error wins over secondary release errors).
+**Implemented now:** `Capability(authority, handler, revoked, closed)` is a mutable host-side handle. `execute_module` checks declared capabilities at graph start and re-checks at each effect (`checked_grant`). Missing/wrong/revoked capabilities fail closed with `NovaError`. `Capability.close()` deterministically releases a handler-owned resource (calls handler `close()`/`release()` once, marks the capability closed/revoked, idempotent) and is also available as a context manager (`with Capability(...) as cap:`) for deterministic scope-exit release. `release_capabilities(...)` closes capabilities in deterministic sorted-name order and attempts all handles before re-raising the first cleanup error. The `nova` CLI releases granted trace capabilities on both success and error paths. `execute_module`/`execute_module_compiled` accept opt-in `auto_release_capabilities=True` to release granted capabilities on execution-scope success, error, or cancellation (original execution error wins over secondary release errors).
 **Required:** explicit scope/expiry/revocation/delegation lifecycle rules (ADR-0021), broader host-side resource-handle APIs for non-trace resources, and frozen cancellation-safe revocation semantics.
 
 ### 2.4 Effects and external resources
@@ -60,10 +60,10 @@ This direction is experimental. A conforming frozen rule set still requires the 
 
 - Validation/runtime failures MUST fail closed with a deterministic `NovaError` (or host-boundary equivalent) and MUST NOT return a partial success result.
 - Resource-limit exhaustion (`Budget`/`Limits`) is a fail-closed error, not a silent truncation.
-- Cancellation is not yet a Core execution contract; when added it MUST define safe points and MUST run the same deterministic cleanup obligations as errors.
+- Cancellation is an experimental execution contract (not frozen cross-backend): hosts MAY provide a cancellation check at safe points, which MUST fail closed and MUST run the same deterministic cleanup obligations as errors.
 
-**Implemented now:** `Limits` bound validation/shape costs; `Budget` bounds steps/work/cells and raises `NovaError` on exceed. Reference interpreter/compiled Python accept an optional `cancelled` callback checked at node/loop/conditional safe points and fail closed with `nova.cancellation.cancelled`; tests lock that cancellation before an effect prevents the effect. Capability cleanup is available via `release_capabilities`/`Capability.close` (and used by CLI) but execution does not yet auto-close caller-supplied capabilities.
-**Required:** frozen cross-backend cancellation/error propagation contract (ADR-0019/ADR-0022), automatic execution-scope cleanup hooks on cancellation/abnormal termination, and Browser/WASM parity for structured cancellation surfaces.
+**Implemented now:** `Limits` bound validation/shape costs; `Budget` bounds steps/work/cells and raises `NovaError` on exceed. Reference interpreter/compiled Python accept an optional `cancelled` callback checked at node/loop/conditional safe points and fail closed with `nova.cancellation.cancelled`; tests lock that cancellation before an effect prevents the effect. Capability cleanup is available via `release_capabilities`/`Capability.close` (and used by CLI). `execute_module`/`execute_module_compiled` support opt-in `auto_release_capabilities=True` which releases granted capabilities on success, error, or cancellation (default remains manual for backward compatibility).
+**Required:** frozen cross-backend cancellation/error propagation contract (ADR-0019/ADR-0022), default/mandatory cleanup semantics across all host entry points, and Browser/WASM parity for structured cancellation surfaces.
 
 ### 2.6 Receipts and artifacts
 
@@ -81,8 +81,26 @@ Tests in `tests/test_lifetime.py` lock observable behavior:
 - immutable/value-copy behavior for `f64[]` inputs and outputs (`core.f64a.append` produces a new value; caller input list is not mutated; exported output is a new list);
 - fail-closed execution errors and budget exhaustion return no partial result;
 - cancellation before an effect fails closed (`nova.cancellation.cancelled`) and the effect does not run;
+- opt-in `auto_release_capabilities=True` releases granted capabilities on cancellation and on runtime error (deterministic cleanup), while manual release remains available;
 - handler failure does not roll back prior host-observed effects, but host cleanup remains possible via explicit capability release;
-- `Capability.close()` / `release_capabilities()` provide deterministic, idempotent, best-effort-all-handles cleanup for handler-owned resources and revoke closed capabilities;
+- `Capability.close()` / `release_capabilities()` provide deterministic, idempotent, best-effort-all-handles cleanup for handler-owned resources and revoke closed capabilities; `Capability` also supports context-manager scope-exit release;
 - `make_receipt` is observationally pure with respect to the caller's module dict.
 
-Gaps intentionally left open (not claimed by this S2-1 slice): arena allocator implementation, automatic execution-scope cleanup for caller-supplied capabilities, real external resource capability types (file/network/device), WASM/host-boundary lifetime proof, Browser/WASM cancellation parity, and frozen Core v1 semantics.
+Gaps intentionally left open (not claimed by this S2-1 slice): arena allocator implementation, default (non-opt-in) automatic execution-scope cleanup for all caller-supplied capability lifetimes, real long-lived external resource capability types beyond trace/file-read scope (network/device/host-buffer handles), WASM/host-boundary lifetime proof, Browser/WASM cancellation parity, and frozen Core v1 semantics.
+
+
+## Limits (English)
+
+- Partial runtime/docs slice only; does not claim full S2-1 completion.
+- No arena/region allocator or automatic execution-scope release of all intermediate runtime values (Python GC still owns memory).
+- Automatic execution-scope capability cleanup is opt-in (`auto_release_capabilities=True`) for interpreter/compiled Python; default remains manual (`release_capabilities()` / `Capability.close()` / context manager) for backward compatibility.
+- Only trace is a real effectful capability in core execution; file reads are capability-gated but do not hold long-lived external resource handles. No network/device/host-buffer resource capability types.
+- Cancellation exists in interpreter and compiled Python backends but its cross-backend contract is not frozen and there is no Browser/WASM structured parity.
+
+## ?????? (???????)
+
+- ????? ????? (?????/????????/????? ????? ?????) ????? ??????? ?????? ?? S2-1.
+- ?? ???? ??????? arena/region ??? ????? ?????? ??? ????? ??????? ????? ??????? (????? ?????? ?? ???? ??? GC).
+- ????? ??????? ???????? ??? ???? ??????? ??????? (`auto_release_capabilities=True`) ?? ?????? ?????? ?????? ????????? ????? ????????? ???? ?????? (`release_capabilities()` / `Capability.close()` / context manager) ?????? ??? ???????.
+- ?????? ????????? ???????? ?? ?????? ?? trace ???? ????? ??????? ????? ????? ????? ?? ????? ????? ???? ????? ???? ?????. ?? ???? ????? ????? ??????/???????/_buffers ??????.
+- ??????? ????? ?? ?????? ?????? ?????? ???????? ??? ???? ??? ???????? ??? ????? ??? ???? ????? Browser/WASM ???? ??????? ??????.
