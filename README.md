@@ -17,6 +17,8 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 - 2026-12-29: U0-4 release/version/contribution/RFC/evidence policies defined (policy docs + tests; no roadmap checkbox change). ? U0-4: ????? ?????? ???????/?????/????????/RFC/?????? (????? ????? + ????????? ??? ????? ???? ????? ??????).
 
+- 2026-12-29: U0-3 compatibility baseline (recorded): v0.1 conformance corpus frozen as a machine-readable baseline (146 cases; interpreter/python 146/146 pass, wasm 102/146 pass + 44 unsupported) with recorded CI-equivalent run evidence. · خط أساس التوافق U0-3 (مسجّل): تجميد سلوك v0.1 في سجل آلي (146 حالة؛ interpreter/python 146/146 ناجحة، wasm 102/146 ناجحة + 44 غير مدعومة) مع دليل تشغيل مكافئ لـCI.
+
 - 2026-12-29: S2-5 oracle calibration extension (partial): added an independent exact-Fisher oracle grid for two-proportion power/MDE (null/endpoint/signed-seed/MDE-boundary cases); S2-5 remains partial (broader calibration + WASM scope). · توسيع معايرة S2-5 (جزئي): إضافة شبكة تحقق مقابل oracle مستقل (Fisher الدقيق) لحالات power/MDE تشمل null/endpoint/boundary؛ S2-5 يبقى جزئيًا.
 
 - 2026-12-29: S2-4 Explorer structural permutation conformance (partial): Python port reproduces MDM1.org Explorer structural permutation test (FNV-1a/xorshift32/Fisher-Yates/BH) and matches a fixture generated from Explorer's own JS; regeneration script included. · توافق اختبار التبديل البنيوي من Explorer (جزئي): منفذ Python يطابق خوارزمية Explorer (FNV-1a/xorshift32/Fisher-Yates/BH) ويتطابق مع fixture مُولّد من كود Explorer JS؛ مع سكربت إعادة توليد.
