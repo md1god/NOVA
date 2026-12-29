@@ -10,15 +10,22 @@
 
 Define the minimal fail-closed contract for future capability-gated file-read and audio-read effects. This document constrains design and conformance expectations; it does **not** implement runtime ops, host adapters, codecs, or OS sandboxing.
 
-## 2. Current baseline (origin/main, factual)
+## 2. Historical baseline and current implementation status
 
-- The runtime has a narrow capability/effect model: graphs declare capabilities (`name -> authority`), execution requires an environment-granted `Capability` with matching authority, missing/revoked/mismatched grants fail closed, and effectful ops are ordered by explicit dependency (`src/nova/core.py`).
-- Current registered effect is only `core.i32.trace` requiring `Trace.Write`.
-- `str` exists on `origin/main` (S1-2, #144) with `core.str.eq` and `core.str.normalize_arabic.arabic_1`; this is a value/type baseline, not a file/audio IO surface.
-- There is no `bytes` type, no general `list<T>`, no `File.Read` / `Audio.Read` op, no runtime file/audio handle/resource object, and no host file/audio adapter contract in Core.
-- Validation/runtime already enforce fail-closed unknown-op/unknown-field behavior and explicit limits/budgets (`Limits`, `Budget`).
+### 2.1 Historical baseline (document created 2026-12-25)
 
-This slice does **not** claim File.Read or Audio.Read is implemented.
+When this proposal was first written, the repository did not yet have a bytes value type or a File.Read operation. That sentence is a dated implementation snapshot, not a permanent requirement or a statement about later revisions.
+
+### 2.2 Current main baseline (2026-12-29)
+
+- The Core value universe includes `bytes`; byte constants and outputs are bounded by the configured array-length limit.
+- A narrow File.Read slice is implemented as `core.file.read.bytes` with the explicit `File.Read` authority. The graph declaration requests authority but grants nothing; a host must supply a matching `Capability` with an absolute scope-root.
+- The current adapter rejects absolute paths, lexical traversal, NULs, symlink components/escapes and non-regular files; reads are bounded by `max_bytes` and `Limits.max_array_length`.
+- Implementation evidence: `src/nova/files.py`, `src/nova/core.py`, `src/nova/pybackend.py`, `src/nova/cli.py`; tests: `tests/test_file_audio_effects.py` and `tests/test_effects.py`.
+- This is a partial File.Read slice. It does not implement Audio.Read, audio-device access, codecs, a long-lived stream handle, expiry, delegation, quotas, or a frozen C8 scope/expiry wire format.
+- Passing the current File.Read checks does not prove race-free filesystem access against a hostile concurrent filesystem actor, nor OS/process sandboxing.
+
+**Current status:** File.Read is implemented in a bounded, scoped experimental slice; Audio.Read remains blocked by unresolved C8 lifecycle and C11 effect-registration decisions. This document remains a proposed contract, not a frozen Core v1 specification.
 
 ## 3. Grounding: C8 authority lifecycle (ADR-0021)
 
