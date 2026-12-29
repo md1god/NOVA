@@ -87,6 +87,20 @@ class WasmMemoryPreflightTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             plan_linear_memory({}, {"": 2})
 
+    def test_memory_plan_rejects_host_mapping_and_string_subclasses_without_hooks(self):
+        class HostMapping(dict):
+            def keys(self):
+                raise AssertionError("host mapping keys hook must not run")
+
+        class HostName(str):
+            def __lt__(self, other):
+                raise AssertionError("host string ordering hook must not run")
+
+        with self.assertRaises(NovaError):
+            plan_linear_memory(HostMapping({"x": 1}), {})
+        with self.assertRaises(NovaError):
+            plan_linear_memory({HostName("x"): 1}, {})
+
     def test_memory_plan_fails_before_exceeding_configured_budget(self):
         with self.assertRaises(NovaError) as caught:
             plan_linear_memory({"matrix": 1_000_000}, {"output": 1_000_000}, max_memory_bytes=WASM_PAGE_BYTES)
