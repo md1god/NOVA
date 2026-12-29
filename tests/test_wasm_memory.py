@@ -66,6 +66,17 @@ class WasmMemoryPreflightTests(unittest.TestCase):
             self.assertLessEqual(left.end, right.pointer)
         self.assertGreaterEqual(first.memory_bytes, max(span.end for span in spans))
 
+    def test_unpack_accepts_typed_memoryview_without_changing_byte_count(self):
+        raw = pack_f64_array([1.25, -3.5])
+        typed = memoryview(raw).cast("d")
+        self.assertEqual(unpack_f64_array(typed), (1.25, -3.5))
+
+    def test_memory_plan_rejects_non_string_buffer_names(self):
+        with self.assertRaises(NovaError):
+            plan_linear_memory({1: 2}, {})
+        with self.assertRaises(NovaError):
+            plan_linear_memory({}, {"": 2})
+
     def test_memory_plan_fails_before_exceeding_configured_budget(self):
         with self.assertRaises(NovaError) as caught:
             plan_linear_memory({"matrix": 1_000_000}, {"output": 1_000_000}, max_memory_bytes=WASM_PAGE_BYTES)
