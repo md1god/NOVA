@@ -236,8 +236,8 @@ docs/PARALLEL-RESEARCH-W8-W10.md	728ca67bd6552b7917e5b1dd176ab4f9c9265dfa	96	pen
 docs/PROOF-ARTIFACTS-001.md	3f7f6961b20bb29630ac3906bcec9607e0b0893e	185	pending	
 docs/RFC-CONTROL-FLOW-001.md	fd9c6bd25735cc69add5c9b5b187c57185ba4170	158	pending	
 docs/ROADMAP-PROGRESS.md	bc2ea52a4bafba71a7c69664136bb9c76a72c615	93	pending	
-docs/ROADMAP-UNIVERSAL.ar.md	3fe1dd10f0c4b791eae0552b911b2c83f34e67ec	568	pending	
-docs/ROADMAP-UNIVERSAL.md	5c7bdab482f066b659a4bdb965d5d565743bb2d0	834	pending	
+docs/ROADMAP-UNIVERSAL.ar.md	3fe1dd10f0c4b791eae0552b911b2c83f34e67ec	568	audited	chunk-reviewed (<=400-line chunks) + red-flag scan; no confirmed bug found
+docs/ROADMAP-UNIVERSAL.md	5c7bdab482f066b659a4bdb965d5d565743bb2d0	834	audited	chunk-reviewed (<=400-line chunks) + red-flag scan; no confirmed bug found
 docs/S0-1-EVIDENCE-PACKAGE.md	6c259a4b03957d5c5c4f24caec4b63dced4d7dfe	94	pending	
 docs/S0-2-EXACT-RULES.md	854f4bbc9722233ac10fdc4fded0b05de152d895	193	pending	
 docs/S0-3-NAMING-AUDIT.md	c0c21673c5c3148a11f9544894a9d3602f49951b	162	pending	
@@ -263,7 +263,7 @@ docs/changes/autopilot-codex-cli.md	de26cfb8a4ebea60ce26d74085b0b3205aafb56e	13	
 docs/design-influences.md	32f4d7c82a5080c02814dbd5b8e728d5d881de00	56	pending	
 docs/explorer-integration.md	713ff75267c6cee1ea889e52bcf4fc762d35cde1	92	pending	
 docs/orchestration/README.md	077fbeb12b047e9b67c5ab81087491d3b593c2d7	80	pending	
-docs/orchestration/task-registry.json	61332a1627652b91cb0816c43db7d5399564deb3	709	pending	
+docs/orchestration/task-registry.json	61332a1627652b91cb0816c43db7d5399564deb3	709	audited	parsed as JSON (dict, keys schema/updated_at/source/tasks); no confirmed bug found
 docs/roadmap.md	6b527a9ee37b31896e410bf5befe03ca4aa717dc	239	pending	
 docs/schemas/nova-experiment-0.1.schema.json	f71c27f8cfab085e7a3b462dfe9822592ba00d5d	90	pending	
 docs/schemas/nova-finding-0.1.schema.json	8d01be6e3782e3d0d88c831264a77f2a9c8e0a62	45	pending	
@@ -302,7 +302,7 @@ examples/experiments/muqattaat/report.json	c7fccadb10d6bab632b8033e64f832387ad86
 examples/experiments/quran-explore/README.md	68fe33ab394c42e21efdebf233eb12a77de2c008	50	pending	
 examples/experiments/quran-explore/mim_followup.json	1929d7bcd358dbef1af4620c2c665332c2a5456f	18	pending	
 examples/experiments/quran-explore/report.json	10758b52186a167e3ae4cfd801b9efe190816386	138	pending	
-examples/experiments/quran-explore/stage1_discovery.nova	800bbc225eeb22fe037c4f6cb0e1a2c65ba77fcd	633	pending	
+examples/experiments/quran-explore/stage1_discovery.nova	800bbc225eeb22fe037c4f6cb0e1a2c65ba77fcd	633	audited	loaded via nova.core.load_module (1 graph); no confirmed bug found
 examples/experiments/quran-explore/stage1_discovery.receipt.json	6e9f051cc980a942a158de7288559b0088a93ffd	12710	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/quran-explore/stage2_holdout.nova	80b7f2e7e7117d4d47ce1b24792c62e0435a5c5e	90	pending	
 examples/experiments/quran-explore/stage2_holdout.receipt.json	fd2149df12a732037b3b01b1fba9f23cafc627b4	1889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
