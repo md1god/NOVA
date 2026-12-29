@@ -203,6 +203,8 @@ class BorrowState:
     mutable_borrows: int = 0
 
     def __post_init__(self) -> None:
+        if type(self.immutable_borrows) is not int or type(self.mutable_borrows) is not int:
+            raise ValueError("borrow counts must be plain integers, not bool or float")
         if self.immutable_borrows < 0 or self.mutable_borrows < 0:
             raise ValueError("borrow counts must be >= 0")
         if self.mutable_borrows > 1:
