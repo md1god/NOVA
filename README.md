@@ -494,6 +494,7 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 - 2026-12-28: ????? U1-4 shrinking: ????? shrinking ???? ??????? differential ??? mismatch + ?????? harness evidence (?? proof). U1-4 ??? ????.
 - 2026-12-28: U1-4 malformed-input slice: added seeded/boundary malformed-input tests (`tests/test_malformed_input_u1_4.py`) and fixed parse/load boundary to reject non-finite float literals (`1e309` -> inf) and non-finite JSON numbers/constants (NaN/Infinity). PR #310 merged (squash) `ba7a98fefbe81245f1e69a84fb7a0f18c847b272`, mergedAt 2026-12-28T16:29:46Z; branch deleted; required checks green (3.10/3.12/3.13, f64 x64/ARM64, audit, GitGuardian).
 - 2026-12-28: ????? U1-4 malformed-input: ???????? malformed/seeded + ????? ??? literals/numbers ??? ???????? (NaN/Infinity/overflow float) ??? parse/load.
+- 2026-12-29: Audit batch 18 (conformance fixtures): read 12 more small conformance files line-by-line; no confirmed bug; ledger updated.
 - 2026-12-29: Audit batch 17 (conformance fixtures): read 12 more small conformance files line-by-line; no confirmed bug; ledger updated.
 - 2026-12-29: Audit batch 16 (conformance fixtures): read 12 more small invalid conformance files line-by-line; no confirmed bug; ledger updated.
 - 2026-12-29: U1-4 malformed coverage: added u64 const malformed/boundary rejection test (negative/overflow/NaN/Inf/bool/float). Evidence only.
