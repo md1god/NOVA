@@ -22,13 +22,13 @@ class NovaLanguageToolingTests(unittest.TestCase):
     def test_formatter_is_canonical_idempotent_and_semantics_preserving(self):
         formatted = format_text(SOURCE)
         self.assertEqual(formatted, (
-            "module demo\\n"
-            "graph main {\\n"
-            "  value: i32 = const 40\\n"
-            "  two: i32 = const 2\\n"
-            "  answer: i32 = core.i32.add.checked(left: value, right: two)\\n"
-            "  out answer = answer\\n"
-            "}\\n"
+            "module demo\n"
+            "graph main {\n"
+            "  value: i32 = const 40\n"
+            "  two: i32 = const 2\n"
+            "  answer: i32 = core.i32.add.checked(left: value, right: two)\n"
+            "  out answer = answer\n"
+            "}\n"
         ))
         self.assertEqual(format_text(formatted), formatted)
         self.assertEqual(execute_module(parse_text(SOURCE)), execute_module(parse_text(formatted)))
@@ -49,16 +49,16 @@ class NovaLanguageToolingTests(unittest.TestCase):
         self.assertEqual(format_text(formatted), formatted)
 
     def test_formatter_rejects_semantically_invalid_graph(self):
-        invalid = "graph main {\\n  bad: bool = const 7\\n  out value = bad\\n}\\n"
+        invalid = "graph main {\n  bad: bool = const 7\n  out value = bad\n}\n"
         with self.assertRaises(NovaError):
             format_text(invalid)
 
     def test_linter_reports_validation_errors_and_style_warnings(self):
-        diagnostics = lint_text("graph main {\\n\\tvalue: i32 = const 1  \\n  out value = value\\n}\\n")
+        diagnostics = lint_text("graph main {\n\tvalue: i32 = const 1  \n  out value = value\n}\n")
         self.assertEqual([item.code for item in diagnostics], [
             "nova.trailing-whitespace", "nova.tabs",
         ])
-        broken = lint_text("graph main {\\n  value: i32 = const nope\\n}\\n")
+        broken = lint_text("graph main {\n  value: i32 = const nope\n}\n")
         self.assertEqual(len(broken), 1)
         self.assertEqual(broken[0].severity, "error")
         self.assertEqual(broken[0].line, 2)
@@ -80,7 +80,7 @@ class NovaLanguageToolingTests(unittest.TestCase):
             "jsonrpc": "2.0", "method": "textDocument/didChange",
             "params": {
                 "textDocument": {"uri": uri},
-                "contentChanges": [{"text": "graph main {\\n  bad: bool = const 1\\n}\\n"}],
+                "contentChanges": [{"text": "graph main {\n  bad: bool = const 1\n}\n"}],
             },
         }, documents)
         self.assertEqual(changed[0]["params"]["diagnostics"][0]["range"]["start"]["line"], 1)
@@ -100,9 +100,9 @@ class NovaLanguageToolingTests(unittest.TestCase):
 
     def test_lsp_rejects_truncated_and_oversized_frames(self):
         with self.assertRaisesRegex(ValueError, "truncated"):
-            read_message(io.BytesIO(b"Content-Length: 10\\r\\n\\r\\n{}"))
+            read_message(io.BytesIO(b"Content-Length: 10\r\n\r\n{}"))
         with self.assertRaisesRegex(ValueError, "size limit"):
-            read_message(io.BytesIO(b"Content-Length: 999999999\\r\\n\\r\\n"))
+            read_message(io.BytesIO(b"Content-Length: 999999999\r\n\r\n"))
 
 
 if __name__ == "__main__":
