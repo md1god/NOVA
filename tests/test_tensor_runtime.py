@@ -84,6 +84,8 @@ class TensorDescriptorRuntimeTests(unittest.TestCase):
         result = extract_numeric_path(archive, "r1", ["raw", "matrix"], [2, 2])
         self.assertEqual(result["data"], [1.0, 2.0, 3.0, 4.0])
         self.assertEqual(result["semantics"]["kind"], "tensor")
+        with self.assertRaises(NovaError):
+            extract_numeric_path(archive, "r1", ["raw", "matrix"], (2, 2))
 
     def test_rejects_paths_outside_raw_and_measurements(self):
         for path in (["hypothesis", "samples"], ["provenance", "samples"],
@@ -156,6 +158,28 @@ class TensorDescriptorRuntimeTests(unittest.TestCase):
                 "format": "nova.tensor-descriptor/0.1", "dtype": "f64",
                 "shape": [1], "data": [1],
             }, max_cells=0)
+
+    def test_rejects_non_array_source_path_and_reports_invalid_data_as_validation(self):
+        with self.assertRaises(NovaError) as caught:
+            validate_descriptor({
+                "format": "nova.tensor-descriptor/0.1", "dtype": "f64",
+                "shape": [1], "data": [1],
+                "source": {
+                    "archiveFormat": "NOVA-OBS-ARCHIVE/0.1",
+                    "recordId": "r",
+                    "path": ("raw", "x"),
+                },
+            })
+        self.assertEqual(caught.exception.code, ErrorCode.INVALID_INPUT)
+        self.assertEqual(caught.exception.category, ErrorCategory.VALIDATION)
+
+        with self.assertRaises(NovaError) as caught:
+            validate_descriptor({
+                "format": "nova.tensor-descriptor/0.1", "dtype": "f64",
+                "shape": [1], "data": "1",
+            })
+        self.assertEqual(caught.exception.code, ErrorCode.INVALID_INPUT)
+        self.assertEqual(caught.exception.category, ErrorCategory.VALIDATION)
 
 
 class TensorStreamOperationTests(unittest.TestCase):
@@ -240,6 +264,19 @@ class TensorStreamOperationTests(unittest.TestCase):
                 index(matrix, indices)
         with self.assertRaises(NovaError):
             index([1, 2, 3, 4], [0])
+
+    def test_index_accepts_varargs_or_explicit_indices_and_rejects_mixed_forms(self):
+        matrix = reshape([1, 2, 3, 4], [2, 2])
+        self.assertEqual(index(matrix, 1, 0), 3.0)
+        self.assertEqual(index(matrix, indices=[1, 1]), 4.0)
+        self.assertEqual(evaluate("core.tensor.f64.index", [matrix, 1, 0]), 3.0)
+        self.assertEqual(evaluate("core.tensor.f64.index", [matrix, [1, 1]]), 4.0)
+        self.assertEqual(index(reshape([7], [1]), 0), 7.0)
+        for args in ([matrix, [1], 0], [matrix, 1, [0]], [matrix, [1, 0], 0]):
+            with self.subTest(args=args), self.assertRaises(NovaError):
+                evaluate("core.tensor.f64.index", args)
+        with self.assertRaises(NovaError):
+            index(matrix)
 
     def test_window_sum_and_mean_match_fsum_oracle(self):
         cases = [
@@ -328,6 +365,8 @@ class TensorStreamOperationTests(unittest.TestCase):
             descriptor_from_array([1.0], source={**source, "path": ["hypothesis", "note"]})
         with self.assertRaises(NovaError):
             descriptor_from_array([1.0], kind="unknown")
+        with self.assertRaises(NovaError):
+            descriptor_from_array([1.0, 2.0], shape=(2,))
 
     def test_evaluate_is_fail_closed_on_unknown_ops_versions_and_arity(self):
         bad_ops = [

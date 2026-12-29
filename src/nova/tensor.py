@@ -56,8 +56,8 @@ def _limit(max_cells: Any) -> None:
 
 def _shape(shape: Any, max_cells: int, where: str) -> tuple[int, ...]:
     _limit(max_cells)
-    if not isinstance(shape, (list, tuple)) or not 1 <= len(shape) <= MAX_RANK:
-        _fail(where, f"rank must be between 1 and {MAX_RANK}")
+    if not isinstance(shape, list) or not 1 <= len(shape) <= MAX_RANK:
+        _fail(where, f"must be a JSON array; rank must be between 1 and {MAX_RANK}")
     dims = []
     cells = 1
     for index, dim in enumerate(shape):
@@ -124,8 +124,10 @@ def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict
         _fail("descriptor.shape", "must be a JSON array")
     shape = _shape(desc["shape"], max_cells, "descriptor.shape")
     data = desc["data"]
-    if not isinstance(data, list) or len(data) > max_cells:
-        _fail("descriptor.data", "must be a bounded array", code=ErrorCode.LIMIT_EXCEEDED)
+    if not isinstance(data, list):
+        _fail("descriptor.data", "must be a JSON array")
+    if len(data) > max_cells:
+        _fail("descriptor.data", f"length exceeds limit {max_cells}", code=ErrorCode.LIMIT_EXCEEDED)
     cells = 1
     for dim in shape:
         cells *= dim
@@ -159,6 +161,8 @@ def validate_descriptor(desc: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> dict
             _fail("descriptor.source", "must contain exactly archiveFormat, recordId, and path")
         if source["archiveFormat"] != ARCHIVE_FORMAT:
             _fail("descriptor.source.archiveFormat", f"must be {ARCHIVE_FORMAT}")
+        if not isinstance(source["path"], list):
+            _fail("descriptor.source.path", "must be a JSON array")
         path = _validate_path(source["path"], "descriptor.source.path")
         if path[0] not in {"raw", "measurements"}:
             _fail("descriptor.source.path", "provenance path must begin with raw or measurements")
@@ -410,7 +414,7 @@ def descriptor_from_array(
     data = _finite_values(raw, "descriptor_from_array.data")
     if shape is None:
         expected = [len(data)]
-    elif isinstance(shape, (list, tuple)):
+    elif isinstance(shape, list):
         expected = list(shape)
     else:
         _fail("descriptor_from_array.shape", "must be a JSON array of positive integers")
@@ -462,14 +466,25 @@ def flatten(descriptor: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> list[float
     return list(validate_descriptor(descriptor, max_cells=max_cells)["data"])
 
 
-def index(descriptor: Any, indices: Any, *, max_cells: int = MAX_TENSOR_CELLS) -> float:
+def index(
+    descriptor: Any,
+    indices: Any = None,
+    *more_indices: Any,
+    max_cells: int = MAX_TENSOR_CELLS,
+) -> float:
     """Read one element of a validated tensor descriptor by explicit integer indices."""
     desc = validate_descriptor(descriptor, max_cells=max_cells)
     dims = desc["shape"]
-    if not isinstance(indices, (list, tuple)) or len(indices) != len(dims):
+    if more_indices:
+        tokens = [indices, *more_indices]
+    elif isinstance(indices, (list, tuple)):
+        tokens = list(indices)
+    else:
+        tokens = [indices]
+    if len(tokens) != len(dims):
         _fail("index.indices", f"must contain exactly {len(dims)} integer indices")
     offset = 0
-    for position, (item, dim) in enumerate(zip(indices, dims)):
+    for position, (item, dim) in enumerate(zip(tokens, dims)):
         if type(item) is not int or not 0 <= item < dim:
             _fail(f"index.indices[{position}]", f"must be an integer in [0, {dim})")
         offset = offset * dim + item
@@ -508,7 +523,7 @@ def evaluate(
     if op == "core.tensor.f64.index":
         if len(args) < 2:
             _fail(f"{where}.{op}", "expected a tensor and indices")
-        return index(args[0], list(args[1:]), max_cells=max_cells)
+        return index(args[0], *args[1:], max_cells=max_cells)
     return _window_eval(
         args, mean=op == "core.stream.f64.window.mean",
         max_cells=max_cells, where=f"{where}.{op}",
