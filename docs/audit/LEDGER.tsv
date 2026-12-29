@@ -288,7 +288,7 @@ examples/conditional_region.nova	eefc8664534e6135067d1d49a8cfa110f251425a	22	pen
 examples/euler_primes.nova	443929063e75dc89df4c8de1e361b15a3dc826c6	35	pending	
 examples/experiments/diabetes-scan/README.md	e99cf044d3f9ae552c9dcf47168e7c0ae69bee89	21	pending	
 examples/experiments/diabetes-scan/diabetes.nova	2b0efa183e395c3eb25239b9a2b05d4dfdc1729b	142	pending	
-examples/experiments/diabetes-scan/diabetes.receipt.json	55908628a876ea36e5aa0eed6716dd9800a31471	6697	pending	
+examples/experiments/diabetes-scan/diabetes.receipt.json	55908628a876ea36e5aa0eed6716dd9800a31471	6697	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/diabetes-scan/features.json	f1954480509a24f4eb70966208be9791c13e8a7f	1	pending	
 examples/experiments/iris.nova	cc4299ff961d0e2493ab1c20cc648a427c489e19	53	pending	
 examples/experiments/iris.receipt.json	b93d1e199a03e3aeff686885030757ae04e2149e	1248	pending	
