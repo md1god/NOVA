@@ -1,0 +1,3171 @@
+{
+  "schema": "nova.compatibility-baseline/0.1",
+  "package_version": "0.1.0",
+  "baseline_commit": "b9741a93f44ba3e71ad354f1d3f9aee9e1ee9160",
+  "recorded_at": "2026-12-29T13:04:56.374484Z",
+  "environment": {
+    "python": "3.14.2",
+    "platform": "Linux-6.8.0-1073-azure-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "node": "v24.22.2"
+  },
+  "conformance": {
+    "manifest": {
+      "schema": "nova.conformance-manifest/0.1",
+      "root": "conformance",
+      "case_count": 146,
+      "kind_counts": {
+        "valid": 53,
+        "invalid": 93
+      },
+      "cases": [
+        {
+          "name": "adjusted-only-derived-raw-p",
+          "kind": "invalid",
+          "path": "invalid/adjusted-only-derived-raw-p.nova",
+          "expect_error": "unadjusted p-value"
+        },
+        {
+          "name": "adjusted-only-raw-p",
+          "kind": "invalid",
+          "path": "invalid/adjusted-only-raw-p.nova",
+          "expect_error": "unadjusted p-value"
+        },
+        {
+          "name": "assert-fails-closed",
+          "kind": "invalid",
+          "path": "invalid/assert-fails-closed.nova",
+          "expect_error": "assertion failed"
+        },
+        {
+          "name": "bool-and-int-operand",
+          "kind": "invalid",
+          "path": "invalid/bool-and-int-operand.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "bool-not-extra-input",
+          "kind": "invalid",
+          "path": "invalid/bool-not-extra-input.nova",
+          "expect_error": "inputs must be exactly"
+        },
+        {
+          "name": "bool-not-int-operand",
+          "kind": "invalid",
+          "path": "invalid/bool-not-int-operand.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "bootstrap-corr-constant",
+          "kind": "invalid",
+          "path": "invalid/bootstrap-corr-constant.nova",
+          "expect_error": "zero variance"
+        },
+        {
+          "name": "bytes-bad-element",
+          "kind": "invalid",
+          "path": "invalid/bytes-bad-element.nova",
+          "expect_error": "byte value"
+        },
+        {
+          "name": "bytes-get-oob",
+          "kind": "invalid",
+          "path": "invalid/bytes-get-oob.nova",
+          "expect_error": "out of range"
+        },
+        {
+          "name": "capability-malformed-authority",
+          "kind": "invalid",
+          "path": "invalid/capability-malformed-authority.nova",
+          "expect_error": "line"
+        },
+        {
+          "name": "capability-name-not-declared",
+          "kind": "invalid",
+          "path": "invalid/capability-name-not-declared.nova",
+          "expect_error": "requires a declared capability"
+        },
+        {
+          "name": "capability-on-pure-operation",
+          "kind": "invalid",
+          "path": "invalid/capability-on-pure-operation.nova",
+          "expect_error": "pure"
+        },
+        {
+          "name": "capability-undeclared",
+          "kind": "invalid",
+          "path": "invalid/capability-undeclared.nova",
+          "expect_error": "requires a declared capability"
+        },
+        {
+          "name": "capability-wrong-authority",
+          "kind": "invalid",
+          "path": "invalid/capability-wrong-authority.nova",
+          "expect_error": "requires Trace.Write"
+        },
+        {
+          "name": "chi-square-zero-margin",
+          "kind": "invalid",
+          "path": "invalid/chi-square-zero-margin.nova",
+          "expect_error": "every row and column total must be non-zero"
+        },
+        {
+          "name": "compare-gt-wrong-output-type",
+          "kind": "invalid",
+          "path": "invalid/compare-gt-wrong-output-type.nova",
+          "expect_error": "incorrect output type"
+        },
+        {
+          "name": "compare-le-bool-operand",
+          "kind": "invalid",
+          "path": "invalid/compare-le-bool-operand.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "confirm-bh-length-mismatch",
+          "kind": "invalid",
+          "path": "invalid/confirm-bh-length-mismatch.nova",
+          "expect_error": "equal length"
+        },
+        {
+          "name": "const-bool-given-int",
+          "kind": "invalid",
+          "path": "invalid/const-bool-given-int.nova",
+          "expect_error": "expected bool"
+        },
+        {
+          "name": "const-int-given-bool",
+          "kind": "invalid",
+          "path": "invalid/const-int-given-bool.nova",
+          "expect_error": "range"
+        },
+        {
+          "name": "const-out-of-i32-range",
+          "kind": "invalid",
+          "path": "invalid/const-out-of-i32-range.nova",
+          "expect_error": "range"
+        },
+        {
+          "name": "const-unsupported-type",
+          "kind": "invalid",
+          "path": "invalid/const-unsupported-type.nova",
+          "expect_error": "unsupported constant type"
+        },
+        {
+          "name": "contract-postcondition-fails",
+          "kind": "invalid",
+          "path": "invalid/contract-postcondition-fails.nova",
+          "expect_error": "postcondition failed: small"
+        },
+        {
+          "name": "contract-precondition-fails",
+          "kind": "invalid",
+          "path": "invalid/contract-precondition-fails.nova",
+          "expect_error": "precondition failed: positive"
+        },
+        {
+          "name": "corr-constant-array",
+          "kind": "invalid",
+          "path": "invalid/corr-constant-array.nova",
+          "expect_error": "zero variance"
+        },
+        {
+          "name": "dependency-cycle",
+          "kind": "invalid",
+          "path": "invalid/dependency-cycle.nova",
+          "expect_error": "cycle"
+        },
+        {
+          "name": "div-bool-operand",
+          "kind": "invalid",
+          "path": "invalid/div-bool-operand.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "div-by-zero",
+          "kind": "invalid",
+          "path": "invalid/div-by-zero.nova",
+          "expect_error": "division by zero"
+        },
+        {
+          "name": "div-int-min-by-minus-one",
+          "kind": "invalid",
+          "path": "invalid/div-int-min-by-minus-one.nova",
+          "expect_error": "overflow"
+        },
+        {
+          "name": "div-wrong-output-type",
+          "kind": "invalid",
+          "path": "invalid/div-wrong-output-type.nova",
+          "expect_error": "incorrect output type"
+        },
+        {
+          "name": "duplicate-argument",
+          "kind": "invalid",
+          "path": "invalid/duplicate-argument.nova",
+          "expect_error": "duplicate argument"
+        },
+        {
+          "name": "duplicate-graph-name",
+          "kind": "invalid",
+          "path": "invalid/duplicate-graph-name.nova",
+          "expect_error": "Duplicate graph name"
+        },
+        {
+          "name": "duplicate-node-id",
+          "kind": "invalid",
+          "path": "invalid/duplicate-node-id.nova",
+          "expect_error": "duplicate node id"
+        },
+        {
+          "name": "duplicate-output",
+          "kind": "invalid",
+          "path": "invalid/duplicate-output.nova",
+          "expect_error": "duplicate output"
+        },
+        {
+          "name": "effects-unordered",
+          "kind": "invalid",
+          "path": "invalid/effects-unordered.nova",
+          "expect_error": "ordering dependency"
+        },
+        {
+          "name": "extra-input",
+          "kind": "invalid",
+          "path": "invalid/extra-input.nova",
+          "expect_error": "inputs must be exactly"
+        },
+        {
+          "name": "f64-const-nan-literal",
+          "kind": "invalid",
+          "path": "invalid/f64-const-nan-literal.nova",
+          "expect_error": "invalid constant literal"
+        },
+        {
+          "name": "f64-division-by-zero",
+          "kind": "invalid",
+          "path": "invalid/f64-division-by-zero.nova",
+          "expect_error": "division by zero"
+        },
+        {
+          "name": "f64-input-rejects-bool",
+          "kind": "invalid",
+          "path": "invalid/f64-input-rejects-bool.nova",
+          "expect_error": "expected a finite number"
+        },
+        {
+          "name": "f64-input-rejects-infinity",
+          "kind": "invalid",
+          "path": "invalid/f64-input-rejects-infinity.nova",
+          "expect_error": "finite"
+        },
+        {
+          "name": "f64-input-rejects-nan",
+          "kind": "invalid",
+          "path": "invalid/f64-input-rejects-nan.nova",
+          "expect_error": "finite"
+        },
+        {
+          "name": "f64-overflow-is-an-error",
+          "kind": "invalid",
+          "path": "invalid/f64-overflow-is-an-error.nova",
+          "expect_error": "not finite"
+        },
+        {
+          "name": "f64-sqrt-negative",
+          "kind": "invalid",
+          "path": "invalid/f64-sqrt-negative.nova",
+          "expect_error": "negative"
+        },
+        {
+          "name": "f64a-index-out-of-range",
+          "kind": "invalid",
+          "path": "invalid/f64a-index-out-of-range.nova",
+          "expect_error": "out of range"
+        },
+        {
+          "name": "f64m-matmul-inner-mismatch",
+          "kind": "invalid",
+          "path": "invalid/f64m-matmul-inner-mismatch.nova",
+          "expect_error": "core.f64m.matmul"
+        },
+        {
+          "name": "f64m-transpose-shape-mismatch",
+          "kind": "invalid",
+          "path": "invalid/f64m-transpose-shape-mismatch.nova",
+          "expect_error": "core.f64m.transpose"
+        },
+        {
+          "name": "fisher-negative-count",
+          "kind": "invalid",
+          "path": "invalid/fisher-negative-count.nova",
+          "expect_error": "non-negative i32 count"
+        },
+        {
+          "name": "grant-missing",
+          "kind": "invalid",
+          "path": "invalid/grant-missing.nova",
+          "expect_error": "not granted"
+        },
+        {
+          "name": "grant-wrong-authority",
+          "kind": "invalid",
+          "path": "invalid/grant-wrong-authority.nova",
+          "expect_error": "carries Trace.Read"
+        },
+        {
+          "name": "i32-const-out-of-range",
+          "kind": "invalid",
+          "path": "invalid/i32-const-out-of-range.nova",
+          "expect_error": "i32 range"
+        },
+        {
+          "name": "i64-add-overflow",
+          "kind": "invalid",
+          "path": "invalid/i64-add-overflow.nova",
+          "expect_error": "checked arithmetic overflow"
+        },
+        {
+          "name": "i64-narrowing-fails",
+          "kind": "invalid",
+          "path": "invalid/i64-narrowing-fails.nova",
+          "expect_error": "does not fit in i32"
+        },
+        {
+          "name": "input-bool-for-i32",
+          "kind": "invalid",
+          "path": "invalid/input-bool-for-i32.nova",
+          "expect_error": "input must be i32"
+        },
+        {
+          "name": "input-divisor-zero",
+          "kind": "invalid",
+          "path": "invalid/input-divisor-zero.nova",
+          "expect_error": "division by zero"
+        },
+        {
+          "name": "input-duplicate-name",
+          "kind": "invalid",
+          "path": "invalid/input-duplicate-name.nova",
+          "expect_error": "duplicate node id"
+        },
+        {
+          "name": "input-float-for-i32",
+          "kind": "invalid",
+          "path": "invalid/input-float-for-i32.nova",
+          "expect_error": "input must be i32"
+        },
+        {
+          "name": "input-int-for-bool",
+          "kind": "invalid",
+          "path": "invalid/input-int-for-bool.nova",
+          "expect_error": "input must be bool"
+        },
+        {
+          "name": "input-missing",
+          "kind": "invalid",
+          "path": "invalid/input-missing.nova",
+          "expect_error": "missing input value"
+        },
+        {
+          "name": "input-missing-all",
+          "kind": "invalid",
+          "path": "invalid/input-missing-all.nova",
+          "expect_error": "missing input value"
+        },
+        {
+          "name": "input-name-collides-with-const",
+          "kind": "invalid",
+          "path": "invalid/input-name-collides-with-const.nova",
+          "expect_error": "duplicate node id"
+        },
+        {
+          "name": "input-out-of-i32-range",
+          "kind": "invalid",
+          "path": "invalid/input-out-of-i32-range.nova",
+          "expect_error": "input must be i32"
+        },
+        {
+          "name": "input-overflow-at-run",
+          "kind": "invalid",
+          "path": "invalid/input-overflow-at-run.nova",
+          "expect_error": "overflow"
+        },
+        {
+          "name": "input-string-for-i32",
+          "kind": "invalid",
+          "path": "invalid/input-string-for-i32.nova",
+          "expect_error": "input must be i32"
+        },
+        {
+          "name": "input-unknown",
+          "kind": "invalid",
+          "path": "invalid/input-unknown.nova",
+          "expect_error": "unknown input"
+        },
+        {
+          "name": "input-unsupported-type",
+          "kind": "invalid",
+          "path": "invalid/input-unsupported-type.nova",
+          "expect_error": "unsupported input type"
+        },
+        {
+          "name": "invalid-literal-hex",
+          "kind": "invalid",
+          "path": "invalid/invalid-literal-hex.nova",
+          "expect_error": "invalid constant literal"
+        },
+        {
+          "name": "loop-iteration-limit",
+          "kind": "invalid",
+          "path": "invalid/loop-iteration-limit.nova",
+          "expect_error": "iteration limit"
+        },
+        {
+          "name": "missing-input",
+          "kind": "invalid",
+          "path": "invalid/missing-input.nova",
+          "expect_error": "inputs must be exactly"
+        },
+        {
+          "name": "no-graphs",
+          "kind": "invalid",
+          "path": "invalid/no-graphs.nova",
+          "expect_error": "at least one graph"
+        },
+        {
+          "name": "overflow-add",
+          "kind": "invalid",
+          "path": "invalid/overflow-add.nova",
+          "expect_error": "overflow"
+        },
+        {
+          "name": "overflow-mul",
+          "kind": "invalid",
+          "path": "invalid/overflow-mul.nova",
+          "expect_error": "overflow"
+        },
+        {
+          "name": "overflow-sub",
+          "kind": "invalid",
+          "path": "invalid/overflow-sub.nova",
+          "expect_error": "overflow"
+        },
+        {
+          "name": "p-value-out-of-range",
+          "kind": "invalid",
+          "path": "invalid/p-value-out-of-range.nova",
+          "expect_error": "p-values must lie in [0, 1]"
+        },
+        {
+          "name": "permutation-count-must-be-positive",
+          "kind": "invalid",
+          "path": "invalid/permutation-count-must-be-positive.nova",
+          "expect_error": "permutations must be between"
+        },
+        {
+          "name": "rem-by-zero",
+          "kind": "invalid",
+          "path": "invalid/rem-by-zero.nova",
+          "expect_error": "division by zero"
+        },
+        {
+          "name": "scan-matrix-shape",
+          "kind": "invalid",
+          "path": "invalid/scan-matrix-shape.nova",
+          "expect_error": "rows x columns"
+        },
+        {
+          "name": "scan-spearman-matrix-shape",
+          "kind": "invalid",
+          "path": "invalid/scan-spearman-matrix-shape.nova",
+          "expect_error": "rows x columns"
+        },
+        {
+          "name": "select-branch-type-mismatch",
+          "kind": "invalid",
+          "path": "invalid/select-branch-type-mismatch.nova",
+          "expect_error": "select expects"
+        },
+        {
+          "name": "self-dependency",
+          "kind": "invalid",
+          "path": "invalid/self-dependency.nova",
+          "expect_error": "cycle"
+        },
+        {
+          "name": "spearman-length-mismatch",
+          "kind": "invalid",
+          "path": "invalid/spearman-length-mismatch.nova",
+          "expect_error": "equal length"
+        },
+        {
+          "name": "split-too-small",
+          "kind": "invalid",
+          "path": "invalid/split-too-small.nova",
+          "expect_error": "non-empty parts"
+        },
+        {
+          "name": "str-normalize-type-mismatch",
+          "kind": "invalid",
+          "path": "invalid/str-normalize-type-mismatch.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "type-mismatch-bool-into-add",
+          "kind": "invalid",
+          "path": "invalid/type-mismatch-bool-into-add.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "u64-overflow",
+          "kind": "invalid",
+          "path": "invalid/u64-overflow.nova",
+          "expect_error": "checked arithmetic overflow"
+        },
+        {
+          "name": "undefined-output-reference",
+          "kind": "invalid",
+          "path": "invalid/undefined-output-reference.nova",
+          "expect_error": "invalid graph output"
+        },
+        {
+          "name": "undefined-reference",
+          "kind": "invalid",
+          "path": "invalid/undefined-reference.nova",
+          "expect_error": "missing producer"
+        },
+        {
+          "name": "unknown-operation",
+          "kind": "invalid",
+          "path": "invalid/unknown-operation.nova",
+          "expect_error": "unknown operation"
+        },
+        {
+          "name": "unknown-statement-module-capability",
+          "kind": "invalid",
+          "path": "invalid/unknown-statement-module-capability.nova",
+          "expect_error": "line"
+        },
+        {
+          "name": "unterminated-graph",
+          "kind": "invalid",
+          "path": "invalid/unterminated-graph.nova",
+          "expect_error": "unterminated"
+        },
+        {
+          "name": "wrapping-bool-operand",
+          "kind": "invalid",
+          "path": "invalid/wrapping-bool-operand.nova",
+          "expect_error": "expects inputs"
+        },
+        {
+          "name": "wrapping-pure-rejects-capability",
+          "kind": "invalid",
+          "path": "invalid/wrapping-pure-rejects-capability.nova",
+          "expect_error": "pure"
+        },
+        {
+          "name": "wrapping-wrong-output-type",
+          "kind": "invalid",
+          "path": "invalid/wrapping-wrong-output-type.nova",
+          "expect_error": "incorrect output type"
+        },
+        {
+          "name": "wrong-output-type",
+          "kind": "invalid",
+          "path": "invalid/wrong-output-type.nova",
+          "expect_error": "incorrect output type"
+        },
+        {
+          "name": "adjusted-only-ok",
+          "kind": "valid",
+          "path": "valid/adjusted-only-ok.nova",
+          "expect_error": null
+        },
+        {
+          "name": "arith-add-sub-mul",
+          "kind": "valid",
+          "path": "valid/arith-add-sub-mul.nova",
+          "expect_error": null
+        },
+        {
+          "name": "assert-holds-and-select-array",
+          "kind": "valid",
+          "path": "valid/assert-holds-and-select-array.nova",
+          "expect_error": null
+        },
+        {
+          "name": "bool-truth-tables",
+          "kind": "valid",
+          "path": "valid/bool-truth-tables.nova",
+          "expect_error": null
+        },
+        {
+          "name": "bootstrap-effect-intervals",
+          "kind": "valid",
+          "path": "valid/bootstrap-effect-intervals.nova",
+          "expect_error": null
+        },
+        {
+          "name": "bytes-basics",
+          "kind": "valid",
+          "path": "valid/bytes-basics.nova",
+          "expect_error": null
+        },
+        {
+          "name": "capability-declared-unused",
+          "kind": "valid",
+          "path": "valid/capability-declared-unused.nova",
+          "expect_error": null
+        },
+        {
+          "name": "categorical-2x2",
+          "kind": "valid",
+          "path": "valid/categorical-2x2.nova",
+          "expect_error": null
+        },
+        {
+          "name": "chi-square-2x2",
+          "kind": "valid",
+          "path": "valid/chi-square-2x2.nova",
+          "expect_error": null
+        },
+        {
+          "name": "compare-all-relations",
+          "kind": "valid",
+          "path": "valid/compare-all-relations.nova",
+          "expect_error": null
+        },
+        {
+          "name": "compare-eq-lt",
+          "kind": "valid",
+          "path": "valid/compare-eq-lt.nova",
+          "expect_error": null
+        },
+        {
+          "name": "confirm-bh-family",
+          "kind": "valid",
+          "path": "valid/confirm-bh-family.nova",
+          "expect_error": null
+        },
+        {
+          "name": "contracts-hold",
+          "kind": "valid",
+          "path": "valid/contracts-hold.nova",
+          "expect_error": null
+        },
+        {
+          "name": "declaration-order-independent",
+          "kind": "valid",
+          "path": "valid/declaration-order-independent.nova",
+          "expect_error": null
+        },
+        {
+          "name": "diamond-shared-dependency",
+          "kind": "valid",
+          "path": "valid/diamond-shared-dependency.nova",
+          "expect_error": null
+        },
+        {
+          "name": "div-max-by-minus-one",
+          "kind": "valid",
+          "path": "valid/div-max-by-minus-one.nova",
+          "expect_error": null
+        },
+        {
+          "name": "div-rem-truncate-toward-zero",
+          "kind": "valid",
+          "path": "valid/div-rem-truncate-toward-zero.nova",
+          "expect_error": null
+        },
+        {
+          "name": "empty-graph-no-outputs",
+          "kind": "valid",
+          "path": "valid/empty-graph-no-outputs.nova",
+          "expect_error": null
+        },
+        {
+          "name": "f64-arith-and-compare",
+          "kind": "valid",
+          "path": "valid/f64-arith-and-compare.nova",
+          "expect_error": null
+        },
+        {
+          "name": "f64a-input-correlation",
+          "kind": "valid",
+          "path": "valid/f64a-input-correlation.nova",
+          "expect_error": null
+        },
+        {
+          "name": "f64a-sum-is-exact",
+          "kind": "valid",
+          "path": "valid/f64a-sum-is-exact.nova",
+          "expect_error": null
+        },
+        {
+          "name": "f64a-summary-statistics",
+          "kind": "valid",
+          "path": "valid/f64a-summary-statistics.nova",
+          "expect_error": null
+        },
+        {
+          "name": "f64m-transpose-matmul",
+          "kind": "valid",
+          "path": "valid/f64m-transpose-matmul.nova",
+          "expect_error": null
+        },
+        {
+          "name": "i32-boundaries",
+          "kind": "valid",
+          "path": "valid/i32-boundaries.nova",
+          "expect_error": null
+        },
+        {
+          "name": "i32-boundary-identities",
+          "kind": "valid",
+          "path": "valid/i32-boundary-identities.nova",
+          "expect_error": null
+        },
+        {
+          "name": "i64-checked-arithmetic",
+          "kind": "valid",
+          "path": "valid/i64-checked-arithmetic.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-add",
+          "kind": "valid",
+          "path": "valid/input-add.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-add-boundary",
+          "kind": "valid",
+          "path": "valid/input-add-boundary.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-add-negative",
+          "kind": "valid",
+          "path": "valid/input-add-negative.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-bool-select",
+          "kind": "valid",
+          "path": "valid/input-bool-select.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-bool-select-false",
+          "kind": "valid",
+          "path": "valid/input-bool-select-false.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-divide",
+          "kind": "valid",
+          "path": "valid/input-divide.nova",
+          "expect_error": null
+        },
+        {
+          "name": "input-used-twice-and-passthrough",
+          "kind": "valid",
+          "path": "valid/input-used-twice-and-passthrough.nova",
+          "expect_error": null
+        },
+        {
+          "name": "inputs-per-selected-graph",
+          "kind": "valid",
+          "path": "valid/inputs-per-selected-graph.nova",
+          "expect_error": null
+        },
+        {
+          "name": "loop-collatz-steps",
+          "kind": "valid",
+          "path": "valid/loop-collatz-steps.nova",
+          "expect_error": null
+        },
+        {
+          "name": "multiple-graphs-default-first",
+          "kind": "valid",
+          "path": "valid/multiple-graphs-default-first.nova",
+          "expect_error": null
+        },
+        {
+          "name": "multiple-graphs-select-second",
+          "kind": "valid",
+          "path": "valid/multiple-graphs-select-second.nova",
+          "expect_error": null
+        },
+        {
+          "name": "negative-multiplication",
+          "kind": "valid",
+          "path": "valid/negative-multiplication.nova",
+          "expect_error": null
+        },
+        {
+          "name": "node-output-reference",
+          "kind": "valid",
+          "path": "valid/node-output-reference.nova",
+          "expect_error": null
+        },
+        {
+          "name": "p-adjust-bonferroni-and-bh",
+          "kind": "valid",
+          "path": "valid/p-adjust-bonferroni-and-bh.nova",
+          "expect_error": null
+        },
+        {
+          "name": "permutation-corr-seeded",
+          "kind": "valid",
+          "path": "valid/permutation-corr-seeded.nova",
+          "expect_error": null
+        },
+        {
+          "name": "rem-int-min-by-minus-one-is-zero",
+          "kind": "valid",
+          "path": "valid/rem-int-min-by-minus-one-is-zero.nova",
+          "expect_error": null
+        },
+        {
+          "name": "scan-corr-family",
+          "kind": "valid",
+          "path": "valid/scan-corr-family.nova",
+          "expect_error": null
+        },
+        {
+          "name": "scan-spearman-family",
+          "kind": "valid",
+          "path": "valid/scan-spearman-family.nova",
+          "expect_error": null
+        },
+        {
+          "name": "select-i32-and-bool",
+          "kind": "valid",
+          "path": "valid/select-i32-and-bool.nova",
+          "expect_error": null
+        },
+        {
+          "name": "spearman-ties",
+          "kind": "valid",
+          "path": "valid/spearman-ties.nova",
+          "expect_error": null
+        },
+        {
+          "name": "split-discovery-holdout",
+          "kind": "valid",
+          "path": "valid/split-discovery-holdout.nova",
+          "expect_error": null
+        },
+        {
+          "name": "str-normalize-arabic",
+          "kind": "valid",
+          "path": "valid/str-normalize-arabic.nova",
+          "expect_error": null
+        },
+        {
+          "name": "trace-ordered-chain",
+          "kind": "valid",
+          "path": "valid/trace-ordered-chain.nova",
+          "expect_error": null
+        },
+        {
+          "name": "u64-arith",
+          "kind": "valid",
+          "path": "valid/u64-arith.nova",
+          "expect_error": null
+        },
+        {
+          "name": "wide-constants-unused",
+          "kind": "valid",
+          "path": "valid/wide-constants-unused.nova",
+          "expect_error": null
+        },
+        {
+          "name": "wrapping-boundaries",
+          "kind": "valid",
+          "path": "valid/wrapping-boundaries.nova",
+          "expect_error": null
+        },
+        {
+          "name": "wrapping-with-inputs",
+          "kind": "valid",
+          "path": "valid/wrapping-with-inputs.nova",
+          "expect_error": null
+        }
+      ]
+    },
+    "runs": {
+      "interpreter": {
+        "backend": "interpreter",
+        "counts": {
+          "total": 146,
+          "passed": 146,
+          "unsupported": 0,
+          "failed": 0
+        },
+        "cases": [
+          {
+            "name": "adjusted-only-derived-raw-p",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "adjusted-only-raw-p",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "assert-fails-closed",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-and-int-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-not-extra-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-not-int-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bootstrap-corr-constant",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-bad-element",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-get-oob",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-malformed-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-name-not-declared",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-on-pure-operation",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-undeclared",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-wrong-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "chi-square-zero-margin",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-gt-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-le-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "confirm-bh-length-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-bool-given-int",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-int-given-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-out-of-i32-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-unsupported-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "contract-postcondition-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "contract-precondition-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "corr-constant-array",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "dependency-cycle",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-int-min-by-minus-one",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-argument",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-graph-name",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-node-id",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-output",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "effects-unordered",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "extra-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-const-nan-literal",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-division-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-input-rejects-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-input-rejects-infinity",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-input-rejects-nan",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-overflow-is-an-error",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-sqrt-negative",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-index-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-matmul-inner-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-transpose-shape-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "fisher-negative-count",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "grant-missing",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "grant-wrong-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-const-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-add-overflow",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-narrowing-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-divisor-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-duplicate-name",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-float-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-int-for-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-missing",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-missing-all",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-name-collides-with-const",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-out-of-i32-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-overflow-at-run",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-string-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-unknown",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-unsupported-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "invalid-literal-hex",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "loop-iteration-limit",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "missing-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "no-graphs",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-add",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-mul",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-sub",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "p-value-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "permutation-count-must-be-positive",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "rem-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-matrix-shape",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-spearman-matrix-shape",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "select-branch-type-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "self-dependency",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "spearman-length-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "split-too-small",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "str-normalize-type-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "type-mismatch-bool-into-add",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "u64-overflow",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "undefined-output-reference",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "undefined-reference",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unknown-operation",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unknown-statement-module-capability",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unterminated-graph",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-pure-rejects-capability",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "adjusted-only-ok",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "arith-add-sub-mul",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "assert-holds-and-select-array",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-truth-tables",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bootstrap-effect-intervals",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-basics",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-declared-unused",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "categorical-2x2",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "chi-square-2x2",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-all-relations",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-eq-lt",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "confirm-bh-family",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "contracts-hold",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "declaration-order-independent",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "diamond-shared-dependency",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "div-max-by-minus-one",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "div-rem-truncate-toward-zero",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "empty-graph-no-outputs",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-arith-and-compare",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-input-correlation",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-sum-is-exact",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-summary-statistics",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-transpose-matmul",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-boundaries",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-boundary-identities",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-checked-arithmetic",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add-boundary",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add-negative",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-select",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-select-false",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-divide",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-used-twice-and-passthrough",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "inputs-per-selected-graph",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "loop-collatz-steps",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "multiple-graphs-default-first",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "multiple-graphs-select-second",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "negative-multiplication",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "node-output-reference",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "p-adjust-bonferroni-and-bh",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "permutation-corr-seeded",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "rem-int-min-by-minus-one-is-zero",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-corr-family",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-spearman-family",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "select-i32-and-bool",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "spearman-ties",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "split-discovery-holdout",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "str-normalize-arabic",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "trace-ordered-chain",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "u64-arith",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wide-constants-unused",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-boundaries",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-with-inputs",
+            "kind": "valid",
+            "status": "passed"
+          }
+        ]
+      },
+      "python": {
+        "backend": "python",
+        "counts": {
+          "total": 146,
+          "passed": 146,
+          "unsupported": 0,
+          "failed": 0
+        },
+        "cases": [
+          {
+            "name": "adjusted-only-derived-raw-p",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "adjusted-only-raw-p",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "assert-fails-closed",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-and-int-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-not-extra-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-not-int-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bootstrap-corr-constant",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-bad-element",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-get-oob",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-malformed-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-name-not-declared",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-on-pure-operation",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-undeclared",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-wrong-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "chi-square-zero-margin",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-gt-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-le-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "confirm-bh-length-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-bool-given-int",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-int-given-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-out-of-i32-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-unsupported-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "contract-postcondition-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "contract-precondition-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "corr-constant-array",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "dependency-cycle",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-int-min-by-minus-one",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-argument",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-graph-name",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-node-id",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-output",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "effects-unordered",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "extra-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-const-nan-literal",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-division-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-input-rejects-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-input-rejects-infinity",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-input-rejects-nan",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-overflow-is-an-error",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-sqrt-negative",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-index-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-matmul-inner-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-transpose-shape-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "fisher-negative-count",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "grant-missing",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "grant-wrong-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-const-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-add-overflow",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-narrowing-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-divisor-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-duplicate-name",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-float-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-int-for-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-missing",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-missing-all",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-name-collides-with-const",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-out-of-i32-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-overflow-at-run",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-string-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-unknown",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-unsupported-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "invalid-literal-hex",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "loop-iteration-limit",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "missing-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "no-graphs",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-add",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-mul",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-sub",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "p-value-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "permutation-count-must-be-positive",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "rem-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-matrix-shape",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-spearman-matrix-shape",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "select-branch-type-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "self-dependency",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "spearman-length-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "split-too-small",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "str-normalize-type-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "type-mismatch-bool-into-add",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "u64-overflow",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "undefined-output-reference",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "undefined-reference",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unknown-operation",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unknown-statement-module-capability",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unterminated-graph",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-pure-rejects-capability",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "adjusted-only-ok",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "arith-add-sub-mul",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "assert-holds-and-select-array",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-truth-tables",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bootstrap-effect-intervals",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-basics",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-declared-unused",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "categorical-2x2",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "chi-square-2x2",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-all-relations",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-eq-lt",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "confirm-bh-family",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "contracts-hold",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "declaration-order-independent",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "diamond-shared-dependency",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "div-max-by-minus-one",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "div-rem-truncate-toward-zero",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "empty-graph-no-outputs",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-arith-and-compare",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-input-correlation",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-sum-is-exact",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64a-summary-statistics",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-transpose-matmul",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-boundaries",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-boundary-identities",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-checked-arithmetic",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add-boundary",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add-negative",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-select",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-select-false",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-divide",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-used-twice-and-passthrough",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "inputs-per-selected-graph",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "loop-collatz-steps",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "multiple-graphs-default-first",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "multiple-graphs-select-second",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "negative-multiplication",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "node-output-reference",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "p-adjust-bonferroni-and-bh",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "permutation-corr-seeded",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "rem-int-min-by-minus-one-is-zero",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-corr-family",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-spearman-family",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "select-i32-and-bool",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "spearman-ties",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "split-discovery-holdout",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "str-normalize-arabic",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "trace-ordered-chain",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "u64-arith",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wide-constants-unused",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-boundaries",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-with-inputs",
+            "kind": "valid",
+            "status": "passed"
+          }
+        ]
+      },
+      "wasm": {
+        "backend": "wasm",
+        "counts": {
+          "total": 146,
+          "passed": 102,
+          "unsupported": 44,
+          "failed": 0
+        },
+        "cases": [
+          {
+            "name": "adjusted-only-derived-raw-p",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "adjusted-only-raw-p",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "assert-fails-closed",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: operation core.bool.assert (node v)."
+          },
+          {
+            "name": "bool-and-int-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-not-extra-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bool-not-int-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bootstrap-corr-constant",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "bytes-bad-element",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "bytes-get-oob",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type bytes (node a)."
+          },
+          {
+            "name": "capability-malformed-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-name-not-declared",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-on-pure-operation",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-undeclared",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "capability-wrong-authority",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "chi-square-zero-margin",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: operation core.stats.chi_square (node p)."
+          },
+          {
+            "name": "compare-gt-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-le-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "confirm-bh-length-mismatch",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node pd)."
+          },
+          {
+            "name": "const-bool-given-int",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-int-given-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-out-of-i32-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "const-unsupported-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "contract-postcondition-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "contract-precondition-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "corr-constant-array",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "dependency-cycle",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-int-min-by-minus-one",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "div-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-argument",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-graph-name",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-node-id",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "duplicate-output",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "effects-unordered",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "extra-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-const-nan-literal",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-division-by-zero",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node a)."
+          },
+          {
+            "name": "f64-input-rejects-bool",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node x)."
+          },
+          {
+            "name": "f64-input-rejects-infinity",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node x)."
+          },
+          {
+            "name": "f64-input-rejects-nan",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node x)."
+          },
+          {
+            "name": "f64-overflow-is-an-error",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node a)."
+          },
+          {
+            "name": "f64-sqrt-negative",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node a)."
+          },
+          {
+            "name": "f64a-index-out-of-range",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node data)."
+          },
+          {
+            "name": "f64m-matmul-inner-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "f64m-transpose-shape-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "fisher-negative-count",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: operation core.stats.fisher_exact (node p)."
+          },
+          {
+            "name": "grant-missing",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: graph main declares capabilities."
+          },
+          {
+            "name": "grant-wrong-authority",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: graph main declares capabilities."
+          },
+          {
+            "name": "i32-const-out-of-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-add-overflow",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-narrowing-fails",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-divisor-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-duplicate-name",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-float-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-int-for-bool",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-missing",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-missing-all",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-name-collides-with-const",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-out-of-i32-range",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-overflow-at-run",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-string-for-i32",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-unknown",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "input-unsupported-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "invalid-literal-hex",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "loop-iteration-limit",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "missing-input",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "no-graphs",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-add",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-mul",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "overflow-sub",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "p-value-out-of-range",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node p)."
+          },
+          {
+            "name": "permutation-count-must-be-positive",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "rem-by-zero",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-matrix-shape",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node y)."
+          },
+          {
+            "name": "scan-spearman-matrix-shape",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node y)."
+          },
+          {
+            "name": "select-branch-type-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "self-dependency",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "spearman-length-mismatch",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "split-too-small",
+            "kind": "invalid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "str-normalize-type-mismatch",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "type-mismatch-bool-into-add",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "u64-overflow",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "undefined-output-reference",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "undefined-reference",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unknown-operation",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unknown-statement-module-capability",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "unterminated-graph",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-bool-operand",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-pure-rejects-capability",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "wrong-output-type",
+            "kind": "invalid",
+            "status": "passed"
+          },
+          {
+            "name": "adjusted-only-ok",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: graph main uses adjusted_only."
+          },
+          {
+            "name": "arith-add-sub-mul",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "assert-holds-and-select-array",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node data)."
+          },
+          {
+            "name": "bool-truth-tables",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "bootstrap-effect-intervals",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "bytes-basics",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type bytes (node a)."
+          },
+          {
+            "name": "capability-declared-unused",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: graph main declares capabilities."
+          },
+          {
+            "name": "categorical-2x2",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: operation core.stats.fisher_exact (node fisher)."
+          },
+          {
+            "name": "chi-square-2x2",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: operation core.stats.chi_square (node p)."
+          },
+          {
+            "name": "compare-all-relations",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "compare-eq-lt",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "confirm-bh-family",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node pd)."
+          },
+          {
+            "name": "contracts-hold",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "declaration-order-independent",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "diamond-shared-dependency",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "div-max-by-minus-one",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "div-rem-truncate-toward-zero",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "empty-graph-no-outputs",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "f64-arith-and-compare",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node a)."
+          },
+          {
+            "name": "f64a-input-correlation",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "f64a-sum-is-exact",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node data)."
+          },
+          {
+            "name": "f64a-summary-statistics",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node data)."
+          },
+          {
+            "name": "f64m-transpose-matmul",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node matrix)."
+          },
+          {
+            "name": "i32-boundaries",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i32-boundary-identities",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "i64-checked-arithmetic",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add-boundary",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-add-negative",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-select",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-bool-select-false",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-divide",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "input-used-twice-and-passthrough",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "inputs-per-selected-graph",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "loop-collatz-steps",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "multiple-graphs-default-first",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "multiple-graphs-select-second",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "negative-multiplication",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "node-output-reference",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "p-adjust-bonferroni-and-bh",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node p)."
+          },
+          {
+            "name": "permutation-corr-seeded",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "rem-int-min-by-minus-one-is-zero",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "scan-corr-family",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node y)."
+          },
+          {
+            "name": "scan-spearman-family",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node y)."
+          },
+          {
+            "name": "select-i32-and-bool",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "spearman-ties",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "split-discovery-holdout",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64[] (node x)."
+          },
+          {
+            "name": "str-normalize-arabic",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type str (node raw)."
+          },
+          {
+            "name": "trace-ordered-chain",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: graph main declares capabilities."
+          },
+          {
+            "name": "u64-arith",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wide-constants-unused",
+            "kind": "valid",
+            "status": "unsupported",
+            "message": "unsupported by the wasm backend: type f64 (node ratio)."
+          },
+          {
+            "name": "wrapping-boundaries",
+            "kind": "valid",
+            "status": "passed"
+          },
+          {
+            "name": "wrapping-with-inputs",
+            "kind": "valid",
+            "status": "passed"
+          }
+        ],
+        "available": true
+      }
+    }
+  }
+}
