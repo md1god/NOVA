@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import bytes as bytes_mod, int64, loops, numeric, regions, uint64
+from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, regions, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .json_limits import preflight_json_tokens
 
@@ -92,10 +92,12 @@ OPS.update(numeric.NUM_OPS)
 OPS.update(int64.I64_OPS)
 OPS.update(uint64.U64_OPS)
 OPS.update(bytes_mod.BYTES_OPS)
+OPS.update(files_mod.FILE_OPS)
 # Effect contract per operation: declared effects and the authority a capability must carry.
 # Operations absent from this table are pure and accept no capability.
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
+    "core.file.read.bytes": {"effects": ("file.read",), "requires": files_mod.FILE_READ_AUTHORITY},
 }
 INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]", "str", "bytes"}
 VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str", "bytes"}
@@ -145,6 +147,7 @@ class Capability:
     handler: Callable[[Any], None] | None = None
     revoked: bool = False
     closed: bool = False
+    scope: Any = None
 
     def __post_init__(self) -> None:
         if self.closed:  # a released handle grants nothing
@@ -1016,6 +1019,11 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                 if grant.handler is not None:
                     grant.handler(args[0])
                 result = args[0]
+            elif op == "core.file.read.bytes":
+                grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
+                result = files_mod.read_file_bytes(
+                    grant.scope, args[0], args[1], f"Node {node_id}", max_array_length=limits.max_array_length
+                )
             elif op == "core.str.eq":
                 result = args[0] == args[1]
             elif op == "core.str.normalize_arabic.arabic_1":

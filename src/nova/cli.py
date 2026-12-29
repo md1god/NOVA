@@ -23,6 +23,8 @@ def main() -> int:
                         help="Print each executed node's value to stderr (interpreter backend only)")
     parser.add_argument("--allow-trace", action="store_true",
                         help="Grant declared Trace.Write capabilities; traced values go to stderr")
+    parser.add_argument("--allow-file-read", action="append", default=[], metavar="NAME=ROOT",
+                        help="Grant a File.Read capability scoped to an absolute ROOT directory; repeatable")
     parser.add_argument("--max-steps", type=int, metavar="N",
                         help="Abort if more than N nodes execute (interpreter backend only)")
     parser.add_argument("--max-work", type=int, metavar="N",
@@ -61,6 +63,13 @@ def main() -> int:
                     if authority == "Trace.Write":
                         grants[cap_name] = Capability(
                             "Trace.Write", lambda v, n=cap_name: print(f"trace[{n}]: {v}", file=sys.stderr))
+        for item in args.allow_file_read:
+            name, sep, root = item.partition("=")
+            if not sep or not name or not root:
+                raise NovaError(f"Invalid --allow-file-read {item!r}; expected NAME=ROOT.")
+            if name in grants:
+                raise NovaError(f"Duplicate capability grant {name!r}.")
+            grants[name] = Capability("File.Read", scope=root)
         inputs = {}
         for item in args.input:
             name, sep, raw = item.partition("=")
