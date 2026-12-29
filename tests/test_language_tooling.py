@@ -124,7 +124,7 @@ class NovaLanguageToolingTests(unittest.TestCase):
 
     def test_lsp_rejects_excessively_nested_json_without_uncaught_recursion_error(self):
         raw = b"[" * 2000 + b"0" + b"]" * 2000
-        frame = f"Content-Length: {len(raw)}\\r\\n\\r\\n".encode("ascii") + raw
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
         with self.assertRaisesRegex(ValueError, "nesting exceeds"):
             read_message(io.BytesIO(frame))
 
