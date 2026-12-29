@@ -167,8 +167,8 @@ def plan_linear_memory(
 
 def pack_f64_array(values: Sequence[object], *, max_array_length: int = DEFAULT_MAX_ARRAY_LENGTH) -> bytes:
     """Encode a finite f64[] as explicit little-endian IEEE-754 binary64 bytes."""
-    if not isinstance(values, (list, tuple)):
-        raise _invalid("f64[]", "must be a list or tuple")
+    if type(values) not in (list, tuple):
+        raise _invalid("f64[]", "must be a built-in list or tuple")
     if type(max_array_length) is not int or not 1 <= max_array_length <= DEFAULT_MAX_ARRAY_LENGTH:
         raise _invalid("max_array_length", f"must be between 1 and {DEFAULT_MAX_ARRAY_LENGTH}")
     if len(values) > max_array_length:
