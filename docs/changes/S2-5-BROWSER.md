@@ -19,6 +19,9 @@
   - `node --check web/nova-verify.mjs` passed; `python3 tools/diff_guard.py --range origin/main...HEAD` reported no hits.
 - Documents updated (English and Arabic where the document is bilingual): `README.md`, `FINDINGS.md`, `docs/statistical-power-contract.md`, `docs/support-matrix.md`, `docs/TYPE-OPERATION-MATRIX.md`, `docs/THREAT_MODEL.md`, `docs/FEATURE-STATUS.json`, `docs/ROADMAP-PROGRESS.md`, `docs/roadmap.md`, `docs/orchestration/task-registry.json`, and `tools/autopilot_tasks.json` (remaining S2-5 scope).
 
+## Additional calibration coverage (this branch)
+- Added a deterministic 24-case parameter grid against the independent stdlib Fraction/SplitMix64 oracle. The grid varies endpoint/interior probabilities, sample sizes, simulation counts, signed i32 seed extremes and alpha values. This is test coverage only; the Monte Carlo/Fisher contract is unchanged.
+
 ## Limits
 - S2-5 remains partial: WASM remains unsupported for both operations, and independent calibration/coverage remains future work.
 - Power output is an empirical Monte Carlo rejection fraction, not a confidence interval or guarantee; browser replay is capped at 5,000,000 work units and does not claim universal IEEE-754 or cross-runtime equivalence beyond the finite tested cases.
