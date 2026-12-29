@@ -110,6 +110,10 @@ OPS["core.f64a.len"] = [["array"], ["f64[]"], "i32"];
 OPS["core.stats.fisher_exact"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
 OPS["core.stats.power.two_proportion"] = [["control_probability", "treatment_probability", "sample_size", "simulations", "seed", "alpha"], ["f64", "f64", "i32", "i32", "i32", "f64"], "f64"];
 OPS["core.stats.mde.two_proportion"] = [["control_probability", "target_power", "sample_size", "simulations", "seed", "alpha"], ["f64", "f64", "i32", "i32", "i32", "f64"], "f64"];
+OPS["core.f64a.rank"] = [["array"], ["f64[]"], "f64[]"];
+OPS["core.f64a.corr.spearman"] = [["x", "y"], ["f64[]", "f64[]"], "f64"];
+OPS["core.stats.scan.corr.r"] = [["target", "matrix", "columns"], ["f64[]", "f64[]", "i32"], "f64[]"];
+OPS["core.stats.scan.spearman.r"] = [["target", "matrix", "columns"], ["f64[]", "f64[]", "i32"], "f64[]"];
 OPS["core.stats.chi_square"] = [["a", "b", "c", "d"], ["i32", "i32", "i32", "i32"], "f64"];
 OPS["core.stats.p_adjust.bonferroni"] = [["p"], ["f64[]"], "f64[]"];
 OPS["core.stats.p_adjust.bh"] = [["p"], ["f64[]"], "f64[]"];
@@ -897,6 +901,119 @@ function stableMean(values) {
   }
   return fromRatioUnits(total, BigInt(values.length));
 }
+
+const MIN_NORMAL = 2 ** -1022; // sys.float_info.min
+function fsum(values) {
+  return exactSum(values, false);
+}
+function rankAverage(values, id) {
+  if (values.length < 1) fail(`Node ${id}: rank needs at least 1 element.`);
+  const order = values.map((_, i) => i).sort((a, b) => {
+    const va = values[a], vb = values[b];
+    if (va < vb) return -1;
+    if (va > vb) return 1;
+    return a - b;
+  });
+  const ranks = new Array(values.length).fill(0);
+  let i = 0;
+  while (i < order.length) {
+    let j = i;
+    while (j + 1 < order.length && values[order[j + 1]] === values[order[i]]) j++;
+    // Mean of 1-based ranks i+1 .. j+1 is (i+j)/2 + 1, exact in binary64.
+    const meanRank = (i + j) / 2 + 1;
+    for (let t = i; t <= j; t++) ranks[order[t]] = meanRank;
+    i = j + 1;
+  }
+  return ranks;
+}
+function corrSetup(x, y, id) {
+  if (x.length !== y.length)
+    fail(`Node ${id}: arrays must have equal length (${x.length} vs ${y.length}).`);
+  if (x.length < 3) fail(`Node ${id}: correlation needs at least 3 elements, got ${x.length}.`);
+  // Preserve the original arithmetic and rounding whenever every centered intermediate is safe.
+  try {
+    const mx = fsum(x) / x.length;
+    const my = fsum(y) / y.length;
+    const xc = x.map((a) => a - mx);
+    const yc = y.map((b) => b - my);
+    const ssx = fsum(xc.map((a) => a * a));
+    const ssy = fsum(yc.map((b) => b * b));
+    const product = ssx * ssy;
+    if (ssx >= MIN_NORMAL && ssy >= MIN_NORMAL &&
+        Number.isFinite(ssx) && Number.isFinite(ssy) &&
+        product >= MIN_NORMAL && Number.isFinite(product)) {
+      const den = Math.sqrt(product);
+      const cross = fsum(xc.map((a, i) => a * yc[i]));
+      if (den > 0 && Number.isFinite(den) && Number.isFinite(cross)) {
+        return {xc, yc, den};
+      }
+    }
+  } catch (_) {
+    // Retry after scaling.
+  }
+  // Correlation is invariant under positive scaling of either input.
+  if (!x.every(Number.isFinite) || !y.every(Number.isFinite))
+    fail(`Node ${id}: correlation requires finite input values.`);
+  let scaleX = 0, scaleY = 0;
+  for (const v of x) { const a = Math.abs(v); if (a > scaleX) scaleX = a; }
+  for (const v of y) { const a = Math.abs(v); if (a > scaleY) scaleY = a; }
+  if (scaleX === 0 || scaleY === 0)
+    fail(`Node ${id}: correlation is undefined for a constant array (zero variance).`);
+  const scaledX = x.map((v) => v / scaleX);
+  const scaledY = y.map((v) => v / scaleY);
+  const meanX = fsum(scaledX) / scaledX.length;
+  const meanY = fsum(scaledY) / scaledY.length;
+  const xc = scaledX.map((v) => v - meanX);
+  const yc = scaledY.map((v) => v - meanY);
+  const ssx = fsum(xc.map((a) => a * a));
+  const ssy = fsum(yc.map((b) => b * b));
+  if (ssx === 0 || ssy === 0)
+    fail(`Node ${id}: correlation is undefined for a constant array (zero variance).`);
+  const den = Math.sqrt(ssx * ssy);
+  if (!(den > 0) || !Number.isFinite(den))
+    fail(`Node ${id}: scaled correlation denominator is not finite and positive.`);
+  return {xc, yc, den};
+}
+function corrValue(xc, yc, den) {
+  const r = fsum(xc.map((a, i) => a * yc[i])) / den;
+  return Math.max(-1, Math.min(1, r));
+}
+function corrPearson(x, y, id) {
+  const {xc, yc, den} = corrSetup(x, y, id);
+  return corrValue(xc, yc, den);
+}
+function corrSpearman(x, y, id) {
+  if (x.length !== y.length)
+    fail(`Node ${id}: arrays must have equal length (${x.length} vs ${y.length}).`);
+  return corrPearson(rankAverage(x, id), rankAverage(y, id), id);
+}
+function scanColumns(target, matrix, k, id) {
+  const n = target.length;
+  if (!(k >= 1n)) fail(`Node ${id}: columns must be at least 1, got ${k}.`);
+  const columns = Number(k);
+  if (!Number.isSafeInteger(columns) || BigInt(columns) !== k)
+    fail(`Node ${id}: columns must be at least 1, got ${k}.`);
+  if (n < 3)
+    fail(`Node ${id}: correlation scan needs at least 3 target rows, got ${n}.`);
+  if (matrix.length !== n * columns)
+    fail(`Node ${id}: matrix has ${matrix.length} element(s); expected rows x columns = ${n} x ${columns}.`);
+  const out = [];
+  for (let j = 0; j < columns; j++) {
+    const col = new Array(n);
+    for (let i = 0; i < n; i++) col[i] = matrix[i * columns + j];
+    out.push(col);
+  }
+  return out;
+}
+function scanCorrR(values, id) {
+  const [target, matrix, k] = values;
+  return scanColumns(target, matrix, k, id).map((col) => corrPearson(col, target, id));
+}
+function scanSpearmanR(values, id) {
+  const [target, matrix, k] = values;
+  return scanColumns(target, matrix, k, id).map((col) => corrSpearman(col, target, id));
+}
+
 function fromUnits(a) {
   const length = a.toString(2).length;
   if (length <= 53) return Number(a) * 2 ** -1074;
@@ -1415,6 +1532,10 @@ function run(info, val, infos, meter) {
       case "core.stats.split.holdout": r = splitPart(a, true, id); break;
       case "core.stats.power.two_proportion": r = powerTwoProportion(a, id); break;
       case "core.stats.mde.two_proportion": r = mdeTwoProportion(a, id); break;
+      case "core.f64a.rank": r = rankAverage(a[0], id); break;
+      case "core.f64a.corr.spearman": r = corrSpearman(a[0], a[1], id); break;
+      case "core.stats.scan.corr.r": r = scanCorrR(a, id); break;
+      case "core.stats.scan.spearman.r": r = scanSpearmanR(a, id); break;
       case "core.f64a.len": r = BigInt(a[0].length); break;
       case "core.f64a.get":
         if (a[1] < 0n || a[1] >= BigInt(a[0].length)) fail(`Node ${id}: index out of range.`);
