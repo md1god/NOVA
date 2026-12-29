@@ -9,6 +9,8 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 > **Status: experimental v0.1 prototype.** This repository contains a versioned JSON-graph validator, Python reference interpreter and backend, a limited NOVA Text authoring syntax, scalar `i32`/`i64`/`u64`/`f64`, boolean, and limited `str` operations, one-dimensional `f64[]` scientific operations, an experimental bounded scalar loop-fold, and a browser receipt verifier for a narrower supported subset. These features have explicit executor-specific limits; they do not make NOVA a general-purpose production language yet. NOVA is not a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
 
+- 2026-12-29: Audit src/tests batch 6 (2357 lines): 8 test modules py_compile+unittest PASS (109 tests, 2 skipped). ? ????? src/tests ???? 6 ????.
+
 - 2026-12-29: S5-5 documented proof-system evaluation added (proposal only; no tool selected/installed). ? ????? ???? ??????? ??????? ?? S5-5 (????? ??? ???? ??????/?????).
 
 - 2026-12-29: Registry reconciliation: S2-4/S4-4/S4-6 set to done with verified evidence notes; S0-1/S5-5/S5-6 kept blocked with explicit reasons. ? ?????? ?????: ????? S2-4/S4-4/S4-6 ???????? ?????? S0-1/S5-5/S5-6 ?????? ?????? ?????.
