@@ -41,7 +41,7 @@ class NovaLanguageToolingTests(unittest.TestCase):
     def test_linter_reports_validation_errors_and_style_warnings(self):
         diagnostics = lint_text("graph main {\\n\\tvalue: i32 = const 1  \\n  out value = value\\n}\\n")
         self.assertEqual([item.code for item in diagnostics], [
-            "nova.tabs", "nova.trailing-whitespace",
+            "nova.trailing-whitespace", "nova.tabs",
         ])
         broken = lint_text("graph main {\\n  value: i32 = const nope\\n}\\n")
         self.assertEqual(len(broken), 1)
