@@ -33,7 +33,7 @@ conformance/invalid/capability-name-not-declared.nova	48378442bdb85dcfc8591f6173
 conformance/invalid/capability-on-pure-operation.nova	57347c5beb36ae814e62b66652971cffd1889199	8	audited	ok: capability on pure op fixture; no confirmed bug
 conformance/invalid/capability-undeclared.nova	30c46f3f1ff18864c0f6b26365d9072307a18332	6	audited	ok: invalid undeclared capability fixture; no confirmed bug
 conformance/invalid/capability-wrong-authority.nova	f148253d29cc1f190ae678e319da6a40246d8db3	8	audited	ok: wrong authority fixture; no confirmed bug
-conformance/invalid/chi-square-zero-margin.nova	fe3ad7f522adc06fac9d6dd8f76b499e3c1cf714	10	pending	
+conformance/invalid/chi-square-zero-margin.nova	fe3ad7f522adc06fac9d6dd8f76b499e3c1cf714	10	audited	ok: chi-square zero-margin invalid fixture; no confirmed bug
 conformance/invalid/compare-gt-wrong-output-type.nova	932c3b5056a9f018c74417989e0f6e9950217b9c	6	audited	ok: invalid compare output-type fixture; no confirmed bug
 conformance/invalid/compare-le-bool-operand.nova	c7441171c00b944cd84546aca05531a06357d974	7	audited	ok: compare bool-operand fixture; no confirmed bug
 conformance/invalid/confirm-bh-length-mismatch.nova	ac59ec9bce1bcd55850da6d051b05a022d5d80fb	12	pending	
@@ -42,7 +42,7 @@ conformance/invalid/const-int-given-bool.nova	a9f852e3ff590a6bd2a406e5121b183a17
 conformance/invalid/const-out-of-i32-range.nova	2ff9b428fd8e664ca6389ce9726f3e5ee840d015	5	audited	ok: invalid i32 range fixture; no confirmed bug
 conformance/invalid/const-unsupported-type.nova	85a8a8abc652072c1172f6ff0e7f7355f6675016	5	audited	ok: invalid unsupported const type fixture; no confirmed bug
 conformance/invalid/contract-postcondition-fails.nova	47e91a9e82526b48b00e625a242d687e41942b18	11	pending	
-conformance/invalid/contract-precondition-fails.nova	a9547b7425caa038673f693b6a41722e14b0d740	10	pending	
+conformance/invalid/contract-precondition-fails.nova	a9547b7425caa038673f693b6a41722e14b0d740	10	audited	ok: contract precondition fail fixture; no confirmed bug
 conformance/invalid/corr-constant-array.nova	8e460f9929eb87998a0d3b80b2816f562bc58c72	9	audited	ok: corr constant-array invalid fixture; no confirmed bug
 conformance/invalid/dependency-cycle.nova	5a4a67e599e27475cd0a723f6a47f478da5ede16	6	audited	ok: invalid dependency-cycle fixture; no confirmed bug
 conformance/invalid/div-bool-operand.nova	8b47ff5a820a9bd3415dc51d001c6e3d97c781f2	7	audited	ok: div bool-operand fixture; no confirmed bug
@@ -62,7 +62,7 @@ conformance/invalid/f64-input-rejects-nan.nova	3f0099fea67dd8fadd686092a7d57dfb3
 conformance/invalid/f64-overflow-is-an-error.nova	3341fb72a3ec0a8625c663fb48481464d24cd44f	8	audited	ok: f64 overflow fixture; no confirmed bug
 conformance/invalid/f64-sqrt-negative.nova	388bda8d446f9b6cfd5a04378ca8b1f98ddc89cf	7	audited	ok: f64 sqrt negative fixture; no confirmed bug
 conformance/invalid/f64a-index-out-of-range.nova	ae1c450b6c8283b784ab333aa8594cf4ed636e2e	8	audited	ok: f64a index OOB fixture; no confirmed bug
-conformance/invalid/fisher-negative-count.nova	6454772dbae7deae1d547d5fe1ed71904971a221	10	pending	
+conformance/invalid/fisher-negative-count.nova	6454772dbae7deae1d547d5fe1ed71904971a221	10	audited	ok: fisher negative count invalid fixture; no confirmed bug
 conformance/invalid/grant-missing.nova	d3f4ee7e34472d111fe8ad7c714f4ccb1bf79ce7	7	audited	ok: capability not-granted fixture; no confirmed bug
 conformance/invalid/grant-wrong-authority.nova	4549d9aeac0fb6a891b909e6b1c5304745cbfe8c	8	audited	ok: grant wrong-authority fixture; no confirmed bug
 conformance/invalid/i64-add-overflow.nova	31fd88e09635ff934cf28c44cdefdb0cb58ef428	9	audited	ok: i64 add overflow invalid fixture; no confirmed bug
@@ -90,12 +90,12 @@ conformance/invalid/overflow-sub.nova	d91123f1b82582e6fbe2cc133ee84935902c8e2a	7
 conformance/invalid/p-value-out-of-range.nova	be3e96fa48cadd807aa0c7825e65caf6ee720b0d	7	audited	ok: p-value range fixture; no confirmed bug
 conformance/invalid/permutation-count-must-be-positive.nova	0a82f81a5eeec0367106615e32098b20a725b304	11	pending	
 conformance/invalid/rem-by-zero.nova	e1e45170c305155d31fbe818958a1d656f61bb14	7	audited	ok: rem-by-zero fixture; no confirmed bug
-conformance/invalid/scan-matrix-shape.nova	6e34cd3b43ea346466d81fc43bcfe3945a01c60c	10	pending	
-conformance/invalid/scan-spearman-matrix-shape.nova	f05cfdc9edeff63032b11eb0826f5c023cd3d9fc	10	pending	
+conformance/invalid/scan-matrix-shape.nova	6e34cd3b43ea346466d81fc43bcfe3945a01c60c	10	audited	ok: scan matrix shape invalid fixture; no confirmed bug
+conformance/invalid/scan-spearman-matrix-shape.nova	f05cfdc9edeff63032b11eb0826f5c023cd3d9fc	10	audited	ok: scan spearman matrix shape invalid fixture; no confirmed bug
 conformance/invalid/select-branch-type-mismatch.nova	35c9cc0c8d7879634ed00ffbb19e9eaabe55054c	8	audited	ok: select branch type mismatch fixture; no confirmed bug
 conformance/invalid/self-dependency.nova	5293cc45e2487d29a2c4dbbd808a04fa8313aaac	5	audited	ok: cycle/self-dependency fixture; no confirmed bug
 conformance/invalid/spearman-length-mismatch.nova	a1d2e2b4a36fd245b21591d177fd821fd71cdbdb	9	audited	ok: spearman length mismatch fixture; no confirmed bug
-conformance/invalid/split-too-small.nova	047a161b4c405268cdc39ad259af2f4858813d63	10	pending	
+conformance/invalid/split-too-small.nova	047a161b4c405268cdc39ad259af2f4858813d63	10	audited	ok: split-too-small invalid fixture; no confirmed bug
 conformance/invalid/str-normalize-type-mismatch.nova	d800fd7cc578349e4904cbf6897ee935afecbaa0	6	audited	ok: str.normalize type-mismatch fixture; no confirmed bug
 conformance/invalid/type-mismatch-bool-into-add.nova	25e9762f542dfa449c6a6f34811c425cffca9152	7	audited	ok: type-mismatch bool into add fixture; no confirmed bug
 conformance/invalid/u64-overflow.nova	b56b464723075cad96ad68647c91964b18510a11	8	audited	ok: u64 overflow fixture; no confirmed bug
@@ -144,13 +144,13 @@ conformance/valid/div-rem-truncate-toward-zero.expected.json	bc889a40bf1615c756a
 conformance/valid/div-rem-truncate-toward-zero.nova	d2536fd94719bfb215199dd8fdef54de2f570d5e	56	pending	
 conformance/valid/empty-graph-no-outputs.expected.json	b2fa976e75be85b7004ffd71fc71ae105ab056b0	3	audited	ok: expected empty result fixture; no confirmed bug
 conformance/valid/empty-graph-no-outputs.nova	1dcb1540d326b0145179f47a50e86c0ac35c33cf	2	audited	ok: valid empty graph fixture; no confirmed bug
-conformance/valid/f64-arith-and-compare.expected.json	dfc8ba6fceb2d6d907a1367dac3ecef09ebb98ce	10	pending	
+conformance/valid/f64-arith-and-compare.expected.json	dfc8ba6fceb2d6d907a1367dac3ecef09ebb98ce	10	audited	ok: f64 arith/compare expected fixture; no confirmed bug
 conformance/valid/f64-arith-and-compare.nova	4d3d9ff61d27c78269208bcc6f580d87f6359bcb	19	pending	
 conformance/valid/f64a-input-correlation.expected.json	6804c3c3c35a556d4c61ba2c43fc354eef76da35	19	pending	
 conformance/valid/f64a-input-correlation.nova	98dab8f56b215a083f2269485623d0924527a60d	7	audited	ok: f64a correlation valid fixture; no confirmed bug
 conformance/valid/f64a-sum-is-exact.expected.json	53417f1e1c1a03fe3c4122cffb1929dbb1798141	5	audited	ok: f64a sum expected fixture; no confirmed bug
 conformance/valid/f64a-sum-is-exact.nova	f60a38d55476cf9d6d63c84503f46a58437d4092	6	audited	ok: f64a exact-sum valid fixture; no confirmed bug
-conformance/valid/f64a-summary-statistics.expected.json	da292aa6fc3d0af5a38d6a6dff38c27f6c2201fd	10	pending	
+conformance/valid/f64a-summary-statistics.expected.json	da292aa6fc3d0af5a38d6a6dff38c27f6c2201fd	10	audited	ok: f64a summary statistics expected fixture; no confirmed bug
 conformance/valid/f64a-summary-statistics.nova	14b47ae5961d6f70e4dd4035a9f396419f6b36e2	16	pending	
 conformance/valid/i32-boundaries.expected.json	d133c1cd93ac5996abfc53e830d7e6d7e6738023	8	audited	ok: i32 boundaries expected fixture; no confirmed bug
 conformance/valid/i32-boundaries.nova	c2336e6f0a7f4b43653c83f40ed87289fcd07e84	11	pending	
@@ -166,7 +166,7 @@ conformance/valid/input-bool-select-false.expected.json	cff305ad1f361ef01fa41192
 conformance/valid/input-bool-select-false.nova	05cff5c9434a2e2447609f84944d6c60e576f0db	7	audited	ok: bool select false valid fixture; no confirmed bug
 conformance/valid/input-bool-select.expected.json	3657114b2ba2623b6d3e55a8e936383c45932c73	8	audited	ok: input-bool-select expected fixture; no confirmed bug
 conformance/valid/input-bool-select.nova	05cff5c9434a2e2447609f84944d6c60e576f0db	7	audited	ok: bool select valid fixture; no confirmed bug
-conformance/valid/input-divide.expected.json	52c6deac0e46a761b343807ac4c94a0c12cd6e38	10	pending	
+conformance/valid/input-divide.expected.json	52c6deac0e46a761b343807ac4c94a0c12cd6e38	10	audited	ok: input-divide expected fixture; no confirmed bug
 conformance/valid/input-divide.nova	de300feae747539999d1ee51acca7eaa4a55471b	8	audited	ok: input-divide valid fixture; no confirmed bug
 conformance/valid/input-used-twice-and-passthrough.expected.json	6b87b1b8e0bc73aff38a206f80b6db77d2df6e8f	9	audited	ok: input-used-twice expected fixture; no confirmed bug
 conformance/valid/input-used-twice-and-passthrough.nova	fe9f888dded47425c1b424c0232fce44f44e82d2	6	audited	ok: input reuse/passthrough valid fixture; no confirmed bug
@@ -185,7 +185,7 @@ conformance/valid/node-output-reference.nova	0a6c2d6a80fd34b487052cd26b3101cebd3
 conformance/valid/p-adjust-bonferroni-and-bh.expected.json	ac9abb6d5b95fae884638cb47c178a645213359e	16	pending	
 conformance/valid/p-adjust-bonferroni-and-bh.nova	cdf4bc593a240ac61c4a1e3f72d72c02848efd11	8	audited	ok: p-adjust valid fixture; no confirmed bug
 conformance/valid/permutation-corr-seeded.expected.json	5d15f867976acfde22d677167faddf3610754914	27	pending	
-conformance/valid/permutation-corr-seeded.nova	df0161cc101cd54fbe5b949d0ef88c3890620831	9	pending	
+conformance/valid/permutation-corr-seeded.nova	df0161cc101cd54fbe5b949d0ef88c3890620831	9	audited	ok: permutation corr seeded valid fixture; no confirmed bug
 conformance/valid/rem-int-min-by-minus-one-is-zero.expected.json	ba90ed649ce3945109ff4d69c82dd433ba77f169	5	audited	ok: expected rem boundary fixture; no confirmed bug
 conformance/valid/rem-int-min-by-minus-one-is-zero.nova	a771c6165c72e98fc359600963ca7273742cfd7e	6	audited	ok: rem boundary valid fixture; no confirmed bug
 conformance/valid/scan-corr-family.expected.json	f24425ad6c9bda4ff9a1d9f18cfd4972435c11a1	73	pending	
@@ -199,7 +199,7 @@ conformance/valid/spearman-ties.nova	4915d3f43da29d65a78224a0198b0c899c906254	13
 conformance/valid/split-discovery-holdout.expected.json	476690d9c86f06818ac414f29f3d19bba1216758	54	pending	
 conformance/valid/split-discovery-holdout.nova	ce05ea0910af795781aca265ee33bd126f74bb14	19	pending	
 conformance/valid/str-normalize-arabic.expected.json	fa10cb8299b067c803682097e9ca4fe2372417fd	6	audited	ok: str normalize expected fixture; no confirmed bug
-conformance/valid/str-normalize-arabic.nova	1b40b72fe8437e5df9c1724158b70907e6141df8	9	pending	
+conformance/valid/str-normalize-arabic.nova	1b40b72fe8437e5df9c1724158b70907e6141df8	9	audited	ok: str normalize arabic valid fixture; no confirmed bug
 conformance/valid/trace-ordered-chain.expected.json	8b3c0a22b4945e833633c638be95134f27e0c641	12	pending	
 conformance/valid/trace-ordered-chain.nova	65b37493d2218f0c86498bbbe94ad810af7dde29	10	pending	
 conformance/valid/u64-arith.expected.json	971339efc41f38d33d01ff45765b7662f9744fdc	6	audited	ok: u64 arithmetic expected fixture; no confirmed bug
@@ -208,7 +208,7 @@ conformance/valid/wide-constants-unused.expected.json	8a2496c99dfef786c20b0db007
 conformance/valid/wide-constants-unused.nova	57dbb4c726f5fc7dfe9967db330bead88a8af298	8	audited	ok: wide-constants-unused valid fixture; no confirmed bug
 conformance/valid/wrapping-boundaries.expected.json	15c6850d4e59af160740052b5a96891c4887d795	11	pending	
 conformance/valid/wrapping-boundaries.nova	f022ef0ec8149ae770d6d712a95763b4bd4a30e4	22	pending	
-conformance/valid/wrapping-with-inputs.expected.json	60e49482341f46cafd07f9386e7a2f004a7a5dac	9	pending	
+conformance/valid/wrapping-with-inputs.expected.json	60e49482341f46cafd07f9386e7a2f004a7a5dac	9	audited	ok: wrapping-with-inputs expected fixture; no confirmed bug
 conformance/valid/wrapping-with-inputs.nova	4488d9c34f8a377a4f4a1825ab8a52f5a33d2df0	6	audited	ok: wrapping-with-inputs valid fixture; no confirmed bug
 docs/AUDIT-BASELINE.md	db53a170840956d337ea6aea1a919032baf1ea5e	329	pending	
 docs/BLOCKERS-AND-ALTERNATIVES-2026-12-25.md	ba8e20858c56f177a7d5f03b7acb69f50e8f69e6	196	pending	
