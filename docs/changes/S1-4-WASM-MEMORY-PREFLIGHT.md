@@ -1,7 +1,7 @@
 # S1-4 — WASM host-memory preflight primitives
 
 ## Implemented (stage 1, not yet wired into wasm.py)
-- Added src/nova/wasm_memory.py with explicit little-endian f64[] encode/decode.
+- Added src/nova/wasm_memory.py with explicit little-endian f64[] encode/decode, rejecting host-endian numeric memoryviews at the byte-decoding boundary.
 - Added bounded wasm32 pointer/length validation: strict integer types (bool rejected), 8-byte alignment, a reserved 16-byte null guard, element-count cap, span-overflow checks, and actual-memory bounds before dereference.
 - Added deterministic host-side linear-memory planning for named input/output buffers, with a null guard, non-overlapping aligned spans, page-rounded memory size and a 64-MiB default cap.
 - Added tests/test_wasm_memory.py for subnormal/negative-zero bit round-trip, invalid/non-finite host values, span errors, page bounds, deterministic allocation and budget exhaustion.
