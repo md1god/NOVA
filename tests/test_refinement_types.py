@@ -61,6 +61,14 @@ class RefinementTypeTests(unittest.TestCase):
         self.assertIn("HostValue", str(caught.exception))
         self.assertEqual(caught.exception.code, ErrorCode.INVALID_INPUT)
 
+    def test_refined_value_cannot_bypass_the_range_check_by_direct_construction(self):
+        with self.assertRaisesRegex(ValueError, "outside refinement"):
+            RefinedValue(self.month, 0)
+        with self.assertRaisesRegex(ValueError, "plain integer"):
+            RefinedValue(self.month, True)
+        with self.assertRaisesRegex(TypeError, "requires a RefinementType"):
+            RefinedValue("Month", 6)
+
     def test_refinement_result_enforces_exactly_one_outcome(self):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             RefinementResult()
