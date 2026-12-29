@@ -13,6 +13,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 ## Implemented · منفَّذ
 
+- 2026-12-29: S2-3 browser PRNG stats parity (complete for browser verifier stats): web/nova-verify.mjs now replays permutation_test.corr/mean_diff/spearman, bootstrap_ci.mean/corr/mean_diff/median, and scan.corr.p/scan.spearman.p with Python-vs-browser receipt parity (deterministic SplitMix64, same work limits). WASM unchanged. ? S2-3 ????? ??????? PRNG ?? ??????? (????? ????? ????? ???????): ????? ??????? ???? ????? ???????? ??????? ?????? bootstrap ???? p ?? ????? Python-vs-browser? WASM ??? ?????.
+
 | Item · البند | Evidence · الدليل |
 |---|---|
 | S3-2 File.Read hardening (partial): fail-closed coverage added for empty/NUL path, bool/oversized max_bytes, and symlink scope root; File.Read is implemented/tested while Audio.Read + broader C8 scope/expiry wire format remain blocked. Registry/roadmap reconciled to partial (bundled with this real task PR). · تقوية S3-2 File.Read (جزئي): تغطية فشل-مغلق لمسار فارغ/NUL وmax_bytes غير صالح/فوق الحد وsymlink scope root؛ File.Read منفذ/مختبر وAudio.Read/C8 ما زالت محجوبة. | `tests/test_file_audio_effects.py`, `docs/changes/S3-2-FILE-READ-HARDENING.md`, `docs/orchestration/task-registry.json`, `docs/ROADMAP-PROGRESS.md` |

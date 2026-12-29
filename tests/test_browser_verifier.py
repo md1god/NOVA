@@ -117,11 +117,8 @@ if (quotedResult.status === "unsupported") process.exit(2);
     def test_unsupported_is_never_verified(self):
         array_mod = {
             "format":"nova.graph/0.1","module":"m","graphs":[{"name":"main","nodes":[
-                {"id":"a","op":"core.const","version":1,"inputs":{},"attributes":{"value":[1.5,2.5,3.5]},"outputs":{"value":"f64[]"}},
-                {"id":"b","op":"core.const","version":1,"inputs":{},"attributes":{"value":[1.0,2.0,3.0]},"outputs":{"value":"f64[]"}},
-                {"id":"p","op":"core.const","version":1,"inputs":{},"attributes":{"value":10},"outputs":{"value":"i32"}},
-                {"id":"s","op":"core.const","version":1,"inputs":{},"attributes":{"value":1},"outputs":{"value":"i32"}},
-                {"id":"r","op":"core.stats.permutation_test.corr","version":1,"inputs":{"x":"a.value","y":"b.value","permutations":"p.value","seed":"s.value"},"outputs":{"value":"f64"},"attributes":{}},
+                {"id":"c","op":"core.const","version":1,"inputs":{},"attributes":{"value":True},"outputs":{"value":"bool"}},
+                {"id":"r","op":"core.bool.assert","version":1,"inputs":{"condition":"c.value"},"outputs":{"value":"bool"},"attributes":{}},
             ],"outputs":{"r":"r.value"}}]
         }
         array = make_receipt(array_mod)
@@ -152,7 +149,106 @@ graph main {
             cases[f"fisher{i}"] = make_receipt(module, inputs=dict(zip(("a", "b", "c", "d"), values)))
         self.assertEqual(set(run_js(cases).values()), {"verified"})
 
-    def test_deterministic_stats_ops_verify_in_browser(self):
+    def test_prng_stats_ops_verify_in_browser(self):
+        cases = {
+            "perm_corr": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+  y: f64[] = const [1.0, 2.1, 2.9, 4.2, 5.1, 5.8]
+  p: i32 = const 99
+  seed: i32 = const 7
+  r: f64 = core.stats.permutation_test.corr(x: x, y: y, permutations: p, seed: seed)
+  out r = r
+}
+""")),
+            "perm_mean_diff": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [1.0, 2.0, 3.0, 4.0]
+  y: f64[] = const [3.0, 4.0, 5.0, 6.0]
+  p: i32 = const 99
+  seed: i32 = const 11
+  r: f64 = core.stats.permutation_test.mean_diff(x: x, y: y, permutations: p, seed: seed)
+  out r = r
+}
+""")),
+            "perm_spearman": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0]
+  y: f64[] = const [5.0, 6.0, 7.0, 8.0, 7.0]
+  p: i32 = const 99
+  seed: i32 = const 13
+  r: f64 = core.stats.permutation_test.spearman(x: x, y: y, permutations: p, seed: seed)
+  out r = r
+}
+""")),
+            "boot_mean": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0]
+  b: i32 = const 200
+  seed: i32 = const 7
+  alpha: f64 = const 0.05
+  r: f64[] = core.stats.bootstrap_ci.mean(x: x, resamples: b, seed: seed, alpha: alpha)
+  out r = r
+}
+""")),
+            "boot_corr": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+  y: f64[] = const [1.0, 2.0, 2.9, 4.1, 4.9, 6.2]
+  b: i32 = const 200
+  seed: i32 = const 7
+  alpha: f64 = const 0.05
+  r: f64[] = core.stats.bootstrap_ci.corr(x: x, y: y, resamples: b, seed: seed, alpha: alpha)
+  out r = r
+}
+""")),
+            "boot_mean_diff": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [1.0, 2.0, 3.0, 4.0]
+  y: f64[] = const [2.0, 3.0, 4.0, 5.0]
+  b: i32 = const 200
+  seed: i32 = const 7
+  alpha: f64 = const 0.05
+  r: f64[] = core.stats.bootstrap_ci.mean_diff(x: x, y: y, resamples: b, seed: seed, alpha: alpha)
+  out r = r
+}
+""")),
+            "boot_median": make_receipt(parse_text("""module m
+graph main {
+  x: f64[] = const [9.0, 1.0, 5.0, 3.0, 7.0, 2.0]
+  b: i32 = const 200
+  seed: i32 = const 7
+  alpha: f64 = const 0.05
+  r: f64[] = core.stats.bootstrap_ci.median(x: x, resamples: b, seed: seed, alpha: alpha)
+  out r = r
+}
+""")),
+            "scan_corr_p": make_receipt(parse_text("""module m
+graph main {
+  target: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+  matrix: f64[] = const [1.0, 6.0, 2.0, 5.0, 3.0, 4.0, 4.0, 3.0, 5.0, 2.0, 6.0, 1.0]
+  cols: i32 = const 2
+  p: i32 = const 99
+  seed: i32 = const 7
+  r: f64[] = core.stats.scan.corr.p(target: target, matrix: matrix, columns: cols, permutations: p, seed: seed)
+  out r = r
+}
+""")),
+            "scan_spearman_p": make_receipt(parse_text("""module m
+graph main {
+  target: f64[] = const [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+  matrix: f64[] = const [1.0, 6.0, 2.0, 5.0, 3.0, 4.0, 4.0, 3.0, 5.0, 2.0, 6.0, 1.0]
+  cols: i32 = const 2
+  p: i32 = const 99
+  seed: i32 = const 7
+  r: f64[] = core.stats.scan.spearman.p(target: target, matrix: matrix, columns: cols, permutations: p, seed: seed)
+  out r = r
+}
+""")),
+        }
+        self.assertEqual(set(run_js(cases).values()), {"verified"})
+
+
         cases = {
             "chi_square": make_receipt(parse_text("""module chi
  graph main {
