@@ -7,7 +7,7 @@
 - [x] PRNG-dependent stats and WASM remain unsupported; S2-3 stays partial.
 
 ## Evidence
-- Codespace humble-invention-97xqqwggw5jv37w9r (/workspaces/NOVA), branch gent/cs/s2-3-browser-det-stats2.
+- Codespace humble-invention-97xqqwggw5jv37w9r (/workspaces/NOVA), branch agent/cs/s2-3-browser-det-stats2.
 - Failing-first: new browser test failed as unsupported before implementation.
 - After implementation: 
 ode --check web/nova-verify.mjs OK; PYTHONPATH=src:tests python3 -m unittest tests.test_browser_verifier -> 31 tests OK.
