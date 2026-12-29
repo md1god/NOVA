@@ -317,7 +317,7 @@ pyproject.toml	c7ece6e2046a5e7e8a2ea118ad9ad6eae4c5de1f	24	pending
 scripts/conformance_suite.py	b8ce8f7e07deb2730589ab2c9fc0327fc41cddb3	450	audited	py_compile OK; no confirmed bug (audit by compile/execution context)
 scripts/nova_orchestrator.py	50aa86db404c5e7e02406b6123cf8b02ebd544ec	576	audited	py_compile OK; no confirmed bug (audit by compile/inspection scope)
 scripts/perf_baseline.py	62d69db0d6af9c2b5ab97db6d6a36f227223eb2b	197	pending	
-scripts/repro_benchmark.py	262563c0ae17f09ffd841894cca6ef2dc642b963	212	pending	
+scripts/repro_benchmark.py	262563c0ae17f09ffd841894cca6ef2dc642b963	212	audited	py_compile OK; no confirmed bug (compile evidence)
 sketches/racing.nova	b1905fb824e98e2fe4ec5afe3b5fcadc21978c7c	39	pending	
 spec/NOVA-IR-v0.1.md	d45b7affe6dad6e85ed2800f64dc7dc5cca43ae4	345	audited	chunk-reviewed (345 lines, 1 chunk) + section/marker scan; no confirmed bug (read-only spec)
 src/nova/__init__.py	1b6cb2a00b0f26ce31d3912d95151875f7b4ca36	14	audited	re-export only; no confirmed bug
@@ -368,14 +368,14 @@ tests/test_browser_prototype_keys.py	56a5d3907705449318745596521e8789afe1fc3c	61
 tests/test_browser_python_whitespace_parity.py	9f26cdf530a9a22ba212f8aaff98f19123e8d263	308	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_browser_verifier.py	e5bc4644769884be65aa68f887c2160e6cc1c437	582	audited	py_compile OK; unittest PASS (118-test batch, PYTHONPATH=src:tests); note: direct module import needs tests on sys.path (CI discover mode ok)
 tests/test_budget.py	d5a0094bc1be39ae0c4900b01d4a8da565b49e2d	188	pending	
-tests/test_bytes.py	8a61639c94a00846b7a0c290be7f5d41c67dd008	221	pending	
+tests/test_bytes.py	8a61639c94a00846b7a0c290be7f5d41c67dd008	221	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_bytes_browser_boundary.py	ce8a24132879f1c8a14b07c1cddd81b639c3c2ed	65	pending	
 tests/test_cli_errors.py	f8071b6ee187b77f601f43fa5d971a530778b792	70	pending	
 tests/test_confirm.py	4dfec1d7a69568c5d486daa0958b3acd023e8c73	30	pending	
 tests/test_conformance.py	df33d9416e32414dd026e036574a0c819d46e3ce	134	pending	
 tests/test_conformance_agreement.py	7f6ebce25c81868e8b967e9d4da4671eff5411c7	120	pending	
 tests/test_conformance_suite.py	136e3760d1d7349c7f7646405f1282c5b7259530	556	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
-tests/test_contract_proof.py	5eeca120c1d1be2970b417ca6bbfec02bea68dcd	216	pending	
+tests/test_contract_proof.py	5eeca120c1d1be2970b417ca6bbfec02bea68dcd	216	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_contract_receipts.py	278802f512554e0cc1c48506741acee946325662	111	pending	
 tests/test_contract_report.py	8cd5c6360535ba3d03f84c8666b59b28e92fceea	26	pending	
 tests/test_contracts.py	41ce2e3958b029285697ac46e85ea32f3df4bfd1	91	pending	
@@ -392,7 +392,7 @@ tests/test_evidence_gaps.py	bb15c159cc408e8a618657fc81f3e8f4e4cfd53d	60	pending
 tests/test_experiment.py	0e654b5bc9dde79c0bab4dcedb6747de634acafa	419	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_f64_oracle.py	dd6ad9e09af2697c62b701a6cb87985ecfa7be1f	263	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_finite_identity_examples.py	6d6aadf4f82f1032bc03dd4a65d492a40a0c1fe0	43	pending	
-tests/test_fuzz_deterministic.py	cc6b6b889f00fc9f1bb6048b06538b588fdaa12c	228	pending	
+tests/test_fuzz_deterministic.py	cc6b6b889f00fc9f1bb6048b06538b588fdaa12c	228	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_i64.py	f913b4d4dbfed5af8a936306fbcdc1c4b303461b	108	pending	
 tests/test_independent_verifier.py	40e18fca372a9ff9d5f7259fb23e1f615d73575a	583	audited	py_compile OK; unittest PASS (118-test batch, PYTHONPATH=src:tests) - execution evidence
 tests/test_inputs.py	f9a7beb8871266a3ead4a9e4cceef073413c3161	70	pending	
@@ -429,20 +429,20 @@ tests/test_s1_4_contract_doc.py	c39ae635a7b951eed7df9c0363183c76c489be8b	76	pend
 tests/test_s2_5_power.py	ee902a7065a175abdc540a8d63de6a70e49d1947	119	pending	
 tests/test_s3_1_contract_doc.py	3b14dd7485311a5491572938a45139d94adabe21	149	pending	
 tests/test_s3_2_contract_doc.py	75c142ae0bbf6134466639ac9cfe64c183ab6c18	103	pending	
-tests/test_s4_2_design_doc.py	769339122f02eb20ccc83ff92bee147bea168bc7	222	pending	
+tests/test_s4_2_design_doc.py	769339122f02eb20ccc83ff92bee147bea168bc7	222	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_s4_3_finding_replay.py	748dc6fe70223640914f80872c8ff1fa667b4070	333	audited	py_compile OK; unittest PASS (120-test batch) - execution evidence
 tests/test_scan.py	e189b333511989ee865b5bfeb6422f68b622520e	56	pending	
 tests/test_spearman.py	299c489a19973720d0577a2ab17ffb393ed6f4aa	78	pending	
 tests/test_split.py	8869fdb45a72168b8f01e22aa90bd80761232786	34	pending	
 tests/test_sqrt_oracle.py	a731855ef13ee853bb1f89d93f4da01acb1921ec	91	pending	
-tests/test_stats_categorical.py	4e2bc2596d9ac3cb2eb95a6071f8044ab9cc5451	219	pending	
+tests/test_stats_categorical.py	4e2bc2596d9ac3cb2eb95a6071f8044ab9cc5451	219	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_stats_chi_square.py	75371b390281c41d89b2660dd398eb5ec945c3b2	303	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_stats_fisher_exact.py	53c78404780ba92db6abbaaf422780f878920347	188	pending	
 tests/test_stats_median_bootstrap.py	c748a8bd5d4d78eb4b0083235cf17360f8608375	328	audited	py_compile OK; unittest PASS (109-test batch, 2 skipped) - execution evidence
 tests/test_stats_reference_oracle.py	f7ef1a1027562b04a9174baab2a10bab5b8f7de7	465	audited	py_compile OK; unittest PASS (126-test batch) - execution evidence
 tests/test_str.py	2491374150f2fa4f348b068f22348008f977bf04	165	pending	
 tests/test_tensor_runtime.py	4f4b044fd677795727e3245122a0facb186781a5	145	pending	
-tests/test_text.py	e2628e1db5fbe81a7bca52787f85a828030f6350	244	pending	
+tests/test_text.py	e2628e1db5fbe81a7bca52787f85a828030f6350	244	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tests/test_threat_model_doc.py	4cc88143d5973a1e319370f9238750653e1a3449	32	pending	
 tests/test_tools.py	654bb374a99b47b59621e5e165a925e9dd400643	66	pending	
 tests/test_u64.py	9846e3a32a76e6c297de6509f32ab5eb17843a54	98	pending	
@@ -452,7 +452,7 @@ tests/test_unittest_entrypoint_order.py	822bca06e7808896b3de24eeb5284f181784990b
 tests/test_verifier_agreement.py	35bcd4adab7db463fb2c1242ec5ab7af8d0a657a	31	pending	
 tests/test_wasm.py	8ece14c6eca520735153a1620c3c0b3d70accc6b	705	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_wasm_support_docs.py	6d1a4a043a0f75243ca141c003501f83fec93db6	46	pending	
-tests/test_x3_tensor_contract.py	f50efc73422366452d1343ff9467badb4d7a2576	210	pending	
+tests/test_x3_tensor_contract.py	f50efc73422366452d1343ff9467badb4d7a2576	210	audited	py_compile OK; unittest PASS (81-test batch, 2 skipped) - execution evidence
 tools/autopilot.py	f34714cd80561750971c6b90fbf7cda118118ba0	1512	audited	chunked line-by-line audit; confirmed issue: discard_rejected() restores only policy-violating paths so in-scope changes rejected by checks/review remain staged/worktree for next attempt (comment says put rejected files back) - needs failing test+fix PR
 tools/autopilot_tasks.json	ff0845d268f9fcde331fcd9a5778013df8b286a7	3861	audited	JSON parsed; structure validated (125 tasks, unique IDs, id/title present); not line-read due size; no confirmed bug
 tools/explore_muqattaat.py	629968c4b99e7c9e41dca3c5699a3b59e90b79a2	95	audited	line-by-line audit; exploratory script, deterministic inputs; no confirmed bug
