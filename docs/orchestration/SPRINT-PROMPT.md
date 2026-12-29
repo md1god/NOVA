@@ -46,3 +46,5 @@ LIMITS
 - 2026-12-29: Autopilot runs observed: 52434348447 in_progress (long-running), 52446069790 pending. No extra run started while active.
 - 2026-12-29: Audit batches merged (verifier used for generated *.receipt.json): #351 stage1_discovery.receipt.json (12710) verify 0 errors; #352 muqattaat.receipt.json (7280) 0 errors; #353 diabetes.receipt.json (6697) 0 errors; #354 pooled.receipt.json (4889) 0 errors; #355 stage2_holdout+iris (3137) 0 errors. Docs/examples batches: #356 (2744 lines, JSON parse/load_module/chunk scan) no confirmed bug; #357 (2268 lines, JSON/schema/md chunk review) no confirmed bug; batch 3 prepared (1630 lines).
 - Work continues (no stop while ready tasks remain).
+
+- 2026-12-29: Audit batches 3-8 completed for docs/examples/conformance/benchmarks/spec scope; final tail batch (65 files, 1222 lines) verified (JSON parse / NOVA load_module / md red-flag scan). No confirmed bugs found. Scope pending now 0. Autopilot observed active (in_progress/pending). Continuing to S*/X-3 tasks per sprint.
