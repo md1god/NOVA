@@ -906,3 +906,24 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 **??????.** ??? ??? ??????/??? ????? ???????? ??????? ??????? ???? ???? Core v1 ???????? ??? ??????? ??????? ????????? ??? ??????? ??? ?? ?? ????? ????? ???????? ?????? ??? ?????? ????.
 
 </div>
+
+
+## U10-1 graphics abstraction and rendering backend
+
+**Finding.** Added src/nova/graphics.py as a small deterministic graphics library layer: a validated 
+ova.graphics.scene/0.1 scene model (canvas, RGBA colors, rect/circle/line draw commands) and a backend interface with three concrete headless backends (svg vector markup, ppm software-rasterized P3 pixels with alpha compositing, 
+ull command listing). The same scene renders through each backend via 
+ender(...), proving the abstraction is backend-independent. Tests cover validation, round-trip serialization, deterministic output, SVG/PPM pixel-level correctness for representative shapes, alpha blending, and dispatch/error paths.
+
+**Limits.** This is a minimal Stage 10 foundation, not a windowing/GPU/shader/input/asset pipeline. Rasterization is integer-software only (no antialiasing, no text/font rendering, no image textures, no 3D). It is not wired into Core graph ops or the WASM/browser runtime. Larger scenes are bounded by canvas max 4096x4096 and in-memory Python rendering.
+
+<div dir=" rtl\ lang=\ar\>
+
+**الملاحظة.** أُضيف src/nova/graphics.py كطبقة مكتبة رسومية حتمية صغيرة: نموذج مشهد مُتحقق منه 
+ova.graphics.scene/0.1 (لوحة، ألوان RGBA، أوامر rect/circle/line) وواجهة خلفية عرض مع ثلاث خلفيات عملية بدون جهاز (svg، وppm بتصيير برمجي نقطي مع دمج alpha، و
+ull لقائمة الأوامر). يُعرض المشهد نفسه عبر كل خلفية بـ 
+ender(...) مما يثبت استقلال التجريد عن الخلفية. تغطي الاختبارات التحقق، round-trip، الحتمية، صحة SVG/PPM على مستوى البكسل لأشكال ممثلة، دمج alpha، ومسارات الإرسال/الأخطاء.
+
+**الحدود.** هذا أساس Stage 10 أدنى وليس نظام نافذة/GPU/shader/إدخال/أصول. التصيير البرمجي صحيح فقط (بدون antialiasing/نص/خطوط/صور/3D). غير مربوط بعمليات Core graph أو WASM/المتصفح. المشاهد الأكبر مقيدة بحد اللوحة 4096x4096 وبالتصيير في الذاكرة.
+
+</div>
