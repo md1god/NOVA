@@ -192,8 +192,10 @@ def pack_f64_array(values: Sequence[object], *, max_array_length: int = DEFAULT_
 
 def unpack_f64_array(payload: bytes | bytearray | memoryview, *, max_array_length: int = DEFAULT_MAX_ARRAY_LENGTH) -> tuple[float, ...]:
     """Decode an exact-length little-endian f64[] payload, rejecting non-finite values."""
-    if not isinstance(payload, (bytes, bytearray, memoryview)):
+    if type(payload) not in (bytes, bytearray) and not isinstance(payload, memoryview):
         raise _invalid("f64[] payload", "must be bytes-like")
+    if isinstance(payload, memoryview) and (payload.itemsize != 1 or payload.format not in ("B", "b", "c")):
+        raise _invalid("f64[] payload", "memoryview must expose raw bytes, not host-endian numeric elements")
     if type(max_array_length) is not int or not 1 <= max_array_length <= DEFAULT_MAX_ARRAY_LENGTH:
         raise _invalid("max_array_length", f"must be between 1 and {DEFAULT_MAX_ARRAY_LENGTH}")
     byte_count = payload.nbytes if isinstance(payload, memoryview) else len(payload)
