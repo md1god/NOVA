@@ -13,7 +13,7 @@ import tempfile
 
 from .core import validate_module
 from .errors import NovaError
-from .text import parse_text
+from .text import _strip_comment, parse_text
 
 
 def format_text(source: str) -> str:
@@ -24,35 +24,41 @@ def format_text(source: str) -> str:
     repeat_depth = 0
     in_graph = False
     for raw in source.splitlines():
-        stripped = raw.strip()
+        code = _strip_comment(raw)
+        comment = raw[len(code):].strip()
+        stripped = code.strip()
+        suffix = "  " + comment if comment else ""
         if not stripped:
-            if output and output[-1] != "":
+            if comment:
+                prefix = "  " * (1 + repeat_depth) if in_graph else ""
+                output.append(prefix + comment)
+            elif output and output[-1] != "":
                 output.append("")
             continue
         if stripped.startswith("module "):
             in_graph = False
             repeat_depth = 0
-            output.append(stripped)
+            output.append(stripped + suffix)
             continue
         if stripped.startswith("graph ") and stripped.endswith("{"):
             in_graph = True
             repeat_depth = 0
-            output.append(stripped)
+            output.append(stripped + suffix)
             continue
         if stripped == "}":
             if in_graph and repeat_depth:
                 repeat_depth -= 1
-                output.append("  " * (1 + repeat_depth) + "}")
+                output.append("  " * (1 + repeat_depth) + "}" + suffix)
             else:
-                output.append("}")
+                output.append("}" + suffix)
                 in_graph = False
             continue
         if in_graph:
-            output.append("  " * (1 + repeat_depth) + stripped)
+            output.append("  " * (1 + repeat_depth) + stripped + suffix)
             if stripped.startswith("repeat ") and stripped.endswith("{"):
                 repeat_depth += 1
         else:
-            output.append(stripped)
+            output.append(stripped + suffix)
     while output and output[-1] == "":
         output.pop()
     return "\n".join(output) + "\n"
