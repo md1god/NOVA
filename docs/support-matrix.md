@@ -3,25 +3,27 @@
 What each executor accepts today (checked against the code; update with every change). See the detailed [type and operation coverage](TYPE-OPERATION-MATRIX.md). The machine-readable snapshot is [FEATURE-STATUS.json](FEATURE-STATUS.json).
 **Rule:** a receipt the browser verifier cannot fully re-execute is reported `unsupported`, never `verified`.
 
-| Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) | WASM backend (Node, subset) |
-|---|---|---|---|---|---|
-| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes |
-| Runtime inputs (`i32`, `i64`, `u64`, `bool`, `f64`, `f64[]`, `str`) | yes | yes | yes | partial (`i32`/`i64`/`u64`/`bool`/`f64` and basic `f64[]` subset; max 1,000,000 elements; `str` unsupported) | partial (bool/i32/i64/u64 only) |
-| `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes |
-| `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | yes | partial (all listed scalar u64 operations; loops/regions retain their separate limits) |
-| `str` inputs/constants and `core.str.normalize_arabic.arabic_1` (versioned Arabic normalization) | yes | yes | yes | **unsupported** | **unsupported** |
-| Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** |
-| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, plus bounded `core.f64m.transpose`/`core.f64m.matmul`; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported; `Limits.max_matrix_work` bounds matrix-operation work) | **WASM: unsupported (no f64)** |
-| Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | partial (deterministic `f64a.rank`/`corr.pearson`/`corr.spearman`/`var.sample`/`std.sample`/`append`, `stats.cohens_d`, `scan.corr.r`/`scan.spearman.r`, `fisher_exact`, `chi_square`, `p_adjust.bonferroni`/`bh`, `confirm.bh`, `split.discovery`/`holdout`; bounded seeded `power.two_proportion`/`mde.two_proportion` with a 5,000,000-unit replay cap; PRNG-dependent permutation/bootstrap/scan remain unsupported) | **unsupported** |
-| `require` / `ensure` contracts | yes | yes | yes | yes | yes |
-| Contract report and restricted static proof (`nova.contracts`) | n/a | n/a | partial (standalone `bool`/`i32` input-bound abstract interpreter; everything outside the subset is `unproved`) | not implemented | not implemented |
-| Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | yes (5,000,000 body-node replay cap) | yes (`max_iters` must be 1–1,000,000,000; exceeded limit is an error) |
-| Experimental pure conditional regions (`core.region.if`) | yes | yes | yes | yes (selected branch only; 5,000,000 region-node replay cap) | partial (lazy pure scalar `bool`/`i32`/`i64` branches; nested branches and branches in bounded loop bodies) |
-| `core.bool.assert` | yes | yes | yes | **unsupported** | **unsupported** |
-| Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | partial (v0.3 receipts only: declared `Trace.Write` + trace node replayed as identity under a checked trusted assumption; the effect itself is not performed; other authorities/effects unsupported) | **unsupported** |
-| Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset | no |
-| Experiment/Finding documents (`nova.experiment/0.1`, `nova.finding/0.1`) | n/a | n/a | yes (standalone `nova-experiment` validator) | not implemented | not implemented |
-| Formal proof artifacts / independent proof checker | proposal only | not implemented | not implemented | not implemented | not implemented |
+| Feature · الميزة | Validator | Interpreter | Python backend | Browser verifier (`web/`) | WASM backend (Node, subset) | Native AOT (C11 subset) |
+|---|---|---|---|---|---|---|
+| `i32` / `bool` ops, checked and wrapping | yes | yes | yes | yes | yes | partial: checked add/sub/mul/div/rem; wrapping add/sub/mul; i32 comparisons; bool logic/select |
+| Runtime inputs (`i32`, `i64`, `u64`, `bool`, `f64`, `f64[]`, `str`) | yes | yes | yes | partial (`i32`/`i64`/`u64`/`bool`/`f64` and basic `f64[]` subset; max 1,000,000 elements; `str` unsupported) | partial (bool/i32/i64/u64 only) | partial: positional i32/bool CLI arguments |
+| `i64` inputs, constants, checked arithmetic, comparisons, and explicit casts | yes | yes | yes | yes | yes | unsupported |
+| `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | yes | partial (all listed scalar u64 operations; loops/regions retain their separate limits) | unsupported |
+| `str` inputs/constants and `core.str.normalize_arabic.arabic_1` (versioned Arabic normalization) | yes | yes | yes | **unsupported** | **unsupported** | unsupported |
+| Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** | unsupported |
+| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, plus bounded `core.f64m.transpose`/`core.f64m.matmul`; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported; `Limits.max_matrix_work` bounds matrix-operation work) | **WASM: unsupported (no f64)** | unsupported |
+| Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | partial (deterministic `f64a.rank`/`corr.pearson`/`corr.spearman`/`var.sample`/`std.sample`/`append`, `stats.cohens_d`, `scan.corr.r`/`scan.spearman.r`, `fisher_exact`, `chi_square`, `p_adjust.bonferroni`/`bh`, `confirm.bh`, `split.discovery`/`holdout`; bounded seeded `power.two_proportion`/`mde.two_proportion` with a 5,000,000-unit replay cap; PRNG-dependent permutation/bootstrap/scan remain unsupported) | **unsupported** | unsupported |
+| `require` / `ensure` contracts | yes | yes | yes | yes | yes | yes: graph-level bool predicates |
+| Contract report and restricted static proof (`nova.contracts`) | n/a | n/a | partial (standalone `bool`/`i32` input-bound abstract interpreter; everything outside the subset is `unproved`) | not implemented | not implemented | not implemented |
+| Bounded scalar loop fold (`core.loop.fold`) | yes | yes | yes | yes (5,000,000 body-node replay cap) | yes (`max_iters` must be 1–1,000,000,000; exceeded limit is an error) | unsupported |
+| Experimental pure conditional regions (`core.region.if`) | yes | yes | yes | yes (selected branch only; 5,000,000 region-node replay cap) | partial (lazy pure scalar `bool`/`i32`/`i64` branches; nested branches and branches in bounded loop bodies) | unsupported |
+| `core.bool.assert` | yes | yes | yes | **unsupported** | **unsupported** | unsupported |
+| Capabilities and effects (`core.i32.trace`) | yes | yes (fail-closed, re-checked per effect) | yes | partial (v0.3 receipts only: declared `Trace.Write` + trace node replayed as identity under a checked trusted assumption; the effect itself is not performed; other authorities/effects unsupported) | **unsupported** | unsupported |
+| Receipts: make and verify | n/a | yes | yes | verify only, for the supported subset | no | not implemented |
+| Experiment/Finding documents (`nova.experiment/0.1`, `nova.finding/0.1`) | n/a | n/a | yes (standalone `nova-experiment` validator) | not implemented | not implemented | not implemented |
+| Formal proof artifacts / independent proof checker | proposal only | not implemented | not implemented | not implemented | not implemented | not implemented |
+
+**Native AOT boundary.** `nova-native` is an experimental C11 bootstrap, not a general Core executor. It accepts only scalar `i32`/`bool` constants and inputs, checked i32 add/sub/mul/div/rem; wrapping i32 add/sub/mul, i32 comparisons, boolean and/or/not/select, and graph-level `require`/`ensure`. Runtime arguments are positional; output is JSON. It does not support `i64`/`u64`/`f64`, arrays, strings/bytes, tensors, functions/imports/recursion, loops/regions, effects/capabilities, cross-compilation, stable ABI/FFI, debug symbols/source maps, or sandboxing. C11 is only the bootstrap lowering target; LLVM/MLIR/Cranelift selection remains deferred.
 
 **Conditional-region boundary.** `core.region.if` is a narrow experimental v0.1 extension. Both named regions are validated, but only the selected region executes. Each region must have the same explicitly declared scalar inputs and one same-typed scalar `value` output. Pure conditional regions may nest to at most 16 levels. Recursive graph-reference cycles are rejected before execution or compilation. Regions may not declare capabilities/contracts or contain effects, loops, arrays, or implicit captures. The reference interpreter accounts selected-region nodes in its optional Budget; the Python backend does not enforce Budget. The browser verifier caps cumulative selected-region replay at 5,000,000 region-node evaluations and reports larger replays as `unsupported`. The WASM backend lazily lowers pure `bool`/`i32`/`i64` branches, including bounded nesting and use inside a loop body; `u64` is not a conditional-region state type. The backend rejects unsupported branch types and retains its existing loop/effect restrictions. This is not the general Core v1 control-flow model and does not change eager `core.bool.select`.
 
@@ -49,6 +51,9 @@ What each executor accepts today (checked against the code; update with every ch
 permutations, permutation work). `Budget` (steps, estimated work units, result cells) bounds *execution* in the reference interpreter only (`--max-steps`, `--max-work`, `--max-cells`); the Python backend and browser verifier do not enforce it, with memory counted abstractly in cells, not bytes. Loop body iterations are limited by the remaining cells and body results do not accumulate across iterations.
 
 <div dir="rtl" lang="ar">
+
+**حدود AOT الأصلي:** `nova-native` مسار تجريبي يولّد C11 ثم يستدعي مترجم C المضيف، ويقتصر على قيم `i32` و`bool` والعمليات والعقود المحددة في الجدول. لا يدعم الأنواع العريضة أو المصفوفات أو الحلقات والمناطق أو الآثار والصلاحيات أو الربط الثنائي المستقر أو الترجمة العابرة للمنصات أو التصحيح أو العزل الآمن؛ واختيار LLVM/MLIR/Cranelift لم يُحسم.
+
 
 يبيّن الجدول ما يقبله كل منفّذ اليوم. راجع [مصفوفة الأنواع والعمليات التفصيلية](TYPE-OPERATION-MATRIX.md). **القاعدة:** أي إيصال لا يستطيع متحقق المتصفح إعادة تنفيذه كاملًا يُعرض «غير مدعوم» وليس «متحقَّق» أبدًا. و`Limits` تقيّد كلفة **التحقق** من مدخلات عدائية، أما ميزانية التنفيذ الاختيارية (عدد الخطوات وتقدير وحدات العمل وخلايا النتائج) فموجودة للمفسّر المرجعي فقط (`--max-steps` و`--max-work` و`--max-cells`؛ وكل تكرار لجسم الحلقة محدود بالخلايا المتبقية ولا تتراكم نتائج الجسم عبر التكرارات)؛ ويفرض متحقق المتصفح سقفاً مستقلاً لإعادة تشغيل الحلقات قدره 5 ملايين تقييم لعقد جسم الحلقة. ليست هذه حدوداً للوقت الفعلي أو استهلاك المعالج أو الذاكرة؛ وميزانية الذاكرة والعزل المفروض من نظام التشغيل ما زالا غير متاحين.
 

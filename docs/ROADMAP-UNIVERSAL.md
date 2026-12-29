@@ -542,8 +542,9 @@ The stages below are ordered by dependency. Parallel research is allowed, but a 
 **Exit:** memory and effect semantics are specified and enforced; adversarial tests demonstrate the stated isolation boundary.
 
 ### Stage 4 — Native compiler and executable programs
-**Status: No native backend yet; Python backend remains experimental.**
+**Status: Experimental C11 bootstrap native AOT path exists for a restricted `i32`/`bool` subset; the general native compiler and final backend architecture remain planned.**
 
+- [x] Prototype a restricted native AOT build path through generated C11 and the host compiler (experimental subset only; see `docs/design/native-backend-bootstrap.md`).
 - [ ] Prototype LLVM, MLIR, and Cranelift paths against the same representative workloads.
 - [ ] Select backend(s) by written decision record.
 - [ ] Implement native code generation, linker integration, debug symbols, and source mapping.

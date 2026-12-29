@@ -341,6 +341,22 @@
         "Only the existing bool/i32/i64/u64 WebAssembly subset is accepted; unsupported types, operations, effects, and capabilities fail closed.",
         "This emits WebAssembly, not native CPU executables; no native compiler or linker integration is provided."
       ]
+    },
+    {
+      "id": "compiler.native-aot-bootstrap",
+      "status": "partial",
+      "scope": "Experimental ahead-of-time native executable generation for a restricted i32/bool Core Graph subset via generated C11 and a host C compiler.",
+      "executors": [
+        "nova-native",
+        "c11-bootstrap-backend",
+        "host-c-compiler"
+      ],
+      "limits": [
+        "Only bool/i32 inputs, constants, checked/wrapping i32 arithmetic, i32 comparisons, and boolean operations are supported.",
+        "i64/u64/f64, arrays, strings, functions, imports, loops, regions, effects, capabilities, cross-compilation, stable ABI/FFI, debug symbols, and sandboxing are unsupported.",
+        "C11 is a bootstrap lowering target, not the selected permanent NOVA IR; LLVM/MLIR/Cranelift selection remains deferred.",
+        "Native runtime errors are not yet the complete stable cross-backend C6 payload contract."
+      ]
     }
   ],
   "authoritative_detail": [

@@ -28,6 +28,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | Constants and caller inputs | Implemented for the type subsets above |
 | Checked and wrapping i32 arithmetic | Implemented |
 | i32 comparisons and boolean logic/select | Implemented |
+| Native AOT build path (`nova-native`) | Experimental: restricted scalar `i32`/`bool` Core subset lowered to generated C11 and compiled for the host; checked add/sub/mul/div/rem; wrapping add/sub/mul; comparisons, bool logic/select, runtime inputs, and graph contracts; no `i64`/`u64`/`f64`, arrays, loops, regions, effects, or stable ABI/FFI |
 | Capability-gated trace effect | Narrow experimental slice |
 | f64 scalar arithmetic/comparison | Implemented in Python paths; browser verifier supports the documented scalar subset |
 | f64[] array access/aggregation, dot product, and selected matrix operations | Implemented in Python paths; browser verifier supports `len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, `core.f64m.transpose`, and `core.f64m.matmul` (the matrix operations use explicit row-major shapes and bounded work) |
@@ -39,13 +40,17 @@ A type accepted on a constant node is not automatically supported as an input, o
 | `repeat` in NOVA Text | Bounded compile-time unrolling only; it does not add runtime control flow |
 | Memory allocation, ownership, borrowing, pointers | Not implemented as a general memory model |
 | Strings, Unicode, files, networking, processes, databases | No general standard-library/API surface established |
-| GPU, WASM, native CPU backends | No production backend established; Python and browser paths are experimental/reference subsets |
+| WebAssembly backend | Experimental Node backend for a documented scalar/control-flow subset; unsupported features fail closed |
+| Native CPU AOT backend | Experimental C11 bootstrap via `nova-native` for restricted scalar `i32`/`bool` only; not a general native compiler or stable ABI/FFI |
+| GPU backend | Not implemented |
 
 ## Backend coverage summary
 
 - **Validator/interpreter:** authoritative reference subset described by source and tests.
 - **Python backend:** experimental lowering path; it shares the reference validator and Python runtime.
 - **Browser verifier:** independently implemented, intentionally narrower, and must report unsupported features rather than claim verification.
+- **Native AOT:** experimental C11 bootstrap for a restricted `i32`/`bool` scalar subset only; it is not evidence of general-purpose native code generation. C11 is a temporary lowering target, and LLVM/MLIR/Cranelift selection requires benchmark and semantic-parity evidence.
+- **GPU:** no backend is implemented.
 
 See [support-matrix.md](support-matrix.md) for the current executor comparison and budget limits.
 
