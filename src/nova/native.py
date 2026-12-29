@@ -225,7 +225,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             bits = f"bits_{local[nid]}"
             signed = f"signed_{local[nid]}"
             lines.extend([
-                f"  uint32_t {bits} = (uint32_t){a} {operator} (uint32_t){args[1]};",
+                f"  uint32_t {bits} = (uint32_t)((uint64_t)(uint32_t){a} {operator} (uint64_t)(uint32_t){args[1]});",
                 f"  int64_t {signed} = {bits} <= INT32_MAX ? (int64_t){bits} : (int64_t){bits} - 4294967296LL;",
                 f"  int32_t {dst} = (int32_t){signed};",
             ])
