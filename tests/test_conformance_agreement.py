@@ -50,7 +50,7 @@ class CorpusAgreement(unittest.TestCase):
         self.assertEqual(wrong, {})
         self.assertGreater(sum(v["status"] == "verified" for v in results.values()), 0)
 
-    def test_s2_5_power_operation_is_explicitly_unsupported_in_browser(self):
+    def test_s2_5_power_operation_replays_in_browser(self):
         module = parse_text("""module power_browser
  graph main {
   control: f64 = const 0.2
@@ -65,7 +65,7 @@ class CorpusAgreement(unittest.TestCase):
 """)
         receipt = make_receipt(module, "main", {})
         verdict = run_js({"power": receipt})["power"]
-        self.assertEqual(verdict["status"], "unsupported", verdict["problems"])
+        self.assertEqual(verdict["status"], "verified", verdict["problems"])
 
     def test_matrix_operations_replay_in_browser(self):
         module = parse_text("""module matrix_browser

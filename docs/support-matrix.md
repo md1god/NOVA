@@ -67,13 +67,13 @@ permutations, permutation work). `Budget` (steps, estimated work units, result c
 
 ### S2-5 two-proportion power (partial)
 
-`core.stats.power.two_proportion` and `core.stats.mde.two_proportion` are implemented in the Python interpreter and compiled Python backend. Browser and WASM remain unsupported and must reject both operations. The independent oracle verifies the Python paths; this does not imply cross-backend parity.
+`core.stats.power.two_proportion` and `core.stats.mde.two_proportion` are implemented in the Python interpreter, compiled Python backend, and browser verifier. The browser verifier reproduces the exact SplitMix64 stream, 53-bit Bernoulli thresholds, exact rational Fisher p-value comparison against the exact binary64 alpha, and the 24-step common-random-numbers MDE bisection; it enforces the same input and default work limits and reports `unsupported` beyond its 5,000,000-unit replay budget. WASM remains unsupported and must reject both operations. The independent oracle verifies the Python paths, and browser receipts are checked against Python output, including edge grids and invalid inputs.
 
 <div dir="rtl" lang="ar">
 
 ### قدرة اختبار النسبتين في S2-5 (تنفيذ جزئي)
 
-تعمل العمليتان `core.stats.power.two_proportion` و`core.stats.mde.two_proportion` في المفسّر وواجهة Python المترجمة فقط. لا يدعمهما المتصفح أو WASM، ويجب أن يرفضا التنفيذ بدل ادعاء التحقق. المرجع المستقل يغطي مساري Python ولا يعني تحقق التطابق بين الواجهات.
+تعمل العمليتان `core.stats.power.two_proportion` و`core.stats.mde.two_proportion` في المفسّر وواجهة Python المترجمة ومتحقق المتصفح. يعيد متحقق المتصفح تدفق SplitMix64 وعتبات برنولي ذات 53 بت ومقارنة p الكسرية الدقيقة مع alpha الثنائية الدقيقة وبحث MDE الثنائي في 24 خطوة بأرقام عشوائية مشتركة؛ ويفرض حدود المدخلات والعمل الافتراضية نفسها، ويبلّغ `unsupported` إذا تجاوزت ميزانية إعادة التشغيل 5,000,000 وحدة. يبقى WASM غير داعم ويجب أن يرفض العمليتين. تغطي مقارنات المرجع المستقل مسارات Python، وتُفحص إيصالات المتصفح مقابل مخرجات Python بما يشمل الحالات الحدية والمدخلات غير الصالحة.
 
 </div>
 

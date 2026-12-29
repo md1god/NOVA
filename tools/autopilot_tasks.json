@@ -35,14 +35,15 @@
     },
     {
       "id": "S2-5",
-      "title": "power and MDE parity and calibration",
+      "title": "power and MDE calibration and remaining parity",
       "owns": [
         "web/nova-verify.mjs",
         "src/nova/numeric.py",
+        "tools/power_reference_oracle.py",
         "tests/test_s2_5_power.py",
         "tests/test_browser_verifier.py"
       ],
-      "details": "Browser support for two-proportion power and MDE, matching Python on shared vectors, plus calibration coverage against the independent oracle."
+      "details": "Browser replay for two-proportion power and MDE, seeded Python-vs-browser parity, invalid-input checks, and the 5,000,000-work-unit replay cap are already implemented (docs/changes/S2-5-BROWSER.md); do not re-add them. Remaining work: extend independent calibration/coverage against the oracle and decide/lower explicit WASM scope without changing the seeded Monte Carlo/Fisher-exact contract."
     },
     {
       "id": "S2-4",

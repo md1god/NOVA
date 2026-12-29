@@ -229,6 +229,117 @@ graph main {
         got = run_js(cases)
         self.assertEqual(got, {k: "verified" for k in cases})
 
+    def _forge_inputs(self, receipt, inputs):
+        forged = copy.deepcopy(receipt)
+        forged["inputs"] = inputs
+        forged["digests"]["inputs"] = digest(inputs)
+        return forged
+
+    def _power_module(self):
+        return parse_text("""module power
+graph main {
+  input control: f64
+  input treatment: f64
+  input n: i32
+  input simulations: i32
+  input seed: i32
+  input alpha: f64
+  result: f64 = core.stats.power.two_proportion(control_probability: control, treatment_probability: treatment, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  out result = result
+}
+""")
+
+    def _mde_module(self):
+        return parse_text("""module mde
+graph main {
+  input control: f64
+  input target: f64
+  input n: i32
+  input simulations: i32
+  input seed: i32
+  input alpha: f64
+  result: f64 = core.stats.mde.two_proportion(control_probability: control, target_power: target, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  out result = result
+}
+""")
+
+    def test_power_two_proportion_matches_python_reference_in_browser(self):
+        module = self._power_module()
+        cases = {}
+        for i, args in enumerate([
+            (0.2, 0.5, 12, 120, 17, 0.05),
+            (0.0, 1.0, 2, 17, -(2**31), 0.05),
+            (0.0, 0.5, 3, 31, 2**31 - 1, 0.1),
+            (0.25, 0.75, 4, 29, -1, 0.01),
+            (0.5, 0.5, 5, 37, 0, 0.5),
+            (0.9, 1.0, 6, 41, 123456789, 0.05),
+            (0.0, 1.0, 200, 10, 9, 0.05),
+            (0.2, 0.5, 12, 120, 17, 1e-12),
+            (1.0, 1.0, 5, 20, 42, 0.05),
+            (0.0, 0.0, 5, 20, 42, 0.05),
+            (0.8, 0.2, 8, 50, 3, 0.05),
+        ]):
+            cases[f"power{i}"] = make_receipt(module, inputs=dict(zip(
+                ("control", "treatment", "n", "simulations", "seed", "alpha"), args)))
+        self.assertEqual(run_js(cases), {k: "verified" for k in cases})
+
+    def test_mde_two_proportion_matches_python_reference_in_browser(self):
+        module = self._mde_module()
+        cases = {}
+        for i, args in enumerate([
+            (0.2, 0.65, 12, 120, 17, 0.05),
+            (0.2, 0.5, 12, 120, 17, 0.05),
+            (0.0, 0.5, 6, 41, -(2**31), 0.05),
+            (0.5, 0.5, 5, 37, 0, 0.5),
+            (0.0, 0.5, 8, 60, -12345, 0.05),
+        ]):
+            cases[f"mde{i}"] = make_receipt(module, inputs=dict(zip(
+                ("control", "target", "n", "simulations", "seed", "alpha"), args)))
+        self.assertEqual(run_js(cases), {k: "verified" for k in cases})
+
+    def test_power_and_mde_invalid_inputs_fail_closed_in_browser(self):
+        power = make_receipt(self._power_module(), inputs={
+            "control": 0.2, "treatment": 0.5, "n": 12, "simulations": 120,
+            "seed": 17, "alpha": 0.05})
+        invalid_power = {
+            "negative_probability": {"control": -0.1, "treatment": 0.5, "n": 12,
+                                     "simulations": 120, "seed": 17, "alpha": 0.05},
+            "small_sample": {"control": 0.2, "treatment": 0.5, "n": 1,
+                             "simulations": 120, "seed": 17, "alpha": 0.05},
+            "zero_simulations": {"control": 0.2, "treatment": 0.5, "n": 12,
+                                 "simulations": 0, "seed": 17, "alpha": 0.05},
+            "bad_alpha": {"control": 0.2, "treatment": 0.5, "n": 12,
+                          "simulations": 120, "seed": 17, "alpha": 1.0},
+            "work_limit": {"control": 0.2, "treatment": 0.5, "n": 1000,
+                           "simulations": 100000, "seed": 17, "alpha": 0.05},
+        }
+        mde = make_receipt(self._mde_module(), inputs={
+            "control": 0.2, "target": 0.65, "n": 12, "simulations": 120,
+            "seed": 17, "alpha": 0.05})
+        invalid_mde = {
+            "control_one": {"control": 1.0, "target": 0.65, "n": 12,
+                            "simulations": 120, "seed": 17, "alpha": 0.05},
+            "target_one": {"control": 0.2, "target": 1.0, "n": 12,
+                           "simulations": 120, "seed": 17, "alpha": 0.05},
+            "unattainable": {"control": 0.2, "target": 0.999, "n": 2,
+                             "simulations": 20, "seed": 17, "alpha": 0.05},
+            "work_limit": {"control": 0.2, "target": 0.65, "n": 1000,
+                           "simulations": 1000, "seed": 17, "alpha": 0.05},
+        }
+        cases = {name: self._forge_inputs(power, values) for name, values in invalid_power.items()}
+        cases.update({f"mde_{name}": self._forge_inputs(mde, values)
+                      for name, values in invalid_mde.items()})
+        cases["replay_cap"] = self._forge_inputs(power, {
+            "control": 0.2, "treatment": 0.5, "n": 1000, "simulations": 2000,
+            "seed": 17, "alpha": 0.05})
+        cases["mde_replay_cap"] = self._forge_inputs(mde, {
+            "control": 0.2, "target": 0.65, "n": 1000, "simulations": 100,
+            "seed": 17, "alpha": 0.05})
+        got = run_js(cases)
+        expected = {name: "failed" for name in list(invalid_power) + [f"mde_{n}" for n in invalid_mde]}
+        expected.update({"replay_cap": "unsupported", "mde_replay_cap": "unsupported"})
+        self.assertEqual(got, expected)
+
     def test_fisher_exact_rejects_invalid_margins_in_browser(self):
         module = parse_text("""module fisher
 graph main {
