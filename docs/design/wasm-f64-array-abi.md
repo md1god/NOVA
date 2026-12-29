@@ -70,3 +70,7 @@ Until all gates above pass, \`compile_graph\` must continue to reject f64, f64[]
 إلى أن تنجح مراحل الذاكرة والمجمع والاختبارات التفاضلية، يجب أن يستمر WASM في رفض f64 وf64[] وعمليات المصفوفة صراحةً بدل إعطاء نتيجة غير مطابقة أو تعريض الذاكرة للتجاوز.
 
 STATUS: partial
+
+## Stage 1 implementation checkpoint (2026-12-29)
+
+`src/nova/wasm_memory.py` now contains host-side helpers for little-endian finite f64[] encoding, wasm32 pointer/length validation, 8-byte alignment, page-bounded memory sizing and deterministic input/output buffer planning. The helpers are unit-tested but are not called by `src/nova/wasm.py` or the Node runner yet. They therefore establish reusable preflight primitives, not a live ABI or array support. The backend must continue rejecting f64[] and matrix operations until the memory section, pointer/length call ABI, output ownership, exact accumulator and differential tests are integrated.
