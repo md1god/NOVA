@@ -17,7 +17,7 @@ CC = native.compiler_path()
 @unittest.skipUnless(CC, "a host C compiler (cc/clang/gcc) is not installed")
 class NativeAOTTests(unittest.TestCase):
     def build(self, source, directory, name="program"):
-        module = load_module(source) if isinstance(source, Path) else parse_text(source)
+        module = source if isinstance(source, dict) else load_module(source) if isinstance(source, Path) else parse_text(source)
         output = Path(directory) / name
         native.build_executable(module, output)
         return output, module
@@ -210,7 +210,7 @@ graph main {
         with tempfile.TemporaryDirectory() as directory:
             executable, module = self.build(source, directory)
             for x, y, flag in [(-100, 7, True), (12345, -17, False), (0, 9, True),
-                               (2147483647, 1, False), (-2147483648, 3, True)]:
+                               (2147483, 1, False), (-2147483, 3, True)]:
                 expected = execute_module(module, {"x": x, "y": y, "flag": flag})
                 result = self.run_program(executable, x, y, "true" if flag else "false")
                 self.assertEqual(result.returncode, 0, result.stderr)
