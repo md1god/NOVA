@@ -808,7 +808,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    budget: Budget | None = None,
                    _orders: dict[str, list[str]] | None = None,
                    _budget_state: _ExecutionBudgetState | None = None,
-                   cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+                   cancelled: Callable[[], bool] | None = None,
+                   auto_release_capabilities: bool = False) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -819,7 +820,38 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     execution order (a debugging aid for the reference interpreter; effects are unchanged).
     ``cancelled`` is an optional host cancellation check (C9 safe point): when it
     returns True, execution fails closed with ``nova.cancellation.cancelled``.
+    When ``auto_release_capabilities`` is true, granted capabilities are released in
+    deterministic order on both success and failure (original execution errors win).
     """
+    if not auto_release_capabilities:
+        return _execute_module_impl(module, graph_name, capabilities, inputs, limits, node_trace, budget, _orders, _budget_state, cancelled)
+    grants = dict(capabilities or {})
+    _exec_error: BaseException | None = None
+    _exec_result: dict[str, Any] | None = None
+    try:
+        _exec_result = _execute_module_impl(module, graph_name, capabilities, inputs, limits, node_trace, budget, _orders, _budget_state, cancelled)
+    except BaseException as _e:
+        _exec_error = _e
+    try:
+        release_capabilities(grants)
+    except Exception:
+        if _exec_error is None:
+            raise
+    if _exec_error is not None:
+        raise _exec_error
+    return _exec_result
+
+
+def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
+                   capabilities: Mapping[str, Capability] | None = None,
+                   inputs: Mapping[str, Any] | None = None,
+                   limits: Limits | None = None,
+                   node_trace: list[tuple[str, str, Any]] | None = None,
+                   budget: Budget | None = None,
+                   _orders: dict[str, list[str]] | None = None,
+                   _budget_state: _ExecutionBudgetState | None = None,
+                   cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+    """Internal execute_module implementation (no auto-release wrapper)."""
     orders = _orders or validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = default_graph_name(list(graphs)) if graph_name is None else graph_name

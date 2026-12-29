@@ -290,6 +290,27 @@ def execute_module_compiled(module: dict[str, Any], graph_name: str | None = Non
                             capabilities: Mapping[str, Capability] | None = None,
                             inputs: Mapping[str, Any] | None = None,
                             limits: Limits | None = None,
-                            cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
-    """Lower the selected graph to Python and execute it with optional cancellation safe points."""
-    return compile_graph(module, graph_name, limits).run(capabilities, inputs, cancelled)
+                            cancelled: Callable[[], bool] | None = None,
+                            auto_release_capabilities: bool = False) -> dict[str, Any]:
+    """Lower the selected graph to Python and execute it with optional cancellation safe points.
+
+    When ``auto_release_capabilities`` is true, granted capabilities are released in
+    deterministic order on both success and failure (original execution errors win).
+    """
+    from .core import release_capabilities
+    grants = dict(capabilities or {})
+    error: BaseException | None = None
+    result: dict[str, Any] | None = None
+    try:
+        result = compile_graph(module, graph_name, limits).run(grants, inputs, cancelled)
+    except BaseException as exc:
+        error = exc
+    if auto_release_capabilities:
+        try:
+            release_capabilities(grants)
+        except Exception:
+            if error is None:
+                raise
+    if error is not None:
+        raise error
+    return result
