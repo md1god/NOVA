@@ -141,9 +141,10 @@ def plan_linear_memory(
     def allocate(entries: Mapping[str, int], label: str) -> tuple[NamedMemorySpan, ...]:
         nonlocal cursor
         planned: list[NamedMemorySpan] = []
-        for name in sorted(entries):
-            if not isinstance(name, str) or not name:
-                raise _invalid(label, "buffer names must be non-empty strings")
+        names = list(entries.keys())
+        if any(not isinstance(name, str) or not name for name in names):
+            raise _invalid(label, "buffer names must be non-empty strings")
+        for name in sorted(names):
             count = entries[name]
             if type(count) is not int or not 0 <= count <= max_array_length:
                 raise _invalid(f"{label}.{name}", f"capacity must be between 0 and {max_array_length}", limit=True)
@@ -193,13 +194,14 @@ def unpack_f64_array(payload: bytes | bytearray | memoryview, *, max_array_lengt
         raise _invalid("f64[] payload", "must be bytes-like")
     if type(max_array_length) is not int or not 1 <= max_array_length <= DEFAULT_MAX_ARRAY_LENGTH:
         raise _invalid("max_array_length", f"must be between 1 and {DEFAULT_MAX_ARRAY_LENGTH}")
-    raw = bytes(payload)
-    if len(raw) % _F64_BYTES:
+    byte_count = payload.nbytes if isinstance(payload, memoryview) else len(payload)
+    if byte_count % _F64_BYTES:
         raise _invalid("f64[] payload", "byte length must be a multiple of 8")
-    count = len(raw) // _F64_BYTES
+    count = byte_count // _F64_BYTES
     if count > max_array_length:
         raise _invalid("f64[] payload", f"element count {count} exceeds limit {max_array_length}", limit=True)
-    result = tuple(struct.unpack_from("<d", raw, offset)[0] for offset in range(0, len(raw), _F64_BYTES))
+    raw = bytes(payload)
+    result = tuple(struct.unpack_from("<d", raw, offset)[0] for offset in range(0, byte_count, _F64_BYTES))
     for index, value in enumerate(result):
         if not math.isfinite(value):
             raise _invalid(f"f64[{index}]", "decoded value must be finite")
