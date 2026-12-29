@@ -32,6 +32,14 @@ class WasmMemoryPreflightTests(unittest.TestCase):
                 with self.assertRaises(NovaError):
                     pack_f64_array([value])
 
+    def test_rejects_host_list_subclasses_with_custom_iteration(self):
+        class HostList(list):
+            def __iter__(self):
+                raise AssertionError("host iteration must not run")
+
+        with self.assertRaises(NovaError):
+            pack_f64_array(HostList([1.0]))
+
     def test_rejects_invalid_span_alignment_bounds_and_lengths(self):
         memory = WASM_PAGE_BYTES
         for pointer, length in ((0, 0), (8, 0), (8, 1), (1, 1), (8, -1), (8, True), (memory, 1), (0xFFFFFFF8, 2), (16, 1_000_001)):
