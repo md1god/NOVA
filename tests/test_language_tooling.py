@@ -1,9 +1,13 @@
 import io
+import json
 import unittest
+from unittest.mock import patch
 
+from nova import linter as linter_module
 from nova.core import execute_module, NovaError
 from nova.formatter import format_text
 from nova.linter import lint_text
+from nova import lsp as lsp_module
 from nova.lsp import process_message, read_message, write_message
 from nova.text import parse_text
 
@@ -63,6 +67,29 @@ class NovaLanguageToolingTests(unittest.TestCase):
         self.assertEqual(broken[0].severity, "error")
         self.assertEqual(broken[0].line, 2)
 
+    def test_linter_caps_style_diagnostic_fanout_and_reports_truncation(self):
+        source = (
+            "module bounded\n"
+            "graph main {\n"
+            + "\t \n" * 8
+            + "value: i32 = const 1\n"
+            + "out value = value\n"
+            + "}\n"
+        )
+        with patch.object(linter_module, "MAX_DIAGNOSTICS", 4):
+            diagnostics = lint_text(source)
+        self.assertEqual(len(diagnostics), 4)
+        self.assertEqual(
+            [item.code for item in diagnostics],
+            [
+                "nova.trailing-whitespace",
+                "nova.tabs",
+                "nova.trailing-whitespace",
+                "nova.diagnosticsTruncated",
+            ],
+        )
+        self.assertIn("4-diagnostic limit", diagnostics[-1].message)
+
     def test_lsp_initialize_and_document_diagnostics(self):
         documents = {}
         init, stop = process_message({"jsonrpc": "2.0", "id": 1, "method": "initialize"}, documents)
@@ -100,6 +127,108 @@ class NovaLanguageToolingTests(unittest.TestCase):
         write_message(stream, message)
         stream.seek(0)
         self.assertEqual(read_message(stream), message)
+
+    def test_lsp_rejects_duplicate_headers_and_duplicate_json_members(self):
+        with self.assertRaisesRegex(ValueError, "unique"):
+            read_message(io.BytesIO(
+                b"Content-Length: 2\r\ncontent-length: 2\r\n\r\n{}"
+            ))
+        raw = b'{"jsonrpc":"2.0","jsonrpc":"1.0","method":"exit"}'
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+        with self.assertRaisesRegex(ValueError, "duplicate JSON member"):
+            read_message(io.BytesIO(frame))
+
+    def test_lsp_bounds_headers_and_rejects_nonstandard_json_numbers(self):
+        with patch.object(lsp_module, "MAX_HEADER_BYTES", 32):
+            with self.assertRaisesRegex(ValueError, "headers exceed"):
+                read_message(io.BytesIO(b"X-Large: " + b"x" * 40 + b"\r\n\r\n"))
+        raw = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"x":NaN}}'
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+        with self.assertRaisesRegex(ValueError, "non-standard JSON"):
+            read_message(io.BytesIO(frame))
+
+    def test_lsp_bounds_aggregate_open_document_bytes(self):
+        documents = {}
+        with patch.object(lsp_module, "MAX_TOTAL_DOCUMENT_BYTES", 3):
+            process_message({
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": "file:///one.nova", "text": "ok"}},
+            }, documents)
+            second, _ = process_message({
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": "file:///two.nova", "text": "xy"}},
+            }, documents)
+        self.assertEqual(second[0]["params"]["diagnostics"][0]["code"], "nova.documentMemoryLimit")
+        self.assertEqual(set(documents), {"file:///one.nova"})
+
+    def test_lsp_rejects_excessively_nested_json_without_uncaught_recursion_error(self):
+        nested = b"[" * 2000 + b"0" + b"]" * 2000
+        raw = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"nested":' + nested + b"}}"
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+        with self.assertRaisesRegex(ValueError, "nesting exceeds"):
+            read_message(io.BytesIO(frame))
+
+    def test_lsp_ignores_brackets_inside_json_strings_when_counting_depth(self):
+        message = {
+            "jsonrpc": "2.0", "id": 4, "method": "initialize",
+            "params": {"literal": "[" * 256 + "{not structural}]"},
+        }
+        raw = json.dumps(message).encode("utf-8")
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
+        with patch.object(lsp_module, "MAX_JSON_NESTING", 2):
+            parsed = read_message(io.BytesIO(frame))
+        self.assertEqual(parsed, message)
+
+    def test_lsp_rejects_invalid_params_without_crashing_server(self):
+        documents = {}
+        outbound, stop = process_message({
+            "jsonrpc": "2.0", "id": 7, "method": "textDocument/didOpen", "params": [],
+        }, documents)
+        self.assertFalse(stop)
+        self.assertEqual(outbound[0]["error"]["code"], -32602)
+        self.assertEqual(documents, {})
+
+    def test_lsp_bounds_open_document_count_and_utf8_bytes(self):
+        documents = {}
+        with patch.object(lsp_module, "MAX_OPEN_DOCUMENTS", 1), \
+             patch.object(lsp_module, "MAX_DOCUMENT_BYTES", 4):
+            first, _ = process_message({
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": "file:///one.nova", "text": "ok"}},
+            }, documents)
+            self.assertEqual(documents, {"file:///one.nova": "ok"})
+            too_large, _ = process_message({
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": "file:///one.nova", "text": "12345"}},
+            }, documents)
+            self.assertEqual(too_large[0]["params"]["diagnostics"][0]["code"], "nova.documentTooLarge")
+            self.assertEqual(documents, {})
+            process_message({
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": "file:///one.nova", "text": "ok"}},
+            }, documents)
+            second, _ = process_message({
+                "jsonrpc": "2.0", "method": "textDocument/didOpen",
+                "params": {"textDocument": {"uri": "file:///two.nova", "text": "ok"}},
+            }, documents)
+            self.assertEqual(second[0]["params"]["diagnostics"][0]["code"], "nova.tooManyOpenDocuments")
+            self.assertEqual(set(documents), {"file:///one.nova"})
+
+    def test_lsp_malformed_content_change_does_not_crash_server(self):
+        documents = {"file:///workspace/main.nova": SOURCE}
+        outbound, stop = process_message({
+            "jsonrpc": "2.0", "method": "textDocument/didChange",
+            "params": {
+                "textDocument": {"uri": "file:///workspace/main.nova"},
+                "contentChanges": [None],
+            },
+        }, documents)
+        self.assertFalse(stop)
+        self.assertEqual(
+            outbound[0]["params"]["diagnostics"][0]["code"],
+            "nova.invalidDocument",
+        )
+        self.assertNotIn("file:///workspace/main.nova", documents)
 
     def test_lsp_rejects_truncated_and_oversized_frames(self):
         with self.assertRaisesRegex(ValueError, "truncated"):
