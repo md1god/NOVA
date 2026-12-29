@@ -44,9 +44,25 @@ class RefinementType:
 
 @dataclass(frozen=True)
 class RefinedValue:
-    """A value that passed one named refinement check."""
+    """A value that satisfies one named refinement, even when constructed directly."""
     refinement: RefinementType
     value: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.refinement, RefinementType):
+            raise TypeError("refined value requires a RefinementType")
+        if type(self.value) is not int:
+            raise ValueError("refined value must be a plain integer, not bool or another type")
+        low, high = _BASE_RANGES[self.refinement.base_type]
+        if not (
+            low <= self.value <= high
+            and self.refinement.minimum <= self.value <= self.refinement.maximum
+        ):
+            raise ValueError(
+                f"value is outside refinement {self.refinement.name} "
+                f"({self.refinement.base_type} in "
+                f"[{self.refinement.minimum}, {self.refinement.maximum}])"
+            )
 
 
 @dataclass(frozen=True)
