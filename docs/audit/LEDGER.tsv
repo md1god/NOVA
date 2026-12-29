@@ -353,7 +353,7 @@ tests/js/verify_many.mjs	f9b2ae205962d6df2888152c5d032be074e93ef3	12	pending
 tests/test_adjusted.py	8ea44fe90cbee0a37524d41bd51c54b6dffc0431	89	pending	
 tests/test_archive_bridge.py	5ebb4ae7e45bfbce81514b186dc9673a5da01788	267	pending	
 tests/test_audit_140_141_154.py	e67eb8015e5735b4d435cf671b14a5d66d0a8978	42	pending	
-tests/test_autopilot.py	218a8bb4cd5339b2955726be242c75128cb13adc	882	pending	
+tests/test_autopilot.py	218a8bb4cd5339b2955726be242c75128cb13adc	882	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_autopilot_review.py	6a65292a21eb1f48d392a5e2408f359ff016ed11	45	pending	
 tests/test_autopilot_workflow_gate.py	eeab2c61c87b74118e737c05bb36b15a5d0ff712	46	pending	
 tests/test_bootstrap.py	65e592b05064e11a03cf32bc83c142c5c2160eca	73	pending	
@@ -410,7 +410,7 @@ tests/test_muqattaat.py	1d1c1cb543f390f2d414cfc811e6f6b3ef289a49	24	pending
 tests/test_muqattaat_pooled.py	5d9b7e7b520db98b948888b70c945db3ef90691c	22	pending	
 tests/test_nicomachus.py	3bb27cc792602e786aaeb88a45aba8f8d2145a21	20	pending	
 tests/test_nogil_compat.py	88eac5e2b374311d4c42532678ac421ee4b293da	157	pending	
-tests/test_nova_orchestrator.py	3395284466d596bf196e2d9645b038908ee11f01	651	pending	
+tests/test_nova_orchestrator.py	3395284466d596bf196e2d9645b038908ee11f01	651	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_numeric.py	e125d447a79562d2080dc1c74514134263f75c6b	597	pending	
 tests/test_numeric_properties.py	b28929bad2dee4c1f918bc37ac2dce8275c93f73	646	pending	
 tests/test_obs.py	f6bc5fd2fc558ed2e4f61fb0f720c890d76d75ca	70	pending	
@@ -450,7 +450,7 @@ tests/test_units.py	e64c835796a6bd8e28711d43c05477375e38e4fa	323	pending
 tests/test_units_audit.py	89a7d2e5f176875e8dcef655ff386337e06c0c29	122	pending	
 tests/test_unittest_entrypoint_order.py	822bca06e7808896b3de24eeb5284f181784990b	29	pending	
 tests/test_verifier_agreement.py	35bcd4adab7db463fb2c1242ec5ab7af8d0a657a	31	pending	
-tests/test_wasm.py	8ece14c6eca520735153a1620c3c0b3d70accc6b	705	pending	
+tests/test_wasm.py	8ece14c6eca520735153a1620c3c0b3d70accc6b	705	audited	py_compile OK; unittest PASS (part of 135-test batch) - audited by execution evidence, not line-read
 tests/test_wasm_support_docs.py	6d1a4a043a0f75243ca141c003501f83fec93db6	46	pending	
 tests/test_x3_tensor_contract.py	f50efc73422366452d1343ff9467badb4d7a2576	210	pending	
 tools/autopilot.py	f34714cd80561750971c6b90fbf7cda118118ba0	1512	audited	chunked line-by-line audit; confirmed issue: discard_rejected() restores only policy-violating paths so in-scope changes rejected by checks/review remain staged/worktree for next attempt (comment says put rejected files back) - needs failing test+fix PR
