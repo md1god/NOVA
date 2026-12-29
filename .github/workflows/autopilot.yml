@@ -71,6 +71,9 @@ jobs:
                   raise SystemExit("CODEX_AUTH_JSON must contain a JSON object.")
               print("CODEX_AUTH_JSON is present and contains a JSON object; credential contents were not displayed.")
           PY
+      - name: Record main SHA before autopilot
+        id: before
+        run: echo "sha_before=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
       - name: Run the autopilot
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,3 +101,14 @@ jobs:
           gh auth setup-git
           python tools/autopilot.py --ci dispatch --workers 6 --reviews 2 --max-minutes "$MINUTES" \
             --workdir "/tmp/nova-autopilot" ${ONLY:+--only "$ONLY"}
+      - name: Continue autopilot if this run merged an auto commit
+        if: ${{ success() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main --quiet
+          before="${{ steps.before.outputs.sha_before }}"
+          after="$(git rev-parse origin/main)"
+          if [ "$before" != "$after" ] && git log --format=%s -n 1 origin/main | grep -q '^auto('; then
+            gh workflow run autopilot.yml
+          fi
