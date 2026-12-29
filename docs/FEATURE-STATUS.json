@@ -328,6 +328,19 @@
       "id": "security.isolation",
       "status": "proposed",
       "scope": "Production-grade OS/hardware-enforced isolation and resource quotas."
+    },
+    {
+      "id": "compiler.cli.wasm-build",
+      "status": "partial",
+      "scope": "Command-line source/Core Graph build driver that emits WebAssembly binaries through the existing experimental backend.",
+      "executors": [
+        "nova-build",
+        "wasm-backend"
+      ],
+      "limits": [
+        "Only the existing bool/i32/i64/u64 WebAssembly subset is accepted; unsupported types, operations, effects, and capabilities fail closed.",
+        "This emits WebAssembly, not native CPU executables; no native compiler or linker integration is provided."
+      ]
     }
   ],
   "authoritative_detail": [
