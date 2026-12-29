@@ -154,6 +154,91 @@ graph main {
                 )
             self.assertFalse(output.exists())
 
+    def test_requires_and_ensures_stop_before_output(self):
+        require_source = """graph main {
+  input gate: bool
+  require gate
+  out value = gate
+}
+"""
+        ensure_source = """graph main {
+  no: bool = const false
+  ensure no
+  out value = no
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            require_exe, _ = self.build(require_source, directory, "require")
+            ensure_exe, _ = self.build(ensure_source, directory, "ensure")
+            required = self.run_program(require_exe, "false")
+            ensured = self.run_program(ensure_exe)
+            self.assertEqual(required.returncode, 2)
+            self.assertIn("precondition failed", required.stderr)
+            self.assertEqual(ensured.returncode, 2)
+            self.assertIn("postcondition failed", ensured.stderr)
+            self.assertEqual(required.stdout, "")
+            self.assertEqual(ensured.stdout, "")
+
+    def test_differential_integer_and_boolean_operations(self):
+        source = """graph main {
+  input x: i32
+  input y: i32
+  input flag: bool
+  add: i32 = core.i32.add.checked(left: x, right: y)
+  sub: i32 = core.i32.sub.checked(left: x, right: y)
+  mul: i32 = core.i32.mul.checked(left: x, right: y)
+  div: i32 = core.i32.div.checked(left: x, right: y)
+  rem: i32 = core.i32.rem.checked(left: x, right: y)
+  wrap: i32 = core.i32.mul.wrapping(left: x, right: y)
+  lt: bool = core.i32.lt(left: x, right: y)
+  eq: bool = core.i32.eq(left: x, right: y)
+  inverse: bool = core.bool.not(value: flag)
+  both: bool = core.bool.and(left: flag, right: lt)
+  either: bool = core.bool.or(left: eq, right: inverse)
+  chosen: bool = core.bool.select(condition: flag, if_true: both, if_false: either)
+  out add = add
+  out sub = sub
+  out mul = mul
+  out div = div
+  out rem = rem
+  out wrap = wrap
+  out lt = lt
+  out eq = eq
+  out chosen = chosen
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            executable, module = self.build(source, directory)
+            for x, y, flag in [(-100, 7, True), (12345, -17, False), (0, 9, True),
+                               (2147483647, 1, False), (-2147483648, 3, True)]:
+                expected = execute_module(module, {"x": x, "y": y, "flag": flag})
+                result = self.run_program(executable, x, y, "true" if flag else "false")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), expected)
+
+    def test_output_names_are_emitted_as_safe_json_utf8(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "module": "names",
+            "graphs": [{
+                "name": "main",
+                "nodes": [{
+                    "id": "constant",
+                    "op": "core.const",
+                    "version": 1,
+                    "inputs": {},
+                    "outputs": {"value": "i32"},
+                    "attributes": {"value": 7},
+                }],
+                "outputs": {'quoted"key': "constant.value", "arabic_قيمة": "constant.value"},
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            executable, _ = self.build(module, directory)
+            result = self.run_program(executable)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {'quoted"key': 7, "arabic_قيمة": 7})
+
 
 if __name__ == "__main__":
     unittest.main()
