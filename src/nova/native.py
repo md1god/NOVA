@@ -120,6 +120,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         "#include <string.h>",
         "",
         "int main(int argc, char **argv) {",
+        "  (void)argv;",
         f"  if (argc != {len(params) + 1}) {{",
         f"    fputs({_c_string(f'NOVA native: expected {len(params)} input argument(s).')}, stderr);",
         "    fputc('\\n', stderr);",
