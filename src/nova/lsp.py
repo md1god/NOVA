@@ -112,11 +112,14 @@ def read_message(stream: BinaryIO) -> dict[str, Any] | None:
     if remaining:
         raise ValueError("truncated NOVA LSP message body")
     payload = b"".join(chunks)
-    value = json.loads(
-        payload.decode("utf-8"),
-        object_pairs_hook=_unique_json_object,
-        parse_constant=_reject_json_constant,
-    )
+    try:
+        value = json.loads(
+            payload.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except RecursionError:
+        raise ValueError("NOVA LSP JSON nesting exceeds the parser limit") from None
     if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
         raise ValueError("NOVA LSP message must be a JSON-RPC 2.0 object")
     return value
