@@ -101,6 +101,8 @@ def validate_f64_span(
         raise _invalid("max_array_length", f"must be between 1 and {DEFAULT_MAX_ARRAY_LENGTH}")
     if type(pointer) is not int or not 0 <= pointer < WASM32_ADDRESS_BYTES:
         raise _invalid("pointer", "must be a wasm32 unsigned byte offset")
+    if pointer < _NULL_GUARD_BYTES:
+        raise _invalid("pointer", f"must be at or above the reserved {_NULL_GUARD_BYTES}-byte null guard")
     if pointer % _F64_BYTES:
         raise _invalid("pointer", "must be aligned to 8 bytes")
     if type(length) is not int or not 0 <= length <= max_array_length:
