@@ -84,6 +84,13 @@ class MemorySafetyContractDocTest(unittest.TestCase):
 
 
 class LifetimeModelTest(unittest.TestCase):
+    def test_borrow_counts_reject_bool_and_float_values(self):
+        for immutable, mutable in ((True, 0), (0, False), (1.0, 0), (0, 1.0)):
+            with self.subTest(immutable=immutable, mutable=mutable), self.assertRaisesRegex(
+                ValueError, "plain integers"
+            ):
+                BorrowState(immutable, mutable)
+
     def test_contract_summary_names_required_categories(self):
         summary = contract_summary()
         self.assertEqual(summary["decision"], "D-U3-1")
@@ -128,6 +135,29 @@ class LifetimeModelTest(unittest.TestCase):
         state, borrows = end_immutable_borrow(state, borrows)
         self.assertEqual(state, LifetimeState.LIVE)
         self.assertEqual(borrows, BorrowState())
+
+    def test_borrow_transitions_reject_inconsistent_state_and_counts(self):
+        with self.assertRaises(MemoryContractError):
+            begin_immutable_borrow(LifetimeState.LIVE, BorrowState(1, 0))
+        with self.assertRaises(MemoryContractError):
+            begin_mutable_borrow(LifetimeState.BORROWED_IMMUTABLE, BorrowState())
+        with self.assertRaises(MemoryContractError):
+            move_value(LifetimeState.BORROWED_MUTABLE, BorrowState())
+
+    def test_end_immutable_borrow_cannot_resurrect_moved_or_dropped_value(self):
+        for state in (LifetimeState.MOVED, LifetimeState.DROPPED, LifetimeState.LIVE):
+            with self.subTest(state=state), self.assertRaises(MemoryContractError):
+                end_immutable_borrow(state, BorrowState(1, 0))
+
+    def test_end_mutable_borrow_requires_matching_mutable_borrow_state(self):
+        for state in (
+            LifetimeState.LIVE,
+            LifetimeState.BORROWED_IMMUTABLE,
+            LifetimeState.MOVED,
+            LifetimeState.DROPPED,
+        ):
+            with self.subTest(state=state), self.assertRaises(MemoryContractError):
+                end_mutable_borrow(state, BorrowState(0, 1))
 
     def test_mutable_borrow_is_unique(self):
         state, borrows = begin_mutable_borrow(LifetimeState.LIVE, BorrowState())

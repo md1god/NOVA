@@ -65,6 +65,19 @@ Invalid transitions are contract errors: use-after-move, use-after-drop, double
 drop, drop/move while borrowed, mutable borrow with any other borrow active,
 immutable borrow while mutable borrow active.
 
+### 3.3 Borrow-state consistency
+
+The explicit lifetime state and borrow counters MUST describe the same state. Borrow counts are plain non-negative integers; booleans and floating-point values are rejected:
+
+- `live`: zero active immutable and mutable borrows;
+- `borrowed_immutable`: one or more immutable borrows and zero mutable borrows;
+- `borrowed_mutable`: exactly one mutable borrow and zero immutable borrows;
+- `moved` or `dropped`: zero active borrows.
+
+Beginning or ending a borrow with an inconsistent state/count pair is a contract
+error. An end-borrow transition is valid only from its matching borrowed state;
+it MUST NOT turn a moved or dropped value back into `live`.
+
 ### 3.3 Region lifetimes
 
 Memory regions (arenas) are explicit lifetime scopes, distinct from control-flow
