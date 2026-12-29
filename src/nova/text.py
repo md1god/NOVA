@@ -29,6 +29,7 @@ Rules:
   or ``{i-2}`` replaced by the number. It adds no runtime construct: the result is an ordinary
   finite graph, so node limits still apply (at most 250,000 expanded lines).
 The parser only produces a graph; all semantic checks stay in ``validate_module``.
+Language reference: docs/NOVA-LANGUAGE.md (grammar/limits/lowering; matches this parser).
 Unknown statements are syntax errors (``capability`` and ``using`` are supported; see above).
 """
 from __future__ import annotations
