@@ -296,7 +296,7 @@ examples/experiments/muqattaat/README.md	e8fed3b1fc60491c092f1f48daf8a5cde503e48
 examples/experiments/muqattaat/muqattaat.nova	c24c0119b56aa47a55fd6e3276f9f9861a4b232f	239	pending	
 examples/experiments/muqattaat/muqattaat.receipt.json	7751d7b450239e0cba3a370ddb7f70fa4c45f682	7280	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/pooled.nova	bc899d46238b95270541346829c65f10b3472a9d	170	pending	
-examples/experiments/muqattaat/pooled.receipt.json	80d13a108e8fb8342c3785d31ca0a047db45b9e0	4889	pending	
+examples/experiments/muqattaat/pooled.receipt.json	80d13a108e8fb8342c3785d31ca0a047db45b9e0	4889	audited	verified with nova.receipt.verify_receipt (0 errors); generated receipt not line-read
 examples/experiments/muqattaat/pooled_report.json	0d5a39e7e1fa4307b77246e2d8853964fd0b68d4	38	pending	
 examples/experiments/muqattaat/report.json	c7fccadb10d6bab632b8033e64f832387ad866d6	252	pending	
 examples/experiments/quran-explore/README.md	68fe33ab394c42e21efdebf233eb12a77de2c008	50	pending	
