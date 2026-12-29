@@ -19,6 +19,6 @@
 
 ## Verification
 - Added `tests/test_native.py` for native execution, reference parity, checked overflow, division by zero, wrapping, bools, contracts, input validation, unsupported types, output safety, and JSON output escaping.
-- GitHub Actions verification is pending.
+- Initial GitHub Actions run found two defects: generated C did not mark `argv` unused for graphs with no inputs (fatal under `-Werror`), and two differential tests passed their input mappings as the positional graph-name argument to `execute_module`. Both fixes are applied; the follow-up CI run is pending.
 
 STATUS: in_progress
