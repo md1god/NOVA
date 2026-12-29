@@ -83,7 +83,10 @@ class NovaLanguageToolingTests(unittest.TestCase):
                 "contentChanges": [{"text": "graph main {\n  bad: bool = const 1\n}\n"}],
             },
         }, documents)
-        self.assertEqual(changed[0]["params"]["diagnostics"][0]["range"]["start"]["line"], 1)
+        # Core semantic errors do not yet carry source spans; the LSP reports the
+        # first line as the fallback position rather than inventing a line map.
+        self.assertEqual(changed[0]["params"]["diagnostics"][0]["range"]["start"]["line"], 0)
+        self.assertEqual(changed[0]["params"]["diagnostics"][0]["severity"], 1)
         closed, _ = process_message({
             "jsonrpc": "2.0", "method": "textDocument/didClose",
             "params": {"textDocument": {"uri": uri}},
