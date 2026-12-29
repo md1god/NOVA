@@ -3,6 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+from nova import linter as linter_module
 from nova.core import execute_module, NovaError
 from nova.formatter import format_text
 from nova.linter import lint_text
