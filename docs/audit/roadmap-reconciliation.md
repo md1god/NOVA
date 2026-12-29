@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-29
 **Scope:** Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md.
-**Baseline:** `origin/main` at `be392a6` (feat(stats): replay PRNG stats ops in browser verifier (S2-3) #394), plus local reconciliation fixes in this branch.
-**Dependency note:** U0-1 (`docs/audit/repository-content-review.md`, `agent/cs/u0-1-review`) is not merged on `origin/main` at audit time. This reconciliation is evidence-based against code/tests/specs/docs present on `main`; it does not claim U0-1's content-level review is complete.
+**Baseline:** `main` at `ff1355f32899b8d4bd3687726f960b875ec52ec1` (2026-12-29 documentation checkpoint after PR #416).
+**Dependency note:** U0-1 was merged in PR #400 (merge commit `f5ae29ac`) before this refreshed reconciliation. Its review artifact is now present on `main`; its stated limitations remain explicit.
 
 ## Method
 
@@ -31,12 +31,17 @@
 | Specs vs docs | `spec/NOVA-IR-v0.1.md` remains the v0.1 IR spec draft; `docs/spec/*` contain design/contract docs (including partial/draft S4-2/S3-2/typed-stream-tensor contracts). README/support-matrix do not claim these drafts are fully implemented. | No contradiction found; no spec edits required. |
 | ROADMAP-PROGRESS vs roadmap/universal | Progress ledger is a snapshot with explicit status vocabulary and baseline SHA; it does not claim universal roadmap items complete except where noted. | Consistent as a ledger; universal roadmap remains strategic authority. |
 
-## Remaining / blocker
+## Updated main evidence and separate open work
 
-- **U0-1 dependency (blocker for "complete" reconciliation):** U0-1 "Complete content-level review..." is not merged on `main` and its owned artifacts (`docs/audit/repository-content-review.md`, `docs/changes/U0-1.md`) must not be touched here. A full content-level review may surface additional doc/code contradictions not visible from this targeted reconciliation pass.
-- **Explorer-exported round-trip fixtures:** NOVA-side archive reader/bridge exists, but Explorer-exported fixture round-trips remain open (tracked in legacy roadmap and universal roadmap S4-2/Explorer section).
-- **No spec/contract edits made:** `spec/` and `docs/spec/` were reviewed for contradiction only; no changes.
+- **U0-1 dependency resolved:** PR #400 merged the content-level review artifact `docs/audit/repository-content-review.md` at merge commit `f5ae29ac`. Its inventory and review limits are retained; this document does not overstate it as a line-by-line semantic proof of every test.
+- **S3-2 historical baseline clarified:** the contract text was written on 2026-12-25 and its "no bytes/File.Read" baseline describes that date. Current main has a bytes value type and the scoped File.Read implementation in `src/nova/files.py`, `src/nova/core.py`, `src/nova/pybackend.py` and `tests/test_file_audio_effects.py`. Audio.Read remains unimplemented; C8 scope/expiry/handle lifecycle decisions remain open.
+- **Native AOT status reconciled:** PRs #413 and #414 add a C11 bootstrap compiler for scalar `i32`/bool and a conformance adapter. This is a restricted experimental subset, not a general compiler, stable ABI or sandbox.
+- **Explorer-exported round-trip fixtures:** still a separate open S4-2 interoperability item. Its status is recorded as partial and does not block documentation reconciliation.
+- **WASM matrices:** interpreter/compiled-Python/browser matrix operations exist; WASM deliberately rejects f64 and arrays pending a reviewed memory/array ABI. This remains a distinct S1-4 implementation item, not a documented capability.
+- **Spec discipline:** normative specs were reviewed as dated/draft contracts; no unreviewed semantic or wire-format decision was introduced by this reconciliation.
 
 ## Status
 
-STATUS: partial (targeted reconciliation fixes applied and documented; "complete" reconciliation remains blocked on U0-1 content-level review and on Explorer-exported round-trip fixtures outside this task's ownership).
+## Status
+
+STATUS: complete (U0-1 is merged; current documentation claims have been reconciled; separate unfinished implementation items remain explicitly partial or blocked).
