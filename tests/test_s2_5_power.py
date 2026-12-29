@@ -87,6 +87,49 @@ graph main {
         with self.assertRaises(NovaError):
             mde_two_proportion(0.2, 0.8, 12, 120, 17, 0.05, "reserved-budget", limits)
 
+    def test_extended_calibration_grid_matches_independent_oracle(self):
+        # Broader independent-oracle calibration/coverage (fixed small grid).
+        # Includes null (p0==p1), near-null, high/low endpoints, and signed seeds.
+        power_cases = [
+            (0.1, 0.1, 8, 64, 0, 0.05),      # null/size case
+            (0.1, 0.3, 10, 80, 1, 0.05),
+            (0.3, 0.7, 10, 64, -7, 0.05),
+            (0.8, 0.2, 9, 50, 99, 0.1),
+            (0.01, 0.99, 6, 40, 42, 0.05),
+            (0.5, 0.6, 20, 60, 2**31 - 1, 0.05),
+            (0.25, 0.25, 12, 75, -(2**31), 0.1),
+        ]
+        for args in power_cases:
+            with self.subTest(kind="power", args=args):
+                expected = power_reference(*args)
+                actual = power_two_proportion(*args, "cal-grid", DEFAULT_LIMITS)
+                self.assertEqual(actual, expected)
+                self.assertGreaterEqual(actual, 0.0)
+                self.assertLessEqual(actual, 1.0)
+
+        mde_cases = [
+            (0.2, 0.8, 12, 120, 17, 0.05),
+            (0.1, 0.7, 10, 80, 5, 0.1),
+            (0.5, 0.9, 15, 60, -3, 0.05),
+            (0.0, 0.8, 8, 50, 123, 0.05),
+        ]
+        for args in mde_cases:
+            with self.subTest(kind="mde", args=args):
+                p0, target_power, n, sims, seed, alpha = args
+                expected = mde_reference(*args)
+                actual = mde_two_proportion(*args, "cal-grid", DEFAULT_LIMITS)
+                self.assertEqual(actual, expected)
+                self.assertGreater(actual, 0.0)
+                self.assertLessEqual(p0 + actual, 1.0)
+                self.assertGreaterEqual(
+                    power_two_proportion(p0, p0 + actual, n, sims, seed, alpha, "mde-at", DEFAULT_LIMITS),
+                    target_power)
+                step = (1.0 - p0) / (2**24)
+                below = p0 + actual - step
+                self.assertLess(
+                    power_two_proportion(p0, below, n, sims, seed, alpha, "mde-below", DEFAULT_LIMITS),
+                    target_power)
+
     def test_oversized_integer_inputs_fail_as_nova_errors(self):
         huge = 10 ** 400
         for control, treatment, alpha in (
