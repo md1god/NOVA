@@ -115,7 +115,16 @@ if (quotedResult.status === "unsupported") process.exit(2);
         self.assertEqual(run_js({"forged_loop": forged}), {"forged_loop": "failed"})
 
     def test_unsupported_is_never_verified(self):
-        array = make_receipt(parse_text("module m\ngraph g {\n a: f64[] = const [1.5, 2.5]\n r: f64 = core.f64a.var.sample(array: a)\n out r = r\n}\n"))
+        array_mod = {
+            "format":"nova.graph/0.1","module":"m","graphs":[{"name":"main","nodes":[
+                {"id":"a","op":"core.const","version":1,"inputs":{},"attributes":{"value":[1.5,2.5,3.5]},"outputs":{"value":"f64[]"}},
+                {"id":"b","op":"core.const","version":1,"inputs":{},"attributes":{"value":[1.0,2.0,3.0]},"outputs":{"value":"f64[]"}},
+                {"id":"p","op":"core.const","version":1,"inputs":{},"attributes":{"value":10},"outputs":{"value":"i32"}},
+                {"id":"s","op":"core.const","version":1,"inputs":{},"attributes":{"value":1},"outputs":{"value":"i32"}},
+                {"id":"r","op":"core.stats.permutation_test.corr","version":1,"inputs":{"x":"a.value","y":"b.value","permutations":"p.value","seed":"s.value"},"outputs":{"value":"f64"},"attributes":{}},
+            ],"outputs":{"r":"r.value"}}]
+        }
+        array = make_receipt(array_mod)
         u64 = make_receipt(parse_text("module m\ngraph g {\n a: u64 = const 5\n out r = a\n}\n"))
         floaty = json.dumps(make_receipt(parse_text("module m\ngraph g {\n a: i32 = const 5\n out r = a\n}\n")))
         floaty = floaty.replace('"value": 5', '"value": 5.0')  # JSON.parse cannot tell 5.0 from 5
@@ -432,6 +441,71 @@ graph main {
         }
         got = run_js(cases)
         self.assertEqual(got, {k: "failed" for k in cases})
+
+    def _var_module(self):
+        return parse_text("""module var
+graph main {
+  input x: f64[]
+  result: f64 = core.f64a.var.sample(array: x)
+  out result = result
+}
+""")
+
+    def _std_module(self):
+        return parse_text("""module std
+graph main {
+  input x: f64[]
+  result: f64 = core.f64a.std.sample(array: x)
+  out result = result
+}
+""")
+
+    def _append_module(self):
+        return parse_text("""module app
+graph main {
+  input x: f64[]
+  input v: f64
+  result: f64[] = core.f64a.append(array: x, value: v)
+  out result = result
+}
+""")
+
+    def _pearson_module(self):
+        return parse_text("""module pear
+graph main {
+  input x: f64[]
+  input y: f64[]
+  result: f64 = core.f64a.corr.pearson(x: x, y: y)
+  out result = result
+}
+""")
+
+    def _cohens_d_module(self):
+        return parse_text("""module cd
+graph main {
+  input x: f64[]
+  input y: f64[]
+  result: f64 = core.stats.cohens_d(x: x, y: y)
+  out result = result
+}
+""")
+
+    def test_deterministic_stats_match_python_reference_in_browser(self):
+        var_mod = self._var_module()
+        std_mod = self._std_module()
+        append_mod = self._append_module()
+        pear_mod = self._pearson_module()
+        cd_mod = self._cohens_d_module()
+        cases = {
+            "var_simple": make_receipt(var_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0]}),
+            "std_simple": make_receipt(std_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0]}),
+            "append": make_receipt(append_mod, inputs={"x": [1.0, 2.0], "v": 3.0}),
+            "pearson": make_receipt(pear_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0], "y": [2.0, 4.0, 6.0, 8.0]}),
+            "pearson_inv": make_receipt(pear_mod, inputs={"x": [1.0, 2.0, 3.0, 4.0], "y": [8.0, 6.0, 4.0, 2.0]}),
+            "pearson_large": make_receipt(pear_mod, inputs={"x": [1e200, 2e200, 3e200, 4e200], "y": [4e200, 3e200, 2e200, 1e200]}),
+            "cohens_d": make_receipt(cd_mod, inputs={"x": [1.0, 2.0, 3.0], "y": [2.0, 3.0, 4.0]}),
+        }
+        self.assertEqual(run_js(cases), {k: "verified" for k in cases})
 
     def test_fisher_exact_rejects_invalid_margins_in_browser(self):
         module = parse_text("""module fisher
