@@ -49,6 +49,8 @@ jobs:
         run: nova-conformance conformance --backend python
       - name: Conformance (wasm backend, supported subset; unsupported cases are reported as skipped)
         run: nova-conformance conformance --backend wasm
+      - name: Conformance (native C11 subset; unsupported cases are skipped, never passes)
+        run: nova-conformance conformance --backend native
       - name: NOVA reproducibility experiment (20 fixed cases)
         run: python tools/reproducibility_experiment.py --report experiment-report.json --repeats 100
       - name: Publish experiment report in job log
