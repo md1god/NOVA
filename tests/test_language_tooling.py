@@ -106,19 +106,19 @@ class NovaLanguageToolingTests(unittest.TestCase):
     def test_lsp_rejects_duplicate_headers_and_duplicate_json_members(self):
         with self.assertRaisesRegex(ValueError, "unique"):
             read_message(io.BytesIO(
-                b"Content-Length: 2\\r\\ncontent-length: 2\\r\\n\\r\\n{}"
+                b"Content-Length: 2\r\ncontent-length: 2\r\n\r\n{}"
             ))
         raw = b'{"jsonrpc":"2.0","jsonrpc":"1.0","method":"exit"}'
-        frame = f"Content-Length: {len(raw)}\\r\\n\\r\\n".encode("ascii") + raw
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
         with self.assertRaisesRegex(ValueError, "duplicate JSON member"):
             read_message(io.BytesIO(frame))
 
     def test_lsp_bounds_headers_and_rejects_nonstandard_json_numbers(self):
         with patch.object(lsp_module, "MAX_HEADER_BYTES", 32):
             with self.assertRaisesRegex(ValueError, "headers exceed"):
-                read_message(io.BytesIO(b"X-Large: " + b"x" * 40 + b"\\r\\n\\r\\n"))
+                read_message(io.BytesIO(b"X-Large: " + b"x" * 40 + b"\r\n\r\n"))
         raw = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"x":NaN}}'
-        frame = f"Content-Length: {len(raw)}\\r\\n\\r\\n".encode("ascii") + raw
+        frame = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii") + raw
         with self.assertRaisesRegex(ValueError, "non-standard JSON"):
             read_message(io.BytesIO(frame))
 
@@ -133,7 +133,7 @@ class NovaLanguageToolingTests(unittest.TestCase):
 
     def test_lsp_bounds_open_document_count_and_utf8_bytes(self):
         documents = {}
-        with patch.object(lsp_module, "MAX_OPEN_DOCUMENTS", 1), \\
+        with patch.object(lsp_module, "MAX_OPEN_DOCUMENTS", 1), \
              patch.object(lsp_module, "MAX_DOCUMENT_BYTES", 4):
             first, _ = process_message({
                 "jsonrpc": "2.0", "method": "textDocument/didOpen",
