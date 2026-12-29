@@ -28,6 +28,29 @@ What we do **not** copy: machine-code-level verification, a custom proof assista
 solve memory-safety problems NOVA's immutable graph does not have. Rattle is also an unmaintained research
 preview; we take its ideas, not a dependency.
 
+## Blood (Anomaly, early pre-alpha, December 2026)
+
+Blood is an MIT-licensed systems language from the OpenCode team. Facts below come from its README at tag v0.0.19
+(`raw.githubusercontent.com/anomalyco/blood/v0.0.19/README.md`), read on 2026-12-29. Its own README warns: pre-alpha,
+no backward compatibility before 1.0, known gaps in the ownership checker, and unaudited cryptography and TLS.
+A video summary also claims refinement types (`type Month = u8 where ...`); the README does not document them, so
+treat that one as unverified until the source or docs are read. Speed figures (ripgrep, jq) are the authors' own and
+not independently reproduced.
+
+| Blood idea | What NOVA does with it | Roadmap item |
+|---|---|---|
+| `needs { Service }` on a function and `provide { ... }` in tests that swap in a deterministic provider | Service effects: graphs declare needs, tests and receipts supply deterministic providers, and the receipt records which one ran. Builds on the existing capability slice. | U3-7 |
+| Property tests with a seed, shrinking to a small input and a printed `--replay` command | Already started: seeded differential and property tests with shrinking (U1-4, partial). Keep the replay command idea. | U1-4 |
+| Incremental `check` and `test` that skip work whose inputs cannot have changed | Content-addressed verification cache that must equal a full run. | U8-6 |
+| Refinement types with `where` (video claim) | Named value types with a decidable predicate; a check is evidence for a value, not a proof. | U2-7 |
+| `verify` model checking of a finite model | Already planned as finite-range and counterexample certificates (U12-3). | U12-3 |
+| `race {}` and structured concurrency | Already planned in Stage 3 (typed errors, cancellation, structured concurrency) and Stage 13. | U3-3, U13 |
+| Ownership checking without lifetimes | Not copied: NOVA's graph is immutable, so it does not have the aliasing problem. Revisit with the native backend (Stage 4). | none |
+
+What we do **not** copy: its ownership model, its native UI library, or any code. It is a language that wants to win on
+speed; NOVA's aim is one checkable meaning shared by several executors, so its ideas help only where they make that
+meaning easier to verify.
+
 ## Other languages
 
 | Language / system | Idea we take | Where |

@@ -1,4 +1,4 @@
-"""Guard the 111-item universal roadmap task graph and its execution scopes."""
+"""Guard the 114-item universal roadmap task graph and its execution scopes."""
 from __future__ import annotations
 
 import importlib.util
@@ -17,8 +17,8 @@ ROADMAP_TASKS = [task for task in TASKS if task["id"].startswith("U")]
 
 
 class RoadmapTaskGraphTests(unittest.TestCase):
-    def test_all_111_universal_items_are_represented(self):
-        self.assertEqual(len(ROADMAP_TASKS), 111)
+    def test_all_114_universal_items_are_represented(self):
+        self.assertEqual(len(ROADMAP_TASKS), 114)
         self.assertEqual(
             {int(task["id"].split("-")[0][1:]) for task in ROADMAP_TASKS},
             set(range(19)),

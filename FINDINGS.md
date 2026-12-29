@@ -117,6 +117,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-26) the 111 open items of the universal roadmap are autopilot tasks `U0-1` … `U18-6`; none is complete yet, and each is ticked only from a change note with `STATUS: complete` and evidence. · البنود الـ111 المفتوحة في الخارطة الشاملة صارت مهام للـautopilot؛ لم يكتمل أيٌّ منها بعد، ولا يُعلَّم إلا من ملاحظة تغيير فيها `STATUS: complete` مع دليل.
 
+(2026-12-29) Blood lessons queued as three new autopilot tasks, none implemented: `U2-7` refinement value types, `U3-7` service effects (needs/provide-style deterministic providers), `U8-6` incremental verification. Source: Blood README v0.0.19; the `where` refinement syntax appears only in a video summary and is unverified. The universal roadmap is now 114 items. · دروس Blood في الطابور كثلاث مهام جديدة للطيار الآلي، ولم يُنفَّذ أيٌّ منها: `U2-7` أنواع مقيّدة، `U3-7` آثار خدمات بمزوّدات حتمية، `U8-6` تحقق تزايدي. المصدر README الإصدار v0.0.19؛ صيغة `where` مذكورة في ملخص فيديو فقط وغير مؤكدة. الخارطة صارت 114 بندًا.
+
 ## Rattle research · أبحاث Rattle
 
 Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics/rattle) on 2026-12-24. The useful design lessons for NOVA are proof-oriented function contracts, explicit proof obligations over an intermediate representation, independently checked lowering stages, and a documented trusted base. Rattle is a research preview, not maintained or accepting contributions, and its own README warns that it is unaudited and has known gaps. NOVA records these as research inputs only; no Rattle proof capability, compiler guarantee, or AnTT dependency is claimed. See `docs/LANGUAGE-RESEARCH-MATRIX.md`.
