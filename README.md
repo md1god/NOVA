@@ -9,59 +9,61 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 > **Status: experimental v0.1 prototype.** This repository contains a versioned JSON-graph validator, Python reference interpreter and backend, a limited NOVA Text authoring syntax, scalar `i32`/`i64`/`u64`/`f64`, boolean, and limited `str` operations, one-dimensional `f64[]` scientific operations, an experimental bounded scalar loop-fold, and a browser receipt verifier for a narrower supported subset. These features have explicit executor-specific limits; they do not make NOVA a general-purpose production language yet. NOVA is not a production compiler, secure sandbox, native processor, formal proof system, or demonstrated performance improvement.
 
-- 2026-12-29: Audit remaining code/tests batch 12 (648 lines): 16 unittest modules 39 tests PASS, JS sqrt oracle 140 inputs PASS, verify/verify_many exit 0, pyproject TOML OK. ? ????? ???? 12 ????.
+- 2026-12-29: Final docs audit batch 9 (README/FINDINGS): README.md (1704 lines) and FINDINGS.md (876 lines) reviewed line-by-line; mangled Arabic placeholder text in recent audit-log entries restored to UTF-8; stale cross-document status claims corrected; no confirmed code bug; docs hygiene checks pass. Ledger pending now 0. · تدقيق الوثائق الأخير الدفعة 9 (README/FINDINGS): مراجعة README.md وFINDINGS.md سطرًا بسطر، وإصلاح النص العربي المشوّه في سجلات التدقيق الأخيرة، وتصحيح ادعاءات الحالة المتقادمة بين الوثائق؛ لا عيب مؤكد في الشيفرة، ونجحت فحوص نظافة الوثائق؛ المعلّق في السجل الآن 0.
 
-- 2026-12-29: Audit src/tests batch 11 (1438 lines): 23 test modules py_compile+unittest PASS (87 tests). ? ????? ???? 11 ????.
+- 2026-12-29: Audit remaining code/tests batch 12 (648 lines): 16 unittest modules 39 tests PASS, JS sqrt oracle 140 inputs PASS, verify/verify_many exit 0, pyproject TOML OK. · تدقيق الدفعة 12 المتبقية من الشيفرة والاختبارات: 16 وحدة اختبار و39 اختبارًا ناجحًا، ومرجع الجذر التربيعي بـ140 مدخلًا ناجحًا، وفحص verify/verify_many بالرمز 0، وTOML سليم.
 
-- 2026-12-29: Audit src/tests batch 10 (1510 lines): 15 test modules + JSON fixture + JS f64 oracle harness verified; 89+2 Python tests OK, JS oracle 2028 checks + sqrt 140 inputs PASS. ? ????? ???? 10 ????.
+- 2026-12-29: Audit src/tests batch 11 (1438 lines): 23 test modules py_compile+unittest PASS (87 tests). · تدقيق الدفعة 11 من src/tests: 23 وحدة اختبار تُصرّف وتنجح (87 اختبارًا).
 
-- 2026-12-29: Audit src/tests batch 9 (1587 lines): 11 test modules py_compile+unittest PASS (254 tests). ? ????? src/tests ???? 9 ????.
+- 2026-12-29: Audit src/tests batch 10 (1510 lines): 15 test modules + JSON fixture + JS f64 oracle harness verified; 89+2 Python tests OK, JS oracle 2028 checks + sqrt 140 inputs PASS. · تدقيق الدفعة 10 من src/tests: 15 وحدة اختبار وملف JSON ومحرّك مرجع f64، ونجاح 89+2 اختبار Python و2028 فحصًا لمرجع f64 و140 مدخلًا لمرجع الجذر التربيعي.
 
-- 2026-12-29: Audit src/tests/scripts batch 8 (1578 lines): 7 tests + perf_baseline.py compile/run PASS (67 tests, 1 skipped). ? ????? ???? 8 ????.
+- 2026-12-29: Audit src/tests batch 9 (1587 lines): 11 test modules py_compile+unittest PASS (254 tests). · تدقيق الدفعة 9 من src/tests: 11 وحدة اختبار تُصرّف وتنجح (254 اختبارًا).
 
-- 2026-12-29: Audit src/tests/scripts batch 7 (1772 lines): 7 test modules + repro_benchmark.py compile/run PASS (81 tests, 2 skipped). ? ????? ???? 7 ????.
+- 2026-12-29: Audit src/tests/scripts batch 8 (1578 lines): 7 tests + perf_baseline.py compile/run PASS (67 tests, 1 skipped). · تدقيق الدفعة 8 من src/tests/scripts: 7 ملفات اختبار وتشغيل perf_baseline.py ناجح (67 اختبارًا، وتخطٍّ واحد).
 
-- 2026-12-29: Audit src/tests batch 6 (2357 lines): 8 test modules py_compile+unittest PASS (109 tests, 2 skipped). ? ????? src/tests ???? 6 ????.
+- 2026-12-29: Audit src/tests/scripts batch 7 (1772 lines): 7 test modules + repro_benchmark.py compile/run PASS (81 tests, 2 skipped). · تدقيق الدفعة 7 من src/tests/scripts: 7 وحدات اختبار وتشغيل repro_benchmark.py ناجح (81 اختبارًا، وتخطيان).
 
-- 2026-12-29: S5-5 documented proof-system evaluation added (proposal only; no tool selected/installed). ? ????? ???? ??????? ??????? ?? S5-5 (????? ??? ???? ??????/?????).
+- 2026-12-29: Audit src/tests batch 6 (2357 lines): 8 test modules py_compile+unittest PASS (109 tests, 2 skipped). · تدقيق الدفعة 6 من src/tests: 8 وحدات اختبار تُصرّف وتنجح (109 اختبارات، وتخطيان).
 
-- 2026-12-29: Registry reconciliation: S2-4/S4-4/S4-6 set to done with verified evidence notes; S0-1/S5-5/S5-6 kept blocked with explicit reasons. ? ?????? ?????: ????? S2-4/S4-4/S4-6 ???????? ?????? S0-1/S5-5/S5-6 ?????? ?????? ?????.
+- 2026-12-29: S5-5 documented proof-system evaluation added (proposal only; no tool selected/installed). · أُضيف تقييم موثّق لأنظمة الإثبات لـS5-5 (اقتراح فقط؛ لم تُختر أو تُثبّت أي أداة).
 
-- 2026-12-29: Audit src/tests/scripts batch 4 (2634 lines): nova_orchestrator.py py_compile + 4 test modules PASS (126 tests). ? ????? ???? 4: py_compile + unittest ????.
+- 2026-12-29: Registry reconciliation: S2-4/S4-4/S4-6 set to done with verified evidence notes; S0-1/S5-5/S5-6 kept blocked with explicit reasons. · توحيد السجل: اعتماد S2-4/S4-4/S4-6 منجزة مع ملاحظات أدلة متحققة، وإبقاء S0-1/S5-5/S5-6 محجوبة بأسباب صريحة.
 
-- 2026-12-29: Audit src/tests batch 3 (2408 lines): numeric/numeric_properties/independent_verifier/browser_verifier py_compile+unittest PASS (118 tests). ? ????? src/tests ???? 3: py_compile + unittest ????.
+- 2026-12-29: Audit src/tests/scripts batch 4 (2634 lines): nova_orchestrator.py py_compile + 4 test modules PASS (126 tests). · تدقيق الدفعة 4 من src/tests/scripts: تصريف nova_orchestrator.py ونجاح 4 وحدات اختبار (126 اختبارًا).
 
-- 2026-12-29: Audit src/tests batch 2 (2238 lines): test_autopilot/test_wasm/test_nova_orchestrator py_compile+unittest PASS (135 tests, 2 skipped). ? ????? src/tests ???? 2: py_compile + unittest ????.
+- 2026-12-29: Audit src/tests batch 3 (2408 lines): numeric/numeric_properties/independent_verifier/browser_verifier py_compile+unittest PASS (118 tests). · تدقيق الدفعة 3 من src/tests: تصريف ونجاح numeric/numeric_properties/independent_verifier/browser_verifier (118 اختبارًا).
 
-- 2026-12-29: Audit src/tools batch 1: `tools/autopilot_tasks.json` (3861 lines) structurally validated (JSON parse, 125 tasks, unique IDs). No confirmed bug. ? ????? src/tools ???? 1: ???? ????? ?? autopilot_tasks.json ???? ????? ?????.
+- 2026-12-29: Audit src/tests batch 2 (2238 lines): test_autopilot/test_wasm/test_nova_orchestrator py_compile+unittest PASS (135 tests, 2 skipped). · تدقيق الدفعة 2 من src/tests: تصريف ونجاح test_autopilot/test_wasm/test_nova_orchestrator (135 اختبارًا، وتخطيان).
 
-- 2026-12-29: Audit docs/examples/conformance/benchmarks/spec batch 8 (final tail, 65 files, 1222 lines): JSON parsed, NOVA load_module OK, md red-flag scan. No confirmed bug. Scope pending now 0. ? ????? ?????? 8 (?????): ??? 65 ???? ?? bug ????? ???????? ?? ?????? 0.
+- 2026-12-29: Audit src/tools batch 1: `tools/autopilot_tasks.json` (3861 lines) structurally validated (JSON parse, 125 tasks, unique IDs). No confirmed bug. · تدقيق الدفعة 1 من src/tools: تحقق بنيوي من tools/autopilot_tasks.json (3861 سطرًا، JSON صالح، 125 مهمة بمعرّفات فريدة). لا عيب مؤكد.
 
-- 2026-12-29: Audit docs/conformance/examples batch 7 (27 files, 1517 lines): JSON/schema parse + nova load_module + md chunk review. No confirmed bug. ? ????? ???? 7: ???/?????? 27 ??? ???? bug ????.
+- 2026-12-29: Audit docs/examples/conformance/benchmarks/spec batch 8 (final tail, 65 files, 1222 lines): JSON parsed, NOVA load_module OK, md red-flag scan. No confirmed bug. Scope pending now 0. · تدقيق الدفعة 8 من docs/examples/conformance/benchmarks/spec (الجزء الأخير، 65 ملفًا، 1222 سطرًا): JSON صالح، وتحميل NOVA عبر load_module ناجح، وفحص علامات markdown. لا عيب مؤكد؛ المعلّق في النطاق الآن 0.
 
-- 2026-12-29: Audit docs/spec/bench/examples batch 6 (17 files, 1504 lines): py_compile/load_module/JSON parse + md chunk review. No confirmed bug. ? ????? ???? 6: ???/?????? 17 ??? ???? bug ????.
+- 2026-12-29: Audit docs/conformance/examples batch 7 (27 files, 1517 lines): JSON/schema parse + nova load_module + md chunk review. No confirmed bug. · تدقيق الدفعة 7 من docs/conformance/examples (27 ملفًا، 1517 سطرًا): تحقق JSON/schema وتحميل NOVA ومراجعة markdown. لا عيب مؤكد.
 
-- 2026-12-29: Audit docs/spec/security batch 5 (14 files, 1527 lines): report.json parsed + md chunk-reviewed. No confirmed bug. ? ????? ???? 5: ???/?????? 14 ??? ???? bug ????.
+- 2026-12-29: Audit docs/spec/bench/examples batch 6 (17 files, 1504 lines): py_compile/load_module/JSON parse + md chunk review. No confirmed bug. · تدقيق الدفعة 6 من docs/spec/bench/examples (17 ملفًا، 1504 سطرًا): تصريف/تحميل/تحقق JSON ومراجعة markdown. لا عيب مؤكد.
 
-- 2026-12-29: Audit docs/spec/bench/examples batch 4 (10 files, 1560 lines): load_module/py_compile/JSON parse + md chunk review. No confirmed bug. ? ????? ???? 4: ???/?????? 10 ????? ???? bug ????.
+- 2026-12-29: Audit docs/spec/security batch 5 (14 files, 1527 lines): report.json parsed + md chunk-reviewed. No confirmed bug. · تدقيق الدفعة 5 من docs/spec/security (14 ملفًا، 1527 سطرًا): تحقق report.json ومراجعة markdown. لا عيب مؤكد.
 
-- 2026-12-29: Audit docs/examples/bench batch 3 (8 files, 1630 lines): md chunk-reviewed (core-v1/S0-2/proof/blockers), NOVA modules load_module OK, bench py_compile OK, parallel-status JSON parsed. No confirmed bug. ? ????? ???? 3: ??????/??? 8 ????? ???? bug ????.
+- 2026-12-29: Audit docs/spec/bench/examples batch 4 (10 files, 1560 lines): load_module/py_compile/JSON parse + md chunk review. No confirmed bug. · تدقيق الدفعة 4 من docs/spec/bench/examples (10 ملفات، 1560 سطرًا): تحميل/تصريف/تحقق JSON ومراجعة markdown. لا عيب مؤكد.
 
-- 2026-12-29: Audit docs/spec/examples batch 2 (8 files, 2268 lines): JSON parsed (feature-status/report/proof schema) + md chunk-reviewed (spec/roadmap/audit-baseline/journal/S4-2 design). No confirmed bug. ? ????? docs/spec/examples ???? 2: ??? JSON + ?????? chunked ??????? ?????? ???? bug ????.
+- 2026-12-29: Audit docs/examples/bench batch 3 (8 files, 1630 lines): md chunk-reviewed (core-v1/S0-2/proof/blockers), NOVA modules load_module OK, bench py_compile OK, parallel-status JSON parsed. No confirmed bug. · تدقيق الدفعة 3 من docs/examples/bench (8 ملفات، 1630 سطرًا): مراجعة markdown وتحقق وحدات NOVA وتصريف bench وتحقق JSON. لا عيب مؤكد.
 
-- 2026-12-29: Audit docs/examples batch 1 (2744 lines): reviewed ROADMAP-UNIVERSAL.md/ar, task-registry.json (JSON parse), stage1_discovery.nova (load_module). No confirmed bug. ? ????? docs/examples ???? 1: ??????/??? ??????? ??????? ???? bug ????.
+- 2026-12-29: Audit docs/spec/examples batch 2 (8 files, 2268 lines): JSON parsed (feature-status/report/proof schema) + md chunk-reviewed (spec/roadmap/audit-baseline/journal/S4-2 design). No confirmed bug. · تدقيق الدفعة 2 من docs/spec/examples (8 ملفات، 2268 سطرًا): تحقق JSON ومراجعة markdown (المواصفة والخارطة والأساس والسجل وتصميم S4-2). لا عيب مؤكد.
 
-- 2026-12-29: Audit receipts batch 5: verified 2 receipts (stage2_holdout 1889 lines, iris 1248 lines) with `nova.receipt.verify_receipt` (0 errors each); ledger updated. ? ????? ??????? 5: ???? ??????? ??????? (0 ????? ??? ?????) ?????? LEDGER.
+- 2026-12-29: Audit docs/examples batch 1 (2744 lines): reviewed ROADMAP-UNIVERSAL.md/ar, task-registry.json (JSON parse), stage1_discovery.nova (load_module). No confirmed bug. · تدقيق الدفعة 1 من docs/examples (2744 سطرًا): مراجعة ROADMAP-UNIVERSAL.md/ar وتحقق task-registry.json وتحميل stage1_discovery.nova. لا عيب مؤكد.
 
-- 2026-12-29: Audit receipts batch 4: verified `examples/experiments/muqattaat/pooled.receipt.json` (4889 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. ? ????? ??????? 4: ?? ?????? ?? ??????? ??????? ??????? (0 ?????) ?????? LEDGER.
+- 2026-12-29: Audit receipts batch 5: verified 2 receipts (stage2_holdout 1889 lines, iris 1248 lines) with `nova.receipt.verify_receipt` (0 errors each); ledger updated. · تدقيق دفعة الإيصالات 5: التحقق من إيصالين (stage2_holdout وiris) عبر nova.receipt.verify_receipt بلا أخطاء، وتحديث السجل.
 
-- 2026-12-29: Audit receipts batch 3: verified `examples/experiments/diabetes-scan/diabetes.receipt.json` (6697 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. ? ????? ??????? 3: ?? ?????? ?? ??????? ??????? ??????? (0 ?????) ?????? LEDGER.
+- 2026-12-29: Audit receipts batch 4: verified `examples/experiments/muqattaat/pooled.receipt.json` (4889 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. · تدقيق دفعة الإيصالات 4: التحقق من examples/experiments/muqattaat/pooled.receipt.json عبر nova.receipt.verify_receipt بلا أخطاء، وتحديث السجل.
 
-- 2026-12-29: Audit receipts batch 2: verified `examples/experiments/muqattaat/muqattaat.receipt.json` (7280 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. ? ????? ??????? 2: ?? ?????? ?? ??????? ??????? ??????? (0 ?????) ?????? LEDGER.
+- 2026-12-29: Audit receipts batch 3: verified `examples/experiments/diabetes-scan/diabetes.receipt.json` (6697 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. · تدقيق دفعة الإيصالات 3: التحقق من examples/experiments/diabetes-scan/diabetes.receipt.json عبر nova.receipt.verify_receipt بلا أخطاء، وتحديث السجل.
 
-- 2026-12-29: Audit receipts batch 1: verified `examples/experiments/quran-explore/stage1_discovery.receipt.json` (12710 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. ? ????? ??????? 1: ?? ?????? ?? ??????? ??????? ??????? (0 ?????) ?????? LEDGER.
+- 2026-12-29: Audit receipts batch 2: verified `examples/experiments/muqattaat/muqattaat.receipt.json` (7280 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. · تدقيق دفعة الإيصالات 2: التحقق من examples/experiments/muqattaat/muqattaat.receipt.json عبر nova.receipt.verify_receipt بلا أخطاء، وتحديث السجل.
 
-- 2026-12-29: Autopilot chaining: workflow records main SHA before run and dispatches `autopilot.yml` again only on success when `origin/main` advanced to an `auto(` commit. Schedule/triggers/concurrency/job-if unchanged. ? ????? autopilot: ???? SHA ??? ??????? ?????? autopilot ??? ???? ??? ??? ?????? ???? ??? commit ???? ?? `auto(`? ???? ????? ??????/????????/concurrency/if.
+- 2026-12-29: Audit receipts batch 1: verified `examples/experiments/quran-explore/stage1_discovery.receipt.json` (12710 lines) with `nova.receipt.verify_receipt` (0 errors); ledger updated. · تدقيق دفعة الإيصالات 1: التحقق من examples/experiments/quran-explore/stage1_discovery.receipt.json عبر nova.receipt.verify_receipt بلا أخطاء، وتحديث السجل.
+
+- 2026-12-29: Autopilot chaining: workflow records main SHA before run and dispatches `autopilot.yml` again only on success when `origin/main` advanced to an `auto(` commit. Schedule/triggers/concurrency/job-if unchanged. · تسلسل autopilot: يسجّل سير العمل بصمة main قبل التشغيل، ثم يعيد إطلاق autopilot.yml فقط عند النجاح وتقدّم origin/main إلى commit تبدأ رسالته بـauto(؛ دون تغيير المشغّلات/التزامن/الشرط.
 
 <div dir="rtl" lang="ar">
 
@@ -190,7 +192,7 @@ These are design goals, not proven advantages. Claims about speed, compactness, 
 
 See [Architecture](docs/architecture.md) and the [v0.1 draft specification](spec/NOVA-IR-v0.1.md).
 
-The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). The new [proof-artifact RFC](docs/PROOF-ARTIFACTS-001.md), with a proposed [JSON envelope schema](docs/schemas/nova-proof-artifact-0.1.schema.json), separates reproducible receipts and runtime contracts from future machine-checked proofs; both are design-only and no proof checker is implemented. Comparative research, including Anthropic's Rattle, is recorded in the [language research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The current [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) is a draft that defines candidate branch and bounded-loop semantics; it is not implemented or accepted.
+The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprint](docs/CORE-V1-SEMANTIC-DESIGN.md). The new [proof-artifact RFC](docs/PROOF-ARTIFACTS-001.md), with a proposed [JSON envelope schema](docs/schemas/nova-proof-artifact-0.1.schema.json), separates reproducible receipts and runtime contracts from future machine-checked proofs; both are design-only and no proof checker is implemented. Comparative research, including Anthropic's Rattle, is recorded in the [language research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The [control-flow RFC](docs/RFC-CONTROL-FLOW-001.md) remains a draft for broader control-flow semantics; the experimental `core.region.if` and bounded `core.loop.fold` described above are implemented only for their validated subsets.
 
 
 <div dir="rtl" lang="ar">
@@ -305,9 +307,9 @@ python -m unittest discover -s tests -v
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems, contracts}` (`contracts` is `none`, `holds` or `violated`).
 
-It supports i32/i64/bool, the scalar f64 subset, basic `f64[]` operations (`core.f64a.len`, `get`, `dot`, `sum`, `mean`, `min` and `max`), and bounded `core.loop.fold` programs. Browser arrays are limited to 1,000,000 elements; loop bodies and loop state remain scalar-only, and replay is capped at 5,000,000 body-node evaluations. Integers exactly at ±2^53 remain exactly representable and are accepted in f64/f64[] positions; integers outside that range are reported as `unsupported` rather than being rounded or misclassified as invalid. Remaining array operations, statistical operations, capabilities and effects remain unsupported. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts; browser arrays and the verifier/Python edge cases have focused regression tests. CI runs the full suite and interpreter/Python/WASM conformance on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. The WASM backend currently conforms on 93/129 corpus cases; 36 unsupported cases are explicitly skipped, not counted as passes. The per-commit f64 oracle matrix checks 140 Decimal-derived square-root vectors against `f64.sqrt`/`Math.sqrt` and 169 exact-rational input pairs (2,028 JavaScript checks) covering `add`/`sub`/`mul`/`div`, all six comparisons, `neg`, and `abs`, including signed zero, subnormals, overflow, and division by zero, on Ubuntu x64 and Ubuntu ARM64 with explicit runner-architecture assertions. macOS ARM64 runs the same checks in a separate scheduled/manual workflow (`.github/workflows/sqrt-macos.yml`) because hosted macOS runners can cancel queued jobs before they start. Each primary CI job also has an explicit timeout: 20 minutes for the Python test/conformance matrix, 10 minutes for each f64 oracle job, and 15 minutes for Pages deployment. "Verified" means reproducible, not authentic.
+It supports i32/i64/bool, the scalar f64 subset, basic `f64[]` operations (`core.f64a.len`, `get`, `dot`, `sum`, `mean`, `min` and `max`), and bounded `core.loop.fold` programs. Browser arrays are limited to 1,000,000 elements; loop bodies and loop state remain scalar-only, and replay is capped at 5,000,000 body-node evaluations. Integers exactly at ±2^53 remain exactly representable and are accepted in f64/f64[] positions; integers outside that range are reported as `unsupported` rather than being rounded or misclassified as invalid. Remaining array operations, PRNG-dependent Track S statistical operations (permutation/bootstrap/scan/power/MDE), capabilities and effects remain unsupported; deterministic `core.stats.fisher_exact`, `chi_square`, `p_adjust.bonferroni`/`bh`, `confirm.bh`, and `split.discovery`/`holdout` are replayed. The i64/loop implementation is covered by differential tests for arithmetic/overflow, comparisons, casts, and loop receipts; browser arrays and the verifier/Python edge cases have focused regression tests. CI runs the full suite and interpreter/Python/WASM conformance on Python 3.10, 3.12, and 3.13, plus the browser verifier under Node.js 22. The WASM backend currently conforms on 93/129 corpus cases; 36 unsupported cases are explicitly skipped, not counted as passes. The per-commit f64 oracle matrix checks 140 Decimal-derived square-root vectors against `f64.sqrt`/`Math.sqrt` and 169 exact-rational input pairs (2,028 JavaScript checks) covering `add`/`sub`/`mul`/`div`, all six comparisons, `neg`, and `abs`, including signed zero, subnormals, overflow, and division by zero, on Ubuntu x64 and Ubuntu ARM64 with explicit runner-architecture assertions. macOS ARM64 runs the same checks in a separate scheduled/manual workflow (`.github/workflows/sqrt-macos.yml`) because hosted macOS runners can cancel queued jobs before they start. Each primary CI job also has an explicit timeout: 20 minutes for the Python test/conformance matrix, 10 minutes for each f64 oracle job, and 15 minutes for Pages deployment. "Verified" means reproducible, not authentic.
 
-The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset and the browser `f64[]` subset (`len`, `get`, `dot`, `sum`, `mean`, `min`, `max`) from the remaining array and statistical operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat work cap, and malformed graph-name correction are covered by regression tests in the full CI suite.
+The [type and operation matrix](docs/TYPE-OPERATION-MATRIX.md) distinguishes the supported scalar `f64` subset, the browser `f64[]` subset (`len`, `get`, `dot`, `sum`, `mean`, `min`, `max`), and the deterministic Track S statistics replayed by the browser (`fisher_exact`, `chi_square`, `p_adjust.bonferroni`/`bh`, `confirm.bh`, `split.discovery`/`holdout`) from the remaining array, PRNG-dependent statistical, capability, and effect operations, which remain unsupported by the browser verifier. The [baseline audit](docs/AUDIT-BASELINE.md) records the long-JSON loader correction, the effect-order scalability fix (CI passed on all three Python versions), and the empty-correlation-scan allocation guard (CI passed on all three versions). The loop-budget restriction, nested-repeat work cap, and malformed graph-name correction are covered by regression tests in the full CI suite.
 
 The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs a local server or token any more.
 
@@ -315,7 +317,7 @@ The earlier loopback HTTP bridge (`nova-serve`) has been removed; nothing needs 
 
 **متحقق المتصفح (بدون خادم)**
 
-يتحقق `web/index.html` من الإيصالات محلياً داخل المتصفح. يدعم i32 وi64 وbool ومجموعة `f64` المفردة، إضافة إلى العمليات الأساسية على `f64[]`: `len` و`get` و`dot` و`sum` و`mean` و`min` و`max`، مع حد أقصى للمصفوفة قدره مليون عنصر. تظل بقية عمليات المصفوفات والإحصاء والصلاحيات والآثار غير مدعومة. يستخدم BigInt لتنفيذ i64، ويقبل العددين الصحيحين ±2^53 بدقة في مواضع `f64`، لكنه يعرض أي عدد صحيح خارج هذا النطاق بوصفه «غير مدعوم» بدل تقريب قيمته. يجب أن تكون حالات وجسم الحلقة من الأنواع المفردة فقط؛ ويعيد المتحقق تشغيل الحلقات حتى 5 ملايين تقييم لعقد جسم الحلقة، وما زاد على ذلك يظهر «غير مدعوم». تتضمن التغييرات اختبارات تفاضلية لـi64 واختبارات لإيصالات الحلقات، وتُفحص عبر CI على إصدارات Python 3.10 و3.12 و3.13 مع متحقق المتصفح على Node.js 22. وتوجد مصفوفة مراجع `f64` في كل التزام تقارن 140 متجهًا بتّيًا مشتقًا من مرجع `Decimal` للجذر التربيعي مع `f64.sqrt`/`Math.sqrt`، و169 زوج مدخلات من مرجع كسري دقيق (2028 فحصًا في JavaScript) يغطي `add`/`sub`/`mul`/`div` والمقارنات الست و`neg` و`abs` بما يشمل الصفر بإشارتيه والأعداد تحت العادية والتجاوز والقسمة على صفر، على Ubuntu x64 وUbuntu ARM64 مع فحص معمارية كل مشغّل. أما macOS ARM64 فيجري الاختبارات نفسها في Workflow منفصل مجدول ويدوي (`.github/workflows/sqrt-macos.yml`) لأن مشغّلات macOS المستضافة قد تلغي المهام المنتظرة قبل بدئها. ولكل وظيفة أساسية في CI مهلة صريحة: 20 دقيقة لمصفوفة اختبارات ومطابقة Python، و10 دقائق لكل وظيفة oracle لـf64، و15 دقيقة لنشر Pages. «متحقَّق» تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. ويسجل [تقرير تدقيق الأساس](docs/AUDIT-BASELINE.md) تصحيح محمّل JSON الطويل، وإصلاح قابلية توسع ترتيب الآثار الذي اجتاز CI على الإصدارات الثلاثة، وحماية مسح الارتباط الفارغ التي اجتازت CI على الإصدارات الثلاثة. أما قيد ميزانية الحلقات وحد التكرارات الفارغة وإصلاح اسم الرسم المعطوب، فتغطيها اختبارات تراجعية ضمن مجموعة CI الكاملة.
+يتحقق `web/index.html` من الإيصالات محلياً داخل المتصفح. يدعم i32 وi64 وbool ومجموعة `f64` المفردة، إضافة إلى العمليات الأساسية على `f64[]`: `len` و`get` و`dot` و`sum` و`mean` و`min` و`max`، مع حد أقصى للمصفوفة قدره مليون عنصر. تظل بقية عمليات المصفوفات والإحصاءات المعتمدة على PRNG (التبديل وbootstrap والمسح والقدرة/MDE) والصلاحيات والآثار غير مدعومة؛ ويعيد المتصفح تشغيل fisher_exact وchi_square وp_adjust.bonferroni/bh وconfirm.bh وsplit.discovery/holdout. يستخدم BigInt لتنفيذ i64، ويقبل العددين الصحيحين ±2^53 بدقة في مواضع `f64`، لكنه يعرض أي عدد صحيح خارج هذا النطاق بوصفه «غير مدعوم» بدل تقريب قيمته. يجب أن تكون حالات وجسم الحلقة من الأنواع المفردة فقط؛ ويعيد المتحقق تشغيل الحلقات حتى 5 ملايين تقييم لعقد جسم الحلقة، وما زاد على ذلك يظهر «غير مدعوم». تتضمن التغييرات اختبارات تفاضلية لـi64 واختبارات لإيصالات الحلقات، وتُفحص عبر CI على إصدارات Python 3.10 و3.12 و3.13 مع متحقق المتصفح على Node.js 22. وتوجد مصفوفة مراجع `f64` في كل التزام تقارن 140 متجهًا بتّيًا مشتقًا من مرجع `Decimal` للجذر التربيعي مع `f64.sqrt`/`Math.sqrt`، و169 زوج مدخلات من مرجع كسري دقيق (2028 فحصًا في JavaScript) يغطي `add`/`sub`/`mul`/`div` والمقارنات الست و`neg` و`abs` بما يشمل الصفر بإشارتيه والأعداد تحت العادية والتجاوز والقسمة على صفر، على Ubuntu x64 وUbuntu ARM64 مع فحص معمارية كل مشغّل. أما macOS ARM64 فيجري الاختبارات نفسها في Workflow منفصل مجدول ويدوي (`.github/workflows/sqrt-macos.yml`) لأن مشغّلات macOS المستضافة قد تلغي المهام المنتظرة قبل بدئها. ولكل وظيفة أساسية في CI مهلة صريحة: 20 دقيقة لمصفوفة اختبارات ومطابقة Python، و10 دقائق لكل وظيفة oracle لـf64، و15 دقيقة لنشر Pages. «متحقَّق» تعني قابلية إعادة الإنتاج، لا صحة نسبة الإيصال إلى كاتبه. وقد أُزيل الجسر المحلي `nova-serve`. ويسجل [تقرير تدقيق الأساس](docs/AUDIT-BASELINE.md) تصحيح محمّل JSON الطويل، وإصلاح قابلية توسع ترتيب الآثار الذي اجتاز CI على الإصدارات الثلاثة، وحماية مسح الارتباط الفارغ التي اجتازت CI على الإصدارات الثلاثة. أما قيد ميزانية الحلقات وحد التكرارات الفارغة وإصلاح اسم الرسم المعطوب، فتغطيها اختبارات تراجعية ضمن مجموعة CI الكاملة.
 
 </div>
 
@@ -402,7 +404,7 @@ python -m nova.contracts examples/inputs.nova
 
 تفرض `validate_module` و`execute_module` و`compile_graph` الكائن `nova.Limits` قبل أي عمل مكلف: 64 رسمًا كحد أقصى، و100,000 عقدة لكل رسم، و250,000 عقدة إجمالًا، ومعرّفات بطول 256 حرفًا، و64 صلاحية لكل رسم (يمكن تمرير `Limits` خاص). ويُبلغ الـCLI والمحلّل عن العدد الصحيح الضخم كخطأ عادي. هذه الحدود تقيّد كلفة التحقق من مدخلات عدائية، وليست sandbox لوقت المعالج أو الذاكرة أثناء التنفيذ.
 
-وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها)، . وتوجد أيضًا ميزانية للذاكرة `max_cells` (`--max-cells N`): خلية لكل عدد مفرد ولكل عنصر مصفوفة، مجموعها على مدى التشغيل (المفسّر يحتفظ بكل النتائج حتى النهاية فالمجموع هو الذروة). وداخل `core.loop.fold` يتقيد كل دوران بالخلايا المتبقية، ولا تتراكم نتائج جسم الحلقة بين الدورات. عدد مجرّد لا بايتات.
+وإضافةً إلى ذلك توجد **ميزانية تنفيذ** منفصلة (`Budget`): حدّ لعدد العقد المنفَّذة وحدّ لوحدات عمل تقديرية (عقدة = وحدة، وعناصر المصفوفات، وعدد التبديلات × حجم العيّنة). عند تجاوزها يتوقف التشغيل بخطأ ولا تُعرض نتيجة. تُفعَّل بـ`--max-steps` و`--max-work`، وهي للمفسّر المرجعي فقط (الـbackend ومتحقق المتصفح لا يطبّقانها). وتوجد أيضًا ميزانية للذاكرة `max_cells` (`--max-cells N`): خلية لكل عدد مفرد ولكل عنصر مصفوفة، مجموعها على مدى التشغيل (المفسّر يحتفظ بكل النتائج حتى النهاية فالمجموع هو الذروة). وداخل `core.loop.fold` يتقيد كل دوران بالخلايا المتبقية، ولا تتراكم نتائج جسم الحلقة بين الدورات. عدد مجرّد لا بايتات.
 
 </div>
 
@@ -474,7 +476,7 @@ Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`
 
 <div dir="rtl" lang="ar">
 
-يشغّل `tools/autopilot.py` مهام `tools/autopilot_tasks.json` عبر OpenCode من `.github/workflows/autopilot.yml` كل ست ساعات أو يدويًا. لا يصل أي تغيير إلى `main` إلا إذا بقي داخل ملفات مهمته، وأضاف اختبارًا لكل تغيير في الكود أو مهمة برمجية، ولم يحذف اختبارات أو تأكيدات، ونجح في الاختبارات ومجموعة المطابقة، ووافقت عليه نماذج المراجعة، ونجح في CI الكامل على فرعه. هذه البوابات تقلل الأخطاء ولا تثبت انعدامها. يطلب كل تشغيل أولًا من كل نموذج إنشاء ملف صغير، ويستبعد ما لا يستطيع ويطبع السبب.
+يشغّل `tools/autopilot.py` مهام `tools/autopilot_tasks.json` عبر OpenCode من `.github/workflows/autopilot.yml` كل ساعة أو يدويًا. لا يصل أي تغيير إلى `main` إلا إذا بقي داخل ملفات مهمته، وأضاف اختبارًا لكل تغيير في الكود أو مهمة برمجية، ولم يحذف اختبارات أو تأكيدات، ونجح في الاختبارات ومجموعة المطابقة، ووافقت عليه نماذج المراجعة، ونجح في CI الكامل على فرعه. هذه البوابات تقلل الأخطاء ولا تثبت انعدامها. يطلب كل تشغيل أولًا من كل نموذج إنشاء ملف صغير، ويستبعد ما لا يستطيع ويطبع السبب.
 
 مفاتيح النماذج أسرار اختيارية في المستودع بالأسماء المذكورة أعلاه. يعمل الوكلاء بهذه المفاتيح، لذا ضع لكل منها حد إنفاق. لإيقاف الأتمتة عطّل الـworkflow المسمى "NOVA autopilot" من تبويب Actions.
 
@@ -484,7 +486,7 @@ Model keys are optional repository secrets: `OPENROUTER_API_KEY`, `GROQ_API_KEY`
 
 The **canonical strategic roadmap** is [NOVA Universal Language & Machine Architecture Roadmap](docs/ROADMAP-UNIVERSAL.md), with a [complete Arabic edition](docs/ROADMAP-UNIVERSAL.ar.md). It expands NOVA from its experimental v0.1 base toward a general-purpose programming language, portable semantic Core, compiler/runtime, standard library, package ecosystem, SDK/IDE, web/desktop/mobile/game/scientific/embedded/OS targets, independent verification, and an open AI-agent interoperability protocol.
 
-This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence and follow-up verification are tracked in the [baseline audit](docs/AUDIT-BASELINE.md), alongside the [threat model](docs/THREAT_MODEL.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The threat model records interpreter-only execution budgets and the browser verifier's scalar-`f64` and basic `f64[]` subsets; it does not claim runtime isolation or a universal float proof. The current recursive Git tree at `c902352` contains 330 tracked files (352 entries: 330 files and 22 directories), while content-level review remains partial. The latest fully green per-commit `main` code/test baseline is commit `90fddd7` ([run 51674153870](https://github.com/md1god/NOVA/actions/runs/51674153870)); the later `c902352` commit is documentation-only and was excluded from code/test CI by the workflow's Markdown path filters. The separate security/quality audit [run 51674154474](https://github.com/md1god/NOVA/actions/runs/51674154474) passed.
+This is a destination and staged engineering plan—not a statement that future capabilities already exist. The current source code, tests, [support matrix](docs/support-matrix.md), and [FINDINGS.md](FINDINGS.md) remain authoritative for implementation status. Stage 0 evidence and follow-up verification are tracked in the [baseline audit](docs/AUDIT-BASELINE.md), alongside the [threat model](docs/THREAT_MODEL.md), [decision register](docs/DECISION_REGISTER.md), and [language/compiler research matrix](docs/LANGUAGE-RESEARCH-MATRIX.md). The threat model records interpreter-only execution budgets and the browser verifier's scalar-`f64` and basic `f64[]` subsets; it does not claim runtime isolation or a universal float proof. At the 2026-12-23 audit baseline, the recursive Git tree at `c902352` contained 330 tracked files (352 entries: 330 files and 22 directories), while content-level review remained partial. The latest fully green per-commit `main` code/test baseline recorded then was commit `90fddd7` ([run 51674153870](https://github.com/md1god/NOVA/actions/runs/51674153870)); the later `c902352` commit was documentation-only and excluded from code/test CI by the workflow's Markdown path filters. The separate security/quality audit [run 51674154474](https://github.com/md1god/NOVA/actions/runs/51674154474) passed.
 
 ### Strategic direction
 
@@ -692,13 +694,13 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 أصبحت [خارطة طريق NOVA الشاملة](docs/ROADMAP-UNIVERSAL.md) المرجع الاستراتيجي الأساسي، وتتوفر [النسخة العربية الكاملة](docs/ROADMAP-UNIVERSAL.ar.md). وهي توسّع الرؤية من النموذج التجريبي v0.1 إلى لغة برمجة عامة ومعمارية تنفيذ موحدة، مع مترجم وبيئة تشغيل ومكتبات ومدير حزم وبيئة تطوير وتطبيقات ومواقع وألعاب وحوسبة علمية وأنظمة مضمنة، إضافة إلى التحقق المستقل وبروتوكول مفتوح لوكلاء الذكاء الاصطناعي.
 
-هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات و[مصفوفة الدعم](docs/support-matrix.md) وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً. ويمكن مراجعة [تدقيق الأساس وتحديثات التحقق اللاحقة](docs/AUDIT-BASELINE.md) و[نموذج التهديد](docs/THREAT_MODEL.md) و[سجل القرارات](docs/DECISION_REGISTER.md) و[مصفوفة مقارنة اللغات والمترجمات](docs/LANGUAGE-RESEARCH-MATRIX.md). ويوضح نموذج التهديد أن ميزانيات التنفيذ متاحة للمفسّر المرجعي فقط، وأن متحقق المتصفح يدعم مجموعة محددة من عمليات `f64` المفردة وعمليات `f64[]` الأساسية، دون ادعاء وجود عزل وقت تشغيل أو برهان شامل على تكافؤ الأعداد العائمة. يحتوي جرد شجرة Git الحالي عند الالتزام `c902352` على 330 ملفًا متتبعًا (352 مدخلًا: 330 ملفًا و22 مجلدًا)، بينما تظل مراجعة محتوى الشيفرة جزئية. أحدث تشغيل ناجح بالكامل لاختبارات الشيفرة على `main` هو الالتزام `90fddd7` ([التشغيل 51674153870](https://github.com/md1god/NOVA/actions/runs/51674153870))؛ أما الالتزام اللاحق `c902352` فهو توثيقي فقط واستثنته مرشحات مسارات Markdown من CI الخاص بالشيفرة والاختبارات. واجتاز فحص الأمان والجودة المنفصل [التشغيل 51674154474](https://github.com/md1god/NOVA/actions/runs/51674154474) بنجاح.
+هذه خطة مستقبلية وليست ادعاءً بأن الميزات المخططة موجودة الآن. تظل الشيفرة والاختبارات و[مصفوفة الدعم](docs/support-matrix.md) وسجل [FINDINGS.md](FINDINGS.md) المرجع لما نُفّذ فعلياً. ويمكن مراجعة [تدقيق الأساس وتحديثات التحقق اللاحقة](docs/AUDIT-BASELINE.md) و[نموذج التهديد](docs/THREAT_MODEL.md) و[سجل القرارات](docs/DECISION_REGISTER.md) و[مصفوفة مقارنة اللغات والمترجمات](docs/LANGUAGE-RESEARCH-MATRIX.md). ويوضح نموذج التهديد أن ميزانيات التنفيذ متاحة للمفسّر المرجعي فقط، وأن متحقق المتصفح يدعم مجموعة محددة من عمليات `f64` المفردة وعمليات `f64[]` الأساسية، دون ادعاء وجود عزل وقت تشغيل أو برهان شامل على تكافؤ الأعداد العائمة. عند خط أساس تدقيق 2026-12-23، احتوى جرد شجرة Git عند الالتزام `c902352` على 330 ملفًا متتبعًا (352 مدخلًا: 330 ملفًا و22 مجلدًا)، بينما ظلت مراجعة محتوى الشيفرة جزئية. وكان أحدث تشغيل ناجح بالكامل مسجل حينها لاختبارات الشيفرة على `main` هو الالتزام `90fddd7` ([التشغيل 51674153870](https://github.com/md1god/NOVA/actions/runs/51674153870))؛ أما الالتزام اللاحق `c902352` فكان توثيقيًا فقط واستثنته مرشحات مسارات Markdown من CI الخاص بالشيفرة والاختبارات. واجتاز فحص الأمان والجودة المنفصل [التشغيل 51674154474](https://github.com/md1god/NOVA/actions/runs/51674154474) بنجاح.
 
 **مبادئ التنفيذ:** الحفاظ على العمل الحالي، ونواة دلالية واحدة، وعدم تغيير معنى البرنامج بين واجهات التنفيذ، وعدم إعلان ميزة منجزة بلا شيفرة واختبارات وأدلة، والفصل بين التنفيذ وقابلية الإعادة والتحقق من العقود والإثبات الرياضي، واشتراط العزل الأمني الحقيقي، وقياس الأداء قبل ادعاء التفوق. وتخضع تغييرات وكلاء الذكاء الاصطناعي للبوابات نفسها التي تخضع لها تغييرات البشر.
 
 **المراحل:** تدقيق الأساس؛ تثبيت النواة؛ إكمال اللغة؛ الذاكرة والأمان؛ المترجم الأصلي؛ المكتبات ومدير الحزم؛ الربط باللغات الأخرى؛ WebAssembly والويب؛ بيئة التطوير؛ تطبيقات المكتب والهاتف؛ الألعاب والرسوميات؛ الاكتشاف العلمي؛ الإثبات والأمان؛ التوازي؛ بروتوكول الوكلاء؛ الاستضافة الذاتية؛ الأنظمة المضمنة والتشغيل؛ أبحاث العتاد؛ ثم المواصفة المفتوحة والحوكمة.
 
-التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
+التفاصيل وبنود التنفيذ ومعايير الخروج في [الخارطة الشاملة](docs/ROADMAP-UNIVERSAL.md). أما [docs/roadmap.md](docs/roadmap.md) فيحتفظ بملاحظات المراحل التقنية القديمة للمجموعة الحالية v0.1.
 
 **سجل التغييرات — 2026-12-23 (مرجع f64 الكسري):** أُضيف مرجع كسري دقيق لعمليات `f64` العددية والمقارنات الست والنفي والقيمة المطلقة على 169 زوج مدخلات فريدًا (41 قيمة حدّية و128 زوجًا ثابت البذرة)، تغطي الصفر بإشارتيه والأعداد تحت العادية والتجاوز وإشارات النقص تحت حدود التمثيل والقسمة على صفر، مع 2028 فحصًا في JavaScript تشترك في المتجهات مع مساري Python. يعمل إلى جانب مرجع `Decimal` للجذر التربيعي بـ140 متجهًا في CI لكل التزام على Ubuntu x64/ARM64 مع فحص المعمارية وفي Workflow macOS المنفصل المجدول واليدوي؛ وهي أدلة تفاضلية محدودة لا برهان شامل.
 
@@ -722,8 +724,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 ## Current limitations
 
-- The NOVA Text grammar is a draft. It has no imports, user-defined operations, or runtime control flow; `repeat` is compile-time unrolling only.
-- Receipts prove reproducibility only: no signatures, and the Explorer does not verify them yet. Effectful receipts are limited to `nova.receipt/0.3` `core.i32.trace` steps recorded as explicit trusted assumptions (the external effect is not reproduced or verified).
+- The NOVA Text grammar is a draft. It has no imports or user-defined operations; runtime control flow is limited to experimental `core.loop.fold` and `core.region.if`, and `repeat` is compile-time unrolling only.
+- Receipts prove reproducibility only; optional experimental HMAC-SHA256 signing proves possession of a shared key, not authorship or truth. The Explorer receipt UI shows verification status but does not verify signed-receipt provenance. Effectful receipts are limited to `nova.receipt/0.3` `core.i32.trace` steps recorded as explicit trusted assumptions (the external effect is not reproduced or verified).
 - No native compiler backend, production runtime, secure sandbox, or hardware implementation exists.
 - Effect and capability support is a first slice: one effect, no delegation, expiry, scoping, or resource model; capabilities are in-process Python objects, so the interpreter is still not a security boundary.
 - The operation catalog and v0.1 semantics are drafts.
@@ -732,8 +734,8 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 <div dir="rtl" lang="ar">
 
-- صياغة NOVA Text مسودة: بلا استيراد أو عمليات معرّفة من المستخدم أو تحكم وقت تشغيل؛ و`repeat` فك تجميعي فقط.
-- الإيصالات تثبت قابلية إعادة الإنتاج فقط: بلا توقيعات ولا رسوم ذات آثار.
+- صياغة NOVA Text مسودة: بلا استيراد أو عمليات معرّفة من المستخدم؛ ويقتصر التحكم وقت التشغيل على `core.loop.fold` و`core.region.if` التجريبيين، و`repeat` فك تجميعي فقط.
+- الإيصالات تثبت قابلية إعادة الإنتاج فقط؛ وتوقيع HMAC-SHA256 التجريبي الاختياري يثبت حيازة مفتاح مشترك لا التأليف أو الحقيقة. وتعرض واجهة Explorer حالة التحقق دون التحقق من نسبة الإيصال الموقّع. وتُسجَّل خطوات trace ذات الأثر في إيصالات `nova.receipt/0.3` كافتراضات صريحة من المضيف (لا يُعاد إنتاج الأثر الخارجي ولا التحقق منه).
 - لا يوجد backend أصلي أو بيئة تشغيل إنتاجية أو sandbox آمن أو عتاد.
 - دعم الآثار والصلاحيات شريحة أولى: أثر واحد وبلا تفويض أو انتهاء أو نطاق؛ والمفسّر ليس حدًا أمنيًا.
 - كتالوج العمليات ودلالات v0.1 مسودة.
@@ -741,11 +743,11 @@ The earlier implementation notes for the current v0.1 subset and scientific Trac
 
 </div>
 
-The machine-readable feature manifest records the browser scalar-`f64` differential-test boundary: Python and JavaScript share exact bit-pattern checks from an 800-digit Decimal square-root oracle (140 vectors) and an exact-rational arithmetic oracle (169 input pairs covering add/sub/mul/div, all six comparisons, negation, and absolute value, including signed zero, subnormals, overflow, division by zero, and underflow sign). These are finite scalar differential checks, not an exhaustive proof over every binary64 input. The browser separately supports `f64[]` `len`, `get`, `sum`, `mean`, `min` and `max`; the focused array tests cover random and edge-value inputs. Remaining array operations and Track S statistical operations remain unsupported.
+The machine-readable feature manifest records the browser scalar-`f64` differential-test boundary: Python and JavaScript share exact bit-pattern checks from an 800-digit Decimal square-root oracle (140 vectors) and an exact-rational arithmetic oracle (169 input pairs covering add/sub/mul/div, all six comparisons, negation, and absolute value, including signed zero, subnormals, overflow, division by zero, and underflow sign). These are finite scalar differential checks, not an exhaustive proof over every binary64 input. The browser separately supports `f64[]` `len`, `get`, `sum`, `mean`, `min` and `max`; the focused array tests cover random and edge-value inputs. Remaining array operations and PRNG-dependent Track S statistical operations remain unsupported; deterministic categorical, p-adjust, confirmation, and split statistics are replayed as described above.
 
 <div dir="rtl" lang="ar">
 
-يوضح بيان الميزات الآلي حدود الاختبارات التفاضلية العددية في المتصفح: يتشارك Python وJavaScript فحوص أنماط البت من مرجع `Decimal` للجذر التربيعي بدقة 800 رقم (140 متجهًا) ومن مرجع كسري دقيق للحساب (169 زوج مدخلات يغطي الجمع والطرح والضرب والقسمة والمقارنات الست والنفي والقيمة المطلقة، بما يشمل الصفر بإشارتيه والأعداد تحت العادية والتجاوز والقسمة على صفر وإشارة النقص تحت حدود التمثيل). هذه فحوص تفاضلية محدودة وليست برهانًا شاملًا لكل مدخل binary64. ويدعم المتصفح بصورة منفصلة العمليات الأساسية على `f64[]`: `len` و`get` و`sum` و`mean` و`min` و`max`، وتغطيها اختبارات مركزة بقيم عشوائية وحدّية. تظل بقية عمليات المصفوفات والعمليات الإحصائية في المسار S غير مدعومة.
+يوضح بيان الميزات الآلي حدود الاختبارات التفاضلية العددية في المتصفح: يتشارك Python وJavaScript فحوص أنماط البت من مرجع `Decimal` للجذر التربيعي بدقة 800 رقم (140 متجهًا) ومن مرجع كسري دقيق للحساب (169 زوج مدخلات يغطي الجمع والطرح والضرب والقسمة والمقارنات الست والنفي والقيمة المطلقة، بما يشمل الصفر بإشارتيه والأعداد تحت العادية والتجاوز والقسمة على صفر وإشارة النقص تحت حدود التمثيل). هذه فحوص تفاضلية محدودة وليست برهانًا شاملًا لكل مدخل binary64. ويدعم المتصفح بصورة منفصلة العمليات الأساسية على `f64[]`: `len` و`get` و`sum` و`mean` و`min` و`max`، وتغطيها اختبارات مركزة بقيم عشوائية وحدّية. تظل بقية عمليات المصفوفات والعمليات الإحصائية المعتمدة على PRNG في المسار S غير مدعومة؛ ويعيد المتصفح تشغيل fisher_exact وchi_square وp_adjust.bonferroni/bh وconfirm.bh وsplit.discovery/holdout.
 
 </div>
 
@@ -837,7 +839,7 @@ A regression test now covers the empty-target scan edge case with the maximum `i
 
 <div dir="rtl" lang="ar">
 
-أضيف اختبار انحدار لحالة هدف فارغ مع أكبر عدد أعمدة من نوع `i32)، لضمان رفض المسح غير الصالح قبل إنشاء الأعمدة أو تخصيص الذاكرة.
+أضيف اختبار انحدار لحالة هدف فارغ مع أكبر عدد أعمدة من نوع `i32`، لضمان رفض المسح غير الصالح قبل إنشاء الأعمدة أو تخصيص الذاكرة.
 
 </div>
 
@@ -1097,11 +1099,11 @@ The browser `i64` test suite now also differentially verifies all six comparison
 
 </div>
 
-The support matrix now explicitly lists `core.loop.fold` as partial support in the two Python executors and `unsupported` in the browser verifier.
+The support matrix was later corrected to list `core.loop.fold` as supported in the browser verifier with its 5,000,000 body-node replay cap (an earlier matrix entry had marked it unsupported).
 
 <div dir="rtl" lang="ar">
 
-تسجل مصفوفة الدعم الآن `core.loop.fold` كدعم جزئي في منفذي Python، وغير مدعوم في متحقق المتصفح.
+صُحّحت مصفوفة الدعم لاحقًا لتسجل `core.loop.fold` مدعومًا في متحقق المتصفح مع سقف 5,000,000 تقييم لعقد جسم الحلقة (بعد أن كان إدخال سابق يسجله غير مدعوم).
 
 </div>
 
@@ -1153,27 +1155,27 @@ The English roadmap checklist now accurately distinguishes the existing feature-
 
 </div>
 
-Historical synchronization note: the baseline and pending-CI references in this earlier change log have been superseded. The current per-commit baseline is `99139b9` ([run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871)); see the Stage 0 status below. The existing feature-status manifest is present; automating its generation remains open.
+Historical synchronization note: the baseline and pending-CI references in this earlier change log have been superseded. The per-commit baseline recorded at that earlier point was `99139b9` ([run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871)); see the Stage 0 status below. The existing feature-status manifest is present; automating its generation remains open.
 
 <div dir="rtl" lang="ar">
 
-ملاحظة تاريخية: أرقام خط الأساس وحالات انتظار CI في هذا السجل الأقدم تم تجاوزها. خط الأساس الحالي لكل التزام هو `99139b9` ([التشغيل 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871))؛ راجع حالة المرحلة صفر أدناه. ملف حالة الميزات موجود بالفعل، وما زالت أتمتة توليده مهمة مفتوحة.
+ملاحظة تاريخية: أرقام خط الأساس وحالات انتظار CI في هذا السجل الأقدم تم تجاوزها. خط الأساس لكل التزام المسجل آنذاك هو `99139b9` ([التشغيل 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871))؛ راجع حالة المرحلة صفر أدناه. ملف حالة الميزات موجود بالفعل، وما زالت أتمتة توليده مهمة مفتوحة.
 
 </div>
 
-The machine-readable feature-status snapshot date has been refreshed to 2026-12-23. It remains a checked-in snapshot rather than an automatically generated report; its entries describe the documented feature boundary, not proof that every planned capability is implemented.
+The machine-readable feature-status snapshot date has been refreshed to 2026-12-29. It remains a checked-in snapshot rather than an automatically generated report; its entries describe the documented feature boundary, not proof that every planned capability is implemented.
 
 <div dir="rtl" lang="ar">
 
-تم تحديث تاريخ لقطة بيان حالة الميزات الآلي إلى 2026-12-23. تظل اللقطة ملفًا ثابتًا داخل المستودع وليست تقريرًا يُولَّد تلقائيًا؛ وهي تصف حدود الميزات الموثقة ولا تثبت تنفيذ كل القدرات المخطط لها.
+تم تحديث تاريخ لقطة بيان حالة الميزات الآلي إلى 2026-12-29. تظل اللقطة ملفًا ثابتًا داخل المستودع وليست تقريرًا يُولَّد تلقائيًا؛ وهي تصف حدود الميزات الموثقة ولا تثبت تنفيذ كل القدرات المخطط لها.
 
 </div>
 
-The English universal roadmap is synchronized with the Arabic Stage 0 status: the current Git tree inventory is recorded, content review remains partial, and the latest code/test baseline passed in [run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871). See [the universal roadmap](docs/ROADMAP-UNIVERSAL.md).
+At that earlier checkpoint, the English universal roadmap was synchronized with the Arabic Stage 0 status: the Git tree inventory at that time was recorded, content review remained partial, and the code/test baseline recorded then passed in [run 51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871). See [the universal roadmap](docs/ROADMAP-UNIVERSAL.md).
 
 <div dir="rtl" lang="ar">
 
-تمت مزامنة الخارطة الشاملة الإنجليزية مع حالة المرحلة صفر العربية: سُجل حصر شجرة Git الحالية، وما زالت مراجعة المحتوى جزئية، واجتاز خط أساس الكود والاختبارات الأخير التشغيل [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871). راجع [الخارطة الشاملة](docs/ROADMAP-UNIVERSAL.md).
+عند تلك النقطة السابقة، تمت مزامنة الخارطة الشاملة الإنجليزية مع حالة المرحلة صفر العربية: سُجل حصر شجرة Git حينها، وظلت مراجعة المحتوى جزئية، واجتاز خط أساس الكود والاختبارات المسجل آنذاك التشغيل [51419766871](https://github.com/md1god/NOVA/actions/runs/51419766871). راجع [الخارطة الشاملة](docs/ROADMAP-UNIVERSAL.md).
 
 </div>
 
@@ -1281,7 +1283,7 @@ The expansion-bomb regression now checks the actual bounded-work diagnostic (`re
 
 </div>
 
-GitHub Actions validation runs on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. The per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The current workflow runs the Python 3.10/3.12/3.13 test matrix, interpreter/Python/WASM conformance, Ubuntu x64/ARM64 numeric oracle jobs, and deploys Pages only after both required jobs pass. macOS ARM64 is isolated in a scheduled/manual workflow. All five `actions/checkout` steps now set `persist-credentials: false`; the Dependabot cleaner receives its API token explicitly as `GITHUB_TOKEN` and does not need authenticated Git operations. The Pages artifact name includes both `github.run_id` and `github.run_attempt`, and the same value is passed to `deploy-pages`, so a rerun cannot create ambiguous same-name Pages artifacts in one workflow run. The latest per-commit code/test run [51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069) passed all six jobs on `ff92ac8`; the separate security/quality audit [51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) also passed.
+GitHub Actions validation runs on pushes and pull requests that change code, tests, examples, configuration, or workflow files; Markdown-only and `docs/**` changes are ignored. The per-ref concurrency group cancels superseded test runs. The temporary stale-run drain completed on 2026-12-23 and cancelled 37 queued or running NOVA test runs. The current workflow runs the Python 3.10/3.12/3.13 test matrix, interpreter/Python/WASM conformance, Ubuntu x64/ARM64 numeric oracle jobs, and deploys Pages only after both required jobs pass. macOS ARM64 is isolated in a scheduled/manual workflow. All five `actions/checkout` steps now set `persist-credentials: false`; the Dependabot cleaner receives its API token explicitly as `GITHUB_TOKEN` and does not need authenticated Git operations. The Pages artifact name includes both `github.run_id` and `github.run_attempt`, and the same value is passed to `deploy-pages`, so a rerun cannot create ambiguous same-name Pages artifacts in one workflow run. At the time of this update (2026-12-23), the latest per-commit code/test run [51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069) had passed all six jobs on `ff92ac8`; the separate security/quality audit [51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) had also passed.
 
 <div dir="rtl" lang="ar">
 
@@ -1307,13 +1309,13 @@ The recent GitHub Actions failure burst was traced to tests committed before the
 
 ## Stage 0 verification status
 
-The latest fully green per-commit `main` CI baseline is commit `ff92ac8` ([run 51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069)). Python 3.10, 3.12, and 3.13 each passed all 427 unit tests; interpreter and Python conformance each passed 129/129 cases; the WASM backend passed 93/129 supported cases, with 36 explicitly skipped as unsupported and zero failures. Both independent scalar `f64` oracle jobs passed on Ubuntu x64 and Ubuntu ARM64, including the 140-vector 800-digit Decimal square-root oracle and the 169-pair exact-rational arithmetic oracle (2,028 JavaScript checks). GitHub Pages deployment completed successfully at [md1god.github.io/NOVA](https://md1god.github.io/NOVA/). The separate security/quality audit [run 51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) also completed successfully. macOS ARM64 remains in a scheduled/manual workflow. Stage 0 remains open because repository content review, cross-document reconciliation, and project policies are not complete.
+As of 2026-12-23, the latest fully green per-commit `main` CI baseline was commit `ff92ac8` ([run 51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069)). Python 3.10, 3.12, and 3.13 each passed all 427 unit tests; interpreter and Python conformance each passed 129/129 cases; the WASM backend passed 93/129 supported cases, with 36 explicitly skipped as unsupported and zero failures. Both independent scalar `f64` oracle jobs passed on Ubuntu x64 and Ubuntu ARM64, including the 140-vector 800-digit Decimal square-root oracle and the 169-pair exact-rational arithmetic oracle (2,028 JavaScript checks). GitHub Pages deployment completed successfully at [md1god.github.io/NOVA](https://md1god.github.io/NOVA/). The separate security/quality audit [run 51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) also completed successfully. macOS ARM64 remains in a scheduled/manual workflow. Stage 0 remains open because repository content review, cross-document reconciliation, and project policies are not complete.
 
 <div dir="rtl" lang="ar">
 
 **حالة التحقق في المرحلة صفر**
 
-أحدث خط أساس ناجح بالكامل لاختبارات `main` لكل التزام هو `ff92ac8` ([التشغيل 51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069)). اجتازت إصدارات Python 3.10 و3.12 و3.13 عدد 427 اختبارًا لكل إصدار؛ واجتاز المفسّر وPython backend المطابقة في 129/129 حالة لكل منهما؛ واجتاز WASM عدد 93 من 129 حالة مدعومة، مع تخطي 36 حالة معلنة صراحةً على أنها غير مدعومة، وصفر إخفاقات. كما اجتاز مرجعا `f64` المستقلان على Ubuntu x64 وUbuntu ARM64: مرجع الجذر التربيعي `Decimal` بدقة 800 رقم و140 متجهًا، والمرجع الكسري الدقيق لـ169 زوج مدخلات مع 2028 فحص JavaScript. واكتمل نشر GitHub Pages بنجاح على [md1god.github.io/NOVA](https://md1god.github.io/NOVA/). واكتمل أيضًا فحص الأمان والجودة المنفصل [51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) بنجاح. تظل macOS ARM64 ضمن Workflow مجدول/يدوي منفصل. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى المستودع وتوحيد الوثائق وسياسات المشروع لم تكتمل.
+حتى 2026-12-23، كان أحدث خط أساس ناجح بالكامل لاختبارات `main` لكل التزام هو `ff92ac8` ([التشغيل 51604581069](https://github.com/md1god/NOVA/actions/runs/51604581069)). اجتازت إصدارات Python 3.10 و3.12 و3.13 عدد 427 اختبارًا لكل إصدار؛ واجتاز المفسّر وPython backend المطابقة في 129/129 حالة لكل منهما؛ واجتاز WASM عدد 93 من 129 حالة مدعومة، مع تخطي 36 حالة معلنة صراحةً على أنها غير مدعومة، وصفر إخفاقات. كما اجتاز مرجعا `f64` المستقلان على Ubuntu x64 وUbuntu ARM64: مرجع الجذر التربيعي `Decimal` بدقة 800 رقم و140 متجهًا، والمرجع الكسري الدقيق لـ169 زوج مدخلات مع 2028 فحص JavaScript. واكتمل نشر GitHub Pages بنجاح على [md1god.github.io/NOVA](https://md1god.github.io/NOVA/). واكتمل أيضًا فحص الأمان والجودة المنفصل [51604581628](https://github.com/md1god/NOVA/actions/runs/51604581628) بنجاح. تظل macOS ARM64 ضمن Workflow مجدول/يدوي منفصل. تظل المرحلة صفر مفتوحة لأن مراجعة محتوى المستودع وتوحيد الوثائق وسياسات المشروع لم تكتمل.
 
 </div>
 
