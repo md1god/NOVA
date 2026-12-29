@@ -1,3 +1,4 @@
+import random
 import unittest
 
 from nova.core import DEFAULT_LIMITS, execute_module
@@ -29,6 +30,26 @@ class TwoProportionPowerTests(unittest.TestCase):
             with self.subTest(args=args):
                 expected = power_reference(*args)
                 self.assertEqual(power_two_proportion(*args, "edge-grid", DEFAULT_LIMITS),
+                                 expected)
+
+    def test_deterministic_parameter_grid_matches_independent_oracle(self):
+        # Deterministically broaden calibration beyond hand-picked boundary vectors.
+        rng = random.Random(0x53322D35)
+        probabilities = (0.0, 0.05, 0.2, 0.5, 0.8, 0.95, 1.0)
+        seeds = (-(2**31), -1, 0, 1, 2**31 - 1)
+        alphas = (0.01, 0.05, 0.1, 0.5)
+        for index in range(24):
+            args = (
+                rng.choice(probabilities),
+                rng.choice(probabilities),
+                rng.randint(2, 7),
+                rng.choice((11, 19, 31)),
+                rng.choice(seeds),
+                rng.choice(alphas),
+            )
+            with self.subTest(index=index, args=args):
+                expected = power_reference(*args)
+                self.assertEqual(power_two_proportion(*args, f"grid-{index}", DEFAULT_LIMITS),
                                  expected)
 
     def test_seeded_mde_matches_independent_oracle(self):
