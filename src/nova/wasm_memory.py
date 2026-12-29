@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 import struct
-from typing import Mapping, Sequence
+from typing import Sequence
 
 from .errors import ErrorCategory, ErrorCode, NovaError
 
@@ -129,8 +129,8 @@ def plan_linear_memory(
     null/near-null pointer cannot be mistaken for a valid array. Output capacities
     are explicit and never inferred from untrusted WASM return metadata.
     """
-    if not isinstance(input_lengths, Mapping) or not isinstance(output_capacities, Mapping):
-        raise _invalid("memory_plan", "input_lengths and output_capacities must be mappings")
+    if type(input_lengths) is not dict or type(output_capacities) is not dict:
+        raise _invalid("memory_plan", "input_lengths and output_capacities must be built-in dictionaries")
     if type(max_array_length) is not int or not 1 <= max_array_length <= DEFAULT_MAX_ARRAY_LENGTH:
         raise _invalid("max_array_length", f"must be between 1 and {DEFAULT_MAX_ARRAY_LENGTH}")
     if type(max_memory_bytes) is not int or not WASM_PAGE_BYTES <= max_memory_bytes <= MAX_LINEAR_MEMORY_BYTES:
@@ -144,7 +144,7 @@ def plan_linear_memory(
         nonlocal cursor
         planned: list[NamedMemorySpan] = []
         names = list(entries.keys())
-        if any(not isinstance(name, str) or not name for name in names):
+        if any(type(name) is not str or not name for name in names):
             raise _invalid(label, "buffer names must be non-empty strings")
         for name in sorted(names):
             count = entries[name]
