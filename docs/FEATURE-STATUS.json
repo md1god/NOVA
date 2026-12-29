@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-25",
+  "as_of": "2026-12-29",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -188,7 +188,7 @@
         "browser-verifier"
       ],
       "limits": [
-        "The browser verifier implements the scalar f64 operation subset, including sqrt. Finite shared differential vectors cover scalar arithmetic and comparisons; focused regression tests cover this scalar subset. Browser f64[] support is tracked under types.f64-f64-array; the remaining statistical operations are unsupported. These are finite checks, not an exhaustive proof for every binary64 input."
+        "The browser verifier implements the scalar f64 operation subset, including sqrt. Finite shared differential vectors cover scalar arithmetic and comparisons; focused regression tests cover this scalar subset. Browser f64[] support is tracked under types.f64-f64-array; deterministic categorical, p-adjust, confirmation, and split statistics are replayed, while PRNG-dependent statistical operations remain unsupported. These are finite checks, not an exhaustive proof for every binary64 input."
       ]
     },
     {
@@ -198,11 +198,12 @@
       "executors": [
         "validator",
         "reference-interpreter",
-        "python-backend"
+        "python-backend",
+        "browser-verifier"
       ],
       "limits": [
-        "Browser verifier reports this statistical extension and the remaining f64[] operations unsupported; len, get, sum, mean, min and max are supported for f64[] arrays.",
-        "The three categorical/median operations are supported by the reference interpreter and Python backend only; browser verifier and WASM must reject/report them as unsupported.",
+        "Browser verifier replays deterministic fisher_exact, chi_square, p_adjust.bonferroni, p_adjust.bh, confirm.bh, split.discovery and split.holdout; PRNG-dependent statistical operations and the remaining f64[] operations are unsupported; len, get, sum, mean, min and max are supported for f64[] arrays.",
+        "Fisher exact and chi_square are replayed by the reference interpreter, Python backend, and browser verifier; bootstrap_ci.median is supported by the reference interpreter and Python backend only; WASM rejects all three as unsupported.",
         "Fisher exact uses exact two-sided probability<=observed arithmetic and fails closed if a positive exact p-value underflows to binary64 zero. Chi-square is Pearson 2x2, df=1, no continuity correction, using portable fixed-precision Decimal Q(1/2,x) with no libm transcendental calls; it fails closed on binary64 underflow. Median bootstrap uses deterministic SplitMix64 and an overflow-safe midpoint."
       ]
     },

@@ -8,9 +8,9 @@ path	blob	lines	status	findings
 .github/workflows/sqrt-macos.yml	dfe6200b240f7d566d2b7ec62cf24db9450af296	49	audited	manual/scheduled macOS oracle; no confirmed bug
 .github/workflows/tests.yml	fdf57d7484f73d27a039c80ed4cbe57686e0cbf5	155	audited	CI/deploy workflow; paths-ignore skips docs-only PR tests by design; no confirmed bug
 .gitignore	9f7983e83308e80c290819d0845ce1d1ff445bcb	3	audited	standard ignores; no confirmed bug
-FINDINGS.md	0ccb83b23980638ae9e33f2652a4bc3ec83a37e3	819	pending	
+FINDINGS.md	0ccb83b23980638ae9e33f2652a4bc3ec83a37e3	819	audited	line-by-line review of current FINDINGS.md snapshot; malformed Arabic placeholders restored and stale status corrected; no confirmed code bug; pending now 0
 LICENSE	fcfc2ddb773715bb1b46b94e6b9f5620d1912ecf	21	audited	MIT license text; no confirmed bug
-README.md	104c8da7a4995ffd952ec7d3e419b52d16b73bed	1585	pending	
+README.md	104c8da7a4995ffd952ec7d3e419b52d16b73bed	1585	audited	line-by-line review of current README.md snapshot; malformed Arabic placeholders restored and stale status corrected; no confirmed code bug; pending now 0
 benchmarks/LIMITS.md	c99cf8715298b0e2525efdc364becb285dda463e	24	audited	chunk-reviewed + red-flag/structure scan; no confirmed bug
 benchmarks/RESULTS.md	a4c1f660429f5292c28d7df28f875432152227c4	37	audited	chunk-reviewed + red-flag/structure scan; no confirmed bug
 benchmarks/bench.py	ef0787dc9d479756e8c3a867f68e8717ce2b44df	154	audited	py_compile OK; no confirmed bug
@@ -219,7 +219,7 @@ docs/CORE-V1-SEMANTIC-DESIGN.md	090df245b61d092f471b06c5714c994f0d297b3e	201	aud
 docs/DECISION_REGISTER.md	2cb75bceb057ecc04408724fc1c7c7a723ddfe3a	165	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/ENGINEERING-JOURNAL.md	d96cd0eedde7d7ff14202b6922b58022666d7885	258	audited	chunk-reviewed + red-flag scan; no confirmed bug
 docs/ERROR-TAXONOMY.md	62fe252bc0052d67b62deaa9711e3f3b84b13a36	64	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/FEATURE-STATUS.json	43e3df55ea973459f7cf37bc529c36e4ebfd504d	346	audited	JSON parsed (dict: schema/as_of/project/baseline/status_definitions/features); no confirmed bug
+docs/FEATURE-STATUS.json	43e3df55ea973459f7cf37bc529c36e4ebfd504d	346	audited	JSON parsed; browser deterministic-statistics support drift corrected (AUDIT-DOCS-9); no confirmed code bug
 docs/LANGUAGE-RESEARCH-MATRIX.md	87181bd9114031698a34383a736c2ad01ef9a3f8	109	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/LIFETIME-AND-RESOURCE-CLEANUP.md	a05dd3a75679e3955bc2d788a58646ab652b8ae5	88	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/OPERATION-REGISTRY-TEST-TRACE.ar.md	9291465256dc83b788818c31515c6c4900ebf53b	93	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
@@ -235,7 +235,7 @@ docs/PARALLEL-RESEARCH-W8-W10.ar.md	d029df54f5dc6b15e6ae381337e35dfd066bc46b	96	
 docs/PARALLEL-RESEARCH-W8-W10.md	728ca67bd6552b7917e5b1dd176ab4f9c9265dfa	96	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/PROOF-ARTIFACTS-001.md	3f7f6961b20bb29630ac3906bcec9607e0b0893e	185	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
 docs/RFC-CONTROL-FLOW-001.md	fd9c6bd25735cc69add5c9b5b187c57185ba4170	158	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/ROADMAP-PROGRESS.md	bc2ea52a4bafba71a7c69664136bb9c76a72c615	93	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/ROADMAP-PROGRESS.md	bc2ea52a4bafba71a7c69664136bb9c76a72c615	93	audited	chunk-reviewed + structure/red-flag scan; browser deterministic-statistics drift corrected (AUDIT-DOCS-9); no confirmed code bug
 docs/ROADMAP-UNIVERSAL.ar.md	3fe1dd10f0c4b791eae0552b911b2c83f34e67ec	568	audited	chunk-reviewed (<=400-line chunks) + red-flag scan; no confirmed bug found
 docs/ROADMAP-UNIVERSAL.md	5c7bdab482f066b659a4bdb965d5d565743bb2d0	834	audited	chunk-reviewed (<=400-line chunks) + red-flag scan; no confirmed bug found
 docs/S0-1-EVIDENCE-PACKAGE.md	6c259a4b03957d5c5c4f24caec4b63dced4d7dfe	94	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
@@ -250,7 +250,7 @@ docs/STAGE-0-CONTENT-AUDIT.ar.md	1827a47f922ad5b85175443f3ceefbf16579d400	89	aud
 docs/STAGE-0-CONTENT-AUDIT.md	22cd785cd7889388ad698b38583a13768e4f1bc5	91	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/STAGE-0-TEST-COVERAGE-MAP.ar.md	286e82d581a49ed2c245d8ef76f25be8884bbf53	49	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/STAGE-0-TEST-COVERAGE-MAP.md	2983b63f515fbe847db170c427867eff34b234ad	49	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/THREAT_MODEL.md	01b53ed00944a2d36c5ddc89805f5a42d2922b7d	82	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/THREAT_MODEL.md	01b53ed00944a2d36c5ddc89805f5a42d2922b7d	82	audited	chunk-reviewed + structure/red-flag scan; browser deterministic-statistics drift corrected (AUDIT-DOCS-9); no confirmed code bug
 docs/TYPE-OPERATION-MATRIX.md	d86d835009e5770badacef1959cbeb4cf556af2d	83	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/architecture.md	009c284f3efa581fc5c1c25160671600777996dd	150	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/changes/GRAPH-SELECTION.md	24c9277402561e1f42992a0aba447b25292ce261	18	audited	chunk-reviewed + red-flag/structure scan; no confirmed bug
@@ -264,7 +264,7 @@ docs/design-influences.md	32f4d7c82a5080c02814dbd5b8e728d5d881de00	56	audited	ch
 docs/explorer-integration.md	713ff75267c6cee1ea889e52bcf4fc762d35cde1	92	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/orchestration/README.md	077fbeb12b047e9b67c5ab81087491d3b593c2d7	80	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/orchestration/task-registry.json	61332a1627652b91cb0816c43db7d5399564deb3	709	audited	parsed as JSON (dict, keys schema/updated_at/source/tasks); no confirmed bug found
-docs/roadmap.md	6b527a9ee37b31896e410bf5befe03ca4aa717dc	239	audited	chunk-reviewed + section/red-flag scan; no confirmed bug
+docs/roadmap.md	6b527a9ee37b31896e410bf5befe03ca4aa717dc	239	audited	chunk-reviewed + section/red-flag scan; browser deterministic-statistics drift corrected (AUDIT-DOCS-9); no confirmed code bug
 docs/schemas/nova-experiment-0.1.schema.json	f71c27f8cfab085e7a3b462dfe9822592ba00d5d	90	audited	JSON schema parsed (dict); no confirmed bug
 docs/schemas/nova-finding-0.1.schema.json	8d01be6e3782e3d0d88c831264a77f2a9c8e0a62	45	audited	JSON schema parsed; no confirmed bug
 docs/schemas/nova-proof-artifact-0.1.schema.json	e2e3ff8d31bfef6b900d30fcc729d234f2b66908	246	audited	JSON schema parsed (dict keys $schema/$id/title/...); no confirmed bug
@@ -279,7 +279,7 @@ docs/spec/s3-2-file-audio-capability-contract.md	9c54745883c352c82ef0ed8c68e3b46
 docs/spec/s4-2-stream-operator-design.md	3512d983ebcd1426284778abe61d8b705027ade5	253	audited	chunk-reviewed + red-flag scan; no confirmed bug
 docs/spec/typed-stream-tensor-contract.md	226ce25620c0286244d4cac194ec8c96ab5f8625	164	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
 docs/statistical-power-contract.md	27322573763bdb4cb8353acdbbf1d75fcafaee06	53	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
-docs/support-matrix.md	d966e8bc361243cc11fcd30f49524efcff23c5e3	88	audited	chunk-reviewed + structure/red-flag scan; no confirmed bug
+docs/support-matrix.md	d966e8bc361243cc11fcd30f49524efcff23c5e3	88	audited	chunk-reviewed + structure/red-flag scan; browser deterministic-statistics drift corrected (AUDIT-DOCS-9); no confirmed code bug
 examples/add.json	16574d555296456aef79807a95953a921ec74837	36	audited	JSON parsed; no confirmed bug
 examples/add.nova	6b7f580ed769df3b1f9de84c22e3fe3e46271c6a	9	audited	load_module OK; no confirmed bug
 examples/collatz_claim.nova	3d3fcf896f6839df4880472cda800a71d0b9f5e4	32	audited	load_module OK; no confirmed bug
