@@ -22,7 +22,7 @@ Example:
 ## 2. Implemented API
 
 - RefinementType validates the type name, supported base type and range at declaration time.
-- check_value performs a throwing boundary check and returns an immutable RefinedValue.
+- check_value performs a throwing boundary check and returns an immutable RefinedValue. RefinedValue also validates its own range in `__post_init__`, so direct construction cannot bypass the invariant.
 - try_construct returns RefinementResult; a failed value check is stored as a typed NovaError with C6 code/category and a structured payload.
 - RefinementRegistry rejects duplicate names and returns names in deterministic sorted order.
 
