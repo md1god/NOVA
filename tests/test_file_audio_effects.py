@@ -36,6 +36,50 @@ class FileReadEffectTests(unittest.TestCase):
             result = execute_module(module, None, {"f": grant}, {"path": "hello.txt"})
             self.assertEqual(result, {"data": [104, 101, 108, 108, 111]})
 
+    def test_file_read_rejects_empty_and_nul_path(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "a.txt").write_bytes(b"abc")
+            grant = Capability("File.Read", scope=str(root))
+            module = parse_text(FILE_READ)
+            with self.assertRaises(NovaError) as empty:
+                execute_module(module, None, {"f": grant}, {"path": ""})
+            self.assertEqual(empty.exception.code, ErrorCode.INVALID_INPUT)
+            with self.assertRaises(NovaError) as nul:
+                execute_module(module, None, {"f": grant}, {"path": "a\x00b.txt"})
+            self.assertEqual(nul.exception.code, ErrorCode.INVALID_INPUT)
+
+    def test_file_read_rejects_bool_and_oversized_max_bytes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "a.txt").write_bytes(b"abc")
+            from nova.files import read_file_bytes
+            # bool is rejected (must be i32, not bool) even though bool subclasses int
+            with self.assertRaises(NovaError) as bad_bool:
+                read_file_bytes(str(root), "a.txt", True, "test", max_array_length=16)
+            self.assertEqual(bad_bool.exception.code, ErrorCode.INVALID_INPUT)
+            # max_bytes above runtime max_array_length fails closed
+            with self.assertRaises(NovaError) as too_big:
+                read_file_bytes(str(root), "a.txt", 17, "test", max_array_length=16)
+            self.assertEqual(too_big.exception.code, ErrorCode.LIMIT_EXCEEDED)
+
+    def test_file_read_rejects_scope_root_symlink(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            real = root / "real"
+            real.mkdir()
+            link = root / "link"
+            try:
+                link.symlink_to(real, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink not supported")
+            (real / "a.txt").write_bytes(b"abc")
+            grant = Capability("File.Read", scope=str(link))
+            module = parse_text(FILE_READ)
+            with self.assertRaises(NovaError) as err:
+                execute_module(module, None, {"f": grant}, {"path": "a.txt"})
+            self.assertEqual(err.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+
     def test_file_read_rejects_path_traversal_and_absolute(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

@@ -304,19 +304,27 @@
     {
       "id": "S3-2",
       "title": "Capability-gated File.Read / Audio.Read effects (S3)",
-      "status": "ready",
+      "status": "partial",
       "owner": "runtime/effects",
       "depends_on": [
         "S1-2",
         "S1-4"
       ],
       "paths": [
-        "docs/spec/s3-2-file-audio-capability-contract.md"
+        "docs/spec/s3-2-file-audio-capability-contract.md",
+        "src/nova/files.py",
+        "src/nova/core.py",
+        "src/nova/pybackend.py",
+        "src/nova/cli.py",
+        "tests/test_file_audio_effects.py",
+        "docs/changes/S3-2-FILE-READ-HARDENING.md"
       ],
-      "blocked_reason": "",
+      "blocked_reason": "Audio.Read and broader C8 scope/expiry wire format remain blocked by spec deps (S1-4/types, C8 lifecycle wiring). File.Read slice is implemented.",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (READY)",
-        "C3/C8/C9 accepted experimentally (ADR-0016/0021/0022). Queued at implementation order 12 after S1-2/S1-4. |"
+        "docs/spec/s3-2-file-audio-capability-contract.md (File.Read first; Audio.Read blocked)",
+        "src/nova/files.py + core/pybackend/cli wiring for core.file.read.bytes (explicit scope root, reject absolute/traversal/NUL/symlink escapes, bounded read, max_bytes+1 growth check)",
+        "tests/test_file_audio_effects.py (fail-closed + scoped-read + pybackend parity + wasm reject; hardened cases)",
+        "docs/changes/S3-2-FILE-READ-HARDENING.md"
       ]
     },
     {
