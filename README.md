@@ -105,6 +105,8 @@ NOVA مشروع معماري تجريبي يبحث عن عقد تنفيذ أوض
 
 </div>
 
+- 2026-12-29: S3-2 contract correction: reconciled the dated 2026-12-25 proposal baseline with current main. Core `bytes` and the bounded `core.file.read.bytes` slice exist; Audio.Read, general C8 expiry/delegation wire format, and audio stream handles remain open. The doc regression now checks current behavior and retains explicit no-sandbox/no-determinism-overclaim assertions. · تصحيح عقد S3-2: فُصل خط الأساس التاريخي عن التنفيذ الحالي؛ نوع `bytes` وعملية File.Read المحدودة موجودان، بينما Audio.Read وبقية دورة حياة C8 ومقابض الصوت ما زالت مفتوحة.
+
 ## The idea
 
 ~~~text

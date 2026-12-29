@@ -65,7 +65,7 @@ External file/stream/audio handles are host-managed resources with explicit life
 - **Valid-use window.** Creation/open, valid use, and close/release are observable contract points. Use-after-close, use-after-revoke, or use-after-expiry is fail-closed.
 - **Cleanup.** Close/release must be attempted on success, error, cancellation, and host-loss/cleanup paths where possible. Unreleased-resource risk must be reported when cleanup cannot be proven; cleanup failure must not silently authorize further reads.
 - **Close semantics.** Idempotent close vs explicit double-close diagnosis is **TBD** (contract decision required before implementation).
-- **Representation BLOCKED.** Any concrete handle/resource representation (opaque id, typed handle object, host token, stream descriptor) is **BLOCKED / TBD** until C7/C11/runtime representation decisions are made.
+- **Representation BLOCKED.** Concrete handle/resource representation is BLOCKED/TBD (opaque id, typed handle object, host token, or stream descriptor) until C7/C11/runtime representation decisions are made.
 
 ## 5. Deterministic boundary
 
@@ -83,7 +83,7 @@ File/audio reading is environment-dependent. The contract therefore defines a st
 | `file.read.bytes` | `File.Read` | scoped path/handle + explicit max bytes | `bytes` + effect metadata (schema BLOCKED/TBD) | Read bounded bytes from authorized file scope. |
 | `audio.read.frames` / `audio.read.bytes` | `Audio.Read` | scoped source/handle + explicit max frames/bytes/duration | `bytes` or future typed audio buffer + metadata (schema BLOCKED/TBD) | Read bounded audio data from authorized source scope. |
 
-Names/IDs/versions/signatures, result/effect metadata schema, and effect-kind names are **non-normative / BLOCKED-TBD** until registered/decided (C11). No op is implemented by this slice.
+The table documents contract shapes only; this specification does not itself implement operations. On current main, `core.file.read.bytes` is registered and implemented as a bounded experimental File.Read slice. Audio.Read operation names, IDs, versions, signatures, result metadata and effect-kind registration remain **BLOCKED-TBD** (C11).
 
 ### 6.1 Fail-closed preconditions (both ops)
 
@@ -104,9 +104,9 @@ Names/IDs/versions/signatures, result/effect metadata schema, and effect-kind na
 
 ## 7. Data/handle dependencies
 
-- **Bytes payload:** File.Read/Audio.Read naturally return binary data; `bytes` type/representation is required for a portable Core result. S1-4 defines the bytes contract (spec-only, PR #149) but bytes are not implemented on origin/main.
-- **Strings/paths:** `str` exists (S1-2), but path-scope representation/comparison is not defined by this slice. Any path string handling must not conflict with C3 string/Unicode rules; C3 does not define path canonicalization. Separator, case-folding, normalization, traversal, and root/scope comparison rules must be specified explicitly before implementation (C3/C8-aligned decision).
-- **Runtime handle support:** current runtime passes scalar/array values and capability grants; it has no generic opaque resource-handle type/lifecycle for open files/streams/audio devices. A handle model (or explicit handle-free read API) must be decided.
+- **Bytes payload:** the Core `bytes` type is implemented and is used by the current `core.file.read.bytes` slice. Byte values are bounded by `Limits.max_array_length`. Audio.Read may reuse raw `bytes` for an initial payload, but typed audio frames and associated metadata remain unspecified.
+- **Strings/paths:** `str` exists (S1-2). The current File.Read adapter uses a host-supplied absolute scope root and rejects absolute request paths, traversal, NULs, symlink components/escapes and non-regular files. Any path string handling must not conflict with C3 string/Unicode rules; C3 does not define path canonicalization. This is an implementation-specific bounded policy, not a frozen cross-platform path canonicalization standard; path case-folding, Unicode normalization and provider-specific scope identity remain broader C3/C8 decisions.
+- **Runtime handle support:** the current File.Read slice is handle-free at the Core value boundary: the host capability handler performs one bounded read and returns bytes. Core still has no generic opaque long-lived file/stream/audio-device handle type or lifecycle. Such handles are not required for the current one-shot File.Read slice but remain a prerequisite for streaming/device APIs unless they use a separately specified handle-free design.
 - **Audio format:** sample format, channels, rate, container/codec, and metadata surface are unspecified; raw-byte read and decoded-frame read are different contracts.
 
 ## 8. Security and no-overclaim rules
@@ -119,9 +119,9 @@ Names/IDs/versions/signatures, result/effect metadata schema, and effect-kind na
 - No implicit network fetch under file/audio read.
 - Secrets (tokens, host paths outside scope, device identifiers) must not leak in diagnostics/receipts beyond minimal audited scope identifiers.
 
-## 9. Conformance requirements (for future implementation)
+## 9. Conformance requirements (for broader S3-2 completion)
 
-Before implementation is accepted:
+Before Audio.Read or a claim of full S3-2 completion is accepted:
 
 1. Negative fixtures: missing grant, wrong authority, revoked grant, expired grant, out-of-scope path/source, ambiguous ordering, unknown op/field.
 2. Limit fixtures: max-bytes/max-frames exceeded, zero/negative/oversized limits, no unbounded default.
@@ -135,17 +135,17 @@ Before implementation is accepted:
 
 | Item | Status | Notes |
 |---|---|---|
-| `bytes` type/runtime representation | BLOCKED / dep | S1-4 bytes contract is spec-only (PR #149); no bytes implementation on origin/main. Required for binary read results. |
-| `list<T>` / structured metadata containers | BLOCKED / dep (as needed) | S1-4 spec-only; may be needed for multi-chunk/frame metadata, not required for minimal single-result read. |
-| String/path scope model | BLOCKED | `str` exists, but path-scope representation/comparison is not defined here. Any path string handling must not conflict with C3 string/Unicode rules; C3 does not define path canonicalization. Separator/case/normalization/traversal/root rules and scope comparison need an explicit C3/C8-aligned decision. |
-| Runtime handle/resource object model | BLOCKED | No opaque handle type/lifecycle in Core. Concrete handle/resource representation is BLOCKED/TBD (C7/C11/runtime decision); needed for stream/device handles or must be explicitly avoided by a handle-free API. |
-| C11 op registration for File.Read/Audio.Read | BLOCKED | Names/IDs/versions/signatures/effect-kind names and conflict-class/ordering granularity are non-normative until registered. |
-| C8 grant scope/expiry/revocation wire format | BLOCKED | Current runtime has authority+revoked only; scope/expiry/delegation metadata not represented. Delegation/widening-prevention representation and audit fields (grant source, delegated-by, scope/lifetime narrowing proof or constraint, revocation linkage) are BLOCKED/TBD. |
-| C9 cancellation/timeout contract surface | BLOCKED | Runtime has budgets but no general cancellation token/timeout field in op contract. |
-| Result/effect metadata schema/versioning | BLOCKED / TBD | Read result and effect/partial-effect metadata fields, encoding, and schema versioning are not defined; no normative metadata schema is implied by this spec. |
-| Host adapter contract (filesystem/audio host) | BLOCKED | Must define scope identifiers, error mapping, partial-effect reporting, and cleanup; OS isolation remains host claim. |
-| Audio format/codec determinism decision | BLOCKED | Raw bytes vs decoded frames; codec/version pinning required for any deterministic decode claim. |
-| Conformance fixtures / adapters | BLOCKED | No File/Audio fixtures or host adapters exist. |
+| `bytes` type/runtime representation | IMPLEMENTED / partial | Core includes `bytes`; bounded `core.file.read.bytes` returns this type. Audio.Read may initially return raw bytes, but typed frame/metadata representation is not defined. |
+| `list<T>` / structured metadata containers | BLOCKED / optional | No general `list<T>` type exists. The current one-shot File.Read slice does not require it; multi-frame/audio metadata may need a future versioned container contract. |
+| String/path scope model | PARTIAL | `str` exists and the File.Read host adapter enforces a bounded scope-root/path policy. A frozen cross-platform path identity/canonicalization contract and Audio.Read source-scope model remain open. |
+| Runtime handle/resource object model | BLOCKED / not needed for current slice | File.Read uses a one-shot host handler and returns bytes; no generic opaque long-lived stream/device handle exists. A handle-free or explicitly typed handle design is needed before streaming/device operations. |
+| C11 op registration | PARTIAL | `core.file.read.bytes` is registered in Core for the implemented File.Read slice. Audio.Read operation IDs, signatures and effect kinds remain unregistered. |
+| C8 grant scope/expiry/revocation wire format | PARTIAL | File.Read accepts an explicit host grant and scoped absolute root. General expiry/delegation metadata and a stable wire format remain unresolved. Delegation/widening-prevention representation and audit fields (grant source, delegated-by, scope/lifetime narrowing proof or constraint, revocation linkage) are BLOCKED/TBD. |
+| C9 cancellation/timeout contract surface | PARTIAL | The runtime has host cancellation callbacks and execution budgets. Audio streaming safe points, timeout policy and partial-transfer reporting are not implemented. |
+| Result/effect metadata schema/versioning | BLOCKED / TBD | Normative read-result and partial-effect metadata fields, encoding and schema versioning are not defined; no normative metadata schema is implied by this spec. |
+| Host adapter contract (filesystem/audio host) | PARTIAL | A bounded File.Read adapter exists with traversal/NUL/symlink/bounds checks. No Audio.Read adapter or OS/process sandbox guarantee exists. |
+| Audio format/codec determinism decision | BLOCKED | Raw bytes versus decoded frames, sample format, channels/rate, codec versions and deterministic decode rules remain undecided. |
+| Conformance fixtures / adapters | PARTIAL | `tests/test_file_audio_effects.py` and `tests/test_effects.py` cover the current File.Read slice. Audio.Read fixtures and host adapters do not exist. |
 
 ## 11. Out of scope
 
