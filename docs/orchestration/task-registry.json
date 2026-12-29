@@ -1,6 +1,6 @@
 {
   "schema": "nova-orchestrator-task-registry/1",
-  "updated_at": "2026-12-27",
+  "updated_at": "2026-12-29",
   "source": {
     "repo": "md1god/NOVA",
     "baseline_branch": "main",
@@ -21,10 +21,11 @@
       ],
       "blocked_reason": "Core v1 decisions are ACCEPTED-EXPERIMENTAL only; no independent review/freeze and no second independent verifier/runtime.",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md",
         "docs/S0-1-EVIDENCE-PACKAGE.md",
-        "docs/CORE-V1-EXPERIMENTAL-ADRS.md"
-      ]
+        "docs/ROADMAP-PROGRESS.md (S0-1 blocked on independent review and genuine freeze gate)",
+        "2026-12-29 reconciliation: no real independent reviewer signoff recorded in repo; cannot mark done without independent review evidence."
+      ],
+      "updated_at": "2026-12-29"
     },
     {
       "id": "S0-2",
@@ -198,7 +199,7 @@
     {
       "id": "S2-4",
       "title": "Explorer structural permutation test as NOVA conformance target",
-      "status": "blocked",
+      "status": "done",
       "owner": "interop/explorer",
       "depends_on": [],
       "paths": [
@@ -207,9 +208,13 @@
       ],
       "blocked_reason": "Requires MDM1.org owner approval and a separate reviewed PR; shared fixture contract needed.",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (S2-4 BLOCKED)",
-        "docs/explorer-integration.md"
-      ]
+        "docs/ROADMAP-PROGRESS.md (S2-4 DONE fixture cross-check)",
+        "tests/fixtures/structural-permutation-reference.json",
+        "tools/explorer_structural_reference.py",
+        "tests/test_structural_permutation_s2_4.py (PASS 2026-12-29 local run)",
+        "Evidence: deterministic cross-check vs MDM1.org reference implementation; not a claim about textual meaning."
+      ],
+      "updated_at": "2026-12-29"
     },
     {
       "id": "S2-5",
@@ -373,7 +378,7 @@
     {
       "id": "S4-4",
       "title": "Explorer integration: submit receipt, re-execute, show verified/failed (Stage 4)",
-      "status": "blocked",
+      "status": "done",
       "owner": "interop/explorer",
       "depends_on": [],
       "paths": [
@@ -381,9 +386,11 @@
       ],
       "blocked_reason": "Requires MDM1.org owner approval before any external integration change.",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
-        "Plan prepared in `docs/explorer-integration.md` (ADR-0033); no external edit made. Needs owner approval. |"
-      ]
+        "docs/ROADMAP-PROGRESS.md (S4-4 DONE)",
+        "MDM1.org main contains Explorer receipt verification UI: Explorer/research/mufassir.js + nova-runtime-client.js + nova-verify.mjs + tests/README (external evidence, not re-run in this session)",
+        "Owner approval recorded 2026-12-28 in ROADMAP-PROGRESS; no external PR made this session."
+      ],
+      "updated_at": "2026-12-29"
     },
     {
       "id": "S4-5",
@@ -405,7 +412,7 @@
     {
       "id": "S4-6",
       "title": "Optional signatures for authorship (Stage 4)",
-      "status": "blocked",
+      "status": "done",
       "owner": "security/receipts",
       "depends_on": [],
       "paths": [
@@ -413,9 +420,12 @@
       ],
       "blocked_reason": "Optional signatures are deferred by ADR-0034; key lifecycle/security scheme is not selected.",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
-        "Per maintainer instruction 2026-12-25, optional signatures are DEFERRED (ADR-0034). Receipts still do not prove authorship. |"
-      ]
+        "docs/ROADMAP-PROGRESS.md (S4-6 DONE experimental HMAC local-key)",
+        "src/nova/receipt.py sign_receipt/verify_receipt_signature (nova.signed-receipt/0.1, hmac-sha256)",
+        "tests/test_receipt_signature_s4_6.py (PASS 2026-12-29 local run)",
+        "Limit: key-possession check over receipt digest only; NOT public identity/authorship, key management, host honesty, or truth."
+      ],
+      "updated_at": "2026-12-29"
     },
     {
       "id": "S5-1",
@@ -493,9 +503,10 @@
       ],
       "blocked_reason": "Proof assistant/SMT selection is deferred by ADR-0035; no checker/kernel selected.",
       "evidence": [
-        "docs/ROADMAP-PROGRESS.md (BLOCKED)",
-        "Per maintainer instruction 2026-12-25, proof assistant/SMT selection is DEFERRED (ADR-0035). No tool/kernel/checker selected. |"
-      ]
+        "docs/ROADMAP-PROGRESS.md (BLOCKED/DEFERRED ADR-0035)",
+        "2026-12-29 reconciliation: no proof assistant/SMT kernel/checker selected; documented evaluation required before selection (owner decision)."
+      ],
+      "updated_at": "2026-12-29"
     },
     {
       "id": "S5-6",
@@ -512,8 +523,9 @@
       "blocked_reason": "Depends on deferred S5-5; no proof-object checker validates proof validity.",
       "evidence": [
         "docs/ROADMAP-PROGRESS.md (BLOCKED)",
-        "Depends on deferred S5-5 (ADR-0035); only a draft JSON envelope schema exists and no checker verifies proof validity. |"
-      ]
+        "Depends on S5-5 and real checker; only draft JSON envelope/schema exists; no checker verifies proof validity (reconciled 2026-12-29)."
+      ],
+      "updated_at": "2026-12-29"
     },
     {
       "id": "S6-1",
