@@ -96,6 +96,14 @@ class AgentProtocolTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             validate_envelope(envelope(payload={"value": object()}))
 
+    def test_canonical_json_checks_escaped_size_before_json_serialization(self):
+        from unittest.mock import patch
+        with patch("nova.agent_protocol.MAX_AGENT_MESSAGE_BYTES", 64):
+            with self.assertRaises(NovaError):
+                canonical_json_bytes({"value": "x" * 100})
+            with self.assertRaises(NovaError):
+                canonical_json_bytes({"value": "\\\\" * 40})
+
     def test_decode_rejects_duplicate_keys_invalid_json_and_oversize(self):
         with self.assertRaises(NovaError):
             decode_envelope(b'{"format":"a","format":"b"}')
