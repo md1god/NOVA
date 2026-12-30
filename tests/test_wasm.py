@@ -816,6 +816,26 @@ graph main {
                 "matrix": [1.0, 2.0, 3.0, 4.0], "rows": 2, "columns": 2
             }, limits=Limits(max_matrix_work=3))
 
+    def test_seeded_rectangular_transpose_matches_reference_interpreter(self):
+        if NODE is None:
+            self.skipTest("Node.js is required for WASM execution")
+        rng = random.Random(0x53493134)
+        for rows, columns in ((1, 1), (1, 5), (5, 1), (2, 3), (3, 2), (4, 4)):
+            source = f"""module wasm_matrix_oracle
+graph main {{
+ input matrix: f64[]
+ rows: i32 = const {rows}
+ columns: i32 = const {columns}
+ result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+ out result = result
+}}
+"""
+            for _ in range(8):
+                values = [rng.uniform(-1e4, 1e4) for _ in range(rows * columns)]
+                expected = execute_module(parse_text(source), inputs={"matrix": values})
+                actual = wasm.execute_module_wasm(parse_text(source), inputs={"matrix": values})
+                self.assertEqual(actual, expected)
+
     def test_matrix_matmul_remains_unsupported(self):
         self.check("""module m
 graph main {
