@@ -202,7 +202,7 @@ Results below are what the pipeline found; most re-derive known facts.
 ## Not established · لم يثبت
 
 - A new, publishable scientific result. This needs an original question and original data. · نتيجة علمية جديدة تحتاج سؤالًا وبيانات أصلية.
-- A formal proof system, proof checker, proof-carrying compiler, or machine-code correctness guarantee. The proof-artifact RFC is design-only; runtime contracts, receipts, tests, and backend agreement are not formal proofs. The restricted `nova.contracts` abstract interpreter proves only a small `bool`/`i32` fragment and leaves everything else `unproved`. · نظام إثبات رسمي أو مدقق براهين أو مترجم يحمل إثباتًا أو ضمان صحة للشيفرة الثنائية؛ وثيقة شهادات الإثبات ما زالت تصميمًا فقط، والعقود والإيصالات والاختبارات واتفاق المنفذات ليست براهين رسمية. والمفسّر المجرّد المحدود في `nova.contracts` يثبت جزءًا صغيرًا من `bool`/`i32` فقط ويترك ما عداه `unproved`.
+- A general-purpose formal proof system, proof-carrying compiler, or machine-code correctness guarantee. A small `nova.propositional-kernel/0.1` checker now checks a closed propositional derivation relative to explicit assumptions only; it does not connect the derivation to NOVA execution semantics. The restricted `nova.contracts` abstract interpreter proves only a small `bool`/`i32` fragment and leaves everything else `unproved`. · نظام إثبات رسمي أو مدقق براهين أو مترجم يحمل إثباتًا أو ضمان صحة للشيفرة الثنائية؛ وثيقة شهادات الإثبات ما زالت تصميمًا فقط، والعقود والإيصالات والاختبارات واتفاق المنفذات ليست براهين رسمية. والمفسّر المجرّد المحدود في `nova.contracts` يثبت جزءًا صغيرًا من `bool`/`i32` فقط ويترك ما عداه `unproved`.
 - Any speed or size advantage of NOVA. · أي أفضلية في السرعة أو الحجم.
 - That receipts prove a hypothesis: they prove only that a computation is reproducible. · أن الإيصالات تثبت فرضية؛ هي تثبت قابلية إعادة الإنتاج فقط.
 
@@ -1023,3 +1023,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Backend boundary:** validator, reference interpreter and compiled-Python support are declared. Browser, WASM and Native C11 must reject/report unsupported. No cross-backend equivalence is claimed.
 - **Not done:** no typed map/list Core result, FFT/IFFT, FIR/IIR filters, spectral/window functions, audio decoding or audio-frequency statistics. S3-1 remains partial.
 - **Verification:** original PR head passed Python 3.10/3.12/3.13 and x64/ARM64 f64 oracle jobs in [run 52722536236](https://github.com/md1god/NOVA/actions/runs/52722536236). This rebased head requires fresh exact-head CI before merge.
+
+## U12-2 — bounded propositional proof kernel · 2026-12-30
+
+- **Implemented, partial:** added `src/nova/proof_checker.py` with a small closed proof-term kernel for atoms, falsity, conjunction, disjunction and implication. Supported rules are assumption, implication introduction/elimination, conjunction introduction/elimination, disjunction introduction/elimination and falsity elimination.
+- **Checked claim boundary:** the kernel checks that a bounded derivation yields the artifact proposition from its explicit assumptions. It does not establish that the subject NOVA graph, interpreter, compiled backend, WASM output or native code implements that proposition; external assumptions remain assumptions.
+- **Resource limits:** each decoded payload <=1,000,000 bytes; formula <=4,096 nodes/depth 64; proof <=10,000 nodes/depth 64; assumptions <=1,024. Duplicate JSON fields, noncanonical payloads, unknown rules and mismatched conclusions fail closed.
+- **Report:** `nova.proof-artifact-report/0.2` includes checker identity and `proof_check.status` (`checked`, `rejected`, `unsupported`). `formal_status` remains `incomplete` even after a derivation check.
+- **Not implemented:** arithmetic/quantifier reasoning, induction, SMT, refinement proofs, memory-safety or termination proofs, compiler refinement, target correspondence, signatures, proof provenance and proof-carrying code. The kernel implementation/runtime is not independently verified and remains in the trusted computing base.
+- **Verification:** regression tests cover the supported rules, scoping, mismatches, unsupported terms, canonical JSON and resource bounds. Exact-head CI and security-audit results are pending; do not count this slice as verified or complete until they pass.
