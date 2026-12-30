@@ -1834,3 +1834,8 @@ NOVA now has a small independent kernel for a restricted intuitionistic proposit
 - 2026-12-30: PR #481 CI found a test-fixture lifetime issue: the fake GitHub argument log was read after its temporary directory had been removed. The test now captures the log before cleanup; corrected PR #481 head `5d01023b03dc62395dc2f21d6abc863eee0d83e7` passed Python 3.10/3.12/3.13 and both f64 oracle jobs (run `52780713036`), and read-only security audit `52780713680` passed. PR #481 merged as `95c270cfebf8ccdac53ccf18d59e51940d7df991`.
 
 - 2026-12-30: The NOVA autopilot now bounds provider readiness checks to two rounds with a 120-second timeout per model. Permanent model errors are dropped immediately; transient failures receive one retry, then the run exits with a clear shortage so the hourly schedule can retry instead of idling through the full five-hour task budget.
+
+
+## Autopilot authentication for the public repository · 2026-12-30
+
+The GitHub Actions Autopilot workflow uses a dedicated OpenAI project API key for Codex CLI through `CODEX_API_KEY`; the workflow maps the repository secret `OPENAI_API_KEY` to that variable. The same secret remains available to the configured OpenCode provider path. It does not inject `CODEX_AUTH_JSON` or a ChatGPT OAuth session into the public repository's runner. Create a project/service-account key with an appropriate spend limit and only the required API permissions, then add it as the repository Actions secret `OPENAI_API_KEY`. API usage is billed separately from a ChatGPT subscription. Do not paste API keys or `~/.codex/auth.json` into commits, issues, logs, or chat.
