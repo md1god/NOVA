@@ -49,7 +49,7 @@ jobs:
           from pathlib import Path
           value = json.loads(Path("tools/autopilot-batches/2026-12-30.json").read_text("utf-8"))
           ids = value.get("task_ids")
-          if type(ids) is not list or len(ids) != 38 or not all(
+          if type(ids) is not list or len(ids) != 128 or not all(
               type(x) is str and re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,30}", x) for x in ids
           ):
               raise SystemExit("Invalid ready-batch manifest")
@@ -58,6 +58,8 @@ jobs:
           required = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
           if not required.issubset(ids):
               raise SystemExit("The six explicitly requested tasks must all be present")
+          if len(ids) != 128:
+              raise SystemExit("Refusing to dispatch less than the full task registry")
           print(",".join(ids))
           PY
           only="$(cat /tmp/nova-ready-batch-ids.txt)"
