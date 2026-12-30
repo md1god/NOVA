@@ -736,6 +736,11 @@ graph main {
             wasm.execute_module_wasm(module, None, None, {
                 "matrix": [1.0, 2.0, 3.0], "rows": 2, "columns": 2
             })
+        for rows, columns in ((0, 1), (1, -1)):
+            with self.subTest(rows=rows, columns=columns), self.assertRaises(NovaError):
+                wasm.execute_module_wasm(module, None, None, {
+                    "matrix": [1.0], "rows": rows, "columns": columns
+                })
         with self.assertRaises(NovaError):
             wasm.execute_module_wasm(module, None, None, {
                 "matrix": [1.0, 2.0, 3.0, 4.0], "rows": 2, "columns": 2
