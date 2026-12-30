@@ -996,3 +996,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 ## Repository branch hygiene guard — 2026-12-30
 
 | Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
+
+## S3-1 text token and n-gram frequency · 2026-12-30
+
+- **Implemented, partial:** added `core.text.token.frequency` and `core.text.ngram.frequency` with typed Core signatures and handlers in the reference interpreter and compiled-Python backend.
+- **Determinism contract:** `whitespace_1` uses an explicit pinned whitespace table (Unicode White_Space plus U+001C–U+001F ASCII separators) rather than host `str.split()` or locale data; punctuation remains part of tokens. Token counts and ordered n-gram windows are sorted by Unicode code-point order. Text normalization is explicit: `none` or the existing versioned `arabic_1`; no implicit case folding or normalization.
+- **Output:** canonical JSON string using `nova.text-frequency/0.1`, with kind, `n`, tokenizer and normalization identifiers, and deterministically ordered entries.
+- **Resource guards:** original and normalized UTF-8 text are bounded to 16 MiB before/after normalization; token count is bounded by `Limits.max_array_length` (default 1,000,000); serialized results by 64 MiB; n-gram work by 20,000,000 window-token visits. Oversized inputs, results and work fail closed with resource `NovaError`.
+- **Review corrections:** the input-byte guard runs before normalization can allocate a transformed copy. Result-size failures carry the distinct `result_bytes` payload kind rather than being mislabeled as input-text bytes.
+- **Backend boundary:** validator, reference interpreter and compiled-Python support are declared. Browser, WASM and Native C11 do not implement these string operations and must reject/report unsupported. No cross-backend equivalence is claimed.
+- **Not done:** no typed map/list Core result, no FFT/IFFT, FIR/IIR filters, spectral/window functions, audio decoding or audio-frequency statistics. This is a text-frequency slice, not completion of S3-1.
+- **Verification:** regression and generator tests are present on the feature branch; full CI on its latest PR head is pending. Do not mark S3-1 complete until all required checks pass and the remaining signal-processing scope is addressed.
