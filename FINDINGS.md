@@ -1110,10 +1110,10 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 
 
 
-## Autopilot API-key authentication · 2026-12-30
+## Autopilot Codex CLI subscription authentication · 2026-12-30
 
-- **Implemented on PR branch; exact-head CI pending:** Codex CLI can authenticate with the isolated `CODEX_API_KEY` environment variable, using the existing `OPENAI_API_KEY` repository secret. The API key is passed only to the isolated Codex child process; `CODEX_AUTH_JSON` is not required by the public workflow.
-- **Security rationale:** the repository is public. OpenAI's Codex guidance says not to use ChatGPT-managed `auth.json` credentials in public/open-source repositories; that file contains access tokens. The workflow therefore no longer maps `CODEX_AUTH_JSON`. Existing local/legacy auth-file support remains available in the helper, but is not wired into this public workflow.
-- **Isolation:** each task gets a private Codex home with a restrictive profile; the API key is not written to disk and is excluded from subprocess environment passed onward by Codex's shell environment policy. A dedicated regression checks that the key is passed only to Codex and no OAuth auth file is written.
-- **Maintainer action still required:** create a dedicated OpenAI project/service-account API key, set a suitable budget/permissions, and store it as repository Actions secret `OPENAI_API_KEY`. This code cannot create an account credential or set the secret. API usage is billed separately from ChatGPT subscription usage.
-- **No roadmap task is marked complete by this authentication change.** The Autopilot's three-usable-model minimum and two independent reviews remain unchanged.
+- **Implemented on PR branch; exact-head CI pending:** the GitHub Actions workflow installs the official Codex CLI and supplies `CODEX_AUTH_JSON` from the repository Actions secret. No `OPENAI_API_KEY` or paid API-key path is required for Codex.
+- **Authentication boundary:** `CODEX_AUTH_JSON` must be a valid Codex CLI auth JSON object from an account with Codex access. It is injected only into the protected `main`-branch workflow, validated without printing credential contents, and consumed by the existing isolated Codex home. It must never be committed or logged.
+- **Execution boundary:** task agents continue to run in isolated CI identities with the existing restrictive Codex permission profile. The three-usable-model minimum and two independent reviews remain unchanged.
+- **Account limitation:** ChatGPT/Codex subscription eligibility and plan usage limits still apply. This repository change does not grant Codex entitlement or bypass account limits.
+- **No roadmap task is marked complete by this authentication change.**
