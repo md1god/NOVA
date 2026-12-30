@@ -200,7 +200,7 @@ class AutopilotTests(unittest.TestCase):
             "GROQ_API_KEY": "sekret123",
             "OPENAI_API_KEY": "openai-secret-value",
         }, opener=opener)
-        report = "\\n".join(lines)
+        report = "\n".join(lines)
         self.assertNotIn("sekret123", report)
         self.assertNotIn("openai-secret-value", report)
         self.assertIn("GROQ_API_KEY: present, provider answered 200", report)
