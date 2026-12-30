@@ -1,0 +1,45 @@
+name: NOVA ready-batch dispatch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/autopilot-batches/2026-12-30.json"
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: nova-ready-batch-dispatch-2026-12-30
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: ${{ github.event.head_commit.message == 'ops: dispatch NOVA ready task batch 2026-12-30' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Dispatch the repository-verified batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY' > /tmp/nova-ready-batch-ids.txt
+          import json
+          from pathlib import Path
+          value = json.loads(Path("tools/autopilot-batches/2026-12-30.json").read_text("utf-8"))
+          ids = value.get("task_ids")
+          if type(ids) is not list or len(ids) != 32 or not all(type(x) is str for x in ids):
+              raise SystemExit("Invalid ready-batch manifest")
+          forbidden = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
+          if forbidden.intersection(ids):
+              raise SystemExit("Refusing to dispatch a batch containing a prohibited task")
+          print(",".join(ids))
+          PY
+          only="$(cat /tmp/nova-ready-batch-ids.txt)"
+          gh workflow run autopilot.yml --repo md1god/NOVA --ref main --field only="$only" --field minutes=300
+          echo "Dispatched NOVA autopilot for the exact ready-batch manifest."
