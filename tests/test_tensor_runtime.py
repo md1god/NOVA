@@ -449,6 +449,30 @@ class TensorStreamOperationTests(unittest.TestCase):
             with self.subTest(indices=bad), self.assertRaises(NovaError):
                 index(rank4, bad)
 
+    def test_ranked_indexing_and_stream_windows_exhaustive_small_domains(self):
+        # Exhaust small row-major shapes against an independent coordinate-to-offset oracle.
+        for rows in range(1, 4):
+            for columns in range(1, 4):
+                values = [float(i + 1) for i in range(rows * columns)]
+                descriptor = reshape(values, [rows, columns])
+                self.assertEqual(flatten(descriptor), values)
+                for row in range(rows):
+                    for column in range(columns):
+                        self.assertEqual(index(descriptor, [row, column]),
+                                         values[row * columns + column])
+
+        # Every valid (window, step) pair agrees with a direct slicing + fsum oracle.
+        series = [0.1, -0.2, 1e16, 1.0, -1e16, 3.5, -0.0]
+        for window in range(1, len(series) + 1):
+            for step in range(1, len(series) + 2):
+                expected = [
+                    math.fsum(series[start:start + window])
+                    for start in range(0, len(series) - window + 1, step)
+                ]
+                self.assertEqual(window_sum(series, window, step), expected)
+                self.assertEqual(window_mean(series, window, step),
+                                 [total / float(window) for total in expected])
+
     def test_limit_and_overflow_errors_use_structured_taxonomy(self):
         with self.assertRaises(NovaError) as caught:
             reshape([1.0, 2.0, 3.0], [1_000_000, 1_000_000])
