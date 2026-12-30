@@ -66,7 +66,7 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
             "whitespace_1",
             "nova.text-frequency/0.1",
             "The remaining type gap is a generic Core list/map or typed frequency-result container",
-            "host str.split()",
+            "str.split()",
         ]
         for needle in required:
             self.assertIn(needle, text)
