@@ -50,7 +50,8 @@ class MergedBranchPruneWorkflowTests(unittest.TestCase):
             merged.index("github.rest.git.deleteRef"),
         )
         self.assertIn("confirmed.commit.sha !== observedSha || confirmed.protected", merged)
-        self.assertIn("Protected branches preserved", merged)
+        self.assertIn("preservedProtected++", merged)
+        self.assertIn('["Protected branches preserved", String(preservedProtected)]', workflow)
 
     def test_open_pull_requests_and_ref_races_are_rechecked(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
