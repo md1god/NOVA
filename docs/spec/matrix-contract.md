@@ -1,6 +1,6 @@
 # S1-4 Matrix Contract (specification slice)
 
-**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser supports both operations; WASM supports only a bounded row-major transpose ABI (`f64[]` input → `core.f64m.transpose` → `f64[]` output). WASM matrix multiplication remains unsupported and fails closed.
+**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser supports both operations; WASM remains unsupported for full S1-4 matrix coverage: it supports only a bounded row-major transpose ABI (`f64[]` input → `core.f64m.transpose` → `f64[]` output). WASM matrix multiplication remains unsupported and fails closed.
 **Decision basis:** NOVA-ADR-0016 (C3, ACCEPTED-EXPERIMENTAL) and NOVA-ADR-0028 (transcendental functions outside the core, ACCEPTED-EXPERIMENTAL).
 **Scope:** a bounded, deterministic rank-2 matrix representation over existing `f64[]` values, plus the reproducibility policy for future transcendental library operations.
 
