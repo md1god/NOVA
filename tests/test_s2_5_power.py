@@ -1,12 +1,15 @@
+import math
 import random
 import unittest
+from fractions import Fraction
 
 from nova.core import DEFAULT_LIMITS, execute_module
 from nova.errors import NovaError
-from nova.numeric import mde_two_proportion, power_two_proportion
+from nova.numeric import NUM_OPS, mde_two_proportion, power_two_proportion
 from nova.pybackend import execute_module_compiled
 from nova.text import parse_text
-from tools.power_reference_oracle import mde_reference, power_reference
+from tools.power_reference_oracle import (calibration_cases, exact_fisher_power,
+                                          mde_reference, power_reference)
 
 
 class TwoProportionPowerTests(unittest.TestCase):
@@ -177,6 +180,110 @@ graph main {
     def test_unattainable_mde_is_not_reported_as_a_number(self):
         with self.assertRaises(NovaError):
             mde_two_proportion(0.2, 0.999, 2, 20, 17, 0.05, "unattainable", DEFAULT_LIMITS)
+
+    def test_exact_fisher_power_calibrates_endpoints_and_null_size(self):
+        alpha = Fraction.from_float(0.05)
+        for n in (2, 5, 10):
+            self.assertEqual(exact_fisher_power(0.0, 0.0, n, 0.05), 0)
+            self.assertEqual(exact_fisher_power(1.0, 1.0, n, 0.05), 0)
+        self.assertEqual(exact_fisher_power(0.0, 1.0, 10, 0.01), 1)
+        for probability in (0.1, 0.25, 0.5, 0.8):
+            for n in (2, 5, 8):
+                self.assertLessEqual(exact_fisher_power(probability, probability, n, 0.05), alpha)
+
+    def test_monte_carlo_power_within_hoeffding_calibration_band(self):
+        simulations = 20000
+        tolerance = math.sqrt(math.log(2.0 / 1e-12) / (2 * simulations))
+        cases = [
+            (0.2, 0.5, 10, 17, 0.05),
+            (0.1, 0.1, 8, -11, 0.05),
+            (0.5, 0.65, 12, 2**31 - 1, 0.1),
+            (0.0, 1.0, 10, 9, 0.01),
+            (0.0, 0.0, 10, 3, 0.05),
+        ]
+        for p0, p1, n, seed, alpha in cases:
+            with self.subTest(p0=p0, p1=p1, n=n, seed=seed, alpha=alpha):
+                exact = float(exact_fisher_power(p0, p1, n, alpha))
+                empirical = power_two_proportion(p0, p1, n, simulations, seed, alpha,
+                                                 "hoeffding", DEFAULT_LIMITS)
+                self.assertAlmostEqual(empirical, exact, delta=tolerance)
+
+    def test_oracle_calibration_cases_match_both_python_paths(self):
+        power_cases, mde_cases = calibration_cases()
+        self.assertGreaterEqual(len(power_cases), 24)
+        self.assertGreaterEqual(len(mde_cases), 8)
+        power_module = parse_text("""module s25power
+graph main {
+  input control: f64
+  input treatment: f64
+  input n: i32
+  input simulations: i32
+  input seed: i32
+  input alpha: f64
+  result: f64 = core.stats.power.two_proportion(control_probability: control, treatment_probability: treatment, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  out result = result
+}
+""")
+        mde_module = parse_text("""module s25mde
+graph main {
+  input control: f64
+  input target: f64
+  input n: i32
+  input simulations: i32
+  input seed: i32
+  input alpha: f64
+  result: f64 = core.stats.mde.two_proportion(control_probability: control, target_power: target, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  out result = result
+}
+""")
+        for p0, p1, n, simulations, seed, alpha in power_cases:
+            inputs = {"control": p0, "treatment": p1, "n": n, "simulations": simulations,
+                      "seed": seed, "alpha": alpha}
+            with self.subTest(kind="power", args=(p0, p1, n, simulations, seed, alpha)):
+                expected = power_reference(p0, p1, n, simulations, seed, alpha)
+                self.assertEqual(
+                    power_two_proportion(p0, p1, n, simulations, seed, alpha,
+                                         "calibration", DEFAULT_LIMITS),
+                    expected)
+                self.assertEqual(execute_module(power_module, inputs=inputs)["result"], expected)
+                self.assertEqual(
+                    execute_module_compiled(power_module, inputs=inputs)["result"], expected)
+        for p0, target, n, simulations, seed, alpha in mde_cases:
+            inputs = {"control": p0, "target": target, "n": n, "simulations": simulations,
+                      "seed": seed, "alpha": alpha}
+            with self.subTest(kind="mde", args=(p0, target, n, simulations, seed, alpha)):
+                expected = mde_reference(p0, target, n, simulations, seed, alpha)
+                self.assertEqual(
+                    mde_two_proportion(p0, target, n, simulations, seed, alpha,
+                                       "calibration", DEFAULT_LIMITS),
+                    expected)
+                self.assertEqual(execute_module(mde_module, inputs=inputs)["result"], expected)
+                self.assertEqual(
+                    execute_module_compiled(mde_module, inputs=inputs)["result"], expected)
+
+    def test_wasm_scope_explicitly_excludes_both_power_operations(self):
+        from nova import wasm
+
+        for op in ("core.stats.power.two_proportion", "core.stats.mde.two_proportion"):
+            self.assertIn(op, NUM_OPS)
+            self.assertNotIn(op, wasm.SUPPORTED_OPS)
+        source = """module wasmscope
+graph main {
+  control: f64 = const 0.2
+  treatment: f64 = const 0.5
+  target: f64 = const 0.65
+  n: i32 = const 12
+  simulations: i32 = const 120
+  seed: i32 = const 17
+  alpha: f64 = const 0.05
+  power: f64 = core.stats.power.two_proportion(control_probability: control, treatment_probability: treatment, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  mde: f64 = core.stats.mde.two_proportion(control_probability: control, target_power: target, sample_size: n, simulations: simulations, seed: seed, alpha: alpha)
+  out power = power
+  out mde = mde
+}
+"""
+        with self.assertRaises(wasm.WasmUnsupported):
+            wasm.execute_module_wasm(parse_text(source), None, None, {})
 
 
 if __name__ == "__main__":

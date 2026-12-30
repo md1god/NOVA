@@ -445,6 +445,19 @@ graph main {
         expected.update({"replay_cap": "unsupported", "mde_replay_cap": "unsupported"})
         self.assertEqual(got, expected)
 
+    def test_oracle_calibration_cases_verify_in_browser(self):
+        from tools.power_reference_oracle import calibration_cases
+
+        power_cases, mde_cases = calibration_cases()
+        cases = {}
+        for i, args in enumerate(power_cases):
+            cases[f"cal_power{i}"] = make_receipt(self._power_module(), inputs=dict(zip(
+                ("control", "treatment", "n", "simulations", "seed", "alpha"), args)))
+        for i, args in enumerate(mde_cases):
+            cases[f"cal_mde{i}"] = make_receipt(self._mde_module(), inputs=dict(zip(
+                ("control", "target", "n", "simulations", "seed", "alpha"), args)))
+        self.assertEqual(run_js(cases), {k: "verified" for k in cases})
+
     def _rank_module(self):
         return parse_text("""module rank
 graph main {
