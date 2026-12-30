@@ -24,6 +24,10 @@ Rules:
 - ``require NODE`` / ``ensure NODE`` (inside a graph) declare a contract on a bool node: a ``require`` aborts
   with "precondition failed" as soon as its value is false; an ``ensure`` aborts with "postcondition failed"
   after all nodes ran and before any output is returned. Contracts never change a result, they only stop it.
+- ``type Name = i32 between LOW and HIGH`` (before the first graph; ``i32`` or ``i64``, bounds inclusive)
+  declares a refined integer type for ``input``, ``const`` and operation results. A constant outside the
+  bounds is a parse error. Inputs and results become ordinary ``require`` nodes, so a value outside the
+  bounds stops the run with "precondition failed". These are run-time checks, not proofs.
 - ``repeat i in A..B {`` ... ``}`` (inside a graph; half-open, literal integer bounds, nesting up to
   4) is a compile-time unrolling macro: the body is emitted once per ``i``, with ``{i}``, ``{i+1}``
   or ``{i-2}`` replaced by the number. It adds no runtime construct: the result is an ordinary
@@ -42,6 +46,7 @@ from typing import Any
 from .errors import NovaError
 from . import regions
 from .loops import MAX_ITERS_LIMIT
+from .refinement import RefinementType, check_value
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 _TYPE = rf"{_IDENT}(?:\[\])?"  # e.g. i32, f64, f64[]
@@ -54,6 +59,9 @@ _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(.+)$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
 _INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE})$")
+_REFINEMENT = re.compile(
+    rf"^type\s+({_IDENT})\s*=\s*(i32|i64)\s+between\s+([+-]?[0-9]{{1,20}})\s+and\s+([+-]?[0-9]{{1,20}})$")
+MAX_REFINEMENTS = 256
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
@@ -256,6 +264,25 @@ def _expand(source: str):
     yield from emit(0, len(lines), {}, 0)
 
 
+def _refinement_checks(graph: dict[str, Any], refined: list[tuple[str, RefinementType]]) -> None:
+    """Lower each refined input or result to plain nodes and a ``require`` contract."""
+    for node_id, kind in refined:
+        base = kind.base_type
+        value = node_id + ".value"
+        low, high, above, below, ok = (f"{node_id}__refine_{part}" for part in ("low", "high", "ge", "le", "ok"))
+
+        def node(ident, op, inputs, output, attributes=None):
+            graph["nodes"].append({"id": ident, "op": op, "version": 1, "inputs": inputs,
+                                   "outputs": {"value": output}, "attributes": attributes or {}})
+
+        node(low, "core.const", {}, base, {"value": kind.minimum})
+        node(high, "core.const", {}, base, {"value": kind.maximum})
+        node(above, f"core.{base}.ge", {"left": value, "right": low + ".value"}, "bool")
+        node(below, f"core.{base}.le", {"left": value, "right": high + ".value"}, "bool")
+        node(ok, "core.bool.and", {"left": above + ".value", "right": below + ".value"}, "bool")
+        graph.setdefault("requires", []).append(ok)
+
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
@@ -275,6 +302,8 @@ def parse_text(source: str) -> dict[str, Any]:
     module: dict[str, Any] = {"format": "nova.graph/0.1", "graphs": []}
     seen_module = False
     graph: dict[str, Any] | None = None
+    types: dict[str, RefinementType] = {}
+    refined: list[tuple[str, RefinementType]] = []
 
     for line_no, line in _expand(source):
         if graph is None:
@@ -287,6 +316,18 @@ def parse_text(source: str) -> dict[str, Any]:
                 module["module"] = match.group(1)
                 seen_module = True
                 continue
+            match = _REFINEMENT.match(line)
+            if match:
+                name, base, low, high = match.groups()
+                if module["graphs"]:
+                    raise _error(line_no, "'type' must appear before the first graph.")
+                if name in types or len(types) >= MAX_REFINEMENTS:
+                    raise _error(line_no, f"duplicate or too many refined types: {name!r}.")
+                try:
+                    types[name] = RefinementType(name, base, int(low), int(high))
+                except ValueError as exc:
+                    raise _error(line_no, str(exc)) from None
+                continue
             match = _GRAPH.match(line)
             if match:
                 graph = {"name": match.group(1), "nodes": [], "outputs": {}}
@@ -294,12 +335,17 @@ def parse_text(source: str) -> dict[str, Any]:
             raise _error(line_no, f"expected 'module NAME' or 'graph NAME {{', got {line!r}.")
 
         if line == "}":
+            _refinement_checks(graph, refined)
+            refined = []
             module["graphs"].append(graph)
             graph = None
             continue
         match = _INPUT.match(line)
         if match:
             node_id, value_type = match.groups()
+            if value_type in types:
+                refined.append((node_id, types[value_type]))
+                value_type = types[value_type].base_type
             graph["nodes"].append({"id": node_id, "op": "core.input", "version": 1, "inputs": {},
                                    "outputs": {"value": value_type}, "attributes": {}})
             continue
@@ -334,9 +380,16 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _CONST.match(line)
         if match:
             node_id, value_type, raw = match.groups()
+            literal = _literal(raw, line_no)
+            if value_type in types:  # a constant is checked now, before anything runs
+                try:
+                    check_value(types[value_type], literal, where=f"NOVA Text line {line_no}")
+                except NovaError as exc:
+                    raise _error(line_no, str(exc)) from None
+                value_type = types[value_type].base_type
             graph["nodes"].append({
                 "id": node_id, "op": "core.const", "version": 1, "inputs": {},
-                "outputs": {"value": value_type}, "attributes": {"value": _literal(raw, line_no)},
+                "outputs": {"value": value_type}, "attributes": {"value": literal},
             })
             continue
         match = _NODE.match(line)
@@ -375,6 +428,9 @@ def parse_text(source: str) -> dict[str, Any]:
                     else:
                         kept.append(part)
                 args = ",".join(kept)
+            if value_type in types:
+                refined.append((node_id, types[value_type]))
+                value_type = types[value_type].base_type
             node = {
                 "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
                 "outputs": {"value": value_type}, "attributes": attributes,
