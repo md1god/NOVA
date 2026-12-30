@@ -18,7 +18,7 @@ from typing import Any
 from .errors import ErrorCategory, ErrorCode, NovaError
 
 PROOF_ARTIFACT_FORMAT = "nova.proof-artifact/0.1"
-PROOF_ARTIFACT_REPORT_FORMAT = "nova.proof-artifact-report/0.1"
+PROOF_ARTIFACT_REPORT_FORMAT = "nova.proof-artifact-report/0.2"
 PROOF_STATUS_INCOMPLETE = "incomplete"
 MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
 MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
@@ -287,14 +287,26 @@ def validate_proof_artifact(value: Any) -> dict[str, Any]:
 
 
 def proof_artifact_report(value: Any) -> dict[str, Any]:
-    """Report envelope integrity while keeping formal-proof status explicitly incomplete."""
+    """Report envelope integrity and a bounded derivation check, never semantic proof of the subject."""
     artifact = validate_proof_artifact(value)
+    from .proof_checker import CHECKER_ID, CHECKER_VERSION, check_proof_artifact
+
+    try:
+        proof_check = check_proof_artifact(artifact)
+    except NovaError as error:
+        status = "unsupported" if error.code == ErrorCode.UNSUPPORTED_OPERATION else "rejected"
+        proof_check = {"status": status, "reason": str(error)[:512]}
     return {
         "format": PROOF_ARTIFACT_REPORT_FORMAT,
         "artifact_sha256": hashlib.sha256(canonical_artifact_bytes(artifact)).hexdigest(),
         "envelope_valid": True,
         "payload_digests_valid": True,
         "formal_status": PROOF_STATUS_INCOMPLETE,
-        "checker": None,
-        "reason": "No NOVA proof checker accepts this artifact format; envelope validity is not proof validity.",
+        "checker": {"id": CHECKER_ID, "version": CHECKER_VERSION},
+        "proof_check": proof_check,
+        "reason": (
+            "The bounded propositional kernel checks a derivation only relative to the explicit "
+            "assumptions. It does not establish that the subject graph or executable has the "
+            "proposition's semantics, nor that external assumptions are true."
+        ),
     }

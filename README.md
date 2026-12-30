@@ -1809,3 +1809,11 @@ The experimental native AOT backend validates its compiler timeout as a positive
 **U11-1 scientific numerics (partial).** NOVA has library-layer SI dimensions, unit conversion, quantities and first-order uncertainty propagation, plus finite f64/matrix/statistics operations and bounded tensor/stream descriptors. The FIR helper adds deterministic bounded convolution with explicit full/same/valid boundaries and exact binary-rational accumulation rounded once per output. FFT/IFFT, IIR, complex spectra, audio decoding, GPU kernels and Core dispatch remain unimplemented.
 
 **S3-1 text frequency (partial).** The Core registry adds bounded `core.text.token.frequency` and `core.text.ngram.frequency` for the validator, reference interpreter and compiled-Python backend. They use pinned `whitespace_1` tokenization, explicit `none`/`arabic_1` normalization and canonical `nova.text-frequency/0.1` JSON-string output. Browser, WASM and Native C11 remain unsupported; FFT/IFFT, filters and audio decoding are not implemented.
+
+## Bounded propositional proof checking (partial)
+
+NOVA now has a small independent kernel for a restricted intuitionistic propositional logic. It checks explicit proof terms for implication, conjunction, disjunction and falsity against declared assumptions, with strict JSON/version/digest checks and hard limits on payloads, nodes and depth. Proof reports can say that a derivation was checked, rejected or unsupported. They deliberately retain `formal_status: incomplete`: the checker does not prove that a NOVA graph or compiler implements the proposition, and it does not validate external assumptions.
+
+### فحص البراهين القضاياوية (جزئي)
+
+تضم NOVA نواة صغيرة مستقلة لفحص استدلالات منطق القضايا المحدود، مع فروض معلنة وقواعد مغلقة وحدود صارمة للبيانات والعقد والعمق. قد يقرر التقرير أن الاشتقاق فُحص أو رُفض أو غير مدعوم، لكنه يبقي `formal_status: incomplete`: لا يثبت أن رسم NOVA أو مترجمها يحقق القضية، ولا يتحقق من صحة الفروض الخارجية.
