@@ -164,6 +164,32 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
 
 
 class WasmBatchResponseTests(unittest.TestCase):
+    def test_batch_accepts_typed_array_output_object(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        program = wasm.compile_graph(module, "main")
+        packed = wasm.wasm_memory.pack_f64_array((1.0, 3.0, 2.0, 4.0))
+        array_output = {
+            "type": "f64[]",
+            "length": 4,
+            "data": base64.b64encode(packed).decode("ascii"),
+        }
+        fake = SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps([{"status": 0, "outs": [array_output]}]),
+            stderr="",
+        )
+        with patch.object(wasm, "node_path", return_value="node"), \
+                patch.object(wasm.subprocess, "run", return_value=fake):
+            result = wasm.run_batch([(program, {"matrix": [1.0, 2.0, 3.0, 4.0]})])
+        self.assertEqual(result, [{"result": (1.0, 3.0, 2.0, 4.0)}])
+
     def test_array_output_decoder_accepts_typed_node_payload(self):
         packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
         payload = {
@@ -686,6 +712,7 @@ graph main {
  out result = result
 }
 """)
+        self.assertTrue(wasm.compile_graph(module, "main").wasm.startswith(b"\\x00asm\\x01\\x00\\x00\\x00"))
         inputs = {"matrix": [1.0, -2.5, 3.25, 4.0, 5.5, -6.0]}
         expected = execute_module(module, inputs=inputs)
         actual = wasm.execute_module_wasm(module, None, None, inputs)
