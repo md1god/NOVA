@@ -1,0 +1,150 @@
+"""Service providers: deterministic stand-ins for the capabilities a graph declares it needs.
+
+A graph already declares the authorities it needs (``capabilities``) and the validator
+rejects any effect that is not declared. This module adds the other half: a *named,
+recorded provider* is bound to each need, so a test or replay supplies a fixed
+implementation and the result says exactly which providers ran.
+
+Providers available now (one per effectful operation that exists today):
+
+* ``RecordingTrace``  authority ``Trace.Write``: collects traced values in a list;
+* ``FixtureFiles``    authority ``File.Read``: serves a fixed set of files from a private
+  temporary directory.
+
+There is no clock or random-number operation in NOVA yet, so there is no clock or random
+provider; adding one belongs with the operation that needs it.
+
+A provider record is evidence of what ran, not a sandbox: real host access stays behind
+the explicit capability grant.
+"""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from .core import Capability, NovaError, default_graph_name, execute_module, load_module
+from .errors import ErrorCategory, ErrorCode
+from .files import FILE_READ_AUTHORITY
+from .receipt import canonical
+
+MAX_FIXTURE_FILES = 256
+MAX_FIXTURE_BYTES = 4_000_000
+TRACE_AUTHORITY = "Trace.Write"
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+class RecordingTrace:
+    name = "recording-trace"
+    version = 1
+    authority = TRACE_AUTHORITY
+
+    def __init__(self) -> None:
+        self.values: list[Any] = []
+
+    def config(self) -> dict[str, Any]:
+        return {}
+
+    def open(self) -> Capability:
+        return Capability(self.authority, self.values.append)
+
+    def close(self) -> None:
+        pass
+
+
+class FixtureFiles:
+    name = "fixture-files"
+    version = 1
+    authority = FILE_READ_AUTHORITY
+
+    def __init__(self, files: Mapping[str, bytes]) -> None:
+        if len(files) > MAX_FIXTURE_FILES or sum(len(v) for v in files.values()) > MAX_FIXTURE_BYTES:
+            raise NovaError("Fixture files exceed the provider limits.", code=ErrorCode.LIMIT_EXCEEDED,
+                            category=ErrorCategory.VALIDATION)
+        clean: dict[str, bytes] = {}
+        for path, data in files.items():
+            parts = Path(str(path)).parts
+            if (not isinstance(path, str) or not path or Path(path).is_absolute() or ".." in parts
+                    or not isinstance(data, (bytes, bytearray))):
+                raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
+                                code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+            clean[path] = bytes(data)
+        self.files = clean
+        self._dir: tempfile.TemporaryDirectory[str] | None = None
+
+    def config(self) -> dict[str, Any]:
+        return {"files": {path: hashlib.sha256(data).hexdigest() for path, data in sorted(self.files.items())}}
+
+    def open(self) -> Capability:
+        self.close()
+        self._dir = tempfile.TemporaryDirectory(prefix="nova-fixture-")
+        root = Path(self._dir.name).resolve()
+        for path, data in self.files.items():
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        return Capability(self.authority, scope=str(root))
+
+    def close(self) -> None:
+        if self._dir is not None:
+            self._dir.cleanup()
+            self._dir = None
+
+
+def needs(module: dict[str, Any], graph: str | None = None) -> dict[str, str]:
+    """The capability name -> authority map the selected graph declares."""
+    graphs = {item["name"]: item for item in module.get("graphs", [])}
+    name = default_graph_name(list(graphs)) if graph is None else graph
+    if name not in graphs:
+        raise NovaError(f"Unknown graph {name!r}.", code=ErrorCode.UNKNOWN_GRAPH,
+                        category=ErrorCategory.VALIDATION)
+    return dict(graphs[name].get("capabilities", {}))
+
+
+def provider_record(capability: str, provider: Any) -> dict[str, Any]:
+    return {"capability": capability, "authority": provider.authority, "provider": provider.name,
+            "version": provider.version, "config_sha256": _sha(canonical(provider.config()))}
+
+
+def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[str, Any],
+                       inputs: Mapping[str, Any] | None = None, graph: str | None = None,
+                       execute: Callable[..., dict[str, Any]] = execute_module) -> dict[str, Any]:
+    """Run a graph with one provider per declared need.
+
+    Every need must be provided with a matching authority, and every provider must answer a
+    need; otherwise nothing runs. Returns the outputs and the provider records, plus a digest
+    of the records so a replay can check it used the same providers.
+    """
+    loaded = load_module(module) if not isinstance(module, dict) else module
+    declared = needs(loaded, graph)
+    for name, authority in declared.items():
+        provider = providers.get(name)
+        if provider is None:
+            raise NovaError(f"No provider for needed capability {name} ({authority}).",
+                            code=ErrorCode.CAPABILITY_MISSING, category=ErrorCategory.CAPABILITY,
+                            payload={"capability": name, "authority": authority})
+        if provider.authority != authority:
+            raise NovaError(f"Provider {provider.name} carries {provider.authority}, but {name} needs {authority}.",
+                            code=ErrorCode.CAPABILITY_AUTHORITY, category=ErrorCategory.CAPABILITY,
+                            payload={"capability": name, "expected": authority, "actual": provider.authority})
+    extra = sorted(set(providers) - set(declared))
+    if extra:
+        raise NovaError(f"Providers given for capabilities the graph does not need: {', '.join(extra)}.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION,
+                        payload={"unused": extra})
+    grants: dict[str, Capability] = {}
+    try:
+        for name in declared:
+            grants[name] = providers[name].open()
+        outputs = execute(loaded, graph, grants, dict(inputs or {}))
+    finally:
+        for grant in grants.values():
+            grant.close()
+        for name in declared:
+            providers[name].close()
+    records = [provider_record(name, providers[name]) for name in sorted(declared)]
+    return {"outputs": outputs, "providers": records, "providers_sha256": _sha(canonical(records))}
