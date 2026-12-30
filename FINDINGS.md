@@ -1014,3 +1014,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Limits:** 100,000 samples, 65,536 coefficients, 2,000,000 sample-coefficient work units, and 165,536 output samples. This is a library helper, not a Core graph operation.
 - **Not done:** FFT/IFFT, complex spectra, IIR filters, audio decode/spectral analysis, GPU kernels, Core dispatch, correlated uncertainty and automatic unit propagation through tensors. U11-1 remains partial.
 - **Verification:** original PR head passed Python 3.10/3.12/3.13 and f64 oracle x64/ARM64 in [run 52727863306](https://github.com/md1god/NOVA/actions/runs/52727863306); rebased branch requires its own full CI before merge.
+
+## S3-1 text token and n-gram frequency · 2026-12-30
+
+- **Implemented, partial:** added `core.text.token.frequency` and `core.text.ngram.frequency` with typed Core signatures and handlers in the reference interpreter and compiled-Python backend.
+- **Determinism contract:** `whitespace_1` uses an explicit pinned whitespace table (Unicode White_Space plus U+001C–U+001F ASCII separators); punctuation remains part of tokens. Counts and n-gram windows are sorted by Unicode code-point order. Normalization is explicit: `none` or versioned `arabic_1`; no implicit case folding.
+- **Output and bounds:** canonical `nova.text-frequency/0.1` JSON string; original/normalized UTF-8 text 16 MiB, tokens 1,000,000, serialized result 64 MiB, n-gram work 20,000,000 window-token visits. Oversized inputs/results/work fail closed.
+- **Backend boundary:** validator, reference interpreter and compiled-Python support are declared. Browser, WASM and Native C11 must reject/report unsupported. No cross-backend equivalence is claimed.
+- **Not done:** no typed map/list Core result, FFT/IFFT, FIR/IIR filters, spectral/window functions, audio decoding or audio-frequency statistics. S3-1 remains partial.
+- **Verification:** original PR head passed Python 3.10/3.12/3.13 and x64/ARM64 f64 oracle jobs in [run 52722536236](https://github.com/md1god/NOVA/actions/runs/52722536236). This rebased head requires fresh exact-head CI before merge.

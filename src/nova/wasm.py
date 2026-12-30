@@ -30,6 +30,7 @@ SUPPORTED_TYPES = {"bool", "i32", "i64", "u64"}
 SUPPORTED_OPS = (set(core.OPS) - set(numeric.NUM_OPS) - {"core.i32.trace"})
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.str.")}
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.bytes.")}
+SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.text.")}
 I64_MIN, I64_MAX = -(2**63), 2**63 - 1
 U64_MAX = 2**64 - 1
 I32_MIN, I32_MAX = -(2**31), 2**31 - 1
