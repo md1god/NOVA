@@ -71,7 +71,7 @@ class FixtureFiles:
         clean: dict[str, bytes] = {}
         total_bytes = 0
         for path, data in files.items():
-            if not isinstance(path, str) or not path or "\\x00" in path:
+            if not isinstance(path, str) or not path or "\0" in path:
                 raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
                                 code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
             parts = Path(path).parts
