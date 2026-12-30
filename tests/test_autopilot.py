@@ -191,12 +191,22 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(calls, [("a/one", pilot.MODEL_PROBE_TIMEOUT)] * 2)
         self.assertEqual(waits, [5])
 
-    def test_key_report_never_shows_the_key(self):
-        lines = pilot.key_report({"GROQ_API_KEY": "sekret123"}, opener=lambda request: 200)
-        text = "\n".join(lines)
-        self.assertNotIn("sekret123", text)
-        self.assertIn("GROQ_API_KEY: present, provider answered 200", text)
-        self.assertIn("OPENROUTER_API_KEY: MISSING", text)
+    def test_key_report_never_shows_keys_and_checks_openai(self):
+        requests = []
+        def opener(request):
+            requests.append(request)
+            return 200
+        lines = pilot.key_report({
+            "GROQ_API_KEY": "sekret123",
+            "OPENAI_API_KEY": "openai-secret-value",
+        }, opener=opener)
+        report = "\\n".join(lines)
+        self.assertNotIn("sekret123", report)
+        self.assertNotIn("openai-secret-value", report)
+        self.assertIn("GROQ_API_KEY: present, provider answered 200", report)
+        self.assertIn("OPENAI_API_KEY: present, provider answered 200", report)
+        openai_request = next(r for r in requests if r.full_url == "https://api.openai.com/v1/models")
+        self.assertEqual(openai_request.get_header("Authorization"), "Bearer openai-secret-value")
 
     def test_permanent_failures_are_told_apart_from_quota(self):
         self.assertTrue(pilot.permanent_failure("Function 'x': Not found for account"))
@@ -512,7 +522,6 @@ class AutopilotTests(unittest.TestCase):
             "GITHUB_ACTIONS": "true",
             "NOVA_AUTOPILOT_ISOLATION": "1",
             "CODEX_AUTH_JSON": '{"tokens":{"access_token":"private"}}',
-            "OPENAI_API_KEY": "api-key-value",
             "OPENROUTER_API_KEY": "provider-key-value",
         }, clear=True):
             pilot.write_codex_home(tmp, self.repo, os.environ["CODEX_AUTH_JSON"])
