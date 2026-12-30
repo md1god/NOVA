@@ -157,6 +157,33 @@ class ServiceEffectPreflightTests(unittest.TestCase):
 
         self.assertEqual(events, ["grant:cleanup-error", "provider:cleanup-error"])
 
+    def test_provider_lifecycle_callables_are_snapshotted_before_config_runs(self):
+        events = []
+
+        class MutatingProvider:
+            name = "mutating"
+            version = 1
+            authority = "Trace.Write"
+
+            def config(self):
+                events.append("config")
+                self.open = lambda: events.append("replacement-open") or Capability(
+                    self.authority, lambda value: value
+                )
+                self.close = lambda: events.append("replacement-close")
+                return {"mode": "deterministic"}
+
+            def open(self):
+                events.append("original-open")
+                return Capability(self.authority, lambda value: value)
+
+            def close(self):
+                events.append("original-close")
+
+        result = run_with_providers(parse_text(TRACE), {"t": MutatingProvider()}, {"x": 4})
+        self.assertEqual(result["outputs"], {"y": 4})
+        self.assertEqual(events, ["config", "original-open", "original-close"])
+
     def test_provider_configuration_is_snapshotted_before_open(self):
         class OrderedProvider:
             name = "ordered"
