@@ -261,6 +261,10 @@ def validate_proof_artifact(value: Any) -> dict[str, Any]:
     where = "proof artifact"
     if type(value) is not dict or set(value) != _TOP_FIELDS:
         _fail(where, "must contain exactly the v0.1 envelope fields.")
+    # Bound the complete untrusted envelope before decoding any nested base64
+    # payload. Per-payload limits alone would allow repeated large payloads
+    # to consume substantial CPU before the aggregate envelope limit rejects.
+    _validate_json_tree(value)
     if value["format"] != PROOF_ARTIFACT_FORMAT:
         _fail(where, "unsupported proof artifact format.", unsupported=True)
     if type(value["claim_kind"]) is not str or value["claim_kind"] not in _CLAIM_KINDS:
