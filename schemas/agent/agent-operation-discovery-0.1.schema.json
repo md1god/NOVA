@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nova-lang.example/schemas/agent/agent-operation-discovery-0.1.schema.json",
+  "title": "NOVA Agent Operation Discovery 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "catalog_format",
+    "catalog_digest",
+    "operations",
+    "digest"
+  ],
+  "properties": {
+    "format": {
+      "const": "nova.agent-operation-discovery/0.1"
+    },
+    "catalog_format": {
+      "type": "string",
+      "minLength": 1
+    },
+    "catalog_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "operations": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "domain",
+          "inputs",
+          "input_types",
+          "output",
+          "deterministic"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^core\\."
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "input_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deterministic": {
+            "type": "boolean"
+          },
+          "experiment_kind": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "description": "A read-only catalog snapshot with content digests; it is discovery metadata, not proof of backend equivalence or permission to invoke an operation."
+}
