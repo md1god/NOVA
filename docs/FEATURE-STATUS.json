@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-29",
+  "as_of": "2026-12-30",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -57,10 +57,12 @@
         "validator",
         "reference-interpreter",
         "python-backend",
-        "browser-verifier"
+        "browser-verifier",
+        "wasm-backend"
       ],
       "limits": [
-        "Browser verifier supports f64[] len, get, dot, sum, mean, min and max (maximum 1,000,000 elements); remaining array operations and array-based statistical extensions are unsupported. Integers exactly at ±2^53 are accepted in f64/f64[] positions; integers outside that range are unsupported rather than rounded or misclassified as invalid."
+        "Browser verifier supports f64[] len, get, dot, sum, mean, min and max (maximum 1,000,000 elements); remaining array operations and array-based statistical extensions are unsupported. Integers exactly at ±2^53 are accepted in f64/f64[] positions; integers outside that range are unsupported rather than rounded or misclassified as invalid.",
+        "WASM supports only one bounded row-major core.f64m.transpose path: one f64[] input, one f64[] output, host-planned wasm32 memory, finite little-endian binary64, positive dimensions, exact shape, max_array_length, max_matrix_work, and a 64-MiB aggregate batch linear-memory cap. Matrix multiplication and other array operations remain unsupported."
       ]
     },
     {
