@@ -738,7 +738,7 @@ graph main {
  out result = result
 }
 """)
-        self.assertTrue(wasm.compile_graph(module, "main").wasm.startswith(b"\\x00asm\\x01\\x00\\x00\\x00"))
+        self.assertTrue(wasm.compile_graph(module, "main").wasm.startswith(b"\x00asm\x01\x00\x00\x00"))
         inputs = {"matrix": [1.0, -2.5, 3.25, 4.0, 5.5, -6.0]}
         expected = execute_module(module, inputs=inputs)
         actual = wasm.execute_module_wasm(module, None, None, inputs)
