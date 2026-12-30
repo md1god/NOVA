@@ -66,6 +66,29 @@ class OperationPassportGenerationTests(unittest.TestCase):
         self.assertIn("core.f64m.matmul", matrix)
         self.assertIn("not a claim of cross-backend semantic equivalence", matrix)
 
+    def test_text_frequency_passports_declare_resource_limits_and_unsupported_backends(self):
+        payload = json.loads((ROOT / "docs" / "operation-passports.json").read_text(encoding="utf-8"))
+        by_name = {item["name"]: item for item in payload["operations"]}
+        token = by_name["core.text.token.frequency"]
+        ngram = by_name["core.text.ngram.frequency"]
+        self.assertEqual(token["domain"], "text")
+        self.assertEqual(ngram["domain"], "text")
+        for operation in (token, ngram):
+            self.assertTrue(operation["backends"]["validator"]["supported"])
+            self.assertTrue(operation["backends"]["interpreter"]["supported"])
+            self.assertTrue(operation["backends"]["python"]["supported"])
+            self.assertFalse(operation["backends"]["browser"]["supported"])
+            self.assertFalse(operation["backends"]["wasm"]["supported"])
+            self.assertFalse(operation["backends"]["native_c11"]["supported"])
+            self.assertEqual(operation["budget_limits"]["max_text_bytes"], 16 * 1024 * 1024)
+            self.assertEqual(operation["budget_limits"]["max_frequency_result_bytes"], 64 * 1024 * 1024)
+            self.assertEqual(operation["budget_limits"]["max_tokens"], 1_000_000)
+        self.assertEqual(ngram["budget_limits"]["max_ngram_work"], 20_000_000)
+        self.assertNotIn("max_ngram_work", token["budget_limits"])
+        self.assertEqual(payload["backend_operation_counts"]["validator"], 106)
+        self.assertEqual(payload["backend_operation_counts"]["interpreter"], 106)
+        self.assertEqual(payload["backend_operation_counts"]["python"], 106)
+
     def test_generation_check_is_deterministic(self):
         proc = subprocess.run(
             [sys.executable, str(ROOT / "tools" / "generate_support_matrix.py"), "--check"],

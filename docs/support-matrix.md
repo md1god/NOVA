@@ -192,6 +192,8 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.stats.split.holdout | yes | yes | yes | yes | no | no |
 | core.str.eq | yes | yes | yes | no | no | no |
 | core.str.normalize_arabic.arabic_1 | yes | yes | yes | no | no | no |
+| core.text.ngram.frequency | yes | yes | yes | no | no | no |
+| core.text.token.frequency | yes | yes | yes | no | no | no |
 | core.u64.add.checked | yes | yes | yes | yes | yes | no |
 | core.u64.div.checked | yes | yes | yes | yes | yes | no |
 | core.u64.eq | yes | yes | yes | yes | yes | no |
@@ -205,7 +207,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.u64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.u64.to_i64.checked | yes | yes | yes | yes | yes | no |
 
-Registered operation counts: validator 104/104; interpreter 104/104; python 104/104; browser 95/104; wasm 44/104; native_c11 18/104.
+Registered operation counts: validator 106/106; interpreter 106/106; python 106/106; browser 95/106; wasm 44/106; native_c11 18/106.
 
 A no means the executor must reject/report this operation as unsupported. The WASM/native columns also enforce the corresponding backend type subset. Effectful operations retain their explicit host-grant requirements; the passport never implies ambient authority.
 

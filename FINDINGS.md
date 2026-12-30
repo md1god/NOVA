@@ -992,3 +992,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Fix:** fixture paths must now be canonical relative POSIX paths. Absolute paths, backslashes, drive/stream colons, empty/dot/dot-dot components, trailing/double separators, and non-UTF-8 strings are rejected. File/parent prefix collisions are rejected before any temporary directory is created; fixture writes are sorted and use validated path components.
 - **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
 - **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
+
+## S3-1 text token and n-gram frequency · 2026-12-30
+
+- **Implemented, partial:** added `core.text.token.frequency` and `core.text.ngram.frequency` with typed Core signatures and handlers in the reference interpreter and compiled-Python backend.
+- **Determinism contract:** `whitespace_1` uses an explicit pinned whitespace table (Unicode White_Space plus U+001C–U+001F ASCII separators) rather than host `str.split()` or locale data; punctuation remains part of tokens. Token counts and ordered n-gram windows are sorted by Unicode code-point order. Text normalization is explicit: `none` or the existing versioned `arabic_1`; no implicit case folding or normalization.
+- **Output:** canonical JSON string using `nova.text-frequency/0.1`, with kind, `n`, tokenizer and normalization identifiers, and deterministically ordered entries.
+- **Resource guards:** original and normalized UTF-8 text are bounded to 16 MiB before/after normalization; token count is bounded by `Limits.max_array_length` (default 1,000,000); serialized results by 64 MiB; n-gram work by 20,000,000 window-token visits. Oversized inputs, results and work fail closed with resource `NovaError`.
+- **Review corrections:** the input-byte guard runs before normalization can allocate a transformed copy. Result-size failures carry the distinct `result_bytes` payload kind rather than being mislabeled as input-text bytes.
+- **Backend boundary:** validator, reference interpreter and compiled-Python support are declared. Browser, WASM and Native C11 do not implement these string operations and must reject/report unsupported. No cross-backend equivalence is claimed.
+- **Not done:** no typed map/list Core result, no FFT/IFFT, FIR/IIR filters, spectral/window functions, audio decoding or audio-frequency statistics. This is a text-frequency slice, not completion of S3-1.
+- **Verification:** regression and generator tests are present on the feature branch; full CI on its latest PR head is pending. Do not mark S3-1 complete until all required checks pass and the remaining signal-processing scope is addressed.

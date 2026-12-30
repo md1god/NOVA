@@ -39,7 +39,7 @@ A type accepted on a constant node is not automatically supported as an input, o
 | General runtime branches, functions, and unbounded loops | Not implemented as a complete language feature set |
 | `repeat` in NOVA Text | Bounded compile-time unrolling only; it does not add runtime control flow |
 | Memory allocation, ownership, borrowing, pointers | Not implemented as a general memory model |
-| Strings, Unicode, files, networking, processes, databases | No general standard-library/API surface established |
+| Strings and text frequency | Partial: `str` inputs/constants, `core.str.normalize_arabic.arabic_1`, `core.text.token.frequency` and `core.text.ngram.frequency` in validator/interpreter/compiled-Python. Frequency results are versioned JSON strings; Browser/WASM/Native C11 remain unsupported. No general string standard library or typed map/list result exists. |
 | WebAssembly backend | Experimental Node backend for a documented scalar/control-flow subset; unsupported features fail closed |
 | Native CPU AOT backend | Experimental C11 bootstrap via `nova-native` for restricted scalar `i32`/`bool` only; not a general native compiler or stable ABI/FFI |
 | GPU backend | Not implemented |
