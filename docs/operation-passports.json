@@ -1,11 +1,11 @@
 {
   "backend_operation_counts": {
     "browser": 95,
-    "interpreter": 106,
+    "interpreter": 108,
     "native_c11": 18,
-    "python": 106,
-    "validator": 106,
-    "wasm": 44
+    "python": 108,
+    "validator": 108,
+    "wasm": 46
   },
   "format": "nova.operation-passports/0.1",
   "limitations": [
@@ -959,6 +959,94 @@
       "output": "bytes",
       "purity": "pure",
       "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "clock.read"
+      ],
+      "inputs": [],
+      "name": "core.clock.now_ms",
+      "output": "u64",
+      "purity": "effectful",
+      "required_authority": "Clock.Read",
       "version": 1
     },
     {
@@ -6557,6 +6645,94 @@
     {
       "backends": {
         "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "random.read"
+      ],
+      "inputs": [],
+      "name": "core.random.u64",
+      "output": "u64",
+      "purity": "effectful",
+      "required_authority": "Random.Read",
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
           "reason": null,
           "supported": true,
           "type_subset": [
@@ -10286,12 +10462,12 @@
   "registry_fingerprint": {
     "first_operation": "core.bool.and",
     "last_operation": "core.u64.to_i64.checked",
-    "operation_count": 106
+    "operation_count": 108
   },
   "source": {
     "browser_operation_count": 95,
-    "core_operation_count": 106,
+    "core_operation_count": 108,
     "native_c11_operation_count": 18,
-    "wasm_operation_count": 45
+    "wasm_operation_count": 47
   }
 }

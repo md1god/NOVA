@@ -11,8 +11,8 @@ Providers available now (one per effectful operation that exists today):
 * ``FixtureFiles``    authority ``File.Read``: serves a fixed set of files from a private
   temporary directory.
 
-There is no clock or random-number operation in NOVA yet, so there is no clock or random
-provider; adding one belongs with the operation that needs it.
+* ``FixedClock``      authority ``Clock.Read``: one fixed time;
+* ``SeededRandom``    authority ``Random.Read``: a reproducible sequence (not for secrets).
 
 A provider record is evidence of what ran, not a sandbox: real host access stays behind
 the explicit capability grant.
@@ -130,6 +130,57 @@ class FixtureFiles:
             self._dir = None
 
 
+class FixedClock:
+    """A clock that always returns the configured time (milliseconds)."""
+    name = "fixed-clock"
+    version = 1
+    authority = "Clock.Read"
+
+    def __init__(self, now_ms: int) -> None:
+        self.now_ms = _u64(now_ms, "now_ms")
+
+    def config(self) -> dict[str, Any]:
+        return {"now_ms": str(self.now_ms)}
+
+    def open(self) -> Capability:
+        return Capability(self.authority, lambda _request: self.now_ms)
+
+    def close(self) -> None:
+        pass
+
+
+class SeededRandom:
+    """Reproducible values: SHA-256(seed, counter). Not for keys or secrets."""
+    name = "seeded-random"
+    version = 1
+    authority = "Random.Read"
+
+    def __init__(self, seed: int) -> None:
+        self.seed = _u64(seed, "seed")
+        self._count = 0
+
+    def config(self) -> dict[str, Any]:
+        return {"seed": str(self.seed)}
+
+    def _next(self, _request: Any) -> int:
+        block = hashlib.sha256(f"nova.seeded-random/1:{self.seed}:{self._count}".encode("ascii")).digest()
+        self._count += 1
+        return int.from_bytes(block[:8], "big")
+
+    def open(self) -> Capability:
+        self._count = 0
+        return Capability(self.authority, self._next)
+
+    def close(self) -> None:
+        pass
+
+
+def _u64(value: int, label: str) -> int:
+    if type(value) is not int or not 0 <= value < 2**64:
+        raise NovaError(f"{label} must be a u64.", code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+    return value
+
+
 def needs(module: dict[str, Any], graph: str | None = None) -> dict[str, str]:
     """The capability name -> authority map the selected graph declares."""
     graphs = {item["name"]: item for item in module.get("graphs", [])}
@@ -183,3 +234,32 @@ def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[s
             providers[name].close()
     records = [provider_record(name, providers[name]) for name in sorted(declared)]
     return {"outputs": outputs, "providers": records, "providers_sha256": _sha(canonical(records))}
+
+
+PROVIDED_FORMAT = "nova.provided-receipt/0.1"
+
+
+def make_provided_receipt(module: dict[str, Any] | str | Path, providers: Mapping[str, Any],
+                          inputs: Mapping[str, Any] | None = None, graph: str | None = None) -> dict[str, Any]:
+    """Run with providers and record which ones ran, with the module, inputs and outputs.
+
+    This is a separate format: ``nova.receipt`` 0.1 to 0.3 are unchanged.
+    """
+    loaded = load_module(module) if not isinstance(module, dict) else module
+    supplied = dict(inputs or {})
+    run = run_with_providers(loaded, providers, supplied, graph)
+    body = {"format": PROVIDED_FORMAT, "graph": graph, "module": loaded, "inputs": supplied, **run}
+    return {**body, "sha256": _sha(canonical(body))}
+
+
+def verify_provided_receipt(receipt: Any, providers: Mapping[str, Any]) -> list[str]:
+    """Replay with ``providers``; an empty list means same providers and same outputs."""
+    if not isinstance(receipt, dict) or receipt.get("format") != PROVIDED_FORMAT:
+        return [f"Not a {PROVIDED_FORMAT} receipt."]
+    try:
+        replay = make_provided_receipt(receipt["module"], providers, receipt["inputs"], receipt["graph"])
+        if canonical(replay) != canonical(receipt):
+            return [f"Replay differs from the receipt in: {', '.join(sorted(k for k in set(replay) | set(receipt) if replay.get(k) != receipt.get(k)))}."]
+    except (NovaError, KeyError, TypeError) as error:
+        return [f"Replay failed: {error}"]
+    return []

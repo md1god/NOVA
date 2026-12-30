@@ -1,6 +1,6 @@
 # Service effects: needs and providers
 
-**Status: experimental slice (U3-7, partial).**
+**Status: experimental (U3-7).**
 
 Idea taken from the Blood language's `needs` / `provide` (read from its README, v0.0.19). NOVA already had the first
 half: a graph declares the authorities it needs in `capabilities`, and the validator rejects any effect that is not
@@ -30,22 +30,30 @@ digest.
   cannot read outside the fixture root.
 - Providers do not widen what the validator allows. Real host access stays behind the explicit capability grant.
 
-## Limits (not done yet)
+## Clock, randomness and provider receipts (2026-12-30)
 
-- Two providers only, one per effectful operation that exists today. There is no clock or random-number operation in
-  NOVA, so there is no clock or random provider; they belong with those operations.
-- The provider records are returned by this function. They are not yet written into receipts, so a signed receipt does
-  not yet bind the providers.
-- No NOVA Text syntax for `needs`/`provide`; it is a Python API.
+`core.clock.now_ms` (authority `Clock.Read`) and `core.random.u64` (authority `Random.Read`) return a u64 from the
+granted provider. `FixedClock` and `SeededRandom` are deterministic providers. They run on the interpreter and
+compiled-Python backends; other backends reject them.
+
+`make_provided_receipt` records the module, inputs, outputs and providers in `nova.provided-receipt/0.1`;
+`verify_provided_receipt` replays it. The existing `nova.receipt` formats are unchanged and refuse clock and random
+graphs.
+
+## Limits
+
+The provided receipt is not signed. `needs`/`provide` is a Python API, not NOVA Text syntax. `SeededRandom` is not
+for keys or secrets, and there is no real host clock or random provider.
 
 ---
 
 # آثار الخدمات: الاحتياجات والمزوّدات
 
-**الحالة: شريحة تجريبية (U3-7، جزئية).**
+**الحالة: تجريبية (U3-7).**
 
 الفكرة من `needs` / `provide` في لغة Blood (قُرئ من README الإصدار v0.0.19). النصف الأول موجود في NOVA: الرسم يصرّح بالصلاحيات في `capabilities` والمدقق يرفض أي أثر غير مصرَّح. الناقص كان مزوّدًا مسمّى ومسجَّلًا لكل حاجة.
 
 - `src/nova/services.py`: `needs` يسرد الاحتياجات، و`RecordingTrace` (`Trace.Write`) و`FixtureFiles` (`File.Read`) مزوّدان حتميان، و`run_with_providers` لا يشغّل إلا إذا وُجد لكل حاجة مزوّد بنفس الصلاحية ولا مزوّد زائد، ويعيد المخرجات وسجلًّا لكل مزوّد (الاسم والإصدار والصلاحية وSHA-256 لإعداده) وبصمة لهذه السجلات.
 - مزوّد غائب = `nova.capability.missing`، صلاحية خاطئة = `nova.capability.authority_mismatch`، مزوّد زائد = `nova.validation.invalid_input`؛ ولا يعمل شيء في هذه الحالات. المزوّد لا يوسّع ما يسمح به المدقق. ويجب أن تكون مسارات الملفات بصياغة POSIX نسبية معيارية؛ تُرفض الصيغ البديلة وتعارض الملف مع مساره الأب قبل إنشاء الملفات المؤقتة.
-- **حدود:** مزوّدان فقط (لا توجد عملية ساعة أو عشوائية في NOVA بعد)؛ سجلات المزوّدين لم تُكتب في الإيصالات بعد فلا يربطها إيصال موقّع؛ ولا صياغة `needs`/`provide` في NOVA Text (واجهة Python فقط).
+- أُضيفت `core.clock.now_ms` و`core.random.u64` بمزوّدين حتميين، وإيصال `nova.provided-receipt/0.1` يسجل المزوّدين ويعيد التشغيل بهم.
+- **حدود:** الإيصال غير موقّع، ولا صياغة `needs`/`provide` في NOVA Text، ولا مزوّد ساعة أو عشوائية حقيقي من الجهاز.

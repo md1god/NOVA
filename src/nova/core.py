@@ -85,6 +85,8 @@ OPS = {
     "core.bool.not": (("value",), ("bool",), "bool"),
     "core.bool.select": (("condition", "if_true", "if_false"), ("bool", "same", "same"), "same"),
     "core.i32.trace": (("value",), ("i32",), "i32"),
+    "core.clock.now_ms": ((), (), "u64"),
+    "core.random.u64": ((), (), "u64"),
     "core.str.eq": (("left", "right"), ("str", "str"), "bool"),
     "core.str.normalize_arabic.arabic_1": (("value",), ("str",), "str"),
     "core.text.token.frequency": (("text", "tokenizer", "normalization"), ("str", "str", "str"), "str"),
@@ -99,8 +101,23 @@ OPS.update(files_mod.FILE_OPS)
 # Operations absent from this table are pure and accept no capability.
 OP_EFFECTS = {
     "core.i32.trace": {"effects": ("trace.write",), "requires": "Trace.Write"},
+    "core.clock.now_ms": {"effects": ("clock.read",), "requires": "Clock.Read"},
+    "core.random.u64": {"effects": ("random.read",), "requires": "Random.Read"},
     "core.file.read.bytes": {"effects": ("file.read",), "requires": files_mod.FILE_READ_AUTHORITY},
 }
+# Effects that read a value from the host: the granted capability's handler supplies it.
+SOURCE_OPS = ("core.clock.now_ms", "core.random.u64")
+
+
+def read_source(grant: Any, where: str) -> int:
+    """Read one u64 from a source capability; no handler or a bad value fails closed."""
+    value = grant.handler(None) if grant.handler is not None else None
+    if type(value) is not int or not 0 <= value < 2**64:
+        raise NovaError(f"{where}: the {grant.authority} provider did not return a u64.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+    return value
+
+
 INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]", "str", "bytes"}
 VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str", "bytes"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
@@ -1059,6 +1076,9 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 if grant.handler is not None:
                     grant.handler(args[0])
                 result = args[0]
+            elif op in SOURCE_OPS:
+                grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
+                result = read_source(grant, f"Node {node_id}")
             elif op == "core.file.read.bytes":
                 grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
                 result = files_mod.read_file_bytes(

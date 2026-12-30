@@ -22,10 +22,12 @@ import platform
 import sys
 from typing import Any
 
+from .errors import ErrorCategory, ErrorCode
 from .core import (
     Capability,
     NovaError,
     OP_EFFECTS,
+    SOURCE_OPS,
     _unique_json_object,
     default_graph_name,
     execute_module,
@@ -167,6 +169,10 @@ def make_receipt(source, graph: str | None = None, inputs: dict | None = None) -
     selected_graph = next(g for g in module["graphs"] if g["name"] == graph)
     ensures = selected_graph.get("ensures", [])
     has_effects = bool(selected_graph.get("capabilities"))
+    if any(node.get("op") in SOURCE_OPS for node in selected_graph.get("nodes", [])):
+        raise NovaError("This receipt format cannot record clock or random providers; "
+                        "use nova.services.make_provided_receipt.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
     if has_effects:
         grants = _noop_grants(module, graph)
         assumptions = _effect_nodes(module, graph)

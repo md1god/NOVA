@@ -17,6 +17,7 @@ from typing import Any, Callable, Mapping
 
 from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, regions, uint64, ngram
 from .core import (
+    SOURCE_OPS, read_source,
     ARABIC_NORMALIZATION_FORM, default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError,
     _ExecutionBudgetState, _charge_region_work, _split_ref, bind_inputs,
@@ -99,6 +100,7 @@ class CompiledGraph:
                 normalize_arabic=normalize_arabic,
             ),
             "_bytes": lambda op, args, where: bytes_mod.evaluate(op, args, where, (self.limits or DEFAULT_LIMITS).max_array_length),
+            "_source": read_source,
             "_file_read": lambda scope, path, max_bytes, where: files_mod.read_file_bytes(
                 scope, path, max_bytes, where, max_array_length=(self.limits or DEFAULT_LIMITS).max_array_length),
         }
@@ -251,6 +253,10 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
             lines.append(f"    {target} = {args[0]}")
+        elif op in SOURCE_OPS:
+            authority = OP_EFFECTS[op]["requires"]
+            lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
+            lines.append(f"    {target} = _source(_g, {where!r})")
         elif op == "core.file.read.bytes":
             authority = OP_EFFECTS[op]["requires"]
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
