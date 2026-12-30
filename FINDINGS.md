@@ -1063,3 +1063,9 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Verification status:** the corrected exact head `9e8116f1d8a7886715e5c79b15b6417e6b6b8a61` passed Actions run `52775715773` on Python 3.10/3.12/3.13 and read-only security audit `52775716492`; PR #480 merged as `403c3317010638f1c2850f054de3d7494fa06517`. S1-4 is still partial and is not marked complete.
 
 - **Python boundary parity fix:** exact-head CI run `52774651701` found one remaining failure on Python 3.12: WASM decoded `f64[]` outputs as tuples while the reference interpreter exports lists. The decoded elements and binary64 bytes already matched; the host boundary now returns a list to preserve the existing NOVA `f64[]` result shape. Updated decoder and batch-response assertions accordingly. A fresh exact-head CI run is required.
+
+
+## Merged-branch cleanup race · 2026-12-30
+
+- **Observed:** after PR #480 merged, `Delete merged PR branch` returned GitHub HTTP 422 `Reference does not exist` because the concurrent prune workflow had already removed the same ref. The branch was verified absent and the prune workflow completed successfully; the failure was an idempotency defect, not a leftover branch.
+- **Fix:** deletion now handles only that exact missing-reference response as successful concurrent cleanup. It still fails on permission, authentication, and all other API errors. `tests/test_delete_merged_branch_workflow.py` covers both successful deletion and the race.
