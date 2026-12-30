@@ -147,6 +147,24 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
             with self.assertRaisesRegex(NovaError, "binaries exceed"):
                 wasm.run_batch([(large, {}), (large, {})])
 
+    def test_batch_rejects_aggregate_wasm_linear_memory_before_node_lookup(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  rows: i32 = const 1
+  columns: i32 = const 1
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        program = wasm.compile_graph(module, "main")
+        self.assertGreater(program.memory_plan.memory_bytes, 0)
+        jobs = [(program, {"matrix": []})] * (
+            wasm.MAX_BATCH_LINEAR_MEMORY_BYTES // program.memory_plan.memory_bytes + 1
+        )
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "batch linear memory exceeds"):
+                wasm.run_batch(jobs)
+
     def test_unknown_input_keeps_reference_binder_diagnostic(self):
         with patch.object(wasm, "node_path", return_value="node"), \
                 patch.object(wasm.subprocess, "run", side_effect=AssertionError("Node must not run")):
