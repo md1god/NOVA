@@ -681,7 +681,11 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     low.emit_nodes(graph, entry, local_of, True, array_length_of)
     for ensured in graph.get("ensures", []):
         entry.get(local_of[ensured]); entry.op("i32_eqz"); entry.if_()
-        entry.fail(low.site(f"Graph {selected}: precondition failed: {ensured}.")); entry.end()
+        entry.fail(low.site(
+            f"Graph {selected}: postcondition failed: {ensured}.",
+            code=ErrorCode.POSTCONDITION_FAILED,
+            category=ErrorCategory.EXECUTION,
+        )); entry.end()
 
     global_entries: list[bytes] = []
     export_entries = [_name("run") + b"\x00" + _uleb(0)]
