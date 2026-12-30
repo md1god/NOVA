@@ -677,7 +677,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         entry.fail(low.site(f"Graph {selected}: precondition failed: {ensured}.")); entry.end()
 
     global_entries: list[bytes] = []
-    export_entries = [_name("run") + b"\\x00" + _uleb(0)]
+    export_entries = [_name("run") + b"\x00" + _uleb(0)]
     output_globals: dict[str, tuple[int, int | None]] = {}
     global_index = 0
     for index, (name, value_type) in enumerate(outputs):
@@ -688,8 +688,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                 bytes([I32, 1, OP["i32c"]]) + _sleb(0) + bytes([OP["end"]]),
             ])
             export_entries.extend([
-                _name(f"out{index}_ptr") + b"\\x03" + _uleb(global_index),
-                _name(f"out{index}_len") + b"\\x03" + _uleb(global_index + 1),
+                _name(f"out{index}_ptr") + b"\x03" + _uleb(global_index),
+                _name(f"out{index}_len") + b"\x03" + _uleb(global_index + 1),
             ])
             global_index += 2
         else:
@@ -697,7 +697,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             vt = VT[value_type]
             initial = bytes([OP["i32c"]]) + _sleb(0) if vt == I32 else bytes([OP["i64c"]]) + _sleb(0)
             global_entries.append(bytes([vt, 1]) + initial + bytes([OP["end"]]))
-            export_entries.append(_name(f"out{index}") + b"\\x03" + _uleb(global_index))
+            export_entries.append(_name(f"out{index}") + b"\x03" + _uleb(global_index))
             global_index += 1
 
     for name, value_type in outputs:
@@ -714,14 +714,14 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     entry_idx = next(i for i, (_, code) in enumerate(funcs) if code is entry)
     assert entry_idx == 0
     type_section = _section(1, _vec([
-        b"\\x60" + _vec([bytes([p]) for p in ps]) + _vec([bytes([r]) for r in rs]) for ps, rs in low.types]))
+        b"\x60" + _vec([bytes([p]) for p in ps]) + _vec([bytes([r]) for r in rs]) for ps, rs in low.types]))
     func_section = _section(3, _vec([_uleb(t) for t, _ in funcs]))
     global_section = _section(6, _vec(global_entries))
     if memory_plan is not None:
         min_pages = memory_plan.memory_bytes // wasm_memory.WASM_PAGE_BYTES
         max_pages = wasm_memory.MAX_LINEAR_MEMORY_BYTES // wasm_memory.WASM_PAGE_BYTES
-        memory_section = _section(5, _vec([b"\\x01" + _uleb(min_pages) + _uleb(max_pages)]))
-        export_entries.append(_name("memory") + b"\\x02" + _uleb(0))
+        memory_section = _section(5, _vec([b"\x01" + _uleb(min_pages) + _uleb(max_pages)]))
+        export_entries.append(_name("memory") + b"\x02" + _uleb(0))
     else:
         memory_section = b""
     export_section = _section(7, _vec(export_entries))
@@ -730,7 +730,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         body = code.body()
         codes.append(_uleb(len(body)) + body)
     code_section = _section(10, _vec(codes))
-    wasm = (b"\\x00asm\\x01\\x00\\x00\\x00" + type_section + func_section + memory_section
+    wasm = (b"\x00asm\\x01\\x00\\x00\\x00" + type_section + func_section + memory_section
             + global_section + export_section + code_section)
     return WasmProgram(wasm, selected, inputs, outputs, low.sites, memory_plan)
 
