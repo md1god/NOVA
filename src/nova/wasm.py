@@ -781,9 +781,7 @@ def node_path() -> str | None:
 
 
 def _decode_wasm_output(value: Any, value_type: str) -> Any:
-    """Validate and decode one textual scalar returned by the Node WASM runner."""
-    if not isinstance(value, str):
-        raise NovaError("Node returned a non-string WebAssembly output.")
+    """Validate and decode one Node WASM output according to its declared type."""
     if value_type == "f64[]":
         if (not isinstance(value, dict) or set(value) != {"type", "length", "data"}
                 or value.get("type") != "f64[]" or type(value.get("length")) is not int
@@ -799,6 +797,8 @@ def _decode_wasm_output(value: Any, value_type: str) -> Any:
         if len(decoded) != value["length"]:
             raise NovaError("Node returned an inconsistent f64[] output length.")
         return decoded
+    if not isinstance(value, str):
+        raise NovaError("Node returned a non-string WebAssembly output.")
     if value_type == "bool":
         if value not in {"0", "1"}:
             raise NovaError("Node returned an invalid WebAssembly bool output.")
