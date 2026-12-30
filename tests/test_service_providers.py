@@ -81,6 +81,26 @@ class ServiceProviderTest(unittest.TestCase):
             FixtureFiles({"bad\0name": b"x"})
         self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
 
+    def test_fixture_paths_are_canonical_and_cannot_alias(self):
+        invalid_paths = ("a/", "a//b", "a/./b", "a\\\\b", "C:/secret", "C:secret")
+        for path in invalid_paths:
+            with self.subTest(path=path):
+                with self.assertRaises(NovaError) as ctx:
+                    FixtureFiles({path: b"x"})
+                self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+
+        # A file cannot also be a parent directory for another fixture file.
+        with self.assertRaises(NovaError) as ctx:
+            FixtureFiles({"a": b"file", "a/b": b"child"})
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+
+        # Different spellings of the same filesystem path must not produce
+        # different outputs under the same sorted provider configuration.
+        with self.assertRaises(NovaError):
+            FixtureFiles({"a": b"first", "a/": b"second"})
+        with self.assertRaises(NovaError):
+            FixtureFiles({"dir/file": b"first", "dir//file": b"second"})
+
     def test_fixture_cannot_escape_and_missing_file_is_an_error(self):
         for bad in ("../x", "/etc/passwd"):
             with self.assertRaises(NovaError):
