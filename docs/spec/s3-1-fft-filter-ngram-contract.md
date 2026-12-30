@@ -87,13 +87,13 @@ The result uses the closed `nova.text-frequency/0.1` JSON format. It includes ki
 | Dependency/blocker | Why it blocks | Required before implementation |
 |---|---|---|
 | **Typed frequency result container (future generalization)** | The implemented slice serializes counts as a versioned JSON string; Core still has no general map/list or typed frequency-result value. | Define a typed result container if future Core consumers need structured values rather than the current explicit JSON-string boundary. |
-| **Frequency count/result container type (integer width + deterministic ordering/serialization)** | Frequency counts need an explicit integer width/type and a deterministic result container with defined ordering/serialization; unspecified hash-map iteration or width would leak nondeterminism/ambiguity. | Define versioned count integer type/width, result container shape, key ordering, tie/serialization rules, and overflow/fail-closed behavior. |
+| **Typed frequency result container (future generalization)** | This implementation bounds counts by the 1,000,000-token cap and serializes them as JSON integers inside the versioned string. Core still has no general typed map/list value. | Define a typed result container only if future Core consumers need structured values rather than the current explicit JSON-string boundary. |
 | **transcendental policy (ADR-0028)** | FFT requires trig twiddle factors; window/filter design may require transcendental math. Platform `libm` is non-portable. | Versioned library algorithm, named accuracy/rounding contract, independent numerical reference/oracle vectors. |
 | **C3 complex/representation gap (ADR-0016)** | No complex primitive/standard representation for FFT spectra. | Explicit versioned complex representation (or equivalent tensor convention) decided under C3/C11. |
 | **C10 determinism/accuracy contract (ADR-0023)** | Float FFT/filter rounding can vary; pure-tier claim requires pinned algorithm and reproducibility evidence. | Determinism tier statement + cross-backend/oracle vectors. |
-| **C11 registry/versioning (ADR-0024)** | Names are reserved only; no executable version assigned. | Register versioned ops with fail-closed unknown-op behavior and backend capability negotiation. |
+| **C11 registry/versioning for signal operations (ADR-0024)** | FFT/IFFT/FIR operation names remain reserved and unregistered. The two text-frequency operations are already registered at version 1. | Register future signal operations only after their versioned representation, accuracy and conformance contracts are agreed. |
 | **X-3 / S4-2 data path** | Numeric signal extraction/windowing path is contract-only; S4-2 executable conversion is not implemented. | Keep OBS extraction fail-closed; implement S4-2 path separately if needed. |
-| **No implementation yet** | This is a contract-only slice. | No runtime handlers/registry/dispatch/schema/code changes in this slice. |
+| **Signal-processing implementation remains outstanding** | FFT/IFFT/FIR/IIR and audio frequency decoding have no runtime handlers. | Implement only after complex representation, transcendental/rounding policy and independent oracle contracts are fixed. |
 
 ## 6. Conformance expectations (future only)
 
