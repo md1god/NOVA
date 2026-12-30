@@ -95,10 +95,35 @@ def negotiate_protocol(
     return max(common, key=lambda value: _version_tuple(value, "protocol negotiation"))
 
 
+def _bounded_string_json_size(value: str, where: str) -> int:
+    """Upper-bound UTF-8 JSON string bytes without allocating encoded copies."""
+    total = 2  # surrounding quotes
+    for character in value:
+        codepoint = ord(character)
+        if 0xD800 <= codepoint <= 0xDFFF:
+            _fail(where, "JSON strings must contain valid Unicode scalar values.")
+        if codepoint < 0x20:
+            total += 6  # \\u00XX escape
+        elif character in ('"', "\\\\"):
+            total += 2
+        elif codepoint <= 0x7F:
+            total += 1
+        elif codepoint <= 0x7FF:
+            total += 2
+        elif codepoint <= 0xFFFF:
+            total += 3
+        else:
+            total += 4
+        if total > MAX_AGENT_MESSAGE_BYTES:
+            _fail(where, f"JSON string exceeds the {MAX_AGENT_MESSAGE_BYTES}-byte message budget.")
+    return total
+
+
 def _validate_json_tree(value: Any, where: str) -> None:
-    """Reject non-JSON values and excessive depth/node counts before encoding."""
+    """Reject non-JSON values and bound encoded size before json.dumps allocates."""
     stack: list[tuple[Any, int]] = [(value, 0)]
     nodes = 0
+    encoded_upper_bound = 2  # object/array punctuation allowance
     while stack:
         current, depth = stack.pop()
         nodes += 1
@@ -106,22 +131,34 @@ def _validate_json_tree(value: Any, where: str) -> None:
             _fail(where, f"JSON value exceeds {MAX_AGENT_JSON_NODES} nodes.")
         if depth > MAX_AGENT_PAYLOAD_DEPTH:
             _fail(where, f"JSON value exceeds nesting depth {MAX_AGENT_PAYLOAD_DEPTH}.")
-        if current is None or type(current) in (str, bool, int):
-            continue
-        if type(current) is float:
+        if current is None:
+            encoded_upper_bound += 4
+        elif type(current) is bool:
+            encoded_upper_bound += 5 if current else 5
+        elif type(current) is str:
+            encoded_upper_bound += _bounded_string_json_size(current, where)
+        elif type(current) is int:
+            # An integer with b bits needs at most ceil(b * log10(2)) decimal
+            # digits; reject obviously oversized values without converting to text.
+            encoded_upper_bound += max(1, (abs(current).bit_length() * 30103 + 99999) // 100000) + 1
+        elif type(current) is float:
             if not math.isfinite(current):
                 _fail(where, "JSON numbers must be finite.")
-            continue
-        if type(current) is list:
+            encoded_upper_bound += 32
+        elif type(current) is list:
+            encoded_upper_bound += len(current) + 2
             stack.extend((item, depth + 1) for item in current)
-            continue
-        if type(current) is dict:
+        elif type(current) is dict:
+            encoded_upper_bound += len(current) * 2 + 2
             for key, item in current.items():
                 if type(key) is not str:
                     _fail(where, "JSON object keys must be strings.")
+                encoded_upper_bound += _bounded_string_json_size(key, where) + 1
                 stack.append((item, depth + 1))
-            continue
-        _fail(where, f"unsupported JSON value type {type(current).__name__!r}.")
+        else:
+            _fail(where, f"unsupported JSON value type {type(current).__name__!r}.")
+        if encoded_upper_bound > MAX_AGENT_MESSAGE_BYTES:
+            _fail(where, f"JSON value exceeds the {MAX_AGENT_MESSAGE_BYTES}-byte message budget.")
 
 
 def canonical_json_bytes(value: Any, where: str = "agent JSON") -> bytes:
