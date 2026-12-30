@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import json
 import re
 from collections.abc import Mapping
@@ -16,6 +15,7 @@ from typing import Any
 
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .proof_artifact import validate_proof_artifact
+from .json_limits import preflight_json_tokens
 
 PROOF_TERM_FORMAT = "nova.proof-term"
 PROOF_TERM_VERSION = "0.1"
@@ -26,6 +26,7 @@ MAX_FORMULA_DEPTH = 64
 MAX_FORMULA_NODES = 4_096
 MAX_PROOF_DEPTH = 64
 MAX_PROOF_NODES = 10_000
+MAX_JSON_DEPTH = 256
 _IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 
 
@@ -56,6 +57,30 @@ def _canonical_json(value: Any) -> bytes:
         _fail("proof term", "payload is not a bounded canonical JSON value.")
 
 
+def _preflight_json_depth(source: str, where: str) -> None:
+    """Reject excessive container nesting before json.loads constructs the object tree."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in source:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+            continue
+        if character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                _fail(where, f"JSON nesting exceeds depth {MAX_JSON_DEPTH}.")
+        elif character in "]}":
+            depth -= 1
+
+
 def _decode_payload_json(payload: dict[str, Any], where: str, *, kind: str) -> Any:
     if kind == "proof":
         if payload.get("format") != PROOF_TERM_FORMAT or payload.get("version") != PROOF_TERM_VERSION:
@@ -77,6 +102,8 @@ def _decode_payload_json(payload: dict[str, Any], where: str, *, kind: str) -> A
         _fail(where, "payload is oversized or not canonical base64.")
     try:
         source = raw.decode("utf-8", errors="strict")
+        _preflight_json_depth(source, where)
+        preflight_json_tokens(source, where)
         value = json.loads(
             source,
             object_pairs_hook=_pairs,
