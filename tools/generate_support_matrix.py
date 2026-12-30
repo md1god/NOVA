@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from nova import native, ngram, wasm  # noqa: E402
+from nova import native, text_frequency, wasm  # noqa: E402
 from nova.core import DEFAULT_LIMITS, INPUT_TYPES, OP_EFFECTS, OPS, VALUE_TYPES  # noqa: E402
 
 FORMAT = "nova.operation-passports/0.1"
@@ -62,7 +62,7 @@ def operation_domain(name: str) -> str:
         ("core.stats.", "statistics"), ("core.text.", "text"), ("core.f64m.", "matrix"),
         ("core.f64a.", "array"), ("core.f64.", "floating-point"),
         ("core.i64.", "signed-64"), ("core.u64.", "unsigned-64"),
-        ("core.bytes.", "bytes"), ("core.str.", "text"), ("core.text.", "text"),
+        ("core.bytes.", "bytes"), ("core.str.", "text"),
         ("core.i32.", "signed-32"), ("core.bool.", "boolean"),
         ("core.file.", "filesystem"), ("core.", "core"),
     ):
@@ -75,12 +75,12 @@ def limits_for(name: str, input_types: tuple[str, ...]) -> dict[str, int]:
     out: dict[str, int] = {}
     if "f64[]" in input_types:
         out["max_array_length"] = DEFAULT_LIMITS.max_array_length
-    if name in ngram.TEXT_FREQUENCY_OPS:
-        out["max_text_bytes"] = ngram.MAX_TEXT_BYTES
-        out["max_frequency_result_bytes"] = ngram.MAX_FREQUENCY_RESULT_BYTES
+    if name in text_frequency.TEXT_FREQUENCY_OPS:
+        out["max_text_bytes"] = text_frequency.MAX_TEXT_BYTES
+        out["max_frequency_result_bytes"] = text_frequency.MAX_FREQUENCY_RESULT_BYTES
         out["max_tokens"] = DEFAULT_LIMITS.max_array_length
-    if name == ngram.NGRAM_FREQUENCY_OP:
-        out["max_ngram_work"] = ngram.MAX_TEXT_FREQUENCY_WORK
+    if name == text_frequency.NGRAM_FREQUENCY_OP:
+        out["max_ngram_work"] = text_frequency.MAX_TEXT_FREQUENCY_WORK
     if name.startswith("core.f64m."):
         out["max_matrix_work"] = DEFAULT_LIMITS.max_matrix_work
     if "permutation" in name or (name.startswith("core.stats.scan.") and name.endswith(".p")):
