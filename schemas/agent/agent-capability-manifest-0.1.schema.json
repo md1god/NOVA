@@ -27,7 +27,7 @@
       }
     },
     "operation_discovery": {
-      "$ref": "agent-operation-discovery-0.1.schema.json"
+      "$ref": "urn:nova:agent-operation-discovery-0.1"
     },
     "required_authorities": {
       "type": "array",
