@@ -1,10 +1,10 @@
 {
   "backend_operation_counts": {
     "browser": 95,
-    "interpreter": 104,
+    "interpreter": 106,
     "native_c11": 18,
-    "python": 104,
-    "validator": 104,
+    "python": 106,
+    "validator": 106,
     "wasm": 44
   },
   "format": "nova.operation-passports/0.1",
@@ -8938,6 +8938,217 @@
     {
       "backends": {
         "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {
+        "max_frequency_result_bytes": 67108864,
+        "max_ngram_work": 20000000,
+        "max_text_bytes": 16777216,
+        "max_tokens": 1000000
+      },
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "text",
+          "type": "str"
+        },
+        {
+          "name": "n",
+          "type": "i32"
+        },
+        {
+          "name": "tokenizer",
+          "type": "str"
+        },
+        {
+          "name": "normalization",
+          "type": "str"
+        }
+      ],
+      "name": "core.text.ngram.frequency",
+      "output": "str",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {
+        "max_frequency_result_bytes": 67108864,
+        "max_text_bytes": 16777216,
+        "max_tokens": 1000000
+      },
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "text",
+          "type": "str"
+        },
+        {
+          "name": "tokenizer",
+          "type": "str"
+        },
+        {
+          "name": "normalization",
+          "type": "str"
+        }
+      ],
+      "name": "core.text.token.frequency",
+      "output": "str",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
           "reason": null,
           "supported": true,
           "type_subset": [
@@ -10075,11 +10286,11 @@
   "registry_fingerprint": {
     "first_operation": "core.bool.and",
     "last_operation": "core.u64.to_i64.checked",
-    "operation_count": 104
+    "operation_count": 106
   },
   "source": {
     "browser_operation_count": 95,
-    "core_operation_count": 104,
+    "core_operation_count": 106,
     "native_c11_operation_count": 18,
     "wasm_operation_count": 45
   }
