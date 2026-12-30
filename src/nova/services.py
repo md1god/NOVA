@@ -192,8 +192,57 @@ def needs(module: dict[str, Any], graph: str | None = None) -> dict[str, str]:
 
 
 def provider_record(capability: str, provider: Any) -> dict[str, Any]:
-    return {"capability": capability, "authority": provider.authority, "provider": provider.name,
-            "version": provider.version, "config_sha256": _sha(canonical(provider.config()))}
+    """Validate and snapshot provider identity/configuration before it can run."""
+    try:
+        authority = provider.authority
+        name = provider.name
+        version = provider.version
+        config_fn = provider.config
+        open_fn = provider.open
+        close_fn = provider.close
+    except Exception:
+        raise NovaError(
+            "Provider metadata must define name, version, authority, config, open, and close.",
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={"capability": capability},
+        ) from None
+
+    if (
+        not isinstance(capability, str) or not capability
+        or not isinstance(authority, str) or not authority
+        or not isinstance(name, str) or not name
+        or type(version) is not int or version < 1
+        or not callable(config_fn) or not callable(open_fn) or not callable(close_fn)
+    ):
+        raise NovaError(
+            "Provider metadata must define a non-empty name/authority, a positive integer version, "
+            "and callable config/open/close methods.",
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={"capability": capability if isinstance(capability, str) else ""},
+        )
+
+    try:
+        config = config_fn()
+        if not isinstance(config, Mapping):
+            raise TypeError("provider config must be a mapping")
+        config_sha256 = _sha(canonical(dict(config)))
+    except Exception:
+        raise NovaError(
+            "Provider config must return a canonicalizable mapping.",
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={"capability": capability},
+        ) from None
+
+    return {
+        "capability": capability,
+        "authority": authority,
+        "provider": name,
+        "version": version,
+        "config_sha256": config_sha256,
+    }
 
 
 def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[str, Any],
@@ -205,23 +254,35 @@ def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[s
     need; otherwise nothing runs. Returns the outputs and the provider records, plus a digest
     of the records so a replay can check it used the same providers.
     """
+    if not isinstance(providers, Mapping):
+        raise NovaError("Providers must be a mapping keyed by declared capability names.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+    if any(not isinstance(name, str) or not name for name in providers):
+        raise NovaError("Provider keys must be non-empty capability-name strings.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+
     loaded = load_module(module) if not isinstance(module, dict) else module
     declared = needs(loaded, graph)
+    records_by_name: dict[str, dict[str, Any]] = {}
     for name, authority in declared.items():
         provider = providers.get(name)
         if provider is None:
             raise NovaError(f"No provider for needed capability {name} ({authority}).",
                             code=ErrorCode.CAPABILITY_MISSING, category=ErrorCategory.CAPABILITY,
                             payload={"capability": name, "authority": authority})
-        if provider.authority != authority:
-            raise NovaError(f"Provider {provider.name} carries {provider.authority}, but {name} needs {authority}.",
+        record = provider_record(name, provider)
+        if record["authority"] != authority:
+            raise NovaError(f"Provider {record['provider']} carries {record['authority']}, but {name} needs {authority}.",
                             code=ErrorCode.CAPABILITY_AUTHORITY, category=ErrorCategory.CAPABILITY,
-                            payload={"capability": name, "expected": authority, "actual": provider.authority})
+                            payload={"capability": name, "expected": authority, "actual": record["authority"]})
+        records_by_name[name] = record
+
     extra = sorted(set(providers) - set(declared))
     if extra:
         raise NovaError(f"Providers given for capabilities the graph does not need: {', '.join(extra)}.",
                         code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION,
                         payload={"unused": extra})
+
     grants: dict[str, Capability] = {}
     try:
         for name in declared:
@@ -232,7 +293,8 @@ def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[s
             grant.close()
         for name in declared:
             providers[name].close()
-    records = [provider_record(name, providers[name]) for name in sorted(declared)]
+
+    records = [records_by_name[name] for name in sorted(declared)]
     return {"outputs": outputs, "providers": records, "providers_sha256": _sha(canonical(records))}
 
 
