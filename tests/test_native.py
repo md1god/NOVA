@@ -14,6 +14,14 @@ ROOT = Path(__file__).resolve().parent.parent
 CC = native.compiler_path()
 
 
+class NativeBuildArgumentTests(unittest.TestCase):
+    def test_compiler_timeout_must_be_positive_integer(self):
+        for timeout in (0, -1, 1.5, True, "1", None):
+            with self.subTest(timeout=timeout):
+                with self.assertRaisesRegex(NovaError, "timeout must be a positive integer"):
+                    native.build_executable({}, "unused-output", timeout=timeout)
+
+
 @unittest.skipUnless(CC, "a host C compiler (cc/clang/gcc) is not installed")
 class NativeAOTTests(unittest.TestCase):
     def build(self, source, directory, name="program"):
