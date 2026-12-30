@@ -744,10 +744,32 @@ for (const job of jobs) {
   try {
     const mod = new WebAssembly.Module(Buffer.from(job.wasm, 'base64'));
     const inst = new WebAssembly.Instance(mod, {});
-    const args = job.args.map((v, i) => job.types[i] === 'u64' ? BigInt.asIntN(64, BigInt(v)) : job.types[i] === 'i64' ? BigInt(v) : Number(v));
+    const args = [];
+    for (let i = 0; i < job.types.length; i++) {
+      const type = job.types[i];
+      const value = job.args[i];
+      if (type === 'f64[]') {
+        const raw = Buffer.from(value.data, 'base64');
+        if (raw.length !== value.length * 8) throw new Error('invalid f64[] input byte length');
+        new Uint8Array(inst.exports.memory.buffer, value.pointer, raw.length).set(raw);
+        args.push(value.pointer, value.length);
+      } else {
+        args.push(type === 'u64' ? BigInt.asIntN(64, BigInt(value)) :
+                  type === 'i64' ? BigInt(value) : Number(value));
+      }
+    }
     const status = inst.exports.run(...args);
     if (status !== 0) { out.push({status}); continue; }
-    out.push({status, outs: job.outs.map((t, i) => String(inst.exports['out' + i].value))});
+    const outs = job.outs.map((t, i) => {
+      if (t === 'f64[]') {
+        const pointer = Number(inst.exports['out' + i + '_ptr'].value);
+        const length = Number(inst.exports['out' + i + '_len'].value);
+        const raw = Buffer.from(new Uint8Array(inst.exports.memory.buffer, pointer, length * 8));
+        return {type: 'f64[]', length, data: raw.toString('base64')};
+      }
+      return String(inst.exports['out' + i].value);
+    });
+    out.push({status, outs});
   } catch (e) { out.push({error: String(e)}); }
 }
 process.stdout.write(JSON.stringify(out));
@@ -762,6 +784,21 @@ def _decode_wasm_output(value: Any, value_type: str) -> Any:
     """Validate and decode one textual scalar returned by the Node WASM runner."""
     if not isinstance(value, str):
         raise NovaError("Node returned a non-string WebAssembly output.")
+    if value_type == "f64[]":
+        if (not isinstance(value, dict) or set(value) != {"type", "length", "data"}
+                or value.get("type") != "f64[]" or type(value.get("length")) is not int
+                or value["length"] < 0 or not isinstance(value.get("data"), str)):
+            raise NovaError("Node returned a malformed f64[] WebAssembly output.")
+        try:
+            raw = base64.b64decode(value["data"], validate=True)
+            if base64.b64encode(raw).decode("ascii") != value["data"]:
+                raise ValueError("non-canonical base64")
+            decoded = wasm_memory.unpack_f64_array(raw)
+        except (ValueError, NovaError):
+            raise NovaError("Node returned an invalid f64[] WebAssembly output.") from None
+        if len(decoded) != value["length"]:
+            raise NovaError("Node returned an inconsistent f64[] output length.")
+        return decoded
     if value_type == "bool":
         if value not in {"0", "1"}:
             raise NovaError("Node returned an invalid WebAssembly bool output.")
@@ -820,6 +857,9 @@ def _validate_batch_jobs(
             for site in program.sites
         ):
             raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
+        if (any(value_type == "f64[]" for _, value_type in program.params + program.outputs)
+                and type(program.memory_plan) is not wasm_memory.LinearMemoryPlan):
+            raise NovaError(f"WebAssembly batch job {index} is missing its validated array memory plan.")
         if not isinstance(provided, Mapping):
             raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
         for label, signature in (("input", program.params), ("output", program.outputs)):
@@ -876,9 +916,25 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
         except NovaError as exc:
             results[i] = exc
             continue
+        encoded_args = []
+        for name, value_type in prog.params:
+            value = bound[name]
+            if value_type == "f64[]":
+                if prog.memory_plan is None:
+                    raise NovaError("WASM f64[] input has no validated linear-memory plan.")
+                span = prog.memory_plan.input_span(name)
+                packed = wasm_memory.pack_f64_array(value)
+                if len(packed) > span.byte_length:
+                    raise NovaError("WASM f64[] input exceeds its planned capacity.")
+                encoded_args.append({
+                    "pointer": span.pointer,
+                    "length": len(value),
+                    "data": base64.b64encode(packed).decode("ascii"),
+                })
+            else:
+                encoded_args.append(int(value) if value_type == "bool" else str(value))
         payload.append({"wasm": base64.b64encode(prog.wasm).decode(), "types": [t for _, t in prog.params],
-                        "args": [int(bound[n]) if t == "bool" else str(bound[n]) for n, t in prog.params],
-                        "outs": [t for _, t in prog.outputs]})
+                        "args": encoded_args, "outs": [t for _, t in prog.outputs]})
         slots.append(i)
     if payload:
         try:
