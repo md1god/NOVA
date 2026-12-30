@@ -59,22 +59,15 @@ jobs:
           npm install -g opencode-ai@1.19.6 @openai/codex@0.180.0
           opencode --version
           codex --version
-      - name: Validate Codex CLI subscription auth
+      - name: Validate OpenAI API-key availability
         env:
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          python - <<'PY'
-          import json
-          import os
-          raw = os.environ.get("CODEX_AUTH_JSON", "")
-          if not raw:
-              print("::warning::CODEX_AUTH_JSON is not configured; Codex CLI is installed but its ChatGPT-plan models will not be enabled.")
-          else:
-              value = json.loads(raw)
-              if not isinstance(value, dict):
-                  raise SystemExit("CODEX_AUTH_JSON must contain a JSON object.")
-              print("CODEX_AUTH_JSON is present and contains a JSON object; credential contents were not displayed.")
-          PY
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::warning::OPENAI_API_KEY is not configured; Codex API-key models will not be enabled."
+          else
+            echo "OPENAI_API_KEY is configured; the key value is not displayed."
+          fi
       - name: Record main SHA before autopilot
         id: before
         run: echo "sha_before=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
@@ -106,7 +99,7 @@ jobs:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+          CODEX_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           CODEX_AUTOPILOT_MODELS: ${{ vars.CODEX_AUTOPILOT_MODELS }}
           AUTOPILOT_MODELS: ${{ vars.AUTOPILOT_MODELS }}
           MDM1_DIR: ${{ github.workspace }}/.mdm1
