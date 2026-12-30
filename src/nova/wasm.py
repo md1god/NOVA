@@ -857,9 +857,18 @@ def _validate_batch_jobs(
             for site in program.sites
         ):
             raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
-        if (any(value_type == "f64[]" for _, value_type in program.params + program.outputs)
-                and type(program.memory_plan) is not wasm_memory.LinearMemoryPlan):
-            raise NovaError(f"WebAssembly batch job {index} is missing its validated array memory plan.")
+        array_inputs = [name for name, value_type in program.params if value_type == "f64[]"]
+        array_outputs = [name for name, value_type in program.outputs if value_type == "f64[]"]
+        if array_inputs or array_outputs:
+            if type(program.memory_plan) is not wasm_memory.LinearMemoryPlan:
+                raise NovaError(f"WebAssembly batch job {index} is missing its validated array memory plan.")
+            try:
+                for name in array_inputs:
+                    program.memory_plan.input_span(name)
+                for name in array_outputs:
+                    program.memory_plan.output_span(name)
+            except KeyError:
+                raise NovaError(f"WebAssembly batch job {index} array memory plan does not match its signature.") from None
         if not isinstance(provided, Mapping):
             raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
         for label, signature in (("input", program.params), ("output", program.outputs)):
