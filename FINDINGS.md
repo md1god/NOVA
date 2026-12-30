@@ -151,7 +151,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-26) the 111 open items of the universal roadmap are autopilot tasks `U0-1` … `U18-6`; none is complete yet, and each is ticked only from a change note with `STATUS: complete` and evidence. · البنود الـ111 المفتوحة في الخارطة الشاملة صارت مهام للـautopilot؛ لم يكتمل أيٌّ منها بعد، ولا يُعلَّم إلا من ملاحظة تغيير فيها `STATUS: complete` مع دليل.
 
-(2026-12-29) U2-7 refinement value types implemented as a partial host-side primitive: bounded integer intervals over u8/i32/i64/u64, checked construction, C6 validation errors and deterministic registry. Core Graph/NOVA Text integration and cross-backend enforcement remain open; CI for this branch is pending. U3-7 service effects and U8-6 incremental verification remain queued. · نُفذت أنواع U2-7 المقيدة جزئيًا كبدائيات على حدود المضيف؛ وما زال دمج Core/Text وتكافؤ الخلفيات مفتوحًا، وCI معلق. تبقى U3-7 وU8-6 في الطابور.
+(2026-12-29/30) U2-7 refinement value types remain a partial host-side primitive (bounded integer intervals over u8/i32/i64/u64); Core Graph/NOVA Text integration and cross-backend enforcement remain open. U3-7 has a partial provider API plus canonical fixture-path hardening (PR #449/#452 merged; CI verified), but signed-receipt binding and NOVA Text `needs/provide` remain open. U8-6 has a partial incremental validation cache (PR #448 merged); broader graph/test/receipt cache coverage and invalidation conformance remain open. · U2-7 جزئي على حدود المضيف، ودمج Core/Text ما زال مفتوحًا. U3-7 لديه مزودات جزئية وتحصين مسارات fixtures (PR #449/#452 مدمجان مع نجاح CI)، لكن ربطها بالإيصالات وصياغة Text لم يكتمل. U8-6 لديه ذاكرة تحقق تزايدية جزئية (PR #448 مدمج)، مع بقاء التغطية الأوسع للإبطال مفتوحة.
 
 ## Rattle research · أبحاث Rattle
 
@@ -991,7 +991,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Finding:** `FixtureFiles` previously accepted noncanonical spellings such as `a/` and `a//b`. Distinct mapping keys could resolve to the same filesystem target; write order could change the served bytes while the sorted provider configuration digest remained unchanged. A file path could also conflict with another fixture path that used it as a parent directory.
 - **Fix:** fixture paths must now be canonical relative POSIX paths. Absolute paths, backslashes, drive/stream colons, empty/dot/dot-dot components, trailing/double separators, and non-UTF-8 strings are rejected. File/parent prefix collisions are rejected before any temporary directory is created; fixture writes are sorted and use validated path components.
 - **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
-- **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
+- **Verification:** PR #452 is merged. Its Python 3.10/3.12/3.13, f64 x64/ARM64, read-only security audit and GitGuardian checks passed in [run 52711030420](https://github.com/md1god/NOVA/actions/runs/52711030420); merged commit `7ff8c7aee28b77404ab889d98f3366cc0f873766`. The canonical-path follow-up is verified.
 
 ## Repository branch hygiene guard — 2026-12-30
 
