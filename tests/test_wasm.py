@@ -671,6 +671,8 @@ graph main {
         actual = wasm.execute_module_wasm(module, None, None, inputs)
         self.assertEqual(actual, expected)
         self.assertEqual(actual["result"], (1.0, 4.0, -2.5, 5.5, 3.25, -6.0))
+        # A completed transpose must leave the loop, not branch back to its header.
+        self.assertEqual(len(actual["result"]), 6)
 
     def test_matrix_transpose_rejects_shape_and_work_overruns(self):
         source = """module m
