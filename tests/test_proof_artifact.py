@@ -39,11 +39,11 @@ def proof_payload(fmt, version, raw):
 
 
 def artifact():
-    proposition = payload("nova.proposition", "0.1", b"forall x:i32. x == x")
+    proposition = payload("nova.proposition", "0.1", b'{"atom":"x"}')
     assumption = {
         "id": "A1",
         "kind": "external-contract",
-        "statement": payload("nova.assumption", "0.1", b"host arithmetic is exact"),
+        "statement": payload("nova.assumption", "0.1", b'{"atom":"host_arithmetic_exact"}'),
         "source": "docs/contracts/arithmetic.md",
     }
     return {
