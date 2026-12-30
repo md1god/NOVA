@@ -110,6 +110,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.bytes.get | yes | yes | yes | no | no | no |
 | core.bytes.len | yes | yes | yes | no | no | no |
 | core.bytes.slice | yes | yes | yes | no | no | no |
+| core.clock.now_ms | yes | yes | yes | no | yes | no |
 | core.f64.abs | yes | yes | yes | yes | no | no |
 | core.f64.add | yes | yes | yes | yes | no | no |
 | core.f64.div | yes | yes | yes | yes | no | no |
@@ -169,6 +170,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.i64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.i64.to_i32.checked | yes | yes | yes | yes | yes | no |
 | core.i64.to_u64.checked | yes | yes | yes | yes | yes | no |
+| core.random.u64 | yes | yes | yes | no | yes | no |
 | core.stats.bootstrap_ci.corr | yes | yes | yes | yes | no | no |
 | core.stats.bootstrap_ci.mean | yes | yes | yes | yes | no | no |
 | core.stats.bootstrap_ci.mean_diff | yes | yes | yes | yes | no | no |
@@ -207,7 +209,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.u64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.u64.to_i64.checked | yes | yes | yes | yes | yes | no |
 
-Registered operation counts: validator 106/106; interpreter 106/106; python 106/106; browser 95/106; wasm 44/106; native_c11 18/106.
+Registered operation counts: validator 108/108; interpreter 108/108; python 108/108; browser 95/108; wasm 46/108; native_c11 18/108.
 
 A no means the executor must reject/report this operation as unsupported. The WASM/native columns also enforce the corresponding backend type subset. Effectful operations retain their explicit host-grant requirements; the passport never implies ambient authority.
 
