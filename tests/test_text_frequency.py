@@ -5,7 +5,7 @@ from unittest.mock import patch
 from nova import core, pybackend, wasm
 from nova.core import Limits
 from nova.errors import ErrorCategory, ErrorCode, NovaError
-from nova.text_frequency import (
+from nova.ngram import (
     NORMALIZATION_ARABIC_1,
     NORMALIZATION_NONE,
     NGRAM_FREQUENCY_OP,
@@ -157,7 +157,7 @@ class TextFrequencyTests(unittest.TestCase):
             core.execute_module(module, limits=Limits(max_array_length=2))
         self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
         self.assertEqual(caught.exception.category, ErrorCategory.RESOURCE)
-        with patch("nova.text_frequency.MAX_TEXT_BYTES", 2):
+        with patch("nova.ngram.MAX_TEXT_BYTES", 2):
             with self.assertRaises(NovaError) as caught:
                 core.execute_module(frequency_module(TOKEN_FREQUENCY_OP, {
                     "text": "one", "tokenizer": TOKENIZER_VERSION, "normalization": NORMALIZATION_NONE,
@@ -165,8 +165,8 @@ class TextFrequencyTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
 
     def test_input_byte_budget_is_checked_before_normalization(self):
-        with patch("nova.text_frequency.MAX_TEXT_BYTES", 2):
-            with patch("nova.text_frequency._normalize") as normalize:
+        with patch("nova.ngram.MAX_TEXT_BYTES", 2):
+            with patch("nova.ngram._normalize") as normalize:
                 with self.assertRaises(NovaError) as caught:
                     evaluate(
                         TOKEN_FREQUENCY_OP,
@@ -183,7 +183,7 @@ class TextFrequencyTests(unittest.TestCase):
             "text": "one two three four",
             "n": 2, "tokenizer": TOKENIZER_VERSION, "normalization": NORMALIZATION_NONE,
         })
-        with patch("nova.text_frequency.MAX_TEXT_FREQUENCY_WORK", 1):
+        with patch("nova.ngram.MAX_TEXT_FREQUENCY_WORK", 1):
             with self.assertRaises(NovaError) as caught:
                 core.execute_module(module)
         self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
