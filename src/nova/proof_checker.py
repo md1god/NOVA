@@ -26,7 +26,7 @@ MAX_FORMULA_DEPTH = 64
 MAX_FORMULA_NODES = 4_096
 MAX_PROOF_DEPTH = 64
 MAX_PROOF_NODES = 10_000
-_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}\\Z")
+_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 
 
 def _fail(where: str, message: str, *, unsupported: bool = False) -> None:
@@ -232,7 +232,7 @@ def check_proof(
     proof: Any,
 ) -> dict[str, Any]:
     """Check a proof tree against a formula and an explicit, scoped assumption map."""
-    if not isinstance(assumptions, Mapping) or len(assumptions) > 1024:
+    if type(assumptions) is not dict or len(assumptions) > 1024:
         _fail("proof assumptions", "must be a mapping of at most 1024 identifiers.")
     state = {"formula_nodes": 0, "proof_nodes": 0}
     target = _formula(proposition, state)
