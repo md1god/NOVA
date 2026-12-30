@@ -1023,3 +1023,10 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Backend boundary:** validator, reference interpreter and compiled-Python support are declared. Browser, WASM and Native C11 must reject/report unsupported. No cross-backend equivalence is claimed.
 - **Not done:** no typed map/list Core result, FFT/IFFT, FIR/IIR filters, spectral/window functions, audio decoding or audio-frequency statistics. S3-1 remains partial.
 - **Verification:** original PR head passed Python 3.10/3.12/3.13 and x64/ARM64 f64 oracle jobs in [run 52722536236](https://github.com/md1god/NOVA/actions/runs/52722536236). This rebased head requires fresh exact-head CI before merge.
+
+
+## S1-4 WASM transpose loop-exit fix · 2026-12-30
+
+- **Discovered and fixed:** the generated WASM transpose loop used `br 1` from inside an `if`, which targeted the loop label and repeated the loop instead of exiting. It now branches to the enclosing block (`br 2`).
+- **Regression coverage:** the rectangular 2×3 transpose parity test exercises the termination path and asserts the six-element output.
+- **Verification status:** code and regression test are committed on `feat/s1-4-wasm-transpose-abi-v1`; no exact-head GitHub Actions result has yet verified this change. Do not mark S1-4 complete until fresh CI passes and the PR is merged.
