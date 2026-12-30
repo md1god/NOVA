@@ -85,7 +85,7 @@ class ScientificLayerIntegrationTests(unittest.TestCase):
             "science integration",
             DEFAULT_LIMITS,
         )
-        self.assertEqual(result, [19.0, 22.0, 43.0, 50.0])
+        self.assertEqual(result, (19.0, 22.0, 43.0, 50.0))
 
 
 if __name__ == "__main__":
