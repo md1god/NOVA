@@ -1,15 +1,21 @@
 """Experimental WebAssembly backend with an explicitly bounded Core Graph subset.
 
 Lowers validated NOVA graphs to a ``.wasm`` binary using a hand-written encoder and runs them in Node.
-Supported values are ``bool``, ``i32``, ``i64``, and ``u64``; supported operations include the matching integer
-and boolean operations, casts, constants, inputs, graph outputs, contracts, and bounded
-``core.loop.fold``. Pure ``core.region.if`` branches are also lowered lazily when both branches use
-only the supported scalar types, have the validated explicit signature, and obey the 16-level nesting
-and acyclic-reference limits. Only the selected branch executes.
+Supported scalar values are ``bool``, ``i32``, ``i64``, and ``u64``. A deliberately narrow array ABI
+supports one ``f64[]`` input, one row-major ``core.f64m.transpose``, and one ``f64[]`` output using
+host-planned wasm32 linear memory. It enforces positive dimensions, exact shape, array/work limits,
+finite little-endian binary64 payloads, and a 64-MiB aggregate batch-memory budget. Rectangular parity
+is tested against the reference interpreter. Matrix multiplication, scalar floating-point operations,
+general array operations, and additional array graph shapes remain unsupported and fail closed.
 
-Floating point, arrays, capabilities, effects, tracing, loops inside conditional regions, and other
-unsupported features fail closed with ``WasmUnsupported`` at compile time. Runtime errors are returned
-as status codes tied to source sites so Python can report the reference interpreter's error message.
+Supported scalar operations include matching integer and boolean operations, casts, constants, inputs,
+graph outputs, contracts, and bounded ``core.loop.fold``. Pure ``core.region.if`` branches are lowered
+lazily when both branches use only supported scalar types, have the validated explicit signature, and
+obey the 16-level nesting and acyclic-reference limits. Only the selected branch executes.
+
+Capabilities, effects, tracing, loops inside conditional regions, and other unsupported features fail
+closed with ``WasmUnsupported`` at compile time. Runtime errors are returned as status codes tied to
+source sites so Python can report the reference interpreter's error message.
 This backend is not a sandbox: Node runs the module without isolation added here.
 """
 from __future__ import annotations
