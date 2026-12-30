@@ -26,12 +26,7 @@ jobs:
       - name: Dispatch the repository-verified batch
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          if [ "$HEAD_COMMIT_MESSAGE" != "ops: dispatch NOVA ready task batch 2026-12-30" ]; then
-            echo "Not the designated dispatch commit; no tasks will be started."
-            exit 0
-          fi
           old_run_id="52728371205"
           status="$(gh api "/repos/md1god/NOVA/actions/runs/$old_run_id" --jq .status)"
           if [ "$status" != "completed" ]; then
