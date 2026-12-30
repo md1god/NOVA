@@ -62,7 +62,7 @@ def operation_domain(name: str) -> str:
         ("core.stats.", "statistics"), ("core.f64m.", "matrix"),
         ("core.f64a.", "array"), ("core.f64.", "floating-point"),
         ("core.i64.", "signed-64"), ("core.u64.", "unsigned-64"),
-        ("core.bytes.", "bytes"), ("core.str.", "text"),
+        ("core.bytes.", "bytes"), ("core.str.", "text"), ("core.text.", "text"),
         ("core.i32.", "signed-32"), ("core.bool.", "boolean"),
         ("core.file.", "filesystem"), ("core.", "core"),
     ):
