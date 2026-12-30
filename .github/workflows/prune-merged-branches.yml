@@ -1,4 +1,4 @@
-name: Prune merged pull-request branches
+name: Prune merged and superseded task branches
 
 on:
   push:
@@ -7,6 +7,8 @@ on:
       - '.github/workflows/prune-merged-branches.yml'
   pull_request:
     types: [closed]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,10 +21,10 @@ concurrency:
 
 jobs:
   prune:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.pull_request.merged == true
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
-      - name: Delete branches whose pull requests are merged
+      - name: Delete merged and fully superseded task branches
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -65,9 +67,15 @@ jobs:
             let alreadyGone = 0;
             let preservedChanged = 0;
             let preservedOpen = 0;
+            let preservedProtected = 0;
             for (const [branch, candidate] of candidates) {
               try {
                 const { data: current } = await github.rest.repos.getBranch({ owner, repo, branch });
+                if (current.protected) {
+                  core.info(`Preserved ${branch}: branch protection is enabled.`);
+                  preservedProtected++;
+                  continue;
+                }
                 const observedSha = current.commit.sha;
                 if (observedSha !== candidate.headSha) {
                   // A merged branch may have been deliberately reset to an older
@@ -101,9 +109,14 @@ jobs:
 
                 // Re-read the ref after the PR check to narrow the branch-recreation race.
                 const { data: confirmed } = await github.rest.repos.getBranch({ owner, repo, branch });
-                if (confirmed.commit.sha !== observedSha) {
-                  core.info(`Preserved ${branch}: its head changed before deletion.`);
-                  preservedChanged++;
+                if (confirmed.commit.sha !== observedSha || confirmed.protected) {
+                  if (confirmed.protected) {
+                    core.info(`Preserved ${branch}: branch protection was enabled before deletion.`);
+                    preservedProtected++;
+                  } else {
+                    core.info(`Preserved ${branch}: its head changed before deletion.`);
+                    preservedChanged++;
+                  }
                   continue;
                 }
                 await github.rest.git.deleteRef({
@@ -121,13 +134,86 @@ jobs:
               }
             }
 
+            // Also prune stale work branches that no longer contain any change
+            // absent from the default branch. This covers closed-unmerged and
+            // manually created work branches after their changes were superseded.
+            const defaultBranchInfo = await github.rest.repos.getBranch({
+              owner, repo, branch: defaultBranch
+            });
+            const defaultTreeSha = defaultBranchInfo.data.commit.commit.tree.sha;
+            const allBranches = await github.paginate(github.rest.repos.listBranches, {
+              owner, repo, per_page: 100
+            });
+            const taskBranchPrefix = /^(work|fix|feat|docs|test|chore|agent)\//;
+            const protectedLegacyBranches = new Set([
+              "feat/nova-orchestrator-2026-12-25"
+            ]);
+            let staleDeleted = 0;
+            let stalePreserved = 0;
+            let staleOpen = 0;
+            for (const item of allBranches) {
+              const branch = item.name;
+              if (!branch || branch === defaultBranch || !taskBranchPrefix.test(branch)) continue;
+              if (protectedLegacyBranches.has(branch) || item.protected) continue;
+              if (openHeads.has(branch) || candidates.has(branch)) continue;
+
+              try {
+                const { data: current } = await github.rest.repos.getBranch({ owner, repo, branch });
+                const observedSha = current.commit.sha;
+                let safeToDelete = current.commit.commit.tree.sha === defaultTreeSha;
+                if (!safeToDelete) {
+                  const comparison = await github.rest.repos.compareCommitsWithBasehead({
+                    owner, repo, basehead: `${defaultBranch}...${branch}`
+                  });
+                  safeToDelete = comparison.data.ahead_by === 0 &&
+                    ["behind", "identical"].includes(comparison.data.status);
+                }
+                if (!safeToDelete) {
+                  stalePreserved++;
+                  core.info(`Preserved stale candidate ${branch}: it still contains changes not in ${defaultBranch}.`);
+                  continue;
+                }
+
+                // Refresh open PR usage and branch identity immediately before deletion.
+                const latestOpen = await github.paginate(github.rest.pulls.list, {
+                  owner, repo, state: "open", per_page: 100
+                });
+                if (latestOpen.some(pr =>
+                  pr.head.repo?.full_name === `${owner}/${repo}` && pr.head.ref === branch
+                )) {
+                  staleOpen++;
+                  core.info(`Preserved ${branch}: an open pull request uses it.`);
+                  continue;
+                }
+                const { data: confirmed } = await github.rest.repos.getBranch({ owner, repo, branch });
+                if (confirmed.commit.sha !== observedSha || confirmed.protected) {
+                  stalePreserved++;
+                  core.info(`Preserved ${branch}: its head or protection state changed before deletion.`);
+                  continue;
+                }
+                await github.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` });
+                staleDeleted++;
+                core.info(`Deleted stale branch ${branch}: its tree matches ${defaultBranch} or its tip is fully contained there.`);
+              } catch (error) {
+                if (error.status === 404 || error.status === 422) {
+                  core.info(`Stale branch already absent or unavailable: ${branch}`);
+                } else {
+                  throw error;
+                }
+              }
+            }
+
             core.summary
-              .addHeading("Merged branch cleanup")
+              .addHeading("Merged and stale branch cleanup")
               .addTable([
                 [{data: "Metric", header: true}, {data: "Count", header: true}],
                 ["Merged PR branches deleted", String(deleted)],
+                ["Stale task branches deleted", String(staleDeleted)],
+                ["Stale task branches preserved (unique changes/protected)", String(stalePreserved)],
+                ["Stale task branches preserved (open PR)", String(staleOpen)],
                 ["Already absent / unavailable", String(alreadyGone)],
                 ["Changed/recreated branches preserved", String(preservedChanged)],
+                ["Protected branches preserved", String(preservedProtected)],
                 ["Open PR branches in initial snapshot", String(openHeads.size)],
                 ["Open PR branches found at delete time", String(preservedOpen)]
               ])

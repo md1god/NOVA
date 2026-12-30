@@ -992,3 +992,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Fix:** fixture paths must now be canonical relative POSIX paths. Absolute paths, backslashes, drive/stream colons, empty/dot/dot-dot components, trailing/double separators, and non-UTF-8 strings are rejected. File/parent prefix collisions are rejected before any temporary directory is created; fixture writes are sorted and use validated path components.
 - **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
 - **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
+
+## Repository branch hygiene guard — 2026-12-30
+
+| Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
