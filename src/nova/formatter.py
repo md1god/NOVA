@@ -2,7 +2,8 @@
 
 Formatting is semantics-preserving: input is parsed and validated as the existing
 Core Graph before any normalized text is returned. This module does not define a
-second parser or execution model.
+second parser or execution model. Documentation comments (``##``) are rendered in
+the canonical ``## text`` form; plain ``#`` comments are preserved verbatim.
 """
 from __future__ import annotations
 import argparse
@@ -16,6 +17,14 @@ from .errors import NovaError
 from .text import _strip_comment, parse_text
 
 
+def _normalize_comment(comment: str) -> str:
+    """Render a ``##`` documentation comment canonically; leave plain comments alone."""
+    if comment.startswith("##"):
+        body = comment[2:].strip()
+        return "##" + (" " + body if body else "")
+    return comment
+
+
 def format_text(source: str) -> str:
     """Return idempotently formatted NOVA Text, rejecting invalid source."""
     module = parse_text(source)
@@ -25,7 +34,7 @@ def format_text(source: str) -> str:
     in_graph = False
     for raw in source.splitlines():
         code = _strip_comment(raw)
-        comment = raw[len(code):].strip()
+        comment = _normalize_comment(raw[len(code):].strip())
         stripped = code.strip()
         suffix = "  " + comment if comment else ""
         if not stripped:

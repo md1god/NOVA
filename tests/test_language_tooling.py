@@ -6,7 +6,7 @@ from unittest.mock import patch
 from nova import linter as linter_module
 from nova.core import execute_module, NovaError
 from nova.formatter import format_text
-from nova.linter import lint_text
+from nova.linter import documentation_comments, lint_text
 from nova import lsp as lsp_module
 from nova.lsp import process_message, read_message, write_message
 from nova.text import parse_text
@@ -20,6 +20,18 @@ answer: i32 = core.i32.add.checked(left: value, right: two)
 out answer = answer
 }
 """
+
+DOC_SOURCE = (
+    "## Module overview.\n"
+    "## Second line.\n"
+    "module docs\n"
+    "graph main {\n"
+    "  ## Adds one.\n"
+    "  value: i32 = const 1  ## trailing docs stay on their line\n"
+    "  out answer = value\n"
+    "}\n"
+    "## unattached at end\n"
+)
 
 
 class NovaLanguageToolingTests(unittest.TestCase):
@@ -89,6 +101,107 @@ class NovaLanguageToolingTests(unittest.TestCase):
             ],
         )
         self.assertIn("4-diagnostic limit", diagnostics[-1].message)
+
+    def test_documentation_comments_extract_targets_and_ignore_plain_comments(self):
+        docs = documentation_comments(DOC_SOURCE)
+        self.assertEqual([(item.line, item.kind, item.target) for item in docs], [
+            (1, "module", "docs"),
+            (5, "statement", None),
+            (9, "unattached", None),
+        ])
+        self.assertEqual(docs[0].text, "Module overview.\nSecond line.")
+        self.assertEqual(docs[1].text, "Adds one.")
+        self.assertEqual(docs[2].text, "unattached at end")
+        self.assertEqual(documentation_comments("# only a plain comment\n"), [])
+
+    def test_documentation_comments_target_module_and_graph_with_trailing_comments(self):
+        source = (
+            "## module docs\n"
+            "module m # module comment\n"
+            "## graph docs\n"
+            "graph main {  # graph comment\n"
+            "  value: i32 = const 1\n"
+            "  out value = value\n"
+            "}\n"
+        )
+        docs = documentation_comments(source)
+        self.assertEqual([(item.line, item.kind, item.target) for item in docs], [
+            (1, "module", "m"),
+            (3, "graph", "main"),
+        ])
+        self.assertEqual(lint_text(source), [])
+
+    def test_linter_reports_empty_and_unattached_documentation_comments(self):
+        source = (
+            "module m\n"
+            "##\n"
+            "graph main {\n"
+            "  value: i32 = const 1\n"
+            "  out value = value\n"
+            "}\n"
+            "## dangling\n"
+        )
+        diagnostics = lint_text(source)
+        self.assertEqual(
+            [(item.line, item.code, item.severity) for item in diagnostics],
+            [
+                (2, "nova.emptyDocComment", "warning"),
+                (7, "nova.unattachedDocComment", "warning"),
+            ],
+        )
+
+    def test_formatter_normalizes_documentation_comments_idempotently(self):
+        source = (
+            "module m\n"
+            "##no-space\n"
+            "# plain\n"
+            "graph main {\n"
+            "value: i32 = const 1  ##trailing\n"
+            "out value = value\n"
+            "}\n"
+        )
+        formatted = format_text(source)
+        self.assertIn("## no-space\n", formatted)
+        self.assertIn("# plain\n", formatted)
+        self.assertIn("value: i32 = const 1  ## trailing\n", formatted)
+        self.assertEqual(format_text(formatted), formatted)
+        self.assertEqual(execute_module(parse_text(source)), execute_module(parse_text(formatted)))
+
+    def test_documentation_comment_limits_fail_closed(self):
+        source = (
+            "## one\n# sep\n"
+            "## two\n# sep\n"
+            "## three\n"
+            "module m\n"
+            "graph main {\n"
+            "  value: i32 = const 1\n"
+            "  out value = value\n"
+            "}\n"
+        )
+        with patch.object(linter_module, "MAX_DOC_BLOCKS", 2):
+            with self.assertRaises(NovaError):
+                documentation_comments(source)
+            diagnostics = lint_text(source)
+        self.assertEqual([item.code for item in diagnostics], ["nova.documentation"])
+        self.assertEqual(diagnostics[0].severity, "error")
+        with patch.object(linter_module, "MAX_DOC_TEXT_BYTES", 4):
+            with self.assertRaises(NovaError):
+                documentation_comments("## 12345\nmodule m\ngraph main {\n}\n")
+        with patch.object(linter_module, "MAX_DOC_LINES", 1):
+            with self.assertRaises(NovaError):
+                documentation_comments("## a\n## b\nmodule m\ngraph main {\n}\n")
+
+    def test_lsp_publishes_documentation_comment_diagnostics(self):
+        documents = {}
+        text = "module m\n##\ngraph main {\n  value: i32 = const 1\n  out value = value\n}\n"
+        opened, _ = process_message({
+            "jsonrpc": "2.0", "method": "textDocument/didOpen",
+            "params": {"textDocument": {"uri": "file:///doc.nova", "text": text}},
+        }, documents)
+        diagnostics = opened[0]["params"]["diagnostics"]
+        self.assertEqual([item["code"] for item in diagnostics], ["nova.emptyDocComment"])
+        self.assertEqual(diagnostics[0]["severity"], 2)
+        self.assertEqual(diagnostics[0]["range"]["start"]["line"], 1)
 
     def test_lsp_initialize_and_document_diagnostics(self):
         documents = {}
