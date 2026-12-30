@@ -37,6 +37,7 @@ U64_MAX = 2**64 - 1
 I32_MIN, I32_MAX = -(2**31), 2**31 - 1
 MAX_BATCH_JOBS = 1024
 MAX_BATCH_WASM_BYTES = 16 * 1024 * 1024
+MAX_BATCH_LINEAR_MEMORY_BYTES = wasm_memory.MAX_LINEAR_MEMORY_BYTES
 MAX_BATCH_VALUES = 250_000
 
 
@@ -835,6 +836,7 @@ def _validate_batch_jobs(
         raise NovaError(f"WebAssembly batch exceeds {MAX_BATCH_JOBS} jobs.")
 
     total_wasm_bytes = 0
+    total_linear_memory_bytes = 0
     total_values = 0
     normalized: list[tuple[WasmProgram, Mapping[str, Any]]] = []
     for index, job in enumerate(jobs):
@@ -869,6 +871,11 @@ def _validate_batch_jobs(
                     program.memory_plan.output_span(name)
             except KeyError:
                 raise NovaError(f"WebAssembly batch job {index} array memory plan does not match its signature.") from None
+            total_linear_memory_bytes += program.memory_plan.memory_bytes
+            if total_linear_memory_bytes > MAX_BATCH_LINEAR_MEMORY_BYTES:
+                raise NovaError(
+                    f"WebAssembly batch linear memory exceeds {MAX_BATCH_LINEAR_MEMORY_BYTES} bytes."
+                )
         if not isinstance(provided, Mapping):
             raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
         for label, signature in (("input", program.params), ("output", program.outputs)):
