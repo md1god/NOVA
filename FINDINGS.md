@@ -1050,3 +1050,5 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Aggregate resource bound added:** each array-enabled WASM batch job reserves its validated linear-memory plan, so the batch now sums those reservations and rejects a total above 64 MiB before Node starts. This closes the amplification gap where many individually bounded array modules could otherwise multiply memory use. A regression test confirms rejection occurs before Node lookup/execution.
 
 - **Binary64 preservation coverage:** added an end-to-end transpose case containing negative zero, the minimum positive subnormal, a large negative finite value, and the maximum finite binary64 value. The test compares packed output bytes with the reference interpreter, not only numeric equality.
+
+- **Malformed batch signature hardening:** batch signature validation now runs before any typed-array unpacking or memory-plan access. A malformed one-field signature previously could raise an incidental Python `ValueError`; it now fails closed with the documented `NovaError` diagnostic before Node is started. Added a regression test proving that behavior.
