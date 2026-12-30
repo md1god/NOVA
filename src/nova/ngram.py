@@ -165,6 +165,7 @@ def _serialize_frequency(
         stream.write(chunk)
 
     # Top-level keys are sorted lexicographically: entries is first.
+    # Emit one entry at a time; do not allocate a second list of result dictionaries.
     write('{"entries":[')
     for index, key in enumerate(sorted(counts)):
         if index:
