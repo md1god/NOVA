@@ -21,13 +21,14 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import core, loops, numeric, regions
+from . import core, loops, numeric, regions, wasm_memory
 from .core import Capability, Limits, NovaError
 from .errors import ErrorCategory, ErrorCode
 
-SUPPORTED_TYPES = {"bool", "i32", "i64", "u64"}
-# Integer/bool operations only: numeric f64/array/statistics operations and trace remain excluded.
+SUPPORTED_TYPES = {"bool", "i32", "i64", "u64", "f64[]"}
+# Keep scalar floating point/statistics excluded; the first array ABI slice supports transpose only.
 SUPPORTED_OPS = (set(core.OPS) - set(numeric.NUM_OPS) - {"core.i32.trace"})
+SUPPORTED_OPS.add("core.f64m.transpose")
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.str.")}
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.bytes.")}
 SUPPORTED_OPS -= {op for op in SUPPORTED_OPS if op.startswith("core.text.")}
@@ -132,7 +133,8 @@ OP = dict(block=0x02, loop=0x03, if_=0x04, else_=0x05, end=0x0B, br=0x0C, ret=0x
           i32_eqz=0x45, i32_eq=0x46, i32_ne=0x47, i32_lt=0x48, i32_gt=0x4A, i32_le=0x4C, i32_ge=0x4E,
           i64_eqz=0x50, i64_eq=0x51, i64_ne=0x52, i64_lt=0x53, i64_lt_u=0x54, i64_gt=0x55, i64_gt_u=0x56, i64_le=0x57, i64_le_u=0x58, i64_ge=0x59, i64_ge_u=0x5A,
           i32_add=0x6A, i32_sub=0x6B, i32_mul=0x6C, i32_div=0x6D, i32_rem=0x6F, i32_and=0x71, i32_or=0x72,
-          i32_xor=0x73, i32_wrap=0xA7,
+          i32_xor=0x73, i32_wrap=0xA7, i32_ge_u=0x4F, i32_div_u=0x6E, i32_rem_u=0x70,
+           f64_load=0x2B, f64_store=0x39,
           i64_add=0x7C, i64_sub=0x7D, i64_mul=0x7E, i64_div=0x7F, i64_div_u=0x80, i64_rem=0x81, i64_rem_u=0x82, i64_xor=0x85, i64_ext=0xAC)
 EMPTY = 0x40
 
@@ -199,11 +201,16 @@ class WasmProgram:
     params: list[tuple[str, str]]           # input name, type (in call order)
     outputs: list[tuple[str, str]]          # output name, type (exported globals out0, out1, ...)
     sites: list[dict[str, str]] = field(default_factory=list)  # status code - 1 -> structured error (message/code/category)
+    memory_plan: wasm_memory.LinearMemoryPlan | None = field(default=None, repr=False)
 
 
 class _Lowering:
-    def __init__(self, module: dict[str, Any], orders: dict[str, list[str]], entry: str):
+    def __init__(self, module: dict[str, Any], orders: dict[str, list[str]], entry: str,
+                 limits: Limits | None = None,
+                 memory_plan: wasm_memory.LinearMemoryPlan | None = None):
         self.module, self.orders, self.entry = module, orders, entry
+        self.limits = limits or core.DEFAULT_LIMITS
+        self.memory_plan = memory_plan
         self.graphs = {g["name"]: g for g in module["graphs"]}
         self.sites: list[str] = []
         self.types: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
@@ -243,8 +250,17 @@ class _Lowering:
                     pass
                 elif op not in SUPPORTED_OPS:
                     raise _unsupported(f"operation {op} (node {nid})")
-                if node["outputs"]["value"] not in SUPPORTED_TYPES:
-                    raise _unsupported(f"type {node['outputs']['value']} (node {nid})")
+                value_type = node["outputs"]["value"]
+                if value_type not in SUPPORTED_TYPES:
+                    raise _unsupported(f"type {value_type} (node {nid})")
+                if value_type == "f64[]" and (
+                    not is_entry or op not in {"core.input", "core.f64m.transpose"}
+                ):
+                    raise _unsupported(f"array value on node {nid} outside entry transpose path")
+                if op == "core.const" and value_type == "f64[]":
+                    raise _unsupported("f64[] constants")
+                if op == "core.f64m.transpose" and not is_entry:
+                    raise _unsupported("matrix transpose inside a nested region")
                 if op == loops.LOOP_OP:
                     if not is_entry:
                         raise _unsupported("loops outside the entry graph")
@@ -259,18 +275,21 @@ class _Lowering:
 
     # -- function emission --------------------------------------------------------------------
     def emit_nodes(self, graph: dict[str, Any], c: _Code, local_of: dict[str, int],
-                   is_entry: bool) -> None:
+                   is_entry: bool, array_length_of: dict[str, int] | None = None) -> None:
         nodes = {n["id"]: n for n in graph["nodes"]}
         required = set(graph.get("requires", []))
         gname = graph["name"]
+        array_length_of = {} if array_length_of is None else array_length_of
         for nid in self.orders[gname]:
             node = nodes[nid]
             op, vt = node["op"], node["outputs"]["value"]
             where = f"Node {nid}"
             if op == "core.input":
-                dst = local_of[nid]  # already a parameter local
+                dst = local_of[nid]
             else:
-                dst = local_of[nid] = c.local(VT[vt])
+                dst = local_of[nid] = c.local(I32 if vt == "f64[]" else VT[vt])
+                if vt == "f64[]":
+                    array_length_of[nid] = c.local(I32)
             if op == "core.input":
                 pass
             elif op == "core.const":
@@ -288,6 +307,8 @@ class _Lowering:
                 self.emit_loop(node, c, local_of, dst, where)
             elif op == regions.IF_OP:
                 self.emit_if(node, c, local_of, dst, where)
+            elif op == "core.f64m.transpose":
+                self.emit_matrix_transpose(node, c, local_of, array_length_of, dst, array_length_of[nid], where)
             else:
                 args = [local_of[core._split_ref(node["inputs"][k], nid)[0]] for k in core.OPS[op][0]]
                 self.emit_op(op, c, args, dst, where)
@@ -297,6 +318,81 @@ class _Lowering:
                 c.if_()
                 c.fail(self.site(f"Graph {gname}: precondition failed: {nid}.", code=ErrorCode.PRECONDITION_FAILED, category=ErrorCategory.EXECUTION))
                 c.end()
+
+    def emit_matrix_transpose(
+        self,
+        node: dict[str, Any],
+        c: _Code,
+        local_of: dict[str, int],
+        array_length_of: dict[str, int],
+        dst: int,
+        dst_length: int,
+        where: str,
+    ) -> None:
+        """Lower one bounded row-major f64[] transpose to checked wasm32 linear memory."""
+        if self.memory_plan is None:
+            raise _unsupported("matrix transpose without a host memory plan")
+        inputs = node["inputs"]
+        matrix_id = core._split_ref(inputs["matrix"], node["id"])[0]
+        rows_id = core._split_ref(inputs["rows"], node["id"])[0]
+        columns_id = core._split_ref(inputs["columns"], node["id"])[0]
+        output_name = next(
+            (name for name, ref in self.graphs[self.entry].get("outputs", {}).items()
+             if core._split_ref(ref, name)[0] == node["id"]),
+            None,
+        )
+        if output_name is None:
+            raise _unsupported("matrix transpose result must be a graph output")
+        output_pointer = self.memory_plan.output_span(output_name).pointer
+        max_cells = min(self.limits.max_array_length, self.limits.max_matrix_work)
+
+        invalid_dimensions = self.site(f"{where}: matrix dimensions must be positive i32 integers.")
+        for dimension in (rows_id, columns_id):
+            c.get(local_of[dimension]); c.c32(0); c.op("i32_le"); c.if_()
+            c.fail(invalid_dimensions); c.end()
+
+        cells64 = c.local(I64)
+        cells = c.local(I32)
+        c.get(local_of[rows_id]); c.op("i64_ext")
+        c.get(local_of[columns_id]); c.op("i64_ext")
+        c.op("i64_mul"); c.set(cells64)
+        too_large = self.site(
+            f"{where}: transpose exceeds the configured array or matrix-work limit.",
+            code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
+        )
+        c.get(cells64); c.c64(max_cells); c.op("i64_gt_u"); c.if_()
+        c.fail(too_large); c.end()
+        c.get(cells64); c.op("i32_wrap"); c.set(cells)
+
+        mismatch = self.site(f"{where}: matrix element count does not equal rows x columns.")
+        c.get(array_length_of[matrix_id]); c.get(cells); c.op("i32_ne"); c.if_()
+        c.fail(mismatch); c.end()
+
+        c.c32(output_pointer); c.set(dst)
+        c.get(cells); c.set(dst_length)
+
+        index = c.local(I32)
+        row = c.local(I32)
+        column = c.local(I32)
+        output_index = c.local(I32)
+        value = c.local(0x7C)
+        c.c32(0); c.set(index)
+        c.op("block", bytes([EMPTY]))
+        c.op("loop", bytes([EMPTY]))
+        c.get(index); c.get(cells); c.op("i32_ge_u")
+        c.if_(); c.op("br", _uleb(2)); c.end()
+        c.get(index); c.get(local_of[columns_id]); c.op("i32_div_u"); c.set(row)
+        c.get(index); c.get(local_of[columns_id]); c.op("i32_rem_u"); c.set(column)
+        c.get(column); c.get(local_of[rows_id]); c.op("i32_mul")
+        c.get(row); c.op("i32_add"); c.set(output_index)
+        c.get(local_of[matrix_id]); c.get(index); c.c32(8); c.op("i32_mul"); c.op("i32_add")
+        c.op("f64_load", _uleb(3), _uleb(0)); c.set(value)
+        c.get(dst); c.get(output_index); c.c32(8); c.op("i32_mul"); c.op("i32_add")
+        c.get(value); c.op("f64_store", _uleb(3), _uleb(0))
+        c.get(index); c.c32(1); c.op("i32_add"); c.set(index)
+        c.op("br", _uleb(0))
+        c.end()
+        c.end()
 
     def emit_op(self, op: str, c: _Code, a: list[int], dst: int, where: str) -> None:
         overflow = lambda: self.site(f"{where}: checked arithmetic overflow.", code=ErrorCode.OVERFLOW, category=ErrorCategory.EXECUTION)  # noqa: E731
@@ -534,46 +630,109 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             f"conditional-region worst-case work {estimated_region_work} exceeds "
             f"the limit of {effective_limits.max_region_work}"
         )
-    low = _Lowering(module, orders, selected)
-    low.check_graph(graph, True)
-
+    effective_limits = limits or core.DEFAULT_LIMITS
     inputs = [(n["id"], n["outputs"]["value"]) for n in graph["nodes"] if n["op"] == "core.input"]
     outputs = []
+    output_producers = {}
     for name, ref in graph.get("outputs", {}).items():
         producer = core._split_ref(ref, name)[0]
+        output_producers[name] = producer
         outputs.append((name, next(n["outputs"]["value"] for n in graph["nodes"] if n["id"] == producer)))
-    params = [VT[t] for _, t in inputs]
+
+    array_inputs = [name for name, value_type in inputs if value_type == "f64[]"]
+    array_outputs = [name for name, value_type in outputs if value_type == "f64[]"]
+    transpose_nodes = [n for n in graph["nodes"] if n["op"] == "core.f64m.transpose"]
+    memory_plan = None
+    if array_inputs or array_outputs or transpose_nodes:
+        if (len(array_inputs) != 1 or len(array_outputs) != 1 or len(transpose_nodes) != 1
+                or output_producers[array_outputs[0]] != transpose_nodes[0]["id"]):
+            raise _unsupported("WASM array ABI v1 requires one input array, one transpose, and one array output")
+        transpose_input = core._split_ref(transpose_nodes[0]["inputs"]["matrix"], transpose_nodes[0]["id"])[0]
+        if transpose_input != array_inputs[0]:
+            raise _unsupported("matrix transpose input must be the graph's sole f64[] input")
+        memory_plan = wasm_memory.plan_linear_memory(
+            {array_inputs[0]: effective_limits.max_array_length},
+            {array_outputs[0]: effective_limits.max_array_length},
+            max_array_length=effective_limits.max_array_length,
+        )
+
+    low = _Lowering(module, orders, selected, effective_limits, memory_plan)
+    low.check_graph(graph, True)
+    params = []
+    local_of: dict[str, int] = {}
+    array_length_of: dict[str, int] = {}
+    for name, value_type in inputs:
+        local_of[name] = len(params)
+        if value_type == "f64[]":
+            array_length_of[name] = len(params) + 1
+            params.extend([I32, I32])
+        else:
+            params.append(VT[value_type])
+
     entry = _Code(params, [I32])
-    local_of = {name: i for i, (name, _) in enumerate(inputs)}
-    low.funcs.append((low.type_index(params, [I32]), entry))  # slot 0 = entry, filled below
-    low.emit_nodes(graph, entry, local_of, True)
+    low.funcs.append((low.type_index(params, [I32]), entry))
+    low.emit_nodes(graph, entry, local_of, True, array_length_of)
     for ensured in graph.get("ensures", []):
         entry.get(local_of[ensured]); entry.op("i32_eqz"); entry.if_()
-        entry.fail(low.site(f"Graph {selected}: postcondition failed: {ensured}.")); entry.end()
-    for i, (name, _) in enumerate(outputs):
-        ref = graph["outputs"][name]
-        entry.get(local_of[core._split_ref(ref, name)[0]]); entry.op("gset", _uleb(i))
+        entry.fail(low.site(f"Graph {selected}: precondition failed: {ensured}.")); entry.end()
+
+    global_entries: list[bytes] = []
+    export_entries = [_name("run") + b"\x00" + _uleb(0)]
+    output_globals: dict[str, tuple[int, int | None]] = {}
+    global_index = 0
+    for index, (name, value_type) in enumerate(outputs):
+        if value_type == "f64[]":
+            output_globals[name] = (global_index, global_index + 1)
+            global_entries.extend([
+                bytes([I32, 1, OP["i32c"]]) + _sleb(0) + bytes([OP["end"]]),
+                bytes([I32, 1, OP["i32c"]]) + _sleb(0) + bytes([OP["end"]]),
+            ])
+            export_entries.extend([
+                _name(f"out{index}_ptr") + b"\x03" + _uleb(global_index),
+                _name(f"out{index}_len") + b"\x03" + _uleb(global_index + 1),
+            ])
+            global_index += 2
+        else:
+            output_globals[name] = (global_index, None)
+            vt = VT[value_type]
+            initial = bytes([OP["i32c"]]) + _sleb(0) if vt == I32 else bytes([OP["i64c"]]) + _sleb(0)
+            global_entries.append(bytes([vt, 1]) + initial + bytes([OP["end"]]))
+            export_entries.append(_name(f"out{index}") + b"\x03" + _uleb(global_index))
+            global_index += 1
+
+    for name, value_type in outputs:
+        producer = output_producers[name]
+        ptr_index, len_index = output_globals[name]
+        if value_type == "f64[]":
+            entry.get(local_of[producer]); entry.op("gset", _uleb(ptr_index))
+            entry.get(array_length_of[producer]); entry.op("gset", _uleb(len_index))
+        else:
+            entry.get(local_of[producer]); entry.op("gset", _uleb(ptr_index))
     entry.c32(0)
 
-    # Entry occupies function index 0; loop and region helpers follow it.
     funcs = low.funcs
     entry_idx = next(i for i, (_, code) in enumerate(funcs) if code is entry)
     assert entry_idx == 0
     type_section = _section(1, _vec([
         b"\x60" + _vec([bytes([p]) for p in ps]) + _vec([bytes([r]) for r in rs]) for ps, rs in low.types]))
     func_section = _section(3, _vec([_uleb(t) for t, _ in funcs]))
-    global_section = _section(6, _vec([
-        bytes([VT[t], 1]) + (bytes([OP["i32c"]]) + _sleb(0) if VT[t] == I32 else bytes([OP["i64c"]]) + _sleb(0))
-        + bytes([OP["end"]]) for _, t in outputs]))
-    export_section = _section(7, _vec(
-        [_name("run") + b"\x00" + _uleb(0)] + [_name(f"out{i}") + b"\x03" + _uleb(i) for i in range(len(outputs))]))
+    global_section = _section(6, _vec(global_entries))
+    if memory_plan is not None:
+        min_pages = memory_plan.memory_bytes // wasm_memory.WASM_PAGE_BYTES
+        max_pages = wasm_memory.MAX_LINEAR_MEMORY_BYTES // wasm_memory.WASM_PAGE_BYTES
+        memory_section = _section(5, _vec([b"\x01" + _uleb(min_pages) + _uleb(max_pages)]))
+        export_entries.append(_name("memory") + b"\x02" + _uleb(0))
+    else:
+        memory_section = b""
+    export_section = _section(7, _vec(export_entries))
     codes = []
     for _, code in funcs:
         body = code.body()
         codes.append(_uleb(len(body)) + body)
     code_section = _section(10, _vec(codes))
-    wasm = (b"\x00asm\x01\x00\x00\x00" + type_section + func_section + global_section + export_section + code_section)
-    return WasmProgram(wasm, selected, inputs, outputs, low.sites)
+    wasm = (b"\x00asm\\x01\\x00\\x00\\x00" + type_section + func_section + memory_section
+            + global_section + export_section + code_section)
+    return WasmProgram(wasm, selected, inputs, outputs, low.sites, memory_plan)
 
 
 # ------------------------------------------------------------------ running in Node --------------
@@ -585,10 +744,32 @@ for (const job of jobs) {
   try {
     const mod = new WebAssembly.Module(Buffer.from(job.wasm, 'base64'));
     const inst = new WebAssembly.Instance(mod, {});
-    const args = job.args.map((v, i) => job.types[i] === 'u64' ? BigInt.asIntN(64, BigInt(v)) : job.types[i] === 'i64' ? BigInt(v) : Number(v));
+    const args = [];
+    for (let i = 0; i < job.types.length; i++) {
+      const type = job.types[i];
+      const value = job.args[i];
+      if (type === 'f64[]') {
+        const raw = Buffer.from(value.data, 'base64');
+        if (raw.length !== value.length * 8) throw new Error('invalid f64[] input byte length');
+        new Uint8Array(inst.exports.memory.buffer, value.pointer, raw.length).set(raw);
+        args.push(value.pointer, value.length);
+      } else {
+        args.push(type === 'u64' ? BigInt.asIntN(64, BigInt(value)) :
+                  type === 'i64' ? BigInt(value) : Number(value));
+      }
+    }
     const status = inst.exports.run(...args);
     if (status !== 0) { out.push({status}); continue; }
-    out.push({status, outs: job.outs.map((t, i) => String(inst.exports['out' + i].value))});
+    const outs = job.outs.map((t, i) => {
+      if (t === 'f64[]') {
+        const pointer = Number(inst.exports['out' + i + '_ptr'].value);
+        const length = Number(inst.exports['out' + i + '_len'].value);
+        const raw = Buffer.from(new Uint8Array(inst.exports.memory.buffer, pointer, length * 8));
+        return {type: 'f64[]', length, data: raw.toString('base64')};
+      }
+      return String(inst.exports['out' + i].value);
+    });
+    out.push({status, outs});
   } catch (e) { out.push({error: String(e)}); }
 }
 process.stdout.write(JSON.stringify(out));
@@ -603,6 +784,21 @@ def _decode_wasm_output(value: Any, value_type: str) -> Any:
     """Validate and decode one textual scalar returned by the Node WASM runner."""
     if not isinstance(value, str):
         raise NovaError("Node returned a non-string WebAssembly output.")
+    if value_type == "f64[]":
+        if (not isinstance(value, dict) or set(value) != {"type", "length", "data"}
+                or value.get("type") != "f64[]" or type(value.get("length")) is not int
+                or value["length"] < 0 or not isinstance(value.get("data"), str)):
+            raise NovaError("Node returned a malformed f64[] WebAssembly output.")
+        try:
+            raw = base64.b64decode(value["data"], validate=True)
+            if base64.b64encode(raw).decode("ascii") != value["data"]:
+                raise ValueError("non-canonical base64")
+            decoded = wasm_memory.unpack_f64_array(raw)
+        except (ValueError, NovaError):
+            raise NovaError("Node returned an invalid f64[] WebAssembly output.") from None
+        if len(decoded) != value["length"]:
+            raise NovaError("Node returned an inconsistent f64[] output length.")
+        return decoded
     if value_type == "bool":
         if value not in {"0", "1"}:
             raise NovaError("Node returned an invalid WebAssembly bool output.")
@@ -661,6 +857,18 @@ def _validate_batch_jobs(
             for site in program.sites
         ):
             raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
+        array_inputs = [name for name, value_type in program.params if value_type == "f64[]"]
+        array_outputs = [name for name, value_type in program.outputs if value_type == "f64[]"]
+        if array_inputs or array_outputs:
+            if type(program.memory_plan) is not wasm_memory.LinearMemoryPlan:
+                raise NovaError(f"WebAssembly batch job {index} is missing its validated array memory plan.")
+            try:
+                for name in array_inputs:
+                    program.memory_plan.input_span(name)
+                for name in array_outputs:
+                    program.memory_plan.output_span(name)
+            except KeyError:
+                raise NovaError(f"WebAssembly batch job {index} array memory plan does not match its signature.") from None
         if not isinstance(provided, Mapping):
             raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
         for label, signature in (("input", program.params), ("output", program.outputs)):
@@ -717,9 +925,25 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
         except NovaError as exc:
             results[i] = exc
             continue
+        encoded_args = []
+        for name, value_type in prog.params:
+            value = bound[name]
+            if value_type == "f64[]":
+                if prog.memory_plan is None:
+                    raise NovaError("WASM f64[] input has no validated linear-memory plan.")
+                span = prog.memory_plan.input_span(name)
+                packed = wasm_memory.pack_f64_array(value)
+                if len(packed) > span.byte_length:
+                    raise NovaError("WASM f64[] input exceeds its planned capacity.")
+                encoded_args.append({
+                    "pointer": span.pointer,
+                    "length": len(value),
+                    "data": base64.b64encode(packed).decode("ascii"),
+                })
+            else:
+                encoded_args.append(int(value) if value_type == "bool" else str(value))
         payload.append({"wasm": base64.b64encode(prog.wasm).decode(), "types": [t for _, t in prog.params],
-                        "args": [int(bound[n]) if t == "bool" else str(bound[n]) for n, t in prog.params],
-                        "outs": [t for _, t in prog.outputs]})
+                        "args": encoded_args, "outs": [t for _, t in prog.outputs]})
         slots.append(i)
     if payload:
         try:
