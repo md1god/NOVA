@@ -12,16 +12,16 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
         self.assertTrue(SPEC.exists(), "S3-1 contract doc must exist")
         self.assertTrue(X3_SPEC.exists(), "X-3 typed stream/tensor contract must exist")
 
-    def test_contract_doc_declares_scope_and_no_implementation(self):
+    def test_contract_doc_declares_partial_text_implementation_and_reserved_signal_scope(self):
         text = SPEC.read_text(encoding="utf-8")
         required = [
             "S3-1",
-            "No implementation yet",
-            "No runtime implementation",
-            "no code implementation",
-            "fail closed",
-            "This document reserves names and states constraints/blockers only.",
-            "It does not add opcodes, registry entries, runtime handlers, schemas, parsers, or executable behavior.",
+            "Partial implementation",
+            "text token and n-gram frequency subset",
+            "validator, reference interpreter and compiled-Python backend",
+            "FFT/IFFT/FIR filters and audio frequency decoding remain reserved and unimplemented",
+            "unknown/undeclared operation name or version MUST fail closed",
+            "does not add a generic map/list Core type",
         ]
         for needle in required:
             self.assertIn(needle, text)
@@ -57,77 +57,74 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
         for needle in required:
             self.assertIn(needle, text)
 
-    def test_s1_2_baseline_and_tokenization_blocker_are_accurate(self):
+    def test_s1_2_baseline_and_versioned_tokenization_contract_are_accurate(self):
         text = SPEC.read_text(encoding="utf-8")
         required = [
-            "str` scalar already exists on main",
+            "existing `str` scalar",
             "core.str.eq",
             "core.str.normalize_arabic.arabic_1",
-            "S1-2/#144",
-            "no frozen tokenization contract",
-            "The blocker is missing tokenization/container/map/frequency-result contract (S1-4/types + C3 decisions), not absence of any string scalar.",
+            "whitespace_1",
+            "nova.text-frequency/0.1",
+            "The remaining type gap is a generic Core list/map or typed frequency-result container",
+            "str.split()",
         ]
         for needle in required:
             self.assertIn(needle, text)
 
     def test_scope_has_no_audio_semantic_decoding_contract(self):
         text = SPEC.read_text(encoding="utf-8")
-        required = [
+        self.assertIn(
             "Audio is in scope only as numeric signal input to the FFT/filter path via the X-3/OBS boundary; no audio semantic decoding and no audio n-gram/frequency decoding contract is defined here.",
-            "This contract makes no claim of audio semantic decoding and defines no audio n-gram/frequency decoding contract.",
+            text,
+        )
+
+    def test_frequency_result_container_is_a_future_generalization_not_a_current_blocker(self):
+        text = SPEC.read_text(encoding="utf-8")
+        required = [
+            "Typed frequency result container (future generalization)",
+            "versioned JSON string",
+            "Core still has no general map/list",
+            "current explicit JSON-string boundary",
         ]
         for needle in required:
             self.assertIn(needle, text)
 
-    def test_frequency_result_container_blocker_is_explicit(self):
+    def test_contract_doc_marks_signal_dependencies_and_blockers(self):
         text = SPEC.read_text(encoding="utf-8")
         required = [
-            "Frequency count/result container type (integer width + deterministic ordering/serialization)",
-            "explicit integer width/type",
-            "deterministic result container with defined ordering/serialization",
-            "deterministic count integer width + ordering/serialization contract",
-            "deterministic count integer width + container ordering/serialization contract",
-        ]
-        for needle in required:
-            self.assertIn(needle, text)
-
-    def test_contract_doc_marks_dependencies_and_blockers(self):
-        text = SPEC.read_text(encoding="utf-8")
-        required = [
-            "S1-4/types + C3 decisions",
             "transcendental policy",
             "blocked",
             "complex",
-            "No implementation yet",
+            "FFT/IFFT/FIR/IIR and audio frequency decoding have no runtime handlers",
             "S4-2",
             "NOVA-OBS-ARCHIVE/0.1",
             "nova.tensor-descriptor/0.1",
             "docs/spec/typed-stream-tensor-contract.md",
             "f64[]",
+            "signal-operation limits remain deferred",
         ]
         for needle in required:
             self.assertIn(needle, text)
 
-    def test_fail_closed_not_registered_and_no_runtime_handlers(self):
+    def test_fail_closed_signal_ops_are_unregistered_but_text_frequency_is_registered(self):
         text = SPEC.read_text(encoding="utf-8")
         required = [
             "Any unknown/undeclared operation name or version MUST fail closed (ADR-0024 / C11).",
-            "Names are reserved only; no executable version assigned.",
-            "No runtime handlers/registry/dispatch/schema/code changes in this slice.",
-            "No implementation is implied.",
-            "NOT registered and have no executable version.",
+            "Signal FFT/filter names remain reserved and have no executable version.",
+            "core.text.token.frequency",
+            "core.text.ngram.frequency",
+            "Browser, WASM and Native C11 do not implement them",
+            "NOT registered and have no executable version",
         ]
         for needle in required:
             self.assertIn(needle, text)
 
     def test_obs_boundary_raw_measurements_only(self):
         text = SPEC.read_text(encoding="utf-8")
-        required = [
-            "OBS `raw`/`measurements` numeric extraction remains the X-3 fail-closed boundary for signal data only.",
+        self.assertIn(
             "numeric audio/measurement series may be sourced only through the X-3 OBS extraction boundary (`NOVA-OBS-ARCHIVE/0.1`, `source.path` under `raw` or `measurements`, finite `f64[]`).",
-        ]
-        for needle in required:
-            self.assertIn(needle, text)
+            text,
+        )
 
     def test_contract_doc_keeps_safety_boundaries(self):
         text = SPEC.read_text(encoding="utf-8")
