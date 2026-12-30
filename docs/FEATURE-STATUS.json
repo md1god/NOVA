@@ -120,7 +120,7 @@
         "python-backend"
       ],
       "limits": [
-        "Only core.text.token.frequency and core.text.ngram.frequency are implemented; tokenizer whitespace_1 uses a pinned Unicode White_Space table and preserves punctuation.",
+        "Only core.text.token.frequency and core.text.ngram.frequency are implemented; tokenizer whitespace_1 uses a pinned whitespace table (Unicode White_Space plus U+001C–U+001F ASCII separators) and preserves punctuation.",
         "Normalization is explicit: none or the existing arabic_1 form; there is no implicit case folding or normalization.",
         "Inputs and normalized text are capped at 16 MiB UTF-8; tokens at 1,000,000; serialized results at 64 MiB; n-gram work at 20,000,000 window-token visits.",
         "Browser verifier, WASM and Native C11 reject/report these text operations as unsupported.",
