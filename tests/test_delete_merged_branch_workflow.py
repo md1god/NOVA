@@ -33,22 +33,27 @@ class DeleteMergedBranchWorkflowTests(unittest.TestCase):
                 "FAKE_GH_MODE": mode,
                 "FAKE_GH_ARGS": str(args_file),
             })
-            return subprocess.run(
+            result = subprocess.run(
                 ["bash", str(SCRIPT)],
                 cwd=ROOT,
                 env=env,
                 capture_output=True,
                 text=True,
                 timeout=10,
-            ), args_file
+            )
+            recorded_args = (
+                args_file.read_text(encoding="utf-8") if args_file.exists() else None
+            )
+            return result, recorded_args
 
     def test_success_deletes_the_merged_branch(self):
         result, args_file = self.run_helper("success")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Deleted merged head branch fix/example.", result.stdout)
+        self.assertIsNotNone(args_file)
         self.assertIn(
             "--method DELETE repos/md1god/NOVA/git/refs/heads/fix/example",
-            args_file.read_text(encoding="utf-8"),
+            args_file,
         )
 
     def test_missing_ref_from_concurrent_prune_is_success(self):
@@ -64,7 +69,7 @@ class DeleteMergedBranchWorkflowTests(unittest.TestCase):
     def test_never_attempts_to_delete_main(self):
         result, args_file = self.run_helper("success", branch="main")
         self.assertEqual(result.returncode, 2)
-        self.assertFalse(args_file.exists())
+        self.assertIsNone(args_file)
 
 
 if __name__ == "__main__":
