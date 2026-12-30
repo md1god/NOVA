@@ -39,3 +39,9 @@ the hash of every `src/nova/*.py` file. A change to any of them gives a differen
 - النتيجة الفاشلة تُخزَّن فاشلة؛ والفحص الذي يرمي استثناءً لا يُخزَّن؛ والمدخل التالف أو المعدَّل يُعدّ غيابًا لا نجاحًا.
 - `--full` يتجاهل الذاكرة، و`--audit N` يعيد تشغيل عيّنة عشوائية ثابتة البذرة من الإصابات كاملةً ويفشل عند أي اختلاف.
 - **حدود:** مربوط فحص `validate` فقط؛ البصمة لا تشمل المتحقق Node ولا WASM ولا إصدار Python ولا النظام، فلا تُشارَك الذاكرة بين أجهزة؛ والإصابة دليل بقدر عيّنة المراجعة فقط.
+
+## Conformance and replay (2026-12-30)
+
+`conformance` and `replay` are now cached too, and the stamp includes runtime tool versions. This supersedes any statement above that only `validate` is wired in.
+
+أصبح `conformance` و`replay` يستخدمان الذاكرة المخبأة أيضًا، وتشمل البصمة إصدارات أدوات التشغيل.
