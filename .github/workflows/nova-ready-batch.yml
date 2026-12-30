@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   dispatch:
-    if: ${{ github.event.head_commit.message == 'ops: dispatch NOVA ready task batch 2026-12-30' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,10 +23,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Cancel the superseded scheduled autopilot run
+      - name: Dispatch the repository-verified batch
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          if [ "$HEAD_COMMIT_MESSAGE" != "ops: dispatch NOVA ready task batch 2026-12-30" ]; then
+            echo "Not the designated dispatch commit; no tasks will be started."
+            exit 0
+          fi
           old_run_id="52728371205"
           status="$(gh api "/repos/md1god/NOVA/actions/runs/$old_run_id" --jq .status)"
           if [ "$status" != "completed" ]; then
@@ -39,25 +43,21 @@ jobs:
             done
             [ "$status" = "completed" ] || { echo "Superseded autopilot run did not stop"; exit 1; }
           fi
-      - name: Dispatch the repository-verified batch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
           python - <<'PY' > /tmp/nova-ready-batch-ids.txt
           import json
           import re
           from pathlib import Path
           value = json.loads(Path("tools/autopilot-batches/2026-12-30.json").read_text("utf-8"))
           ids = value.get("task_ids")
-          if type(ids) is not list or len(ids) != 32 or not all(
+          if type(ids) is not list or len(ids) != 38 or not all(
               type(x) is str and re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,30}", x) for x in ids
           ):
               raise SystemExit("Invalid ready-batch manifest")
           if len(set(ids)) != len(ids):
               raise SystemExit("Duplicate task id in ready-batch manifest")
-          forbidden = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
-          if forbidden.intersection(ids):
-              raise SystemExit("Refusing to dispatch a batch containing a prohibited task")
+          required = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
+          if not required.issubset(ids):
+              raise SystemExit("The six explicitly requested tasks must all be present")
           print(",".join(ids))
           PY
           only="$(cat /tmp/nova-ready-batch-ids.txt)"
