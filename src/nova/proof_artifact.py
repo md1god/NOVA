@@ -181,9 +181,34 @@ def _validate_producer(value: Any) -> None:
         _fail(f"{where}.agent_assisted", "must be a boolean.")
 
 
+def _string_json_size(value: str) -> int:
+    """Upper-bound encoded UTF-8 JSON string length without allocating bytes."""
+    total = 2
+    for character in value:
+        codepoint = ord(character)
+        if 0xD800 <= codepoint <= 0xDFFF:
+            _fail("proof artifact", "contains an invalid Unicode scalar string.")
+        if codepoint < 0x20:
+            total += 6
+        elif codepoint in (0x22, 0x5C):
+            total += 2
+        elif codepoint <= 0x7F:
+            total += 1
+        elif codepoint <= 0x7FF:
+            total += 2
+        elif codepoint <= 0xFFFF:
+            total += 3
+        else:
+            total += 4
+        if total > MAX_ARTIFACT_BYTES:
+            _fail("proof artifact", f"JSON string exceeds {MAX_ARTIFACT_BYTES} bytes.")
+    return total
+
+
 def _validate_json_tree(value: Any) -> None:
     stack = [(value, 0)]
     nodes = 0
+    encoded_upper_bound = 2
     while stack:
         current, depth = stack.pop()
         nodes += 1
@@ -191,27 +216,32 @@ def _validate_json_tree(value: Any) -> None:
             _fail("proof artifact", f"JSON tree exceeds {MAX_JSON_NODES} nodes.")
         if depth > MAX_JSON_DEPTH:
             _fail("proof artifact", f"JSON tree exceeds depth {MAX_JSON_DEPTH}.")
-        if current is None or type(current) in (str, bool, int):
-            if type(current) is str:
-                try:
-                    current.encode("utf-8", errors="strict")
-                except UnicodeEncodeError:
-                    _fail("proof artifact", "contains an invalid Unicode scalar string.")
-            continue
-        if type(current) is float:
+        if current is None:
+            encoded_upper_bound += 4
+        elif type(current) is bool:
+            encoded_upper_bound += 5
+        elif type(current) is str:
+            encoded_upper_bound += _string_json_size(current)
+        elif type(current) is int:
+            encoded_upper_bound += max(1, (abs(current).bit_length() * 30103 + 99999) // 100000) + 1
+        elif type(current) is float:
             if not math.isfinite(current):
                 _fail("proof artifact", "contains a non-finite JSON number.")
-            continue
-        if type(current) is list:
+            encoded_upper_bound += 32
+        elif type(current) is list:
+            encoded_upper_bound += len(current) + 2
             stack.extend((item, depth + 1) for item in current)
-            continue
-        if type(current) is dict:
+        elif type(current) is dict:
+            encoded_upper_bound += len(current) * 2 + 2
             for key, item in current.items():
                 if type(key) is not str:
                     _fail("proof artifact", "object keys must be strings.")
+                encoded_upper_bound += _string_json_size(key) + 1
                 stack.append((item, depth + 1))
-            continue
-        _fail("proof artifact", f"contains a non-JSON value of type {type(current).__name__}.")
+        else:
+            _fail("proof artifact", f"contains a non-JSON value of type {type(current).__name__}.")
+        if encoded_upper_bound > MAX_ARTIFACT_BYTES:
+            _fail("proof artifact", f"JSON tree exceeds {MAX_ARTIFACT_BYTES} bytes.")
 
 
 def canonical_artifact_bytes(value: Any) -> bytes:
