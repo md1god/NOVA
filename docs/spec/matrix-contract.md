@@ -1,6 +1,6 @@
 # S1-4 Matrix Contract (specification slice)
 
-**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser supports both operations; WASM remains unsupported and fails closed.
+**Status:** PARTIAL runtime slice. `core.f64m.transpose` and `core.f64m.matmul` are implemented in the Python interpreter and compiled Python backend; Browser supports both operations; WASM supports only a bounded row-major transpose ABI (`f64[]` input → `core.f64m.transpose` → `f64[]` output). WASM matrix multiplication remains unsupported and fails closed.
 **Decision basis:** NOVA-ADR-0016 (C3, ACCEPTED-EXPERIMENTAL) and NOVA-ADR-0028 (transcendental functions outside the core, ACCEPTED-EXPERIMENTAL).
 **Scope:** a bounded, deterministic rank-2 matrix representation over existing `f64[]` values, plus the reproducibility policy for future transcendental library operations.
 
@@ -32,7 +32,7 @@ A matrix is a pair `(rows, columns, data)` where `data` is a flat row-major `f64
 
 The names and signatures below are registered as version 1. Matrix multiplication is defined mathematically by row-major indexing:
 `out[r,c] = sum(left[r,k] * right[k,c] for k in 0..inner)`.
-Each product is rounded to binary64, then each output cell is accumulated as an exact integer count of 2^-1074 units and rounded once to binary64. Python uses an integer superaccumulator; the browser uses BigInt units. Non-finite products or final sums fail closed. This avoids intermediate-sum overflow and gives the Python and browser paths the same exact accumulation contract. The browser verifier implements these operations; WASM remains unsupported and must reject them as unsupported.
+Each product is rounded to binary64, then each output cell is accumulated as an exact integer count of 2^-1074 units and rounded once to binary64. Python uses an integer superaccumulator; the browser uses BigInt units. Non-finite products or final sums fail closed. This avoids intermediate-sum overflow and gives the Python and browser paths the same exact accumulation contract. The browser verifier implements both operations. WASM currently lowers only transpose through its bounded array ABI; matrix multiplication remains unsupported and must be rejected.
 
 ## 4. Determinism and numerical safety
 
@@ -50,16 +50,16 @@ Each product is rounded to binary64, then each output cell is accumulated as an 
 
 ## 6. Remaining implementation and conformance gaps
 
-- WASM implementation and cross-backend conformance; the browser verifier already implements both v1 operations.
+- WASM matrix multiplication and broader array-ABI support; transpose has a bounded experimental lowering with parity tests, but exact-head CI and full cross-backend conformance remain required.
 - Whether rank-2 matrices remain a view over `f64[]` or become a distinct value type in a later Core version.
 
 ## 7. العربية
 
-**الحالة:** تنفيذ جزئي؛ أُضيفت عمليتا `core.f64m.transpose` و`core.f64m.matmul` إلى المفسّر وواجهة Python المترجمة، يدعمهما متحقق المتصفح، بينما لا يدعمهما WASM حاليًا.
+**الحالة:** تنفيذ جزئي؛ يدعم WASM فقط مسار نقل محدودًا فوق `f64[]` بذاكرة wasm32 مخططة ومحدوديات للعمل والذاكرة؛ أما ضرب المصفوفات فيظل غير مدعوم. يدعم المفسّر وواجهة Python المترجمة والمتصفح العمليتين.
 
 تُمثَّل المصفوفة بزوج الأبعاد `rows` و`columns` ومصفوفة مسطحة `f64[]` بترتيب الصفوف. يجب أن يكون البعدان موجبين، وأن يساوي عدد العناصر حاصل ضربهما تمامًا. يُحسب موضع العنصر `(r,c)` بالصيغة `r * columns + c`. لا يوجد تحويل ضمني للأبعاد أو بثّ أو اقتطاع أو حشو أو تعديل للمدخلات. كل القيم والنتائج المرئية يجب أن تكون أعدادًا ثنائية منتهية.
 
-تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية بوحدات صحيحة من 2^-1074 مع تقريب نهائي واحد. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ينفذ المتصفح العمليتين بنفس عقد الحساب؛ ويجب على WASM رفضهما باعتبارهما غير مدعومتين بدل تغيير معناهما.
+تُنفذ عمليتا النقل والضرب بالأسماء والتواقيع المحددة أعلاه. يظل التمثيل مصفوفة `f64[]` مسطحة مع أبعاد صريحة. تُقرب كل عملية ضرب إلى f64 ثم تُجمع حدود كل خلية بوحدات صحيحة من 2^-1074 مع تقريب نهائي واحد. يفشل التنفيذ عند اختلاف الأبعاد أو تجاوز حد الخلايا أو العمل أو ظهور قيمة وسيطة غير منتهية. ينفذ المتصفح العمليتين؛ وينفذ WASM النقل فقط ضمن ABI محدود، ويجب أن يرفض ضرب المصفوفات وأي مسار مصفوفي آخر غير مدعوم بدل تغيير معناه.
 
 وفق ADR-0028 تبقى الدوال `exp` و`log` و`sin` خارج مجموعة عمليات Core. وإذا أضيفت لاحقًا، فتكون ضمن مكتبة ذات إصدار وخوارزمية مسماة وحدود دقة وتقريب موثقة ومرجع عددي مستقل؛ ولا يكفي الاعتماد على اختلافات `libm` بين المنصات.
 
