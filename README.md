@@ -1825,3 +1825,5 @@ NOVA now has a small independent kernel for a restricted intuitionistic proposit
 - 2026-12-30: merged-PR branch cleanup is idempotent under concurrent prune/delete workflows. The workflow delegates deletion to `tools/delete_merged_pr_branch.sh`; it treats only GitHub's explicit `Reference does not exist` response as success (the prune job may have already removed the ref), while authentication/permission/other API failures remain failures. `tests/test_delete_merged_branch_workflow.py` exercises success, already-absent refs, unrelated API failures, and protecting `main`.
 
 - 2026-12-30: PR #481 CI found a test-fixture lifetime issue: the fake GitHub argument log was read after its temporary directory had been removed. The test now captures the log before cleanup; exact-head verification is pending.
+
+- 2026-12-30: The NOVA autopilot now bounds provider readiness checks to two rounds with a 120-second timeout per model. Permanent model errors are dropped immediately; transient failures receive one retry, then the run exits with a clear shortage so the hourly schedule can retry instead of idling through the full five-hour task budget.
