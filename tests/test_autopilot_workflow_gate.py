@@ -46,7 +46,7 @@ class AutopilotWorkflowGateTests(unittest.TestCase):
     def test_explicit_full_batch_push_preempts_stale_autopilot_but_schedule_does_not(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
         # Only a deliberate push of this batch manifest cancels a prior run.
-        self.assertIn('paths:\n      - "tools/autopilot-batches/2026-12-30.json"', workflow)
+        self.assertIn('paths:\n      - "tools/autopilot-batches/2026-12-30.json"\n      - ".github/workflows/autopilot.yml"', workflow)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'push' }}", workflow)
         self.assertIn('default: "300"', workflow)
         self.assertIn("python tools/autopilot.py --ci dispatch --workers 6 --reviews 2", workflow)
