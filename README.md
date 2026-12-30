@@ -1789,3 +1789,5 @@ ender(scene, backend=...). لا اعتماد على جهاز/نافذة/GPU؛ و
 The experimental NOVA Text LSP rejects malformed JSON-RPC request identifiers (null, booleans, fractional numbers, arrays, and objects) before dispatch; valid string and integer identifiers remain supported. This is protocol hardening, not full LSP conformance.
 
 The experimental native AOT backend validates its compiler timeout as a positive integer before graph compilation or launching a host compiler; invalid values fail with a structured `NovaError`.
+
+- 2026-12-30: U3-7 service providers (partial; CI pending): added a Python provider API for declared `Trace.Write` and `File.Read` needs, deterministic provider records/digests, and fixture-backed file reads. Fixture input validation now rejects non-mappings, invalid paths, non-bytes values, NUL paths, and aggregate payloads over 4 MB before writing files. Provider records are not yet bound into signed receipts, and NOVA Text has no `needs/provide` syntax; no clock/random operation exists yet. See [U3-7 design](docs/design/service-effects.md). This is not a sandbox or a completed service/effect system.
