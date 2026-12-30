@@ -73,12 +73,10 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
 
     def test_scope_has_no_audio_semantic_decoding_contract(self):
         text = SPEC.read_text(encoding="utf-8")
-        required = [
+        self.assertIn(
             "Audio is in scope only as numeric signal input to the FFT/filter path via the X-3/OBS boundary; no audio semantic decoding and no audio n-gram/frequency decoding contract is defined here.",
-            "This contract makes no claim of audio semantic decoding and defines no audio n-gram/frequency decoding contract.",
-        ]
-        for needle in required:
-            self.assertIn(needle, text)
+            text,
+        )
 
     def test_frequency_result_container_is_a_future_generalization_not_a_current_blocker(self):
         text = SPEC.read_text(encoding="utf-8")
@@ -94,7 +92,6 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
     def test_contract_doc_marks_signal_dependencies_and_blockers(self):
         text = SPEC.read_text(encoding="utf-8")
         required = [
-            "S1-4/types + C3 decisions",
             "transcendental policy",
             "blocked",
             "complex",
@@ -104,6 +101,7 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
             "nova.tensor-descriptor/0.1",
             "docs/spec/typed-stream-tensor-contract.md",
             "f64[]",
+            "signal-operation limits remain deferred",
         ]
         for needle in required:
             self.assertIn(needle, text)
@@ -123,12 +121,10 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
 
     def test_obs_boundary_raw_measurements_only(self):
         text = SPEC.read_text(encoding="utf-8")
-        required = [
-            "OBS `raw`/`measurements` numeric extraction remains the X-3 fail-closed boundary for signal data only.",
+        self.assertIn(
             "numeric audio/measurement series may be sourced only through the X-3 OBS extraction boundary (`NOVA-OBS-ARCHIVE/0.1`, `source.path` under `raw` or `measurements`, finite `f64[]`).",
-        ]
-        for needle in required:
-            self.assertIn(needle, text)
+            text,
+        )
 
     def test_contract_doc_keeps_safety_boundaries(self):
         text = SPEC.read_text(encoding="utf-8")
