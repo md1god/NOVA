@@ -139,6 +139,14 @@ class ProofArtifactEnvelopeTests(unittest.TestCase):
                     canonical_artifact_bytes({"large": "x" * 1024})
                 dumps.assert_not_called()
 
+    def test_aggregate_envelope_budget_precedes_nested_base64_decoding(self):
+        value = artifact()
+        with patch("nova.proof_artifact.MAX_ARTIFACT_BYTES", 128):
+            with patch("nova.proof_artifact.base64.b64decode") as decode:
+                with self.assertRaises(NovaError):
+                    validate_proof_artifact(value)
+                decode.assert_not_called()
+
     def test_schema_is_closed_and_matches_runtime_format(self):
         schema_path = Path(__file__).resolve().parents[1] / "docs" / "schemas" / "nova-proof-artifact-0.1.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
