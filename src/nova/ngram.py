@@ -41,8 +41,10 @@ def _fail(
     raise NovaError(f"{where}: {message}", code=code, category=category, payload=extra)
 
 
-def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES, kind: str = "text_bytes", initial_bytes: int = 0) -> int:
+def _utf8_length(text: str, where: str, *, limit: int | None = None, kind: str = "text_bytes", initial_bytes: int = 0) -> int:
     """Count UTF-8 bytes without allocating an encoded copy; reject lone surrogates."""
+    if limit is None:
+        limit = MAX_TEXT_BYTES
     total = initial_bytes
     for character in text:
         cp = ord(character)
@@ -185,8 +187,10 @@ def _serialize_frequency(
         "normalization": normalization,
         "tokenizer": tokenizer,
     }
-    # Drop the opening brace because the entries array is already open.
-    write("," + encoder.encode(tail)[1:])
+    # Close the entries array, then append the remaining top-level keys in
+    # canonical order (the encoder sorts the tail object's keys).
+    write("],")
+    write(encoder.encode(tail)[1:])
     return stream.getvalue()
 
 
