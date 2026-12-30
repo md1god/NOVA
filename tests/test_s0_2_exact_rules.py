@@ -536,5 +536,51 @@ graph main {
             self.assertEqual(err.payload["op"], "i32.div")
 
 
+class AdditionalControlFlowRegressionTests(unittest.TestCase):
+    def test_loop_carries_forward_state_without_next_output(self):
+        module = parse_text("""module m
+graph step {
+  input i: i32
+  input j: i32
+  one: i32 = const 1
+  next_i: i32 = core.i32.add.checked(left: i, right: one)
+  cont: bool = core.i32.lt(left: i, right: one)
+  out continue = cont
+  out next_i = next_i
+}
+graph main {
+  zero: i32 = const 0
+  seven: i32 = const 7
+  result: i32 = core.loop.fold(i: zero, j: seven, @body: step, @max_iters: 2, @result: j)
+  out result = result
+}
+""")
+        self.assertEqual(execute_module(module), {"result": 7})
+
+    def test_selected_conditional_region_error_propagates(self):
+        module = parse_text("""module m
+graph bad {
+  input x: i32
+  zero: i32 = const 0
+  result: i32 = core.i32.div.checked(left: x, right: zero)
+  out value = result
+}
+graph ok {
+  input x: i32
+  out value = x
+}
+graph main {
+  input x: i32
+  cond: bool = const true
+  result: i32 = core.region.if(condition: cond, x: x, @then: bad, @else: ok)
+  out result = result
+}
+""")
+        with self.assertRaisesRegex(NovaError, "division by zero"):
+            execute_module(module, inputs={"x": 5})
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
