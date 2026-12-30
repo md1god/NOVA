@@ -177,6 +177,9 @@ def _prepare_tokens(
         _fail(where, "normalization must be a plain string.")
     if type(text) is not str:
         _fail(where, "text must be a plain Unicode string.")
+    # Bound the caller-provided payload before normalization can allocate a
+    # transformed copy; tokenize_whitespace_1 checks the normalized result too.
+    _utf8_length(text, where)
     normalized = _normalize(text, normalization, where, normalize_arabic)
     return tokenize_whitespace_1(normalized, max_tokens=max_array_length, where=where)
 
