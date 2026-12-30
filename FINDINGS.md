@@ -171,7 +171,7 @@ Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics
 | Python validator rejects unknown fields and a non-integer `version`, closing two disagreements with the browser verifier · المدقّق يرفض الحقول المجهولة و`version` غير العددي | `tests/test_verifier_agreement.py` |
 | On the conformance corpus the browser verifier never contradicts Python: 31 valid receipts verified, 13 unsupported, no invalid case accepted (cases needing grants or rejected by the parser are not covered) · مدقق المتصفح لا يناقض بايثون على حالات المطابقة المفحوصة | `tests/test_conformance_agreement.py` |
 
-- 2026-12-29: U0-2 reconciliation refresh (verified documentation state, complete): the U0-1 content review is present on main after PR #400; the reconciliation ledger is rebased on `ff1355f3`, and distinguishes historical S3-2 text from current bytes/File.Read implementation. Audio.Read, Explorer round-trip, and WASM matrix support remain correctly marked open rather than claimed complete. · تحديث التوافق U0-2 (حالة توثيقية متحقق منها): أصبحت مراجعة U0-1 موجودة في main بعد PR #400، وأُعيد ضبط سجل التوافق على `ff1355f3`، مع التمييز بين خط أساس S3-2 التاريخي وتنفيذ bytes/File.Read الحالي. بقيت Audio.Read وتكامل Explorer ومصفوفات WASM مهامًا مفتوحة بوضوح.
+- 2026-12-30: U0-2 reconciliation checkpoint refreshed on `main` at `43f94d66` after PR #442. U3-2 borrow-state model hardening is CI-verified (1,484 tests on Python 3.10/3.12/3.13, f64 x64/ARM64, security audit and GitGuardian); S1-4 host-memory preflight is implemented but CI pending and not wired into WASM lowering. U2-3/U2-5/U2-6/U2-7 and S3-2 evidence are recorded with explicit partial-scope limits. This does not claim the full roadmap ledger refresh is complete.
 
 
 ## Discovered · مكتشَف
@@ -924,6 +924,8 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 - This run confirms the provider diagnostics from PR #281 are visible and useful. It does not establish one universal root cause, and no model quorum or independent-review safeguard was weakened.
 - No roadmap task was started or merged by this run. Retry only after provider availability/configuration is corrected; do not spin repeated runs against the same failing provider pool.
 
+
+- 2026-12-30: S1-4 WASM host-memory preflight (implemented, partial; CI pending): `src/nova/wasm_memory.py` adds bounded 64-MiB wasm32 memory sizing, 8-byte pointer/length span checks with null guard, direct-construction-safe non-overlapping plans capped at 1,024 buffers, and little-endian finite f64[] pack/unpack with exact integer inputs limited to `[-2^53, 2^53]`. `tests/test_wasm_memory.py` covers subnormals, signed zero, invalid/non-finite values, alignment, span bounds, overlap, fan-out and memory exhaustion. It is not integrated into `src/nova/wasm.py` or the Node runner; f64[]/transpose/matmul remain fail-closed and unsupported.
 
 ## U1-1 canonical serialization / IDs / validation / version compatibility contract pinned
 
