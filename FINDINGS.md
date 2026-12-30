@@ -982,5 +982,13 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Added a partial Python API for binding named providers to graph-declared `Trace.Write` and `File.Read` capabilities. It rejects missing, mismatched, and unused providers before execution and returns deterministic provider records plus a digest.
 - Added `RecordingTrace` and `FixtureFiles`; fixture reads use the existing scoped `File.Read` grant and temporary directories are cleaned after execution.
 - Review found that `FixtureFiles` measured every supplied value with `len(value)` before checking its type. A non-sized invalid value (for example an integer) therefore raised raw `TypeError` instead of the documented structured `NovaError`. Validation now checks the mapping, path, and bytes type before accumulating the bounded total; NUL-containing paths are rejected.
-- Added regression coverage for a non-bytes value and a NUL-containing path. The focused suite and full CI for head `3ebfd5366f31abc6820cc3000fd79e2ed4141180` are pending; this change is implemented but not yet verified. Do not merge or mark U3-7 complete until all required checks pass.
+- Added regression coverage for a non-bytes value and a NUL-containing path. The original provider slice passed all required checks in PR #449 run [52707715580](https://github.com/md1god/NOVA/actions/runs/52707715580): Python 3.10/3.12/3.13 and f64 x64/ARM64 succeeded. The follow-up canonical-path hardening below is separate and remains pending CI.
 - Remaining U3-7 scope: provider evidence in signed receipts, NOVA Text `needs/provide` syntax, and additional providers only when corresponding operations exist. This is not a sandbox.
+
+
+## U3-7 fixture path identity hardening · 2026-12-30
+
+- **Finding:** `FixtureFiles` previously accepted noncanonical spellings such as `a/` and `a//b`. Distinct mapping keys could resolve to the same filesystem target; write order could change the served bytes while the sorted provider configuration digest remained unchanged. A file path could also conflict with another fixture path that used it as a parent directory.
+- **Fix:** fixture paths must now be canonical relative POSIX paths. Absolute paths, backslashes, drive/stream colons, empty/dot/dot-dot components, trailing/double separators, and non-UTF-8 strings are rejected. File/parent prefix collisions are rejected before any temporary directory is created; fixture writes are sorted and use validated path components.
+- **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
+- **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
