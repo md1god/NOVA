@@ -111,6 +111,23 @@
       ]
     },
     {
+      "id": "ops.text-frequency",
+      "status": "partial",
+      "scope": "Bounded token and ordered n-gram frequency Core operations over str inputs, with explicit versioned tokenization/normalization and canonical JSON-string results.",
+      "executors": [
+        "validator",
+        "reference-interpreter",
+        "python-backend"
+      ],
+      "limits": [
+        "Only core.text.token.frequency and core.text.ngram.frequency are implemented; tokenizer whitespace_1 uses a pinned Unicode White_Space table and preserves punctuation.",
+        "Normalization is explicit: none or the existing arabic_1 form; there is no implicit case folding or normalization.",
+        "Inputs and normalized text are capped at 16 MiB UTF-8; tokens at 1,000,000; serialized results at 64 MiB; n-gram work at 20,000,000 window-token visits.",
+        "Browser verifier, WASM and Native C11 reject/report these text operations as unsupported.",
+        "This does not implement typed map/list results, FFT/IFFT, filters, spectra, audio decoding, or audio frequency statistics; S3-1 remains partial."
+      ]
+    },
+    {
       "id": "control.loop-fold",
       "status": "partial",
       "scope": "core.loop.fold: bounded data-dependent loop over a body graph (state variables, continue flag, max_iters; hitting the limit is an error).",
