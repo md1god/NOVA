@@ -996,3 +996,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 ## Repository branch hygiene guard — 2026-12-30
 
 | Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
+
+## U11-1 scientific numerics and deterministic FIR · 2026-12-30
+
+- **Existing, verified library surfaces:** `src/nova/units.py` provides SI dimensions, unit conversion, Quantity and Measurement/Uncertainty with first-order independent-error propagation (S1-3); `src/nova/numeric.py` provides finite f64, arrays/matrices and reproducible statistics; `src/nova/tensor.py` provides bounded tensor descriptors, OBS numeric extraction and stream windows.
+- **Implemented, partial:** added `src/nova/signal.py` with bounded FIR convolution and moving average. Boundary modes are explicit (`full`, `same`, `valid`); same-mode even-kernel centering is fixed at `floor((m-1)/2)`. Inputs are rounded to f64 first, accumulated as exact binary rationals and rounded once per output. Overflow and non-zero underflow fail closed.
+- **Limits:** 100,000 samples, 65,536 coefficients, 2,000,000 sample-coefficient work units, and 165,536 output samples. This is a library helper, not a Core graph operation.
+- **Not done:** FFT/IFFT, complex spectra, IIR filters, audio decode/spectral analysis, GPU kernels, Core dispatch, correlated uncertainty and automatic unit propagation through tensors. U11-1 remains partial.
+- **Verification:** regression coverage is in `tests/test_science_numeric.py`; full CI is pending on the PR head.
