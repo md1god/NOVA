@@ -67,10 +67,10 @@ def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES, kind: st
 
 
 def _is_whitespace_1(character: str) -> bool:
-    """Pinned Unicode White_Space subset used by the v1 tokenizer.
+    """Pinned whitespace table used by the v1 tokenizer.
 
-    This explicit table avoids depending on the host Python Unicode database or
-    a locale-sensitive regular-expression implementation.
+    The table includes Unicode White_Space plus U+001C..U+001F for compatibility
+    with common ASCII text separators. It does not consult host Unicode or locale data.
     """
     cp = ord(character)
     return (
