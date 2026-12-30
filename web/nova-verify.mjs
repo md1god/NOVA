@@ -153,6 +153,10 @@ for (const n of ["add", "sub", "mul", "div"]) OPS[`core.f64.${n}`] = [["left", "
 for (const n of ["neg", "abs", "sqrt"]) OPS[`core.f64.${n}`] = [["value"], ["f64"], "f64"];
 for (const n of ["eq", "ne", "lt", "le", "gt", "ge"]) OPS[`core.f64.${n}`] = [["left", "right"], ["f64", "f64"], "bool"];
 
+export function supportedOperationNames() {
+  return Object.keys(OPS).sort();
+}
+
 // An f64 is kept apart from an integer because canonical JSON writes 2.0 and 2 differently.
 class F64 { constructor(v) { this.v = v; } }
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof F64);
