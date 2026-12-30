@@ -104,7 +104,7 @@ def _bounded_string_json_size(value: str, where: str) -> int:
             _fail(where, "JSON strings must contain valid Unicode scalar values.")
         if codepoint < 0x20:
             total += 6  # \\u00XX escape
-        elif character in ('"', "\\\\"):
+        elif codepoint in (0x22, 0x5C):
             total += 2
         elif codepoint <= 0x7F:
             total += 1
@@ -134,7 +134,7 @@ def _validate_json_tree(value: Any, where: str) -> None:
         if current is None:
             encoded_upper_bound += 4
         elif type(current) is bool:
-            encoded_upper_bound += 5 if current else 5
+            encoded_upper_bound += 5
         elif type(current) is str:
             encoded_upper_bound += _bounded_string_json_size(current, where)
         elif type(current) is int:
