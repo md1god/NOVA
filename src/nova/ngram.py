@@ -40,9 +40,9 @@ def _fail(
     raise NovaError(f"{where}: {message}", code=code, category=category, payload=extra)
 
 
-def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES, kind: str = "text_bytes") -> int:
+def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES, kind: str = "text_bytes", initial_bytes: int = 0) -> int:
     """Count UTF-8 bytes without allocating an encoded copy; reject lone surrogates."""
-    total = 0
+    total = initial_bytes
     for character in text:
         cp = ord(character)
         if 0xD800 <= cp <= 0xDFFF:
@@ -141,19 +141,20 @@ def _normalize(
 
 
 def _serialize(payload: dict[str, Any], where: str) -> str:
-    result = json.dumps(
-        payload, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
+    # Stream the JSON encoding and enforce the byte cap before accumulating the
+    # entire serialized result in memory.
+    encoder = json.JSONEncoder(
+        ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
     )
-    result_bytes = _utf8_length(result, where, limit=MAX_FREQUENCY_RESULT_BYTES, kind="result_bytes")
-    if result_bytes > MAX_FREQUENCY_RESULT_BYTES:
-        _fail(
-            where,
-            f"frequency result exceeds the {MAX_FREQUENCY_RESULT_BYTES}-byte limit.",
-            code=ErrorCode.LIMIT_EXCEEDED,
-            category=ErrorCategory.RESOURCE,
-            payload={"limit": MAX_FREQUENCY_RESULT_BYTES, "kind": "result_bytes"},
+    chunks: list[str] = []
+    total_bytes = 0
+    for chunk in encoder.iterencode(payload):
+        total_bytes = _utf8_length(
+            chunk, where, limit=MAX_FREQUENCY_RESULT_BYTES,
+            kind="result_bytes", initial_bytes=total_bytes,
         )
-    return result
+        chunks.append(chunk)
+    return "".join(chunks)
 
 
 def _prepare_tokens(
@@ -219,7 +220,7 @@ def evaluate(
         if len(args) != 4:
             _fail(where, f"{op} expects exactly 4 arguments.")
         text, n, tokenizer, normalization = args
-        if type(n) is not int or n < 1:
+        if type(n) is not int or n < 1 or n > 2**31 - 1:
             _fail(where, "n must be a positive i32.")
         tokens = _prepare_tokens(
             text, tokenizer, normalization, where,
