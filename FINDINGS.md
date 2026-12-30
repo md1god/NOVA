@@ -984,3 +984,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Review found that `FixtureFiles` measured every supplied value with `len(value)` before checking its type. A non-sized invalid value (for example an integer) therefore raised raw `TypeError` instead of the documented structured `NovaError`. Validation now checks the mapping, path, and bytes type before accumulating the bounded total; NUL-containing paths are rejected.
 - Added regression coverage for a non-bytes value and a NUL-containing path. The focused suite and full CI for head `3ebfd5366f31abc6820cc3000fd79e2ed4141180` are pending; this change is implemented but not yet verified. Do not merge or mark U3-7 complete until all required checks pass.
 - Remaining U3-7 scope: provider evidence in signed receipts, NOVA Text `needs/provide` syntax, and additional providers only when corresponding operations exist. This is not a sandbox.
+
+## Repository branch hygiene guard — 2026-12-30
+
+| Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
