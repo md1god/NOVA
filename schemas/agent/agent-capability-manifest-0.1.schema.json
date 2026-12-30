@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nova-lang.example/schemas/agent/agent-capability-manifest-0.1.schema.json",
+  "$id": "urn:nova:agent-capability-manifest-0.1",
   "title": "NOVA Agent Capability Manifest 0.1",
   "type": "object",
   "additionalProperties": false,
