@@ -974,3 +974,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Added a focused regression test covering all six invalid forms; the validation test does not require a host C compiler.
 - Scope is argument validation only. The native backend remains an experimental host-C bootstrap and is not a sandbox.
 - CI evidence is pending for the rebased PR head; do not treat this change as verified until required checks pass.
+
+
+## U3-7 service providers — fixture validation hardening · 2026-12-30
+
+- Added a partial Python API for binding named providers to graph-declared `Trace.Write` and `File.Read` capabilities. It rejects missing, mismatched, and unused providers before execution and returns deterministic provider records plus a digest.
+- Added `RecordingTrace` and `FixtureFiles`; fixture reads use the existing scoped `File.Read` grant and temporary directories are cleaned after execution.
+- Review found that `FixtureFiles` measured every supplied value with `len(value)` before checking its type. A non-sized invalid value (for example an integer) therefore raised raw `TypeError` instead of the documented structured `NovaError`. Validation now checks the mapping, path, and bytes type before accumulating the bounded total; NUL-containing paths are rejected.
+- Added regression coverage for a non-bytes value and a NUL-containing path. The focused suite and full CI for head `3ebfd5366f31abc6820cc3000fd79e2ed4141180` are pending; this change is implemented but not yet verified. Do not merge or mark U3-7 complete until all required checks pass.
+- Remaining U3-7 scope: provider evidence in signed receipts, NOVA Text `needs/provide` syntax, and additional providers only when corresponding operations exist. This is not a sandbox.
