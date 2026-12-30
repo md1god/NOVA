@@ -172,6 +172,14 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
         self.assertIsInstance(results[0], NovaError)
         self.assertIn("unknown input", str(results[0]))
 
+    def test_malformed_signature_arity_is_a_nova_error(self):
+        malformed = wasm.WasmProgram(
+            self.program.wasm, "main", [("input",)], [], []
+        )
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "invalid input signature"):
+                wasm.run_batch([(malformed, {})])
+
     def test_malformed_signature_type_is_a_nova_error(self):
         malformed = wasm.WasmProgram(
             self.program.wasm, "main", [("input", [])], [], []
