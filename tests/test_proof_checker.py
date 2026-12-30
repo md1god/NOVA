@@ -213,6 +213,18 @@ class BoundedPropositionalKernelTests(unittest.TestCase):
             with self.assertRaises(NovaError):
                 check_proof(atom("P"), {"P1": atom("P")}, proof)
 
+    def test_formula_depth_budget_is_enforced(self):
+        formula = atom("P")
+        for _ in range(5):
+            formula = {"and": [atom("P"), formula]}
+        with patch("nova.proof_checker.MAX_FORMULA_DEPTH", 3):
+            with self.assertRaises(NovaError):
+                check_proof(formula, {}, {
+                    "rule": "imp_intro",
+                    "assumption": {"id": "P1", "proposition": atom("P")},
+                    "body": assumption("P1"),
+                })
+
 
 if __name__ == "__main__":
     unittest.main()
