@@ -40,7 +40,7 @@ def _fail(
     raise NovaError(f"{where}: {message}", code=code, category=category, payload=extra)
 
 
-def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES) -> int:
+def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES, kind: str = "text_bytes") -> int:
     """Count UTF-8 bytes without allocating an encoded copy; reject lone surrogates."""
     total = 0
     for character in text:
@@ -61,7 +61,7 @@ def _utf8_length(text: str, where: str, *, limit: int = MAX_TEXT_BYTES) -> int:
                 f"text exceeds the {limit}-byte limit.",
                 code=ErrorCode.LIMIT_EXCEEDED,
                 category=ErrorCategory.RESOURCE,
-                payload={"limit": limit, "kind": "text_bytes"},
+                payload={"limit": limit, "kind": kind},
             )
     return total
 
@@ -144,7 +144,7 @@ def _serialize(payload: dict[str, Any], where: str) -> str:
     result = json.dumps(
         payload, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
     )
-    result_bytes = _utf8_length(result, where, limit=MAX_FREQUENCY_RESULT_BYTES)
+    result_bytes = _utf8_length(result, where, limit=MAX_FREQUENCY_RESULT_BYTES, kind="result_bytes")
     if result_bytes > MAX_FREQUENCY_RESULT_BYTES:
         _fail(
             where,
