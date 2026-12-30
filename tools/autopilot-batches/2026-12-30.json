@@ -4,15 +4,7 @@
   "base_sha": "6e35f923011802100871aa165ccd2540960acff2",
   "requested_ready_count": 33,
   "repository_verified_ready_count": 32,
-  "note": "Current autopilot task definitions plus complete dependency notes produce 32 safe ready candidates. No speculative 33rd item is added.",
-  "excluded_task_ids": [
-    "S2-1",
-    "X-3",
-    "U2-7",
-    "U3-7",
-    "S3-1",
-    "S3-2"
-  ],
+  "note": "32 candidates were derived from the repository task file and completion notes before the user explicitly re-added six partial tasks. All six are included here; U3-7 is already marked complete in its change note and will be recognized as done by autopilot.",
   "task_ids": [
     "S1-4",
     "S2-4",
@@ -45,6 +37,22 @@
     "U15-2",
     "U16-1",
     "U17-1",
-    "U18-1"
-  ]
+    "U18-1",
+    "S2-1",
+    "X-3",
+    "U2-7",
+    "U3-7",
+    "S3-1",
+    "S3-2"
+  ],
+  "repository_verified_base_count": 32,
+  "explicitly_included_after_user_correction": [
+    "S2-1",
+    "X-3",
+    "U2-7",
+    "U3-7",
+    "S3-1",
+    "S3-2"
+  ],
+  "repository_verified_dispatch_count": 38
 }
