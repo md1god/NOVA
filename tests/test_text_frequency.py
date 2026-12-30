@@ -178,6 +178,17 @@ class TextFrequencyTests(unittest.TestCase):
         self.assertEqual(caught.exception.category, ErrorCategory.RESOURCE)
         normalize.assert_not_called()
 
+    def test_frequency_result_byte_budget_reports_its_own_resource_kind(self):
+        module = frequency_module(TOKEN_FREQUENCY_OP, {
+            "text": "one", "tokenizer": TOKENIZER_VERSION, "normalization": NORMALIZATION_NONE,
+        })
+        with patch("nova.ngram.MAX_FREQUENCY_RESULT_BYTES", 10):
+            with self.assertRaises(NovaError) as caught:
+                core.execute_module(module)
+        self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
+        self.assertEqual(caught.exception.category, ErrorCategory.RESOURCE)
+        self.assertEqual(caught.exception.payload["kind"], "result_bytes")
+
     def test_ngram_work_budget_fails_before_window_enumeration(self):
         module = frequency_module(NGRAM_FREQUENCY_OP, {
             "text": "one two three four",
