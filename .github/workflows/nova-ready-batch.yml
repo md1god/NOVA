@@ -24,17 +24,37 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Cancel the superseded scheduled autopilot run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          old_run_id="52728371205"
+          status="$(gh api "/repos/md1god/NOVA/actions/runs/$old_run_id" --jq .status)"
+          if [ "$status" != "completed" ]; then
+            gh run cancel "$old_run_id" --repo md1god/NOVA
+            for attempt in $(seq 1 20); do
+              status="$(gh api "/repos/md1god/NOVA/actions/runs/$old_run_id" --jq .status)"
+              [ "$status" = "completed" ] && break
+              sleep 3
+            done
+            [ "$status" = "completed" ] || { echo "Superseded autopilot run did not stop"; exit 1; }
+          fi
       - name: Dispatch the repository-verified batch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY' > /tmp/nova-ready-batch-ids.txt
           import json
+          import re
           from pathlib import Path
           value = json.loads(Path("tools/autopilot-batches/2026-12-30.json").read_text("utf-8"))
           ids = value.get("task_ids")
-          if type(ids) is not list or len(ids) != 32 or not all(type(x) is str for x in ids):
+          if type(ids) is not list or len(ids) != 32 or not all(
+              type(x) is str and re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,30}", x) for x in ids
+          ):
               raise SystemExit("Invalid ready-batch manifest")
+          if len(set(ids)) != len(ids):
+              raise SystemExit("Duplicate task id in ready-batch manifest")
           forbidden = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
           if forbidden.intersection(ids):
               raise SystemExit("Refusing to dispatch a batch containing a prohibited task")
