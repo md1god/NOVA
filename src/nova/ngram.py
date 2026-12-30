@@ -7,6 +7,7 @@ map or token-list Core type is implied.
 from __future__ import annotations
 
 import json
+from io import StringIO
 from collections import Counter
 from typing import Any, Callable, Sequence
 
@@ -140,21 +141,52 @@ def _normalize(
     )
 
 
-def _serialize(payload: dict[str, Any], where: str) -> str:
-    # Stream the JSON encoding and enforce the byte cap before accumulating the
-    # entire serialized result in memory.
+def _serialize_frequency(
+    kind: str,
+    n: int,
+    normalization: str,
+    tokenizer: str,
+    counts: Counter,
+    where: str,
+) -> str:
+    """Serialize sorted counts incrementally without a full intermediate entries list."""
     encoder = json.JSONEncoder(
         ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
     )
-    chunks: list[str] = []
+    stream = StringIO()
     total_bytes = 0
-    for chunk in encoder.iterencode(payload):
+
+    def write(chunk: str) -> None:
+        nonlocal total_bytes
         total_bytes = _utf8_length(
             chunk, where, limit=MAX_FREQUENCY_RESULT_BYTES,
             kind="result_bytes", initial_bytes=total_bytes,
         )
-        chunks.append(chunk)
-    return "".join(chunks)
+        stream.write(chunk)
+
+    # Top-level keys are sorted lexicographically: entries is first.
+    write('{"entries":[')
+    for index, key in enumerate(sorted(counts)):
+        if index:
+            write(",")
+        if kind == "token":
+            entry = {"token": key, "count": counts[key]}
+        else:
+            # A tuple is already a JSON array; do not allocate a second list.
+            entry = {"tokens": key, "count": counts[key]}
+        for chunk in encoder.iterencode(entry):
+            write(chunk)
+
+    tail = {
+        "format": RESULT_FORMAT,
+        "kind": kind,
+        "n": n,
+        "normalization": normalization,
+        "tokenizer": tokenizer,
+    }
+    # Drop the opening brace because the entries array is already open.
+    write("," + encoder.encode(tail)[1:])
+    return stream.getvalue()
 
 
 def _prepare_tokens(
@@ -203,18 +235,8 @@ def evaluate(
             max_array_length=max_array_length, normalize_arabic=normalize_arabic,
         )
         counts = Counter(tokens)
-        entries = [
-            {"token": token, "count": count}
-            for token, count in sorted(counts.items(), key=lambda item: item[0])
-        ]
-        return _serialize({
-            "format": RESULT_FORMAT,
-            "kind": "token",
-            "n": 1,
-            "normalization": normalization,
-            "tokenizer": tokenizer,
-            "entries": entries,
-        }, where)
+        del tokens
+        return _serialize_frequency("token", 1, normalization, tokenizer, counts, where)
 
     if op == NGRAM_FREQUENCY_OP:
         if len(args) != 4:
@@ -239,18 +261,8 @@ def evaluate(
         counts: Counter[tuple[str, ...]] = Counter(
             tuple(tokens[index:index + n]) for index in range(windows)
         )
-        entries = [
-            {"tokens": list(token_group), "count": count}
-            for token_group, count in sorted(counts.items())
-        ]
-        return _serialize({
-            "format": RESULT_FORMAT,
-            "kind": "ngram",
-            "n": n,
-            "normalization": normalization,
-            "tokenizer": tokenizer,
-            "entries": entries,
-        }, where)
+        del tokens
+        return _serialize_frequency("ngram", n, normalization, tokenizer, counts, where)
 
     _fail(
         where,
