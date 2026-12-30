@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "tools/autopilot-batches/2026-12-30.json"
+      - ".github/workflows/autopilot.yml"
   workflow_dispatch:
     inputs:
       only:
