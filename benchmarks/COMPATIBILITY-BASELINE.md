@@ -33,7 +33,7 @@ What is NOT claimed:
 
 ## Baseline summary (from `v0.1-baseline.json`)
 
-- Conformance cases: **146** total (**69 valid**, **77 invalid**).
+- Conformance cases: **146** total (**53 valid**, **93 invalid**).
 - Interpreter (`nova.core.execute_module`): **146 passed / 0 unsupported / 0 failed**.
 - Python backend (`nova.pybackend.execute_module_compiled`): **146 passed / 0 unsupported / 0 failed**.
 - WASM backend (`nova.wasm.execute_module_wasm`, Node available): **102 passed / 44 unsupported / 0 failed**.
