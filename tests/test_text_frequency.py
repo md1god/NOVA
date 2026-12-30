@@ -178,6 +178,14 @@ class TextFrequencyTests(unittest.TestCase):
         self.assertEqual(caught.exception.category, ErrorCategory.RESOURCE)
         normalize.assert_not_called()
 
+    def test_ngram_rejects_values_outside_positive_i32_range(self):
+        with self.assertRaises(NovaError):
+            evaluate(
+                NGRAM_FREQUENCY_OP,
+                ("one two", 2**31, TOKENIZER_VERSION, NORMALIZATION_NONE),
+                "direct", max_array_length=10, normalize_arabic=core.normalize_arabic,
+            )
+
     def test_frequency_result_byte_budget_reports_its_own_resource_kind(self):
         module = frequency_module(TOKEN_FREQUENCY_OP, {
             "text": "one", "tokenizer": TOKENIZER_VERSION, "normalization": NORMALIZATION_NONE,
