@@ -154,7 +154,7 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-26) the 111 open items of the universal roadmap are autopilot tasks `U0-1` … `U18-6`; none is complete yet, and each is ticked only from a change note with `STATUS: complete` and evidence. · البنود الـ111 المفتوحة في الخارطة الشاملة صارت مهام للـautopilot؛ لم يكتمل أيٌّ منها بعد، ولا يُعلَّم إلا من ملاحظة تغيير فيها `STATUS: complete` مع دليل.
 
-(2026-12-29) U2-7 refinement value types implemented as a partial host-side primitive: bounded integer intervals over u8/i32/i64/u64, checked construction, C6 validation errors and deterministic registry. Core Graph/NOVA Text integration and cross-backend enforcement remain open; CI for this branch is pending. U3-7 service effects and U8-6 incremental verification remain queued. · نُفذت أنواع U2-7 المقيدة جزئيًا كبدائيات على حدود المضيف؛ وما زال دمج Core/Text وتكافؤ الخلفيات مفتوحًا، وCI معلق. تبقى U3-7 وU8-6 في الطابور.
+(2026-12-29/30) U2-7 refinement value types remain a partial host-side primitive; Core Graph/NOVA Text integration and cross-backend enforcement remain open. U3-7 has a partial provider API and canonical fixture-path hardening (PR #449/#452 merged; CI verified), but signed-receipt binding and NOVA Text needs/provide remain open. U8-6 has a partial incremental validation cache (PR #448 merged); broader cache coverage and invalidation conformance remain open. · U2-7 جزئي على حدود المضيف ودمج Core/Text ما زال مفتوحاً. U3-7 لديه مزودات جزئية وتحصين لمسارات fixtures (PR #449/#452 مدمجان مع نجاح CI)، لكن ربطها بالإيصالات وصياغة Text لم يكتمل. U8-6 لديه ذاكرة تحقق تزايدية جزئية (PR #448 مدمج)، مع بقاء التغطية الأوسع للإبطال مفتوحة.
 
 ## Rattle research · أبحاث Rattle
 
@@ -985,7 +985,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Added a partial Python API for binding named providers to graph-declared `Trace.Write` and `File.Read` capabilities. It rejects missing, mismatched, and unused providers before execution and returns deterministic provider records plus a digest.
 - Added `RecordingTrace` and `FixtureFiles`; fixture reads use the existing scoped `File.Read` grant and temporary directories are cleaned after execution.
 - Review found that `FixtureFiles` measured every supplied value with `len(value)` before checking its type. A non-sized invalid value (for example an integer) therefore raised raw `TypeError` instead of the documented structured `NovaError`. Validation now checks the mapping, path, and bytes type before accumulating the bounded total; NUL-containing paths are rejected.
-- Added regression coverage for a non-bytes value and a NUL-containing path. The original provider slice passed all required checks in PR #449 run [52707715580](https://github.com/md1god/NOVA/actions/runs/52707715580): Python 3.10/3.12/3.13 and f64 x64/ARM64 succeeded. The follow-up canonical-path hardening below is separate and remains pending CI.
+- Added regression coverage for a non-bytes value and a NUL-containing path. The original provider slice passed PR #449 run [52707715580](https://github.com/md1god/NOVA/actions/runs/52707715580). PR #452 canonical-path hardening passed Python 3.10/3.12/3.13, f64 x64/ARM64, read-only security audit and GitGuardian in [run 52711030420](https://github.com/md1god/NOVA/actions/runs/52711030420), then merged.
 - Remaining U3-7 scope: provider evidence in signed receipts, NOVA Text `needs/provide` syntax, and additional providers only when corresponding operations exist. This is not a sandbox.
 
 
@@ -994,8 +994,18 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Finding:** `FixtureFiles` previously accepted noncanonical spellings such as `a/` and `a//b`. Distinct mapping keys could resolve to the same filesystem target; write order could change the served bytes while the sorted provider configuration digest remained unchanged. A file path could also conflict with another fixture path that used it as a parent directory.
 - **Fix:** fixture paths must now be canonical relative POSIX paths. Absolute paths, backslashes, drive/stream colons, empty/dot/dot-dot components, trailing/double separators, and non-UTF-8 strings are rejected. File/parent prefix collisions are rejected before any temporary directory is created; fixture writes are sorted and use validated path components.
 - **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
-- **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
+- **Verification:** PR #452 merged at 7ff8c7aee28b77404ab889d98f3366cc0f873766; its Python/f64 matrix and required security checks passed in [run 52711030420](https://github.com/md1god/NOVA/actions/runs/52711030420).
 
 ## Repository branch hygiene guard — 2026-12-30
 
-| Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
+| Repository branch hygiene (implemented, CI verified in PR #451): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. The full test matrix/read-only security audit passed in [run 52712879230](https://github.com/md1god/NOVA/actions/runs/52712879230); janitor run [52714689893](https://github.com/md1god/NOVA/actions/runs/52714689893) deleted eight stale branches with zero unique commits plus the merged #451 branch. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
+
+## U11-1 scientific numerics and deterministic FIR · 2026-12-30
+
+- **Existing, verified library surfaces:** `src/nova/units.py` provides SI dimensions, unit conversion, Quantity and Measurement/Uncertainty with first-order independent-error propagation (S1-3); `src/nova/numeric.py` provides finite f64, arrays/matrices and reproducible statistics; `src/nova/tensor.py` provides bounded tensor descriptors, OBS numeric extraction and stream windows.
+- **Implemented, partial:** added `src/nova/signal.py` with bounded FIR convolution and moving average. Boundary modes are explicit (`full`, `same`, `valid`); same-mode even-kernel centering is fixed at `floor((m-1)/2)`. Inputs are rounded to f64 first, accumulated as exact binary rationals and rounded once per output. Overflow and non-zero underflow fail closed.
+- **Limits:** 100,000 samples, 65,536 coefficients, 2,000,000 sample-coefficient work units, and 165,536 output samples. This is a library helper, not a Core graph operation.
+- **Not done:** FFT/IFFT, complex spectra, IIR filters, audio decode/spectral analysis, GPU kernels, Core dispatch, correlated uncertainty and automatic unit propagation through tensors. U11-1 remains partial.
+- **Verification:** regression coverage is in `tests/test_science_numeric.py`; full CI is pending on the PR head.
+
+

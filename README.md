@@ -1768,28 +1768,20 @@ The Python interpreter, compiled Python backend, and browser verifier provide `c
 
 <div dir="rtl" lang="ar">
 
-## ?????? U1-1: ??????? ???????? / ????????? / ???? ????? / ????? ?????????
+## U1-1: التسلسل القانوني / المعرّفات / التحقق من الرسم / توافق الإصدارات
 
-????? `docs/design/canonical-serialization.md` ????? ?????? ?????? ?????? ??????? ???????? JSON/bas?? ?????? ?????? ????????? ????????? ??????? ????? ?????? ??? ???? ???? (????? ?????? ??? ?????? ??????? ?????? ????? ?????? ?? `nova.graph/0.1`)? ????? ?????? ?????? ????????? ??`nova.graph/0.1` ???? ?????????. ???? `tests/test_canonical_serialization.py` ?????? ???????. ??? ??? ??????/??? ?????? Stage 1? ???? ??? Core v1 ??????? ??? ??????? ??? ?????? ???????.
-
-</div>
+يوثق docs/design/canonical-serialization.md العقد القابل للتحقق للتسلسل القانوني JSON والبصمات، وقواعد المعرّفات والمراجع، والتعامل مع source maps المغلقة (وهي بيانات غير دلالية ومرفوضة حالياً إذا ظهرت كحقول غير معروفة في nova.graph/0.1)، والتحقق من الرسم وتوافق إصدارات nova.graph/0.1 وإصدارات الإيصالات. تغطي الاختبارات tests/test_canonical_serialization.py هذا السلوك المثبت. هذه مواصفة وعقد للمرحلة الأولى، وليست ضماناً مجمداً لـCore v1 أو ادعاءً باكتمال التنفيذ.
 
 
 ## U10-1 graphics abstraction and rendering backend
 
-src/nova/graphics.py provides a small deterministic graphics abstraction (library layer, not Core graph ops): a 
-ova.graphics.scene/0.1 scene model (Canvas, Color, Rect, Circle, Line) plus swappable rendering backends. Built-in backends: svg (deterministic SVG markup), ppm (deterministic software-rasterized ASCII PPM/P3 with alpha compositing), and 
-ull (debug command listing). The same validated scene renders through any backend via 
-ender(scene, backend=...). No device, window, or GPU dependency; unsupported/invalid inputs fail closed with NovaError.
+src/nova/graphics.py provides a small deterministic graphics abstraction (library layer, not Core graph ops): a nova.graphics.scene/0.1 scene model (Canvas, Color, Rect, Circle, Line) plus swappable rendering backends. Built-in backends: svg (deterministic SVG markup), ppm (deterministic software-rasterized ASCII PPM/P3 with alpha compositing), and null (debug command listing). The same validated scene renders through any backend via render(scene, backend=...). No device, window, or GPU dependency; unsupported/invalid inputs fail closed with NovaError.
 
-<div dir=" rtl\ lang=\ar\>
+<div dir="rtl" lang="ar">
 
 ## U10-1: طبقة تجريد الرسوميات وخلفية العرض
 
-توفر src/nova/graphics.py طبقة مكتبة حتمية صغيرة (ليست عمليات Core graph): نموذج مشهد 
-ova.graphics.scene/0.1 (Canvas, Color, Rect, Circle, Line) مع خلفيات عرض قابلة للتبديل. الخلفيات المضمنة: svg (مخرجات SVG حتمية)، وppm (تصيير برمجي نقطي حتمي بصيغة PPM/P3 مع دمج alpha)، و
-ull (قائمة أوامر للتشخيص). يمكن عرض المشهد نفسه عبر أي خلفية بـ 
-ender(scene, backend=...). لا اعتماد على جهاز/نافذة/GPU؛ والمدخلات غير المدعومة/غير الصالحة تفشل بشكل مغلق عبر NovaError.
+توفر src/nova/graphics.py طبقة مكتبة حتمية صغيرة (ليست عمليات في Core graph): نموذج مشهد nova.graphics.scene/0.1 يضم Canvas وColor وRect وCircle وLine، مع خلفيات تصيير قابلة للتبديل. الخلفيات المضمنة هي svg لإنتاج SVG حتمي، وppm لتصيير نقطي برمجي حتمي بصيغة PPM/P3 مع دمج alpha، وnull لعرض قائمة أوامر تشخيصية. يمكن تصيير المشهد المتحقق نفسه عبر أي خلفية باستخدام render(scene, backend=...). لا يوجد اعتماد على جهاز أو نافذة أو GPU؛ والمدخلات غير المدعومة أو غير الصالحة تُرفض بخطأ NovaError.
 
 </div>
 
@@ -1798,6 +1790,8 @@ The experimental NOVA Text LSP rejects malformed JSON-RPC request identifiers (n
 
 The experimental native AOT backend validates its compiler timeout as a positive integer before graph compilation or launching a host compiler; invalid values fail with a structured `NovaError`.
 
-- 2026-12-30: U3-7 service providers (partial; initial slice CI verified in PR #449, follow-up hardening pending): added a Python provider API for declared `Trace.Write` and `File.Read` needs, deterministic provider records/digests, and fixture-backed file reads. Fixture input validation now rejects non-mappings, invalid paths, non-bytes values, NUL paths, and aggregate payloads over 4 MB before writing files. A follow-up now rejects noncanonical path aliases and file/parent collisions; its CI is pending. Provider records are not yet bound into signed receipts, and NOVA Text has no `needs/provide` syntax; no clock/random operation exists yet. See [U3-7 design](docs/design/service-effects.md). This is not a sandbox or a completed service/effect system.
+- 2026-12-30: U3-7 service providers remain partial: PR #449 added the provider API; PR #452 added canonical fixture-path and parent-collision hardening. Both merged; the follow-up Python 3.10/3.12/3.13 and f64 x64/ARM64 checks passed in run 52711030420. Provider evidence is not yet bound into signed receipts, NOVA Text has no needs/provide syntax, and no clock/random provider exists. This is not a sandbox.
 
-- 2026-12-30: Repository branch cleanup now prunes merged PR heads and stale task branches only when their tree equals `main` or their tip is fully contained in `main`, with open-PR/ref/protection rechecks. It preserves branches containing unique changes and explicitly excludes `feat/nova-orchestrator-2026-12-25`. · تنظيف فروع المستودع يحذف فروع PR المدموجة والفروع القديمة فقط عندما يطابق محتواها `main` أو يكون رأسها سلفًا له، مع إعادة فحص PR المفتوح والرأس والحماية؛ ويحافظ على الفروع ذات التغييرات الفريدة ويستثني الفرع المحمي صراحةً.
+- 2026-12-30: Repository branch cleanup (PR #451, CI verified) prunes merged PR heads and stale task branches only when their tree equals main or their tip is fully contained in main, with open-PR/ref/protection rechecks. Run 52714689893 deleted eight stale branches plus the merged #451 branch; the post-run inventory contained only main and active task branches. Unique-change branches are preserved and feat/nova-orchestrator-2026-12-25 is explicitly excluded.
+
+**U11-1 scientific numerics (partial).** NOVA has library-layer SI dimensions, unit conversion, quantities and first-order uncertainty propagation, plus finite f64/matrix/statistics operations and bounded tensor/stream descriptors. A new library-only FIR helper provides deterministic bounded convolution with explicit full/same/valid boundaries and exact binary-rational accumulation rounded once per output. FFT/IFFT, IIR, complex spectra, audio decoding, GPU kernels and Core dispatch remain unimplemented.
