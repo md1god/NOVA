@@ -656,16 +656,43 @@ graph main {
 }
 """)
 
-    def test_matrix_operations_remain_unsupported(self):
-        self.check("""module m
+    def test_matrix_transpose_rectangular_array_abi(self):
+        module = parse_text("""module m
 graph main {
  input matrix: f64[]
  rows: i32 = const 2
- columns: i32 = const 2
+ columns: i32 = const 3
  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
  out result = result
 }
-""", matrix=[1.0, 2.0, 3.0, 4.0])
+""")
+        inputs = {"matrix": [1.0, -2.5, 3.25, 4.0, 5.5, -6.0]}
+        expected = execute_module(module, inputs=inputs)
+        actual = wasm.execute_module_wasm(module, None, None, inputs)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["result"], (1.0, 4.0, -2.5, 5.5, 3.25, -6.0))
+        # A completed transpose must leave the loop, not branch back to its header.
+        self.assertEqual(len(actual["result"]), 6)
+
+    def test_matrix_transpose_rejects_shape_and_work_overruns(self):
+        source = """module m
+graph main {
+ input matrix: f64[]
+ input rows: i32
+ input columns: i32
+ result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+ out result = result
+}
+"""
+        module = parse_text(source)
+        with self.assertRaises(NovaError):
+            wasm.execute_module_wasm(module, None, None, {
+                "matrix": [1.0, 2.0, 3.0], "rows": 2, "columns": 2
+            })
+        with self.assertRaises(NovaError):
+            wasm.execute_module_wasm(module, None, None, {
+                "matrix": [1.0, 2.0, 3.0, 4.0], "rows": 2, "columns": 2
+            }, limits=Limits(max_matrix_work=3))
 
     def test_matrix_matmul_remains_unsupported(self):
         self.check("""module m
