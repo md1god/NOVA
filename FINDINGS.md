@@ -1007,3 +1007,10 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Receipt separation:** existing `nova.receipt/0.1–0.3` formats and replay semantics remain unchanged; tests confirm receipts contain no proof fields and remain replayable independently.
 - **Resource limits:** 16 MiB envelope, depth 32, 100,000 JSON nodes, 8 MiB per decoded payload and 1,024 assumptions. JSON size is preflighted before serialization.
 - **Verification:** regression tests are in `tests/test_proof_artifact.py`; CI is pending on the PR head.
+
+## U11-1 scientific numerics and deterministic FIR · 2026-12-30
+
+- **Implemented, partial:** added `src/nova/signal.py` with bounded FIR convolution and moving average. Boundary modes are explicit (`full`, `same`, `valid`); same-mode even-kernel centering is fixed at `floor((m-1)/2)`. Inputs are rounded to f64 first, accumulated as exact binary rationals and rounded once per output. Overflow and non-zero underflow fail closed.
+- **Limits:** 100,000 samples, 65,536 coefficients, 2,000,000 sample-coefficient work units, and 165,536 output samples. This is a library helper, not a Core graph operation.
+- **Not done:** FFT/IFFT, complex spectra, IIR filters, audio decode/spectral analysis, GPU kernels, Core dispatch, correlated uncertainty and automatic unit propagation through tensors. U11-1 remains partial.
+- **Verification:** original PR head passed Python 3.10/3.12/3.13 and f64 oracle x64/ARM64 in [run 52727863306](https://github.com/md1god/NOVA/actions/runs/52727863306); rebased branch requires its own full CI before merge.
