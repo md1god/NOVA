@@ -93,7 +93,7 @@ class TextFrequencyTests(unittest.TestCase):
         }, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")))
 
     def test_whitespace_1_includes_pinned_ascii_file_separators(self):
-        raw = "one\\x1ctwo\\x1dthree\\x1efour\\x1ffive"
+        raw = "one" + chr(0x1C) + "two" + chr(0x1D) + "three" + chr(0x1E) + "four" + chr(0x1F) + "five"
         module = frequency_module(TOKEN_FREQUENCY_OP, {
             "text": raw,
             "tokenizer": TOKENIZER_VERSION,
