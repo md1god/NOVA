@@ -158,6 +158,30 @@ class AgentProtocolTests(unittest.TestCase):
         with self.assertRaises(NovaError):
             _validate_operation_discovery(tampered, "test discovery")
 
+    def test_discovery_rejects_unknown_operation_entry_fields(self):
+        value = operation_discovery()
+        tampered = copy.deepcopy(value)
+        tampered["operations"][0]["untrusted"] = True
+        from nova.agent_protocol import _validate_operation_discovery
+        with self.assertRaises(NovaError):
+            _validate_operation_discovery(tampered, "test discovery")
+
+    def test_json_schema_files_publish_closed_versioned_formats(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        schemas = {
+            "agent-envelope-0.1.schema.json": "nova.agent-envelope/0.1",
+            "agent-operation-discovery-0.1.schema.json": "nova.agent-operation-discovery/0.1",
+            "agent-capability-manifest-0.1.schema.json": "nova.agent-capabilities/0.1",
+        }
+        for filename, format_name in schemas.items():
+            with self.subTest(filename=filename):
+                document = json.loads((root / "schemas" / "agent" / filename).read_text(encoding="utf-8"))
+                self.assertEqual(document["$schema"], "https://json-schema.org/draft/2020-12/schema")
+                self.assertFalse(document["additionalProperties"])
+                self.assertIn("format", document["required"])
+                self.assertEqual(document["properties"]["format"]["const"], format_name)
+
 
 if __name__ == "__main__":
     unittest.main()
