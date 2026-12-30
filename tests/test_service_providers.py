@@ -73,6 +73,14 @@ class ServiceProviderTest(unittest.TestCase):
             run_with_providers(parse_text(PURE), {"t": RecordingTrace()}, {"x": 1})
         self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
 
+    def test_invalid_fixture_values_raise_structured_errors(self):
+        with self.assertRaises(NovaError) as ctx:
+            FixtureFiles({"bad.bin": 1})
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+        with self.assertRaises(NovaError) as ctx:
+            FixtureFiles({"bad\\x00name": b"x"})
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+
     def test_fixture_cannot_escape_and_missing_file_is_an_error(self):
         for bad in ("../x", "/etc/passwd"):
             with self.assertRaises(NovaError):
