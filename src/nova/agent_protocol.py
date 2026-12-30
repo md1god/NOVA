@@ -211,8 +211,16 @@ def _validate_operation_discovery(value: Any, where: str) -> dict[str, Any]:
     for item in operations:
         if type(item) is not dict:
             _fail(where, "each operation discovery entry must be an object.")
-        if not {"name", "domain", "inputs", "input_types", "output", "deterministic"}.issubset(item):
+        required = {"name", "domain", "inputs", "input_types", "output", "deterministic"}
+        allowed = required | {"experiment_kind"}
+        if not required.issubset(item):
             _fail(where, "operation entry is missing required signature fields.")
+        if not set(item).issubset(allowed):
+            _fail(where, "operation entry contains unknown fields.")
+        if "experiment_kind" in item and (
+            type(item["experiment_kind"]) is not str or not item["experiment_kind"]
+        ):
+            _fail(where, "experiment_kind must be a non-empty string when present.")
         name = item["name"]
         if type(name) is not str or not name.startswith("core."):
             _fail(where, "operation names must be Core operation identifiers.")
