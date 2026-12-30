@@ -739,6 +739,23 @@ graph main {
         # A completed transpose must leave the loop, not branch back to its header.
         self.assertEqual(len(actual["result"]), 6)
 
+    def test_matrix_transpose_preserves_signed_zero_subnormal_and_extreme_f64_bits(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        values = [-0.0, 5e-324, -1.0e300, 1.7976931348623157e308]
+        expected = execute_module(module, inputs={"matrix": values})
+        actual = wasm.execute_module_wasm(module, None, None, {"matrix": values})
+        self.assertEqual(
+            wasm.wasm_memory.pack_f64_array(actual["result"]),
+            wasm.wasm_memory.pack_f64_array(expected["result"]),
+        )
+
     def test_matrix_transpose_rejects_shape_and_work_overruns(self):
         source = """module m
 graph main {
