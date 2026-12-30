@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29
 **Scope:** Reconcile README, legacy roadmap, specs, support matrix, threat model, and FINDINGS.md.
-**Baseline:** `main` at `ff1355f32899b8d4bd3687726f960b875ec52ec1` (2026-12-29 documentation checkpoint after PR #416).
+**Baseline:** `main` at `1e8694a679ad69f111b479ab0bdbccba9276a081` (2026-12-29 point-in-time snapshot after PRs #438, #441, #440 and #439).
 **Dependency note:** U0-1 was merged in PR #400 (merge commit `f5ae29ac`) before this refreshed reconciliation. Its review artifact is now present on `main`; its stated limitations remain explicit.
 
 ## Method
@@ -40,7 +40,17 @@
 - **WASM matrices:** interpreter/compiled-Python/browser matrix operations exist; WASM deliberately rejects f64 and arrays pending a reviewed memory/array ABI. This remains a distinct S1-4 implementation item, not a documented capability.
 - **Spec discipline:** normative specs were reviewed as dated/draft contracts; no unreviewed semantic or wire-format decision was introduced by this reconciliation.
 
-## Status
+## Current-main evidence snapshot
+
+- **U2-3 and U2-6:** PR #441 corrected their stale CI-pending notes using run [52590030253](https://github.com/md1god/NOVA/actions/runs/52590030253): Python 3.10/3.12/3.13 unit/conformance/receipt/browser steps and f64 oracle x64/ARM64 passed. The bounded-scalar/control-flow and NOVA Text v0.1 lowering scopes remain explicitly limited.
+- **U2-5:** PR #439 merged the LSP input-boundary and output-diagnostic hardening. Run [52600827380](https://github.com/md1god/NOVA/actions/runs/52600827380) passed 1,480 tests on each of Python 3.10/3.12/3.13, both f64 oracle architectures, the read-only PR security audit and GitGuardian. The feature remains a partial LSP slice; workspace indexing/completion/refactoring/debugger support is not claimed.
+- **U2-7:** PR #440 merged bounded host-side refinement-value primitives. Run [52599099578](https://github.com/md1god/NOVA/actions/runs/52599099578) passed Python 3.10/3.12/3.13 and f64 x64/ARM64. The types are not integrated into Core Graph, NOVA Text or cross-backend input validation; U2-7 remains partial.
+- **U3-2:** PR #442's borrow-state contract hardening passed run [52602620671](https://github.com/md1god/NOVA/actions/runs/52602620671): 1,484 tests on Python 3.10/3.12/3.13, f64 x64/ARM64, security audit and GitGuardian. It remains a contract model, not runtime borrow checking.
+- **S2-5:** the 2026-12-30 main commit `1e8694a` adds exact Fraction-based Fisher power calibration and seeded calibration vectors; latest main CI runs [52686467432](https://github.com/md1god/NOVA/actions/runs/52686467432) and [52685257598](https://github.com/md1god/NOVA/actions/runs/52685257598) succeeded. This is calibration evidence, not WASM parity.
+- **S3-2:** PR #428's documentation regression correction passed run [52584574256](https://github.com/md1god/NOVA/actions/runs/52584574256) on Python 3.10/3.12/3.13 and both f64 oracle architectures. This verifies the documentation assertion correction, not additional File.Read runtime scope. Audio.Read and broader C8 lifecycle semantics remain open.
+- **S2-1:** PR #438 repaired the findings ledger using the already merged cancellation evidence from PR #434. Execution-scope capability cleanup remains opt-in; intermediate Python memory is still managed by Python GC and Browser/WASM parity is not claimed.
+- **Autopilot:** the workflow remains active/hourly, but scheduled run [52528623715](https://github.com/md1god/NOVA/actions/runs/52528623715) failed provider preflight before starting a task: only 1/17 models was usable against the required 3-model author-plus-two-reviewer quorum. This is an external capacity/configuration blocker; no review gate was weakened.
+- **Ledger boundary:** this snapshot is a documentation/status reconciliation, not the full item-by-item roadmap refresh. `docs/ROADMAP-PROGRESS.md` still records that broader refresh as outstanding.
 
 ## Status
 
