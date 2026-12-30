@@ -133,14 +133,12 @@ class BoundedPropositionalKernelTests(unittest.TestCase):
             check_proof(atom("C"), assumptions, bad)
 
     def test_or_introduction_and_false_elimination(self):
-        assumptions = {"A1": atom("A"), "F": {"false": True}}
+        assumptions = {"A1": atom("A"), "B1": atom("B"), "F": {"false": True}}
         left = check_proof({"or": [atom("A"), atom("B")]}, assumptions, {
             "rule": "or_intro_left", "proof": assumption("A1"), "right": atom("B")
         })
         right = check_proof({"or": [atom("A"), atom("B")]}, assumptions, {
-            "rule": "or_intro_right", "left": atom("A"), "proof": {
-                "rule": "assumption", "id": "A1"
-            }
+            "rule": "or_intro_right", "left": atom("A"), "proof": assumption("B1")
         })
         absurd = check_proof(atom("Anything"), assumptions, {
             "rule": "false_elim", "proof": assumption("F"), "target": atom("Anything")
