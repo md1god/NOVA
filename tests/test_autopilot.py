@@ -191,22 +191,12 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(calls, [("a/one", pilot.MODEL_PROBE_TIMEOUT)] * 2)
         self.assertEqual(waits, [5])
 
-    def test_key_report_never_shows_keys_and_checks_openai(self):
-        requests = []
-        def opener(request):
-            requests.append(request)
-            return 200
-        lines = pilot.key_report({
-            "GROQ_API_KEY": "sekret123",
-            "OPENAI_API_KEY": "openai-secret-value",
-        }, opener=opener)
-        report = "\n".join(lines)
-        self.assertNotIn("sekret123", report)
-        self.assertNotIn("openai-secret-value", report)
-        self.assertIn("GROQ_API_KEY: present, provider answered 200", report)
-        self.assertIn("OPENAI_API_KEY: present, provider answered 200", report)
-        openai_request = next(r for r in requests if r.full_url == "https://api.openai.com/v1/models")
-        self.assertEqual(openai_request.get_header("Authorization"), "Bearer openai-secret-value")
+    def test_key_report_never_shows_the_key(self):
+        lines = pilot.key_report({"GROQ_API_KEY": "sekret123"}, opener=lambda request: 200)
+        text = "\n".join(lines)
+        self.assertNotIn("sekret123", text)
+        self.assertIn("GROQ_API_KEY: present, provider answered 200", text)
+        self.assertIn("OPENROUTER_API_KEY: MISSING", text)
 
     def test_permanent_failures_are_told_apart_from_quota(self):
         self.assertTrue(pilot.permanent_failure("Function 'x': Not found for account"))
@@ -220,25 +210,20 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
                          sorted(listed))
 
-    def test_codex_models_require_isolated_ci_and_accept_api_key_or_auth_file(self):
-        expected = [
-            "codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra"
-        ]
-        for credential in (
-            {"CODEX_AUTH_JSON": '{"tokens":{}}'},
-            {"CODEX_API_KEY": "api-key-value"},
-            {"OPENAI_API_KEY": "api-key-value"},
-        ):
-            with self.subTest(credential=next(iter(credential))):
-                with mock.patch.dict(os.environ, {
-                    "GITHUB_ACTIONS": "true",
-                    "NOVA_AUTOPILOT_ISOLATION": "1",
-                    **credential,
-                }, clear=True):
-                    self.assertEqual(pilot.find_models([], self.repo, ["codex"]), expected)
+    def test_codex_models_require_isolated_ci_and_chatgpt_auth_file(self):
         with mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
             "NOVA_AUTOPILOT_ISOLATION": "1",
-            "CODEX_API_KEY": "api-key-value",
+            "CODEX_AUTH_JSON": '{"tokens":{}}',
+        }, clear=True):
+            names = pilot.find_models([], self.repo, ["codex"])
+        self.assertEqual(names, [
+            "codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra"
+        ])
+        with mock.patch.dict(os.environ, {
+            "GITHUB_ACTIONS": "true",
+            "NOVA_AUTOPILOT_ISOLATION": "1",
+            "OPENAI_API_KEY": "api-key-value",
         }, clear=True):
             self.assertEqual(pilot.find_models([], self.repo, ["codex"]), [])
 
@@ -522,6 +507,7 @@ class AutopilotTests(unittest.TestCase):
             "GITHUB_ACTIONS": "true",
             "NOVA_AUTOPILOT_ISOLATION": "1",
             "CODEX_AUTH_JSON": '{"tokens":{"access_token":"private"}}',
+            "OPENAI_API_KEY": "api-key-value",
             "OPENROUTER_API_KEY": "provider-key-value",
         }, clear=True):
             pilot.write_codex_home(tmp, self.repo, os.environ["CODEX_AUTH_JSON"])
@@ -531,36 +517,6 @@ class AutopilotTests(unittest.TestCase):
         self.assertNotIn("CODEX_AUTH_JSON", child)
         self.assertNotIn("OPENAI_API_KEY", child)
         self.assertNotIn("OPENROUTER_API_KEY", child)
-        self.assertNotIn("OPENCODE_CONFIG_CONTENT", child)
-
-    @unittest.skipUnless(os.name == "posix", "requires POSIX no-follow file APIs")
-    def test_codex_api_key_home_writes_sandbox_config_without_oauth_auth_file(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp) / "home"
-            home.mkdir()
-            pilot.write_codex_home(home, self.repo, None)
-            codex_home = home / ".codex"
-            self.assertTrue((codex_home / "config.toml").is_file())
-            self.assertFalse((codex_home / "auth.json").exists())
-            self.assertEqual((codex_home / "config.toml").stat().st_mode & 0o777, 0o600)
-
-    def test_codex_api_key_is_passed_only_to_the_isolated_codex_process(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
-            "GITHUB_ACTIONS": "true",
-            "NOVA_AUTOPILOT_ISOLATION": "1",
-            "CODEX_API_KEY": "api-key-secret-value",
-            "OPENAI_API_KEY": "api-key-secret-value",
-        }, clear=True):
-            home = Path(tmp)
-            home.mkdir(exist_ok=True)
-            pilot.write_codex_home(home, self.repo, None)
-            child = pilot.child_env(
-                self.repo, pilot.AUTHOR_PERMISSION, home=tmp, codex=True
-            )
-        self.assertEqual(child["CODEX_HOME"], str(home / ".codex"))
-        self.assertEqual(child["CODEX_API_KEY"], "api-key-secret-value")
-        self.assertNotIn("OPENAI_API_KEY", child)
-        self.assertNotIn("CODEX_AUTH_JSON", child)
         self.assertNotIn("OPENCODE_CONFIG_CONTENT", child)
 
     @unittest.skipUnless(os.name == "posix", "requires POSIX no-follow file APIs")
@@ -601,7 +557,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn(json.dumps(str(home.resolve())) + ' = "deny"', config)
         self.assertIn(json.dumps(str(worktree.resolve())) + ' = "write"', config)
         self.assertIn("ignore_default_excludes = false", config)
-        self.assertIn('exclude = ["CODEX_HOME", "CODEX_AUTH_JSON", "CODEX_API_KEY"]', config)
+        self.assertIn('exclude = ["CODEX_HOME", "CODEX_AUTH_JSON"]', config)
         self.assertIn("enabled = false", config)
 
     def test_codex_auth_json_is_redacted_from_logs(self):
