@@ -176,7 +176,7 @@ Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics
 | Python validator rejects unknown fields and a non-integer `version`, closing two disagreements with the browser verifier · المدقّق يرفض الحقول المجهولة و`version` غير العددي | `tests/test_verifier_agreement.py` |
 | On the conformance corpus the browser verifier never contradicts Python: 31 valid receipts verified, 13 unsupported, no invalid case accepted (cases needing grants or rejected by the parser are not covered) · مدقق المتصفح لا يناقض بايثون على حالات المطابقة المفحوصة | `tests/test_conformance_agreement.py` |
 
-- 2026-12-30: U0-2 reconciliation checkpoint refreshed on `main` at `43f94d66` after PR #442. U3-2 borrow-state model hardening is CI-verified (1,484 tests on Python 3.10/3.12/3.13, f64 x64/ARM64, security audit and GitGuardian); S1-4 host-memory preflight is implemented but CI pending and not wired into WASM lowering. U2-3/U2-5/U2-6/U2-7 and S3-2 evidence are recorded with explicit partial-scope limits. This does not claim the full roadmap ledger refresh is complete.
+- 2026-12-30: U0-2 reconciliation checkpoint at `43f94d66` (PR #442) recorded the earlier preflight-only S1-4 state; that checkpoint predates the later WASM transpose integration recorded below. U3-2 borrow-state model hardening was CI-verified (1,484 tests on Python 3.10/3.12/3.13, f64 x64/ARM64, security audit and GitGuardian). U2-3/U2-5/U2-6/U2-7 and S3-2 evidence are recorded with explicit partial-scope limits. This does not claim the full roadmap ledger refresh is complete.
 
 
 ## Discovered · مكتشَف
@@ -930,7 +930,7 @@ Merged branch `fix/browser-dot-parity` is already absent from the remote branch 
 - No roadmap task was started or merged by this run. Retry only after provider availability/configuration is corrected; do not spin repeated runs against the same failing provider pool.
 
 
-- 2026-12-30: S1-4 WASM host-memory preflight (implemented, partial; CI pending): `src/nova/wasm_memory.py` adds bounded 64-MiB wasm32 memory sizing, 8-byte pointer/length span checks with null guard, direct-construction-safe non-overlapping plans capped at 1,024 buffers, and little-endian finite f64[] pack/unpack with exact integer inputs limited to `[-2^53, 2^53]`. `tests/test_wasm_memory.py` covers subnormals, signed zero, invalid/non-finite values, alignment, span bounds, overlap, fan-out and memory exhaustion. It is not integrated into `src/nova/wasm.py` or the Node runner; f64[]/transpose/matmul remain fail-closed and unsupported.
+- 2026-12-30: S1-4 WASM host-memory preflight and transpose integration (implemented, partial; exact-head CI pending): `src/nova/wasm_memory.py` supplies bounded 64-MiB wasm32 sizing, 8-byte pointer/length span checks with a null guard, direct-construction-safe non-overlapping plans capped at 1,024 buffers, and little-endian finite f64[] pack/unpack with exact integer inputs limited to `[-2^53, 2^53]`. `src/nova/wasm.py` and the Node runner now use this plan for one row-major f64[] input → core.f64m.transpose → f64[] output. Tests cover subnormals, signed zero, rectangular/interpreter parity, typed batch outputs, nonpositive/mismatched dimensions, work limits, aggregate memory limits, and malformed signatures. Matrix multiplication and all other array graphs still fail closed as unsupported.
 
 ## U1-1 canonical serialization / IDs / validation / version compatibility contract pinned
 
@@ -1032,3 +1032,34 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Report:** `nova.proof-artifact-report/0.2` includes checker identity and `proof_check.status` (`checked`, `rejected`, `unsupported`). `formal_status` remains `incomplete` even after a derivation check.
 - **Not implemented:** arithmetic/quantifier reasoning, induction, SMT, refinement proofs, memory-safety or termination proofs, compiler refinement, target correspondence, signatures, proof provenance and proof-carrying code. The kernel implementation/runtime is not independently verified and remains in the trusted computing base.
 - **Verification:** regression tests cover the supported rules, scoping, mismatches, unsupported terms, canonical JSON and resource bounds. Exact-head CI and security-audit results are pending; do not count this slice as verified or complete until they pass.
+
+
+## S1-4 WASM transpose ABI · 2026-12-30
+
+- **Implemented, pending verification:** added a bounded row-major `f64[]` transpose path to the experimental WASM backend using the existing checked wasm32 linear-memory planner and Node input/output marshalling. The supported ABI slice is deliberately narrow: one `f64[]` input, one transpose node, and one `f64[]` output.
+- **Defects found during review and fixed before rebasing:** the loop-exit branch now targets the enclosing block (`br 2`), and WASM binary section literals emit actual bytes rather than double-escaped backslash text.
+- **Regression tests:** rectangular 2×3 reference-interpreter parity, output length, shape mismatch, work-limit rejection, and continued rejection of matrix multiplication.
+- **Status:** the code and tests are rebased onto current `main`; exact-head GitHub Actions is still required. Do not claim S1-4 complete until the CI matrix and security audit pass and the PR is merged.
+
+- **Decoder defect found and fixed in review:** `_decode_wasm_output` previously rejected every non-string value before checking the declared `f64[]` type, although the Node runner correctly returns a typed object for arrays. Type-directed array decoding now runs before scalar string validation, with direct tests for valid payloads and inconsistent lengths. This correction is committed on the rebased branch and needs fresh exact-head CI.
+
+- **Two more end-to-end defects found and fixed:** the WASM version bytes in the module header were still double-escaped after correcting the magic prefix, and batch response validation accepted only scalar strings even though array outputs are typed objects. The full eight-byte magic/version header is now emitted correctly, and batch validation dispatches by declared output type. Regression tests now assert the binary header and exercise a mocked typed `f64[]` batch response through `run_batch`.
+
+- **Dimension edge coverage:** added WASM runtime regression checks for zero rows and negative columns in addition to shape mismatch and the configured matrix-work ceiling. These reject before any transpose element access.
+
+- **Aggregate resource bound added:** each array-enabled WASM batch job reserves its validated linear-memory plan, so the batch now sums those reservations and rejects a total above 64 MiB before Node starts. This closes the amplification gap where many individually bounded array modules could otherwise multiply memory use. A regression test confirms rejection occurs before Node lookup/execution.
+
+- **Binary64 preservation coverage:** added an end-to-end transpose case containing negative zero, the minimum positive subnormal, a large negative finite value, and the maximum finite binary64 value. The test compares packed output bytes with the reference interpreter, not only numeric equality.
+
+- **Malformed batch signature hardening:** batch signature validation now runs before any typed-array unpacking or memory-plan access. A malformed one-field signature previously could raise an incidental Python `ValueError`; it now fails closed with the documented `NovaError` diagnostic before Node is started. Added a regression test proving that behavior.
+
+- **Batch differential coverage expanded:** one Node batch now checks four deterministic rectangular shapes (1×1, 2×3, 3×2, 4×5) against the reference interpreter, comparing packed binary64 bytes for each result. This exercises repeated instances and the aggregate batch-memory accounting in the same call; exact-head CI remains pending.
+
+
+## S1-4 WASM CI correction · 2026-12-30
+
+- **CI failure evidence:** exact-head run `52772632074` (Python 3.13) reported 7 unit-test failures. Five were the same postcondition regression: the rebased WASM emitter mislabeled graph `ensures` failures as precondition failures, changing the established message/result and the frozen conformance baseline. One was a test asserting a double-escaped string instead of the 8 actual WASM header bytes. One documentation test still required the literal phrase `WASM remains unsupported` after the support boundary was refined.
+- **Fixed on the current branch:** WASM graph `ensures` now emit `POSTCONDITION_FAILED` / execution category and the established postcondition message; the header test compares the actual binary magic/version bytes; the matrix specification explicitly states that full S1-4 support remains incomplete because only transpose is supported and matmul remains unsupported.
+- **Verification status:** fixes are committed but the new exact-head CI run is still pending. S1-4 is partial and is not marked complete.
+
+- **Python boundary parity fix:** exact-head CI run `52774651701` found one remaining failure on Python 3.12: WASM decoded `f64[]` outputs as tuples while the reference interpreter exports lists. The decoded elements and binary64 bytes already matched; the host boundary now returns a list to preserve the existing NOVA `f64[]` result shape. Updated decoder and batch-response assertions accordingly. A fresh exact-head CI run is required.

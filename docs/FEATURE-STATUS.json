@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-29",
+  "as_of": "2026-12-30",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -57,10 +57,12 @@
         "validator",
         "reference-interpreter",
         "python-backend",
-        "browser-verifier"
+        "browser-verifier",
+        "wasm-backend"
       ],
       "limits": [
-        "Browser verifier supports f64[] len, get, dot, sum, mean, min and max (maximum 1,000,000 elements); remaining array operations and array-based statistical extensions are unsupported. Integers exactly at ±2^53 are accepted in f64/f64[] positions; integers outside that range are unsupported rather than rounded or misclassified as invalid."
+        "Browser verifier supports f64[] len, get, dot, sum, mean, min and max (maximum 1,000,000 elements); remaining array operations and array-based statistical extensions are unsupported. Integers exactly at ±2^53 are accepted in f64/f64[] positions; integers outside that range are unsupported rather than rounded or misclassified as invalid.",
+        "WASM supports only one bounded row-major core.f64m.transpose path: one f64[] input, one f64[] output, host-planned wasm32 memory, finite little-endian binary64, positive dimensions, exact shape, max_array_length, max_matrix_work, and a 64-MiB aggregate batch linear-memory cap. Matrix multiplication and other array operations remain unsupported."
       ]
     },
     {
@@ -304,12 +306,12 @@
     {
       "id": "compiler.wasm-backend",
       "status": "partial",
-      "scope": "src/nova/wasm.py lowers validated bool/i32/i64/u64 scalar graphs (checked and wrapping i32, checked i64, checked unsigned u64 arithmetic/comparisons/casts, boolean operations and select, constants, inputs, outputs, requires/ensures, core.loop.fold for its validated state types, and lazy pure core.region.if branches for bool/i32/i64) to a .wasm binary and runs it in Node; conformance run 52074040806 reported 97/140 supported cases, 43 skipped as unsupported and 0 failures.",
+      "scope": "src/nova/wasm.py lowers validated bool/i32/i64/u64 scalar graphs (checked and wrapping i32, checked i64, checked unsigned u64 arithmetic/comparisons/casts, boolean operations and select, constants, inputs, outputs, requires/ensures, core.loop.fold for its validated state types, and lazy pure core.region.if branches for bool/i32/i64) to a .wasm binary and runs it in Node. It additionally supports a narrow, bounded row-major f64[] ABI with one input, one core.f64m.transpose node, and one output; conformance run 52074040806 reported 97/140 supported cases, 43 skipped as unsupported and 0 failures.",
       "executors": [
         "wasm-backend"
       ],
       "limits": [
-        "Subset only: f64, f64[], statistics, capabilities, effects and trace raise 'unsupported by the wasm backend' at compile time. u64 is supported for scalar operations but is excluded from loop/conditional-region state by the shared validators. Unsupported conformance cases are reported as skipped, never as passes.",
+        "Subset only: scalar f64, matrix multiplication, general f64[] operations, statistics, capabilities, effects and trace raise 'unsupported by the wasm backend' at compile time. The one supported f64[] transpose path uses host-planned wasm32 memory, finite little-endian binary64, positive dimensions, exact shape, max_array_length/max_matrix_work, and a 64-MiB aggregate batch-memory cap. u64 remains supported for scalar operations but is excluded from loop/conditional-region state by the shared validators. Unsupported conformance cases are reported as skipped, never as passes.",
         "The hand-written binary encoder and the lowering are one maintainer-written component and part of the trusted base; correctness evidence is differential testing (conformance fixtures, seeded random i32/i64 runs, dedicated u64 arithmetic/cast boundary tests, and loop examples) against the reference interpreter, not a proof.",
         "No sandbox claim: execution happens in Node with no isolation added by NOVA, and execution budgets are not enforced.",
         "No performance claim beyond one indicative run recorded in benchmarks/RESULTS.md."

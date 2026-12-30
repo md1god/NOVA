@@ -5,7 +5,7 @@
     "native_c11": 18,
     "python": 108,
     "validator": 108,
-    "wasm": 46
+    "wasm": 47
   },
   "format": "nova.operation-passports/0.1",
   "limitations": [
@@ -84,6 +84,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -179,6 +180,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -270,6 +272,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -361,6 +364,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -456,6 +460,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -555,6 +560,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -650,6 +656,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -745,6 +752,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -840,6 +848,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -931,6 +940,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1030,6 +1040,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1118,6 +1129,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1209,6 +1221,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1304,6 +1317,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1399,6 +1413,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1494,6 +1509,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1589,6 +1605,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1684,6 +1701,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1779,6 +1797,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1874,6 +1893,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -1969,6 +1989,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2064,6 +2085,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2155,6 +2177,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2246,6 +2269,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2341,6 +2365,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2438,6 +2463,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2535,6 +2561,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2632,6 +2659,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2729,6 +2757,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2826,6 +2855,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -2919,6 +2949,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3012,6 +3043,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3105,6 +3137,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3198,6 +3231,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3291,6 +3325,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3384,6 +3419,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3477,6 +3513,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3570,6 +3607,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3676,10 +3714,11 @@
           ]
         },
         "wasm": {
-          "reason": "operation is not registered by this backend",
-          "supported": false,
+          "reason": null,
+          "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3782,6 +3821,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3879,6 +3919,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -3974,6 +4015,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4069,6 +4111,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4164,6 +4207,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4259,6 +4303,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4354,6 +4399,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4449,6 +4495,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4544,6 +4591,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4639,6 +4687,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4734,6 +4783,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4829,6 +4879,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -4924,6 +4975,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5019,6 +5071,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5114,6 +5167,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5209,6 +5263,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5300,6 +5355,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5391,6 +5447,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5484,6 +5541,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5579,6 +5637,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5674,6 +5733,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5769,6 +5829,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5864,6 +5925,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -5959,6 +6021,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6054,6 +6117,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6149,6 +6213,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6244,6 +6309,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6339,6 +6405,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6434,6 +6501,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6529,6 +6597,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6620,6 +6689,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6711,6 +6781,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6799,6 +6870,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -6908,6 +6980,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7013,6 +7086,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7122,6 +7196,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7227,6 +7302,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7330,6 +7406,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7427,6 +7504,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7536,6 +7614,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7639,6 +7718,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7750,6 +7830,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7843,6 +7924,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -7936,6 +8018,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8043,6 +8126,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8150,6 +8234,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8257,6 +8342,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8368,6 +8454,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8479,6 +8566,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8580,6 +8668,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8691,6 +8780,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8792,6 +8882,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8893,6 +8984,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -8994,6 +9086,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9089,6 +9182,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9180,6 +9274,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9288,6 +9383,7 @@
           "supported": false,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9391,6 +9487,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9486,6 +9583,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9581,6 +9679,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9676,6 +9775,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9771,6 +9871,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9866,6 +9967,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -9961,6 +10063,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -10056,6 +10159,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -10151,6 +10255,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -10246,6 +10351,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -10341,6 +10447,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -10436,6 +10543,7 @@
           "supported": true,
           "type_subset": [
             "bool",
+            "f64[]",
             "i32",
             "i64",
             "u64"
@@ -10468,6 +10576,6 @@
     "browser_operation_count": 95,
     "core_operation_count": 108,
     "native_c11_operation_count": 18,
-    "wasm_operation_count": 47
+    "wasm_operation_count": 48
   }
 }

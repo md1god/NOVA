@@ -1,4 +1,5 @@
 """Differential tests of the experimental WebAssembly backend against the reference interpreter."""
+import base64
 import json
 import random
 import subprocess
@@ -146,12 +147,38 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
             with self.assertRaisesRegex(NovaError, "binaries exceed"):
                 wasm.run_batch([(large, {}), (large, {})])
 
+    def test_batch_rejects_aggregate_wasm_linear_memory_before_node_lookup(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  rows: i32 = const 1
+  columns: i32 = const 1
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        program = wasm.compile_graph(module, "main")
+        self.assertGreater(program.memory_plan.memory_bytes, 0)
+        jobs = [(program, {"matrix": []})] * (
+            wasm.MAX_BATCH_LINEAR_MEMORY_BYTES // program.memory_plan.memory_bytes + 1
+        )
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "batch linear memory exceeds"):
+                wasm.run_batch(jobs)
+
     def test_unknown_input_keeps_reference_binder_diagnostic(self):
         with patch.object(wasm, "node_path", return_value="node"), \
                 patch.object(wasm.subprocess, "run", side_effect=AssertionError("Node must not run")):
             results = wasm.run_batch([(self.program, {"unknown": 1})])
         self.assertIsInstance(results[0], NovaError)
         self.assertIn("unknown input", str(results[0]))
+
+    def test_malformed_signature_arity_is_a_nova_error(self):
+        malformed = wasm.WasmProgram(
+            self.program.wasm, "main", [("input",)], [], []
+        )
+        with patch.object(wasm, "node_path", side_effect=AssertionError("Node must not start")):
+            with self.assertRaisesRegex(NovaError, "invalid input signature"):
+                wasm.run_batch([(malformed, {})])
 
     def test_malformed_signature_type_is_a_nova_error(self):
         malformed = wasm.WasmProgram(
@@ -163,6 +190,51 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
 
 
 class WasmBatchResponseTests(unittest.TestCase):
+    def test_batch_accepts_typed_array_output_object(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        program = wasm.compile_graph(module, "main")
+        packed = wasm.wasm_memory.pack_f64_array((1.0, 3.0, 2.0, 4.0))
+        array_output = {
+            "type": "f64[]",
+            "length": 4,
+            "data": base64.b64encode(packed).decode("ascii"),
+        }
+        fake = SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps([{"status": 0, "outs": [array_output]}]),
+            stderr="",
+        )
+        with patch.object(wasm, "node_path", return_value="node"), \
+                patch.object(wasm.subprocess, "run", return_value=fake):
+            result = wasm.run_batch([(program, {"matrix": [1.0, 2.0, 3.0, 4.0]})])
+        self.assertEqual(result, [{"result": [1.0, 3.0, 2.0, 4.0]}])
+
+    def test_array_output_decoder_accepts_typed_node_payload(self):
+        packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
+        payload = {
+            "type": "f64[]",
+            "length": 2,
+            "data": base64.b64encode(packed).decode("ascii"),
+        }
+        self.assertEqual(wasm._decode_wasm_output(payload, "f64[]"), [1.25, -2.5])
+
+    def test_array_output_decoder_rejects_inconsistent_length(self):
+        packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
+        payload = {
+            "type": "f64[]",
+            "length": 3,
+            "data": base64.b64encode(packed).decode("ascii"),
+        }
+        with self.assertRaisesRegex(NovaError, "inconsistent f64\\[\\] output length"):
+            wasm._decode_wasm_output(payload, "f64[]")
+
     def test_batch_translates_node_timeout_and_launch_failures(self):
         program = wasm.compile_graph(parse_text("""graph main {
   value: i32 = const 1
@@ -656,16 +728,93 @@ graph main {
 }
 """)
 
-    def test_matrix_operations_remain_unsupported(self):
-        self.check("""module m
+    def test_matrix_transpose_rectangular_array_abi(self):
+        module = parse_text("""module m
 graph main {
  input matrix: f64[]
  rows: i32 = const 2
- columns: i32 = const 2
+ columns: i32 = const 3
  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
  out result = result
 }
-""", matrix=[1.0, 2.0, 3.0, 4.0])
+""")
+        self.assertTrue(wasm.compile_graph(module, "main").wasm.startswith(b"\x00asm\x01\x00\x00\x00"))
+        inputs = {"matrix": [1.0, -2.5, 3.25, 4.0, 5.5, -6.0]}
+        expected = execute_module(module, inputs=inputs)
+        actual = wasm.execute_module_wasm(module, None, None, inputs)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["result"], [1.0, 4.0, -2.5, 5.5, 3.25, -6.0])
+        # A completed transpose must leave the loop, not branch back to its header.
+        self.assertEqual(len(actual["result"]), 6)
+
+    def test_matrix_transpose_randomized_batch_matches_reference_bit_for_bit(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  input rows: i32
+  input columns: i32
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        program = wasm.compile_graph(module, "main")
+        generator = random.Random(20261230)
+        jobs = []
+        expected = []
+        for rows, columns in ((1, 1), (2, 3), (3, 2), (4, 5)):
+            values = [generator.uniform(-1e100, 1e100) for _ in range(rows * columns)]
+            inputs = {"matrix": values, "rows": rows, "columns": columns}
+            jobs.append((program, inputs))
+            expected.append(execute_module(module, inputs=inputs)["result"])
+        actual = wasm.run_batch(jobs)
+        self.assertEqual(len(actual), len(expected))
+        for result, reference in zip(actual, expected):
+            self.assertIsInstance(result, dict)
+            self.assertEqual(
+                wasm.wasm_memory.pack_f64_array(result["result"]),
+                wasm.wasm_memory.pack_f64_array(reference),
+            )
+
+    def test_matrix_transpose_preserves_signed_zero_subnormal_and_extreme_f64_bits(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  rows: i32 = const 2
+  columns: i32 = const 2
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        values = [-0.0, 5e-324, -1.0e300, 1.7976931348623157e308]
+        expected = execute_module(module, inputs={"matrix": values})
+        actual = wasm.execute_module_wasm(module, None, None, {"matrix": values})
+        self.assertEqual(
+            wasm.wasm_memory.pack_f64_array(actual["result"]),
+            wasm.wasm_memory.pack_f64_array(expected["result"]),
+        )
+
+    def test_matrix_transpose_rejects_shape_and_work_overruns(self):
+        source = """module m
+graph main {
+ input matrix: f64[]
+ input rows: i32
+ input columns: i32
+ result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+ out result = result
+}
+"""
+        module = parse_text(source)
+        with self.assertRaises(NovaError):
+            wasm.execute_module_wasm(module, None, None, {
+                "matrix": [1.0, 2.0, 3.0], "rows": 2, "columns": 2
+            })
+        for rows, columns in ((0, 1), (1, -1)):
+            with self.subTest(rows=rows, columns=columns), self.assertRaises(NovaError):
+                wasm.execute_module_wasm(module, None, None, {
+                    "matrix": [1.0], "rows": rows, "columns": columns
+                })
+        with self.assertRaises(NovaError):
+            wasm.execute_module_wasm(module, None, None, {
+                "matrix": [1.0, 2.0, 3.0, 4.0], "rows": 2, "columns": 2
+            }, limits=Limits(max_matrix_work=3))
 
     def test_matrix_matmul_remains_unsupported(self):
         self.check("""module m
