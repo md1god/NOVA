@@ -1054,3 +1054,10 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Malformed batch signature hardening:** batch signature validation now runs before any typed-array unpacking or memory-plan access. A malformed one-field signature previously could raise an incidental Python `ValueError`; it now fails closed with the documented `NovaError` diagnostic before Node is started. Added a regression test proving that behavior.
 
 - **Batch differential coverage expanded:** one Node batch now checks four deterministic rectangular shapes (1×1, 2×3, 3×2, 4×5) against the reference interpreter, comparing packed binary64 bytes for each result. This exercises repeated instances and the aggregate batch-memory accounting in the same call; exact-head CI remains pending.
+
+
+## S1-4 WASM CI correction · 2026-12-30
+
+- **CI failure evidence:** exact-head run `52772632074` (Python 3.13) reported 7 unit-test failures. Five were the same postcondition regression: the rebased WASM emitter mislabeled graph `ensures` failures as precondition failures, changing the established message/result and the frozen conformance baseline. One was a test asserting a double-escaped string instead of the 8 actual WASM header bytes. One documentation test still required the literal phrase `WASM remains unsupported` after the support boundary was refined.
+- **Fixed on the current branch:** WASM graph `ensures` now emit `POSTCONDITION_FAILED` / execution category and the established postcondition message; the header test compares the actual binary magic/version bytes; the matrix specification explicitly states that full S1-4 support remains incomplete because only transpose is supported and matmul remains unsupported.
+- **Verification status:** fixes are committed but the new exact-head CI run is still pending. S1-4 is partial and is not marked complete.
