@@ -536,9 +536,6 @@ graph main {
             self.assertEqual(err.payload["op"], "i32.div")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class AdditionalControlFlowRegressionTests(unittest.TestCase):
     def test_loop_carries_forward_state_without_next_output(self):
         module = parse_text("""module m
@@ -581,3 +578,7 @@ graph main {
 """)
         with self.assertRaisesRegex(NovaError, "division by zero"):
             execute_module(module, inputs={"x": 5})
+
+
+if __name__ == "__main__":
+    unittest.main()
