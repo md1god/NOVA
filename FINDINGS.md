@@ -1048,3 +1048,5 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Dimension edge coverage:** added WASM runtime regression checks for zero rows and negative columns in addition to shape mismatch and the configured matrix-work ceiling. These reject before any transpose element access.
 
 - **Aggregate resource bound added:** each array-enabled WASM batch job reserves its validated linear-memory plan, so the batch now sums those reservations and rejects a total above 64 MiB before Node starts. This closes the amplification gap where many individually bounded array modules could otherwise multiply memory use. A regression test confirms rejection occurs before Node lookup/execution.
+
+- **Binary64 preservation coverage:** added an end-to-end transpose case containing negative zero, the minimum positive subnormal, a large negative finite value, and the maximum finite binary64 value. The test compares packed output bytes with the reference interpreter, not only numeric equality.
