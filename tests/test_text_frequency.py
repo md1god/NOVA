@@ -92,6 +92,19 @@ class TextFrequencyTests(unittest.TestCase):
             "entries": [{"token": "Hi,world!", "count": 1}],
         }, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")))
 
+    def test_whitespace_1_includes_pinned_ascii_file_separators(self):
+        raw = "one\\x1ctwo\\x1dthree\\x1efour\\x1ffive"
+        module = frequency_module(TOKEN_FREQUENCY_OP, {
+            "text": raw,
+            "tokenizer": TOKENIZER_VERSION,
+            "normalization": NORMALIZATION_NONE,
+        })
+        payload = json.loads(core.execute_module(module)["result"])
+        self.assertEqual(
+            [entry["token"] for entry in payload["entries"]],
+            ["five", "four", "one", "three", "two"],
+        )
+
     def test_arabic_normalization_is_explicit_not_implicit(self):
         raw = "\u0623\u064e\u0647\u0652\u0644\u064b\u0627 \u0627\u0647\u0644\u0627"
         none = frequency_module(TOKEN_FREQUENCY_OP, {
