@@ -164,6 +164,19 @@ class TextFrequencyTests(unittest.TestCase):
                 }))
         self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
 
+    def test_input_byte_budget_is_checked_before_normalization(self):
+        with patch("nova.text_frequency.MAX_TEXT_BYTES", 2), \\
+             patch("nova.text_frequency._normalize") as normalize:
+            with self.assertRaises(NovaError) as caught:
+                evaluate(
+                    TOKEN_FREQUENCY_OP,
+                    ("abc", TOKENIZER_VERSION, NORMALIZATION_ARABIC_1),
+                    "direct", max_array_length=10, normalize_arabic=core.normalize_arabic,
+                )
+        self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
+        self.assertEqual(caught.exception.category, ErrorCategory.RESOURCE)
+        normalize.assert_not_called()
+
     def test_ngram_work_budget_fails_before_window_enumeration(self):
         module = frequency_module(NGRAM_FREQUENCY_OP, {
             "text": "one two three four",
