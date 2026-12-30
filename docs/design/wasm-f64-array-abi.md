@@ -1,7 +1,7 @@
 # S1-4 — WASM f64[] / matrix ABI design proposal
 
 **Status:** design proposal only; no WASM f64 or array support is implemented by this document.
-**Baseline:** current \`src/nova/wasm.py\` supports scalar bool/i32/i64/u64 and deliberately rejects f64 and f64[]. The matrix contract is in \`docs/spec/matrix-contract.md\`.
+**Baseline:** current `src/nova/wasm.py` supports scalar bool/i32/i64/u64 and deliberately rejects f64 and f64[]. Host-side preflight primitives are now implemented in `src/nova/wasm_memory.py`, but are not yet wired into lowering or the Node runner. The matrix contract is in `docs/spec/matrix-contract.md`.
 
 ## 1. Required semantic contract
 
