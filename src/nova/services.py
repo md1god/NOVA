@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping
 
-from .core import Capability, NovaError, default_graph_name, execute_module, load_module
+from .core import Capability, NovaError, default_graph_name, execute_module, load_module, release_capabilities
 from .errors import ErrorCategory, ErrorCode
 from .files import FILE_READ_AUTHORITY
 from .receipt import canonical
@@ -245,6 +245,24 @@ def provider_record(capability: str, provider: Any) -> dict[str, Any]:
     }
 
 
+def _close_provider_resources(grants: Mapping[str, Capability], providers: Mapping[str, Any],
+                             names: list[str], *, suppress_errors: bool) -> None:
+    """Attempt every grant/provider cleanup, preserving execution errors when requested."""
+    first_error: Exception | None = None
+    try:
+        release_capabilities(grants)
+    except Exception as error:
+        first_error = error
+    for name in sorted(names):
+        try:
+            providers[name].close()
+        except Exception as error:
+            if first_error is None:
+                first_error = error
+    if first_error is not None and not suppress_errors:
+        raise first_error
+
+
 def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[str, Any],
                        inputs: Mapping[str, Any] | None = None, graph: str | None = None,
                        execute: Callable[..., dict[str, Any]] = execute_module) -> dict[str, Any]:
@@ -285,14 +303,30 @@ def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[s
 
     grants: dict[str, Capability] = {}
     try:
-        for name in declared:
-            grants[name] = providers[name].open()
+        for name, authority in declared.items():
+            grant = providers[name].open()
+            if not isinstance(grant, Capability):
+                raise NovaError(
+                    f"Provider {name} did not return a Capability handle.",
+                    code=ErrorCode.INVALID_INPUT,
+                    category=ErrorCategory.VALIDATION,
+                    payload={"capability": name},
+                )
+            grants[name] = grant
+            if grant.authority != authority:
+                raise NovaError(
+                    f"Provider {name} opened authority {grant.authority}, expected {authority}.",
+                    code=ErrorCode.CAPABILITY_AUTHORITY,
+                    category=ErrorCategory.CAPABILITY,
+                    payload={"capability": name, "expected": authority, "actual": grant.authority},
+                )
         outputs = execute(loaded, graph, grants, dict(inputs or {}))
-    finally:
-        for grant in grants.values():
-            grant.close()
-        for name in declared:
-            providers[name].close()
+    except BaseException:
+        # Preserve the original opening/execution failure, but never skip other cleanup.
+        _close_provider_resources(grants, providers, list(declared), suppress_errors=True)
+        raise
+    else:
+        _close_provider_resources(grants, providers, list(declared), suppress_errors=False)
 
     records = [records_by_name[name] for name in sorted(declared)]
     return {"outputs": outputs, "providers": records, "providers_sha256": _sha(canonical(records))}
