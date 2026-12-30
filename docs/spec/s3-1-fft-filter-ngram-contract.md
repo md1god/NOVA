@@ -77,7 +77,7 @@ The result uses the closed `nova.text-frequency/0.1` JSON format. It includes ki
 
 ### 4.1 N-gram/frequency-specific constraints
 
-- **Tokenizer contract:** `whitespace_1` uses an explicit pinned Unicode White_Space code-point table; it does not delegate to host `str.split()`, locale rules or host Unicode database classification. Punctuation remains part of the token.
+- **Tokenizer contract:** `whitespace_1` uses a pinned explicit table comprising Unicode White_Space plus U+001C–U+001F ASCII separators; it does not delegate to host `str.split()`, locale rules or host Unicode database classification. Punctuation remains part of the token.
 - **Normalization:** `none` preserves input text; `arabic_1` calls the existing versioned Arabic normalizer. Neither mode is implicit, and no case folding is performed.
 - **Resource bounds:** input UTF-8 bytes are checked before normalization can allocate a transformed copy, and the normalized output is checked again. Token count is bounded by `Limits.max_array_length`; serialized JSON has its own byte cap; n-gram work counts window-token visits and fails before window enumeration when exceeded.
 - **Determinism (C10):** tokens and n-gram tuples are ordered by Unicode code-point/tuple ordering before serialization. JSON uses sorted object keys, fixed separators, UTF-8 characters, and no NaN/Infinity.
@@ -91,7 +91,6 @@ The result uses the closed `nova.text-frequency/0.1` JSON format. It includes ki
 | Dependency/blocker | Why it blocks | Required before implementation |
 |---|---|---|
 | **Typed frequency result container (future generalization)** | The implemented slice serializes counts as a versioned JSON string; Core still has no general map/list or typed frequency-result value. | Define a typed result container if future Core consumers need structured values rather than the current explicit JSON-string boundary. |
-| **Typed frequency result container (future generalization)** | This implementation bounds counts by the 1,000,000-token cap and serializes them as JSON integers inside the versioned string. Core still has no general typed map/list value. | Define a typed result container only if future Core consumers need structured values rather than the current explicit JSON-string boundary. |
 | **transcendental policy (ADR-0028)** | FFT requires trig twiddle factors; window/filter design may require transcendental math. Platform `libm` is non-portable. | Versioned library algorithm, named accuracy/rounding contract, independent numerical reference/oracle vectors. |
 | **C3 complex/representation gap (ADR-0016)** | No complex primitive/standard representation for FFT spectra. | Explicit versioned complex representation (or equivalent tensor convention) decided under C3/C11. |
 | **C10 determinism/accuracy contract (ADR-0023)** | Float FFT/filter rounding can vary; pure-tier claim requires pinned algorithm and reproducibility evidence. | Determinism tier statement + cross-backend/oracle vectors. |
