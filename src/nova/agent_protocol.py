@@ -262,7 +262,7 @@ def validate_envelope(value: Any) -> dict[str, Any]:
     for key in ("sender", "recipient"):
         if type(value[key]) is not str or not _PEER_ID.fullmatch(value[key]):
             _fail(where, f"{key} must be a bounded peer identifier.")
-    if value["kind"] not in MESSAGE_KINDS:
+    if type(value["kind"]) is not str or value["kind"] not in MESSAGE_KINDS:
         _fail(where, "message kind is not supported.", unsupported=True)
     if type(value["payload"]) is not dict:
         _fail(where, "payload must be a JSON object.")
