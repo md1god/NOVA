@@ -53,7 +53,7 @@ class OperationPassportGenerationTests(unittest.TestCase):
         self.assertTrue(by_name["core.f64m.transpose"]["backends"]["wasm"]["supported"])
         self.assertIn("f64[]", by_name["core.f64m.transpose"]["backends"]["wasm"]["type_subset"])
         self.assertEqual(passports["backend_operation_counts"]["wasm"], 47)
-        self.assertEqual(passports["source"]["wasm_operation_count"], 47)
+        self.assertEqual(passports["source"]["wasm_operation_count"], 48)
         self.assertTrue(by_name["core.f64m.matmul"]["backends"]["browser"]["supported"])
         self.assertTrue(by_name["core.i32.add.checked"]["backends"]["native_c11"]["supported"])
         self.assertFalse(by_name["core.f64.add"]["backends"]["native_c11"]["supported"])
