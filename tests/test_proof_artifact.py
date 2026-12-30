@@ -134,8 +134,10 @@ class ProofArtifactEnvelopeTests(unittest.TestCase):
 
     def test_artifact_size_is_bounded_before_canonical_serialization(self):
         with patch("nova.proof_artifact.MAX_ARTIFACT_BYTES", 128):
-            with self.assertRaises(NovaError):
-                canonical_artifact_bytes({"large": "x" * 1024})
+            with patch("nova.proof_artifact.json.dumps") as dumps:
+                with self.assertRaises(NovaError):
+                    canonical_artifact_bytes({"large": "x" * 1024})
+                dumps.assert_not_called()
 
     def test_schema_is_closed_and_matches_runtime_format(self):
         schema_path = Path(__file__).resolve().parents[1] / "docs" / "schemas" / "nova-proof-artifact-0.1.schema.json"
