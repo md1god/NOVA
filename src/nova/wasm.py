@@ -730,7 +730,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
         body = code.body()
         codes.append(_uleb(len(body)) + body)
     code_section = _section(10, _vec(codes))
-    wasm = (b"\x00asm\\x01\\x00\\x00\\x00" + type_section + func_section + memory_section
+    wasm = (b"\x00asm\x01\x00\x00\x00" + type_section + func_section + memory_section
             + global_section + export_section + code_section)
     return WasmProgram(wasm, selected, inputs, outputs, low.sites, memory_plan)
 
@@ -984,9 +984,14 @@ def run_batch(jobs: list[tuple[WasmProgram, Mapping[str, Any]]]) -> list[dict[st
                 )
                 continue
             outs = raw.get("outs")
-            if (not isinstance(outs, list) or len(outs) != len(prog.outputs)
-                    or not all(isinstance(value, str) for value in outs)):
+            if not isinstance(outs, list) or len(outs) != len(prog.outputs):
                 raise NovaError("Node returned a malformed WebAssembly output vector.")
+            for value, (_, value_type) in zip(outs, prog.outputs):
+                if value_type == "f64[]":
+                    if not isinstance(value, dict):
+                        raise NovaError("Node returned a malformed f64[] WebAssembly output.")
+                elif not isinstance(value, str):
+                    raise NovaError("Node returned a malformed scalar WebAssembly output.")
             results[slot] = {
                 name: _decode_wasm_output(outs[k], t)
                 for k, (name, t) in enumerate(prog.outputs)
