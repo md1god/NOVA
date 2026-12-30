@@ -177,6 +177,20 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(auto.usable_models(minimum=3, wait=60, sleep=waits.append), [])
         self.assertEqual(waits, [])
 
+    def test_preflight_bounds_transient_provider_retries(self):
+        auto, waits, calls = self.autopilot(), [], []
+        auto.log = lambda message: None
+        auto.models.names = ["a/one"]
+
+        def probe(model, index, timeout):
+            calls.append((model, timeout))
+            return False, "Rate limit exceeded"
+
+        auto.probe = probe
+        self.assertEqual(auto.usable_models(minimum=3, wait=5, sleep=waits.append), [])
+        self.assertEqual(calls, [("a/one", pilot.MODEL_PROBE_TIMEOUT)] * 2)
+        self.assertEqual(waits, [5])
+
     def test_key_report_never_shows_the_key(self):
         lines = pilot.key_report({"GROQ_API_KEY": "sekret123"}, opener=lambda request: 200)
         text = "\n".join(lines)
