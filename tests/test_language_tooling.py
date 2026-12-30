@@ -327,6 +327,31 @@ class NovaLanguageToolingTests(unittest.TestCase):
             self.assertEqual(second[0]["params"]["diagnostics"][0]["code"], "nova.tooManyOpenDocuments")
             self.assertEqual(set(documents), {"file:///one.nova"})
 
+    def test_lsp_rejects_invalid_jsonrpc_request_ids(self):
+        documents = {}
+        for invalid_id in (None, True, 1.5, [], {}):
+            outbound, stop = process_message({
+                "jsonrpc": "2.0", "id": invalid_id, "method": "initialize",
+            }, documents)
+            self.assertFalse(stop)
+            self.assertEqual(outbound[0]["error"]["code"], -32600)
+            self.assertIsNone(outbound[0]["id"])
+
+        # Integer and string IDs remain valid and are preserved exactly.
+        for valid_id in (0, "request-1"):
+            outbound, stop = process_message({
+                "jsonrpc": "2.0", "id": valid_id, "method": "initialize",
+            }, documents)
+            self.assertFalse(stop)
+            self.assertEqual(outbound[0]["id"], valid_id)
+            self.assertIn("result", outbound[0])
+
+        # A request with an invalid params shape still receives its typed error.
+        outbound, _ = process_message({
+            "jsonrpc": "2.0", "id": 2, "method": "initialize", "params": [],
+        }, documents)
+        self.assertEqual(outbound[0]["error"]["code"], -32602)
+
     def test_lsp_malformed_content_change_does_not_crash_server(self):
         documents = {"file:///workspace/main.nova": SOURCE}
         outbound, stop = process_message({
