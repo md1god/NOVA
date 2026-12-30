@@ -62,16 +62,29 @@ class FixtureFiles:
     authority = FILE_READ_AUTHORITY
 
     def __init__(self, files: Mapping[str, bytes]) -> None:
-        if len(files) > MAX_FIXTURE_FILES or sum(len(v) for v in files.values()) > MAX_FIXTURE_BYTES:
+        if not isinstance(files, Mapping):
+            raise NovaError("Fixture files must be a mapping of relative paths to bytes.",
+                            code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+        if len(files) > MAX_FIXTURE_FILES:
             raise NovaError("Fixture files exceed the provider limits.", code=ErrorCode.LIMIT_EXCEEDED,
                             category=ErrorCategory.VALIDATION)
         clean: dict[str, bytes] = {}
+        total_bytes = 0
         for path, data in files.items():
-            parts = Path(str(path)).parts
-            if (not isinstance(path, str) or not path or Path(path).is_absolute() or ".." in parts
-                    or not isinstance(data, (bytes, bytearray))):
+            if not isinstance(path, str) or not path or "\\x00" in path:
                 raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
                                 code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+            parts = Path(path).parts
+            if Path(path).is_absolute() or not parts or ".." in parts:
+                raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
+                                code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+            if not isinstance(data, (bytes, bytearray)):
+                raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
+                                code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+            total_bytes += len(data)
+            if total_bytes > MAX_FIXTURE_BYTES:
+                raise NovaError("Fixture files exceed the provider limits.", code=ErrorCode.LIMIT_EXCEEDED,
+                                category=ErrorCategory.VALIDATION)
             clean[path] = bytes(data)
         self.files = clean
         self._dir: tempfile.TemporaryDirectory[str] | None = None
