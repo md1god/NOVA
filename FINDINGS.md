@@ -1030,3 +1030,5 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Discovered and fixed:** the generated WASM transpose loop used `br 1` from inside an `if`, which targeted the loop label and repeated the loop instead of exiting. It now branches to the enclosing block (`br 2`).
 - **Regression coverage:** the rectangular 2×3 transpose parity test exercises the termination path and asserts the six-element output.
 - **Verification status:** code and regression test are committed on `feat/s1-4-wasm-transpose-abi-v1`; no exact-head GitHub Actions result has yet verified this change. Do not mark S1-4 complete until fresh CI passes and the PR is merged.
+
+- **Additional binary-encoding defect found and fixed:** the newly added WASM section byte literals were double-escaped, which would emit literal backslash text rather than the required binary magic/opcodes. Restored the one-backslash byte escapes in all eight new literals. Fresh GitHub Actions on the updated PR head remains required.
