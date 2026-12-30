@@ -50,11 +50,13 @@ jobs:
               raise SystemExit("Invalid ready-batch manifest")
           if len(set(ids)) != len(ids):
               raise SystemExit("Duplicate task id in ready-batch manifest")
+          registry = json.loads(Path("tools/autopilot_tasks.json").read_text("utf-8"))
+          expected = [task.get("id") for task in registry.get("tasks", [])]
+          if len(expected) != 128 or ids != expected:
+              raise SystemExit("Dispatch manifest does not exactly match the ordered 128-task registry")
           required = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
           if not required.issubset(ids):
               raise SystemExit("The six explicitly requested tasks must all be present")
-          if len(ids) != 128:
-              raise SystemExit("Refusing to dispatch less than the full task registry")
           print(",".join(ids))
           PY
           only="$(cat /tmp/nova-ready-batch-ids.txt)"
