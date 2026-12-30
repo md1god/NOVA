@@ -1108,3 +1108,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Interpretation:** this is an external provider-capacity/configuration failure, not a NOVA test failure. The bounded preflight behaved as designed and exited rather than spending the full task budget. Do not weaken the independent-review quorum or count any roadmap item as complete from this run.
 - **Repository state after documentation PR #483:** `main` is `9e2d7a090b17ef9a16df7ae5ec67a7a348f74d61`; only `main` remained and there were no open PRs. Maintenance/security audit [52790106086](https://github.com/md1god/NOVA/actions/runs/52790106086) passed. Full Python/F64 CI [52785816467](https://github.com/md1god/NOVA/actions/runs/52785816467) passed on the predecessor code head `e8b7bdd3`; PR #483 was Markdown-only and test CI ignores Markdown paths.
 
+
+
+## Autopilot API-key authentication · 2026-12-30
+
+- **Implemented on PR branch; exact-head CI pending:** Codex CLI can authenticate with the isolated `CODEX_API_KEY` environment variable, using the existing `OPENAI_API_KEY` repository secret. The API key is passed only to the isolated Codex child process; `CODEX_AUTH_JSON` is not required by the public workflow.
+- **Security rationale:** the repository is public. OpenAI's Codex guidance says not to use ChatGPT-managed `auth.json` credentials in public/open-source repositories; that file contains access tokens. The workflow therefore no longer maps `CODEX_AUTH_JSON`. Existing local/legacy auth-file support remains available in the helper, but is not wired into this public workflow.
+- **Isolation:** each task gets a private Codex home with a restrictive profile; the API key is not written to disk and is excluded from subprocess environment passed onward by Codex's shell environment policy. A dedicated regression checks that the key is passed only to Codex and no OAuth auth file is written.
+- **Maintainer action still required:** create a dedicated OpenAI project/service-account API key, set a suitable budget/permissions, and store it as repository Actions secret `OPENAI_API_KEY`. This code cannot create an account credential or set the secret. API usage is billed separately from ChatGPT subscription usage.
+- **No roadmap task is marked complete by this authentication change.** The Autopilot's three-usable-model minimum and two independent reviews remain unchanged.
