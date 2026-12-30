@@ -101,6 +101,11 @@ class ServiceProviderTest(unittest.TestCase):
         with self.assertRaises(NovaError):
             FixtureFiles({"dir/file": b"first", "dir//file": b"second"})
 
+    def test_fixture_rejects_unpaired_surrogate_paths_as_invalid_utf8(self):
+        with self.assertRaises(NovaError) as ctx:
+            FixtureFiles({"bad" + chr(0xD800): b"x"})
+        self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+
     def test_fixture_cannot_escape_and_missing_file_is_an_error(self):
         for bad in ("../x", "/etc/passwd"):
             with self.assertRaises(NovaError):
