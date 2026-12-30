@@ -999,3 +999,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 ## Repository branch hygiene guard — 2026-12-30
 
 | Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
+
+## U12-1 — Separate execution receipts from proof artifacts · 2026-12-30
+
+- **Implemented, partial:** added `src/nova/proof_artifact.py` as a separate envelope validator for the design-only `nova.proof-artifact/0.1` schema. It validates exact fields, claim/assumption kinds, operation references, canonical base64 and SHA-256 payload digests.
+- **Boundaries:** `proof_artifact_report` reports envelope/payload integrity only and always sets `formal_status: incomplete` with `checker: null`. It does not type-check propositions, parse proof terms, or establish theorem validity. A digest is not authentication.
+- **Receipt separation:** existing `nova.receipt/0.1–0.3` formats and replay semantics remain unchanged; tests confirm receipts contain no proof fields and remain replayable independently.
+- **Resource limits:** 16 MiB envelope, depth 32, 100,000 JSON nodes, 8 MiB per decoded payload and 1,024 assumptions. JSON size is preflighted before serialization.
+- **Verification:** regression tests are in `tests/test_proof_artifact.py`; CI is pending on the PR head.
