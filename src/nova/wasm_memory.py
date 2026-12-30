@@ -1,8 +1,9 @@
 """Bounded wasm32 linear-memory planning and f64[] wire-format primitives.
 
-This module defines the host-side safety boundary for a future WASM array ABI.
-It does not enable arrays in src/nova/wasm.py by itself: the backend continues
-to reject f64[] and matrix operations until lowering and differential tests land.
+The host-side safety boundary is consumed by the experimental WASM array ABI in
+src/nova/wasm.py. The currently supported execution slice is one f64[] input and
+one row-major core.f64m.transpose output; other array/matrix operations remain
+unsupported until their lowering and differential tests are implemented.
 """
 from __future__ import annotations
 
