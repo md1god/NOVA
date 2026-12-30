@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping
 
 from .core import Capability, NovaError, default_graph_name, execute_module, load_module
@@ -74,9 +74,21 @@ class FixtureFiles:
             if not isinstance(path, str) or not path or "\0" in path:
                 raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
                                 code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
-            parts = Path(path).parts
-            if Path(path).is_absolute() or not parts or ".." in parts:
+            try:
+                path.encode("utf-8")
+            except UnicodeEncodeError:
                 raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
+                                code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION) from None
+            parts = path.split("/")
+            if (
+                "\\" in path
+                or ":" in path
+                or path.startswith("/")
+                or not parts
+                or any(part in ("", ".", "..") for part in parts)
+                or PurePosixPath(path).as_posix() != path
+            ):
+                raise NovaError(f"Fixture file {path!r} must be a canonical relative POSIX path.",
                                 code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
             if not isinstance(data, (bytes, bytearray)):
                 raise NovaError(f"Fixture file {path!r} must be a relative path with bytes content.",
@@ -86,6 +98,16 @@ class FixtureFiles:
                 raise NovaError("Fixture files exceed the provider limits.", code=ErrorCode.LIMIT_EXCEEDED,
                                 category=ErrorCategory.VALIDATION)
             clean[path] = bytes(data)
+        file_paths = set(clean)
+        for fixture_path in file_paths:
+            parts = fixture_path.split("/")
+            for index in range(1, len(parts)):
+                parent = "/".join(parts[:index])
+                if parent in file_paths:
+                    raise NovaError(
+                        f"Fixture path {fixture_path!r} conflicts with file {parent!r}.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION,
+                    )
         self.files = clean
         self._dir: tempfile.TemporaryDirectory[str] | None = None
 
@@ -96,8 +118,8 @@ class FixtureFiles:
         self.close()
         self._dir = tempfile.TemporaryDirectory(prefix="nova-fixture-")
         root = Path(self._dir.name).resolve()
-        for path, data in self.files.items():
-            target = root / path
+        for path, data in sorted(self.files.items()):
+            target = root.joinpath(*path.split("/"))
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         return Capability(self.authority, scope=str(root))
