@@ -380,7 +380,7 @@ class _Lowering:
         c.op("block", bytes([EMPTY]))
         c.op("loop", bytes([EMPTY]))
         c.get(index); c.get(cells); c.op("i32_ge_u")
-        c.if_(); c.op("br", _uleb(1)); c.end()
+        c.if_(); c.op("br", _uleb(2)); c.end()
         c.get(index); c.get(local_of[columns_id]); c.op("i32_div_u"); c.set(row)
         c.get(index); c.get(local_of[columns_id]); c.op("i32_rem_u"); c.set(column)
         c.get(column); c.get(local_of[rows_id]); c.op("i32_mul")
