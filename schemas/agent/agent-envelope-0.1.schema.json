@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nova-lang.example/schemas/agent/agent-envelope-0.1.schema.json",
+  "$id": "urn:nova:agent-envelope-0.1",
   "title": "NOVA Agent Envelope 0.1",
   "type": "object",
   "additionalProperties": false,
