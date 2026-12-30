@@ -1,4 +1,5 @@
 """Differential tests of the experimental WebAssembly backend against the reference interpreter."""
+import base64
 import json
 import random
 import subprocess
@@ -163,6 +164,25 @@ class WasmBatchResourceLimitTests(unittest.TestCase):
 
 
 class WasmBatchResponseTests(unittest.TestCase):
+    def test_array_output_decoder_accepts_typed_node_payload(self):
+        packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
+        payload = {
+            "type": "f64[]",
+            "length": 2,
+            "data": base64.b64encode(packed).decode("ascii"),
+        }
+        self.assertEqual(wasm._decode_wasm_output(payload, "f64[]"), (1.25, -2.5))
+
+    def test_array_output_decoder_rejects_inconsistent_length(self):
+        packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
+        payload = {
+            "type": "f64[]",
+            "length": 3,
+            "data": base64.b64encode(packed).decode("ascii"),
+        }
+        with self.assertRaisesRegex(NovaError, "inconsistent f64\\[\\] output length"):
+            wasm._decode_wasm_output(payload, "f64[]")
+
     def test_batch_translates_node_timeout_and_launch_failures(self):
         program = wasm.compile_graph(parse_text("""graph main {
   value: i32 = const 1
