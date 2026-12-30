@@ -807,7 +807,7 @@ def _decode_wasm_output(value: Any, value_type: str) -> Any:
             raise NovaError("Node returned an invalid f64[] WebAssembly output.") from None
         if len(decoded) != value["length"]:
             raise NovaError("Node returned an inconsistent f64[] output length.")
-        return decoded
+        return list(decoded)
     if not isinstance(value, str):
         raise NovaError("Node returned a non-string WebAssembly output.")
     if value_type == "bool":
