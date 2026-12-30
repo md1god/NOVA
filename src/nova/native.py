@@ -305,6 +305,8 @@ def build_executable(
     timeout: int = 120,
 ) -> NativeBuild:
     """Compile a graph to a host-native executable and publish it atomically."""
+    if type(timeout) is not int or timeout <= 0:
+        raise NovaError("Native compiler timeout must be a positive integer.")
     program = compile_graph(module, graph_name)
     cc = compiler_path(compiler)
     if cc is None:
