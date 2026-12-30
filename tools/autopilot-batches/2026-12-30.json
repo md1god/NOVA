@@ -1,8 +1,8 @@
 {
   "format": "nova.autopilot-batch/0.1",
   "date": "2026-12-30",
-  "base_sha": "6e35f923011802100871aa165ccd2540960acff2",
-  "note": "Exact ordered copy of all task IDs from tools/autopilot_tasks.json at the same commit. The user requested all roadmap tasks; dependency readiness and overlapping ownership are enforced by tools/autopilot.py.",
+  "base_sha": "95c270cfebf8ccdac53ccf18d59e51940d7df991",
+  "note": "Exact ordered copy of all task IDs from tools/autopilot_tasks.json at base_sha. Full 128-task batch, including S2-1, X-3, U2-7, U3-7, S3-1 and S3-2. Re-dispatch after the bounded provider-readiness fix; dependency readiness and overlapping ownership are enforced by tools/autopilot.py.",
   "task_ids": [
     "S4-3",
     "S1-4",

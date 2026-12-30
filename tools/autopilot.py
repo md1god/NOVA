@@ -78,6 +78,8 @@ NOTHING = "no files changed"
 CONFLICT = "rebase conflict with main; start again from the new main"
 MOVED = "main moved while CI ran"
 AUTHOR_TIMEOUT, REVIEW_TIMEOUT = 1800, 600  # seconds; a hung model must not hold a worker
+MODEL_PROBE_TIMEOUT = 120  # seconds; startup must not spend five hours waiting on providers
+MODEL_PROBE_MAX_ROUNDS = 2  # one initial check and one transient-failure retry
 NO_REVIEWER = "no independent reviewer is available; nothing is merged without one"
 
 # Authoring agents can edit/read files, but cannot execute arbitrary commands.
@@ -1012,14 +1014,20 @@ class Autopilot:
         found = sorted(p.name for p in worktree.iterdir() if p.name != ".git")[:12]
         return False, f"{tail(out)} [worktree: {', '.join(found)}]"
 
-    def usable_models(self, timeout=300, minimum=1, wait=120, sleep=time.sleep):
-        """Probe models; providers in parallel, one model at a time per provider so a
-        per-minute limit is not tripped by our own burst. Models that failed only
-        transiently (quota, outage) are probed again until `minimum` work or time ends."""
+    def usable_models(self, timeout=MODEL_PROBE_TIMEOUT, minimum=1, wait=120, sleep=time.sleep):
+        """Probe models, with one bounded retry for transient provider failures.
+
+        Provider probes stay serialized within each provider to avoid self-induced
+        rate limits. A failed provider gets one retry, then this run proceeds or
+        exits with an actionable shortage instead of idling for the full five-hour
+        task budget; the hourly schedule can retry transient outages later.
+        """
         pending = list(self.models.names)
         index = {m: i for i, m in enumerate(pending)}
         good = []
-        while True:
+        rounds = 0
+        while pending and rounds < MODEL_PROBE_MAX_ROUNDS:
+            rounds += 1
             groups = {}
             for model in pending:
                 groups.setdefault(model.split("/", 1)[0], []).append(model)
@@ -1037,9 +1045,9 @@ class Autopilot:
                 return results
 
             with ThreadPoolExecutor(max(1, len(groups))) as pool:
-                rounds = [r for g in pool.map(run_group, groups.values()) for r in g]
+                round_results = [r for group in pool.map(run_group, groups.values()) for r in group]
             pending = []
-            for model, ok, why in rounds:
+            for model, ok, why in round_results:
                 if ok:
                     good.append(model)
                 elif permanent_failure(why):
@@ -1047,13 +1055,21 @@ class Autopilot:
                 else:
                     self.log(f"dropped {model} for now: {why}")
                     pending.append(model)
-            if len(good) >= minimum or not pending:
+            if len(good) >= minimum or not pending or rounds >= MODEL_PROBE_MAX_ROUNDS:
                 break
             if self.deadline and time.time() + wait >= self.deadline:
                 break
-            self.log(f"{len(good)}/{minimum} usable; probing {len(pending)} again in {wait}s")
+            self.log(
+                f"{len(good)}/{minimum} usable; retrying {len(pending)} transient failure(s) "
+                f"in {wait}s (round {rounds + 1}/{MODEL_PROBE_MAX_ROUNDS})"
+            )
             sleep(wait)
         self.models.names = sorted(good, key=index.get)
+        if len(good) < minimum:
+            self.log(
+                f"model preflight exhausted {rounds} bounded round(s): "
+                f"{len(good)}/{minimum} usable; a later scheduled run can retry"
+            )
         return self.models.names
 
     def prompt(self, task, feedback):
