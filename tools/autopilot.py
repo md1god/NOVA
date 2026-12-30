@@ -241,7 +241,7 @@ def codex_config(home, worktree):
         "",
         "[shell_environment_policy]",
         "ignore_default_excludes = false",
-        'exclude = ["CODEX_HOME", "CODEX_AUTH_JSON"]',
+        'exclude = ["CODEX_HOME", "CODEX_AUTH_JSON", "CODEX_API_KEY"]',
         "set = { HOME = " + quote(worktree / ".autopilot-home")
         + ", TMPDIR = " + quote(worktree / ".autopilot-tmp") + " }",
         "",
@@ -256,16 +256,17 @@ def codex_config(home, worktree):
     ))
 
 
-def write_codex_home(home, worktree, auth_json):
-    """Write Codex config/auth without following attacker-controlled symlinks."""
+def write_codex_home(home, worktree, auth_json=None):
+    """Write an isolated Codex config and optional legacy auth file safely."""
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
         raise RuntimeError("safe Codex credential storage requires POSIX no-follow file APIs")
-    try:
-        auth = json.loads(auth_json)
-    except (TypeError, ValueError, RecursionError):
-        raise RuntimeError("CODEX_AUTH_JSON must contain a valid JSON object") from None
-    if not isinstance(auth, dict):
-        raise RuntimeError("CODEX_AUTH_JSON must contain a JSON object")
+    if auth_json is not None:
+        try:
+            auth = json.loads(auth_json)
+        except (TypeError, ValueError, RecursionError):
+            raise RuntimeError("CODEX_AUTH_JSON must contain a valid JSON object") from None
+        if not isinstance(auth, dict):
+            raise RuntimeError("CODEX_AUTH_JSON must contain a JSON object")
 
     home, worktree = Path(home), Path(worktree)
     if home.is_symlink():
@@ -292,10 +293,9 @@ def write_codex_home(home, worktree, auth_json):
             raise RuntimeError("refusing a symlinked or non-directory Codex home") from None
         try:
             os.fchmod(codex_fd, 0o700)
-            files = {
-                "config.toml": codex_config(home, worktree),
-                "auth.json": auth_json,
-            }
+            files = {"config.toml": codex_config(home, worktree)}
+            if auth_json is not None:
+                files["auth.json"] = auth_json
             for name, content in files.items():
                 flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
                 try:
@@ -325,6 +325,7 @@ KEY_CHECKS = (
     ("GROQ_API_KEY", "https://api.groq.com/openai/v1/models", "Authorization"),
     ("MISTRAL_API_KEY", "https://api.mistral.ai/v1/models", "Authorization"),
     ("OPENCODE_API_KEY", "https://opencode.ai/zen/v1/models", "Authorization"),
+    ("OPENAI_API_KEY", "https://api.openai.com/v1/models", "Authorization"),
     ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/models", "x-goog-api-key"),
 )
 
@@ -473,9 +474,13 @@ def child_env(worktree, permission=None, home=None, codex=False):
         }
         if permission and codex:
             codex_home = Path(home or "/tmp") / ".codex"
-            if not (codex_home / "config.toml").is_file() or not (codex_home / "auth.json").is_file():
-                raise RuntimeError("Codex credential and sandbox configuration are unavailable")
+            api_key = os.environ.get("CODEX_API_KEY") or os.environ.get("OPENAI_API_KEY")
+            auth_file = codex_home / "auth.json"
+            if not (codex_home / "config.toml").is_file() or (not api_key and not auth_file.is_file()):
+                raise RuntimeError("Codex API key or auth file and sandbox configuration are unavailable")
             env["CODEX_HOME"] = str(codex_home)
+            if api_key:
+                env["CODEX_API_KEY"] = api_key
         elif permission:
             for name in MODEL_API_KEYS:
                 value = os.environ.get(name)
@@ -847,8 +852,14 @@ class Autopilot:
         self.change_owner(home, f"{os.getuid()}:{os.getgid()}")
         os.chmod(home, 0o700)
         codex_auth = os.environ.get("CODEX_AUTH_JSON")
-        if self.codex and codex_auth:
-            write_codex_home(home, self.workdir / "wt" / task_id, codex_auth)
+        codex_api_key = os.environ.get("CODEX_API_KEY") or os.environ.get("OPENAI_API_KEY")
+        if self.codex and (codex_api_key or codex_auth):
+            # Prefer a project API key for this public-repository workflow; never
+            # materialize ChatGPT OAuth tokens when an API key is available.
+            write_codex_home(
+                home, self.workdir / "wt" / task_id,
+                None if codex_api_key else codex_auth,
+            )
         self.change_owner(home, username)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
@@ -973,8 +984,11 @@ class Autopilot:
             if not self.codex:
                 code, out = 127, "[autopilot] Codex CLI is not installed"
                 command = []
-            elif not self.ci_sandbox or not os.environ.get("CODEX_AUTH_JSON"):
-                code, out = 126, "[autopilot] Codex requires the isolated CI sandbox and CODEX_AUTH_JSON"
+            elif not self.ci_sandbox or not (
+                os.environ.get("CODEX_API_KEY") or os.environ.get("OPENAI_API_KEY")
+                or os.environ.get("CODEX_AUTH_JSON")
+            ):
+                code, out = 126, "[autopilot] Codex requires the isolated CI sandbox and CODEX_API_KEY"
                 command = []
             else:
                 command = [*self.codex, "exec", "--json", "--ask-for-approval", "never",
@@ -985,7 +999,12 @@ class Autopilot:
             command = [*self.opencode, "run", "--auto", "--print-logs", "--log-level", "ERROR",
                        "--dir", str(worktree), "-m", model, message]
         try:
-            if is_codex and (not self.codex or not self.ci_sandbox or not os.environ.get("CODEX_AUTH_JSON")):
+            if is_codex and (
+                not self.codex or not self.ci_sandbox or not (
+                    os.environ.get("CODEX_API_KEY") or os.environ.get("OPENAI_API_KEY")
+                    or os.environ.get("CODEX_AUTH_JSON")
+                )
+            ):
                 pass
             else:
                 code, out = self.run_untrusted(
@@ -1442,7 +1461,8 @@ def find_models(opencode, cwd, codex=None):
                      and (m.endswith("-free") or m == "opencode/big-pickle"))
     if (codex and os.environ.get("GITHUB_ACTIONS") == "true"
             and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1"
-            and os.environ.get("CODEX_AUTH_JSON")):
+            and (os.environ.get("CODEX_API_KEY") or os.environ.get("OPENAI_API_KEY")
+                 or os.environ.get("CODEX_AUTH_JSON"))):
         configured = os.environ.get("CODEX_AUTOPILOT_MODELS", "")
         models = ([item.strip() for item in configured.split(",") if item.strip()]
                   if configured else [
