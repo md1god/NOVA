@@ -961,3 +961,8 @@ ender(...) مما يثبت استقلال التجريد عن الخلفية. ت
 **الحدود.** هذا أساس Stage 10 أدنى وليس نظام نافذة/GPU/shader/إدخال/أصول. التصيير البرمجي صحيح فقط (بدون antialiasing/نص/خطوط/صور/3D). غير مربوط بعمليات Core graph أو WASM/المتصفح. المشاهد الأكبر مقيدة بحد اللوحة 4096x4096 وبالتصيير في الذاكرة.
 
 </div>
+
+
+## U2-5 JSON-RPC request identifier validation
+
+The NOVA Text LSP now validates JSON-RPC request identifiers before method dispatch. Request IDs must be strings or integers; null, booleans, floats, arrays, and objects are rejected with `-32600` and a null response ID. Valid string/integer IDs are preserved, and malformed `params` continue to return `-32602`. This prevents invalid structured values from being reflected as response identifiers and keeps malformed requests distinct from notifications. Regression coverage is in `tests/test_language_tooling.py`. This is a narrow protocol-hardening fix, not a claim of full LSP conformance.

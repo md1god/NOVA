@@ -243,15 +243,25 @@ def process_message(
     if not isinstance(message, dict):
         return ([], False)
     method = message.get("method")
+    has_id = "id" in message
     request_id = message.get("id")
+    # JSON-RPC request IDs are strings or integers (never booleans, floats,
+    # arrays, objects, or null). Reject malformed IDs before dispatch so they
+    # cannot be echoed into responses or confused with notifications.
+    if has_id and (
+        request_id is None
+        or isinstance(request_id, bool)
+        or not isinstance(request_id, (str, int))
+    ):
+        return ([_error_response(None, -32600, "Invalid JSON-RPC request id.")], False)
     if not isinstance(method, str):
-        if request_id is not None:
+        if has_id:
             return ([_error_response(request_id, -32600, "Invalid JSON-RPC request.")], False)
         return ([], False)
 
     params = message.get("params", {})
     if not isinstance(params, dict):
-        if request_id is not None:
+        if has_id:
             return ([_error_response(request_id, -32602, "LSP method params must be an object.")], False)
         return ([], False)
 
@@ -296,7 +306,7 @@ def process_message(
             return ([_publish(uri, [])], False)
         return ([], False)
 
-    if request_id is not None:
+    if has_id:
         return ([_error_response(request_id, -32601, f"Method not found: {method}")], False)
     return ([], False)
 
