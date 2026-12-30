@@ -173,7 +173,7 @@ def _validate_proof(value: Any) -> bytes:
 
 def _validate_producer(value: Any) -> None:
     where = "proof artifact.producer"
-    if type(value) is not dict or not PRODUCER_REQUIRED.issubset(value) or not set(value).issubset(_PRODUCER_ALLOWED):
+    if type(value) is not dict or not _PRODUCER_REQUIRED.issubset(value) or not set(value).issubset(_PRODUCER_ALLOWED):
         _fail(where, "has missing or unknown fields.")
     _require_text(value["tool"], f"{where}.tool")
     _require_text(value["version"], f"{where}.version")
