@@ -2,8 +2,7 @@
   "format": "nova.autopilot-batch/0.1",
   "date": "2026-12-30",
   "base_sha": "6e35f923011802100871aa165ccd2540960acff2",
-  "requested_ready_count": 33,
-  "note": "User explicitly requested completion of all 128 task definitions, including the six named IDs. The autopilot receives the complete task list; it must respect prerequisite readiness, overlapping file ownership, CI, review, and merge gates.",
+  "note": "Exact ordered copy of all task IDs from tools/autopilot_tasks.json at the same commit. The user requested all roadmap tasks; dependency readiness and overlapping ownership are enforced by tools/autopilot.py.",
   "task_ids": [
     "S4-3",
     "S1-4",
