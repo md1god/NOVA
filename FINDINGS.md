@@ -1032,3 +1032,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Report:** `nova.proof-artifact-report/0.2` includes checker identity and `proof_check.status` (`checked`, `rejected`, `unsupported`). `formal_status` remains `incomplete` even after a derivation check.
 - **Not implemented:** arithmetic/quantifier reasoning, induction, SMT, refinement proofs, memory-safety or termination proofs, compiler refinement, target correspondence, signatures, proof provenance and proof-carrying code. The kernel implementation/runtime is not independently verified and remains in the trusted computing base.
 - **Verification:** regression tests cover the supported rules, scoping, mismatches, unsupported terms, canonical JSON and resource bounds. Exact-head CI and security-audit results are pending; do not count this slice as verified or complete until they pass.
+
+
+## S1-4 WASM transpose ABI · 2026-12-30
+
+- **Implemented, pending verification:** added a bounded row-major `f64[]` transpose path to the experimental WASM backend using the existing checked wasm32 linear-memory planner and Node input/output marshalling. The supported ABI slice is deliberately narrow: one `f64[]` input, one transpose node, and one `f64[]` output.
+- **Defects found during review and fixed before rebasing:** the loop-exit branch now targets the enclosing block (`br 2`), and WASM binary section literals emit actual bytes rather than double-escaped backslash text.
+- **Regression tests:** rectangular 2×3 reference-interpreter parity, output length, shape mismatch, work-limit rejection, and continued rejection of matrix multiplication.
+- **Status:** the code and tests are rebased onto current `main`; exact-head GitHub Actions is still required. Do not claim S1-4 complete until the CI matrix and security audit pass and the PR is merged.
