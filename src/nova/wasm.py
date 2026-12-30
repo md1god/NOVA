@@ -865,6 +865,20 @@ def _validate_batch_jobs(
             for site in program.sites
         ):
             raise NovaError(f"WebAssembly batch job {index} has invalid error sites.")
+        for label, signature in (("input", program.params), ("output", program.outputs)):
+            names = set()
+            for item in signature:
+                if (not isinstance(item, tuple) or len(item) != 2
+                        or not isinstance(item[0], str) or not item[0]
+                        or not isinstance(item[1], str) or item[1] not in SUPPORTED_TYPES):
+                    raise NovaError(
+                        f"WebAssembly batch job {index} has an invalid {label} signature."
+                    )
+                if item[0] in names:
+                    raise NovaError(
+                        f"WebAssembly batch job {index} has duplicate {label} names."
+                    )
+                names.add(item[0])
         array_inputs = [name for name, value_type in program.params if value_type == "f64[]"]
         array_outputs = [name for name, value_type in program.outputs if value_type == "f64[]"]
         if array_inputs or array_outputs:
@@ -884,20 +898,7 @@ def _validate_batch_jobs(
                 )
         if not isinstance(provided, Mapping):
             raise NovaError(f"WebAssembly batch job {index} inputs must be a mapping.")
-        for label, signature in (("input", program.params), ("output", program.outputs)):
-            names = set()
-            for item in signature:
-                if (not isinstance(item, tuple) or len(item) != 2
-                        or not isinstance(item[0], str) or not item[0]
-                        or not isinstance(item[1], str) or item[1] not in SUPPORTED_TYPES):
-                    raise NovaError(
-                        f"WebAssembly batch job {index} has an invalid {label} signature."
-                    )
-                if item[0] in names:
-                    raise NovaError(
-                        f"WebAssembly batch job {index} has duplicate {label} names."
-                    )
-                names.add(item[0])
+
 
         total_wasm_bytes += len(program.wasm)
         total_values += (
