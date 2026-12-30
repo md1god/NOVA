@@ -78,7 +78,7 @@ class ServiceProviderTest(unittest.TestCase):
             FixtureFiles({"bad.bin": 1})
         self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
         with self.assertRaises(NovaError) as ctx:
-            FixtureFiles({"bad\\x00name": b"x"})
+            FixtureFiles({"bad\0name": b"x"})
         self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
 
     def test_fixture_cannot_escape_and_missing_file_is_an_error(self):
