@@ -995,7 +995,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 
 ## Repository branch hygiene guard — 2026-12-30
 
-| Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
+| Repository branch hygiene (implemented, CI verified in PR #451): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. CI run [52712879230](https://github.com/md1god/NOVA/actions/runs/52712879230) passed Python 3.10/3.12/3.13, x64/ARM64 f64 and read-only security audit. Janitor run [52714689893](https://github.com/md1god/NOVA/actions/runs/52714689893) deleted 8 stale task branches with zero unique commits and the merged PR #451 branch; post-run GitHub branch inventory contained only `main` and the open S3-1 branch. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
 
 ## S3-1 text token and n-gram frequency · 2026-12-30
 
