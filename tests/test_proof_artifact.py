@@ -58,7 +58,7 @@ def artifact():
         },
         "proposition": proposition,
         "assumptions": [assumption],
-        "proof": proof_payload("nova.proof-term", "0.1", b"opaque-candidate-proof-bytes"),
+        "proof": proof_payload("candidate.opaque-proof", "0.1", b"opaque-candidate-proof-bytes"),
         "producer": {"tool": "candidate-generator", "version": "0.0.1", "agent_assisted": True},
     }
 
@@ -68,12 +68,13 @@ class ProofArtifactEnvelopeTests(unittest.TestCase):
         value = artifact()
         self.assertIs(validate_proof_artifact(value), value)
         report = proof_artifact_report(value)
-        self.assertEqual(report["format"], "nova.proof-artifact-report/0.1")
+        self.assertEqual(report["format"], "nova.proof-artifact-report/0.2")
         self.assertTrue(report["envelope_valid"])
         self.assertTrue(report["payload_digests_valid"])
         self.assertEqual(report["formal_status"], PROOF_STATUS_INCOMPLETE)
-        self.assertIsNone(report["checker"])
-        self.assertIn("not proof validity", report["reason"])
+        self.assertEqual(report["checker"]["id"], "nova.propositional-kernel")
+        self.assertEqual(report["proof_check"]["status"], "unsupported")
+        self.assertIn("does not establish", report["reason"])
 
     def test_invalid_envelope_fields_are_rejected(self):
         for key in ("unknown", "proof_status"):
