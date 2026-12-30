@@ -1,4 +1,4 @@
-# S3-1 FFT/filter and n-gram/frequency operation contract (design/contract only)
+# S3-1 FFT/filter and n-gram/frequency contract (partial text-frequency implementation)
 
 **Status:** Partial implementation (2026-12-30). The text token and n-gram frequency subset in section 4 is implemented in the validator, reference interpreter and compiled-Python backend. FFT/IFFT/FIR filters and audio frequency decoding remain reserved and unimplemented.
 **Scope:** Contract for signal FFT/filter operations and text n-gram/frequency operations, grounded in existing NOVA ADRs and numeric/OBS contracts. Audio is in scope only as numeric signal input to the FFT/filter path via the X-3/OBS boundary; no audio semantic decoding and no audio n-gram/frequency decoding contract is defined here.
@@ -14,10 +14,10 @@ Signal FFT/filter names remain reserved and have no executable version. The text
 
 ## 1. Safety boundaries (non-overclaim)
 
-- No implementation is implied. Any unknown/undeclared operation name or version MUST fail closed (ADR-0024 / C11).
+- No implementation is implied for reserved signal operations. Any unknown/undeclared operation name or version MUST fail closed (ADR-0024 / C11).
 - No numeric payload carries universal semantic meaning by itself. Signal samples, spectra, filter coefficients, token counts, and n-gram frequencies are typed data; meaning comes only from declared source/units/labels/provenance contract.
 - No silent coercion, truncation, normalization, NaN/Inf substitution, implicit dtype/rank conversion, implicit padding, or implicit windowing.
-- Determinism is classified per ADR-0023 (C10). Operations in this contract are **targeted as pure** only when inputs, algorithm/version, rounding/accuracy contract, and limits are fully specified; until then they remain reserved/unimplemented and MUST NOT be described as stable/deterministic runtime behavior.
+- Determinism is classified per ADR-0023 (C10). The text-frequency operations in section 4 have a pinned tokenizer/normalizer, ordered output and explicit resource limits. Signal operations remain reserved until their algorithm/version, rounding/accuracy contract and limits are fixed; they MUST NOT be described as stable runtime behavior.
 - OBS compatibility is read-only and fail-closed. `NOVA-OBS-ARCHIVE/0.1` remains data interchange; extraction/validation boundaries from X-3 apply. No archive mutation, no partial results.
 - No filesystem/network/model access. No ambient authority.
 
@@ -27,7 +27,7 @@ Signal FFT/filter names remain reserved and have no executable version. The text
 
 - Numeric signal inputs/outputs use finite `f64` / `f64[]` carriers as defined by existing numeric rules and X-3 (`dtype f64`, finite only; NaN/+Inf/-Inf invalid).
 - Shape-aware values, when needed, MUST use the X-3 `nova.tensor-descriptor/0.1` contract (`shape`, row-major, `max_tensor_cells` fail-closed) or an explicitly versioned future descriptor; no ad-hoc shape encoding.
-- Text inputs for n-gram/frequency operations require an explicit token/text representation. S1-2 already provides a `str` scalar on main (`core.str.eq` and versioned `core.str.normalize_arabic.arabic_1`), but there is no frozen tokenization contract, no string/container map result type, and no frequency-result contract for these ops. The blocker is missing tokenization/container/map/frequency-result contract (S1-4/types + C3 decisions), not absence of any string scalar (see section 5).
+- Text inputs for n-gram/frequency operations use the existing `str` scalar (`core.str.eq` and `core.str.normalize_arabic.arabic_1`) and the explicit `whitespace_1` tokenizer/`nova.text-frequency/0.1` JSON-string result contract in section 4. The remaining type gap is a generic Core list/map or typed frequency-result container; it is not a blocker for this JSON-string slice.
 - Complex numbers are not a NOVA Core primitive type in this slice. Any FFT contract that requires complex values MUST declare an explicit representation and is blocked until that representation is versioned.
 
 ### 2.2 Limits (fail closed)
@@ -39,9 +39,13 @@ Signal FFT/filter names remain reserved and have no executable version. The text
 | `max_rank` | <= 4 for tensor descriptors | X-3 |
 | non-finite `f64` | forbidden | existing numeric/X-3 rule |
 | unknown op/version/field | reject | ADR-0024 / schema fail-closed |
-| oversized input/output/window/ngram | reject before execution | fail closed; concrete op limits deferred to implementation contract |
+| text input | <= 16 MiB UTF-8 before and after normalization | `src/nova/ngram.py`; reject before token processing or serialization |
+| text tokens | <= 1,000,000 | `Limits.max_array_length` |
+| text-frequency JSON result | <= 64 MiB | streamed JSON encoding; fail closed on `result_bytes` |
+| n-gram work | <= 20,000,000 window-token visits | `MAX_TEXT_FREQUENCY_WORK`; reject before window enumeration |
+| signal input/output/window | reject when over declared limits | signal-operation limits remain deferred until implementation contract |
 
-Budget interaction (future implementation only): implementations MUST count cells/work under `Budget`/`Limits` and fail closed on exhaustion.
+Budget interaction for future signal operations: implementations MUST count cells/work under `Budget`/`Limits` and fail closed on exhaustion. The text-frequency operations already enforce the limits above.
 
 ## 3. FFT / filter contract (reserved, not implemented)
 
