@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova:agent-envelope-0.1",
+  "title": "NOVA Agent Envelope 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "protocol_version",
+    "message_id",
+    "sender",
+    "recipient",
+    "kind",
+    "payload",
+    "capability_requirements"
+  ],
+  "properties": {
+    "format": {
+      "const": "nova.agent-envelope/0.1"
+    },
+    "protocol_version": {
+      "const": "0.1"
+    },
+    "message_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "sender": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+    },
+    "recipient": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+    },
+    "kind": {
+      "enum": [
+        "proposal",
+        "patch",
+        "test-report",
+        "review",
+        "status"
+      ]
+    },
+    "payload": {
+      "type": "object",
+      "description": "Provider-neutral message body; its semantics are defined by the message kind and the receiver's policy."
+    },
+    "capability_requirements": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Za-z0-9]*\\.[A-Z][A-Za-z0-9]*$"
+      }
+    }
+  },
+  "description": "A bounded message envelope. Declarations do not authenticate peers or grant capabilities; implementations enforce 1 MiB, depth 32 and 100,000 JSON nodes."
+}
