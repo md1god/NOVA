@@ -1052,3 +1052,5 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Binary64 preservation coverage:** added an end-to-end transpose case containing negative zero, the minimum positive subnormal, a large negative finite value, and the maximum finite binary64 value. The test compares packed output bytes with the reference interpreter, not only numeric equality.
 
 - **Malformed batch signature hardening:** batch signature validation now runs before any typed-array unpacking or memory-plan access. A malformed one-field signature previously could raise an incidental Python `ValueError`; it now fails closed with the documented `NovaError` diagnostic before Node is started. Added a regression test proving that behavior.
+
+- **Batch differential coverage expanded:** one Node batch now checks four deterministic rectangular shapes (1×1, 2×3, 3×2, 4×5) against the reference interpreter, comparing packed binary64 bytes for each result. This exercises repeated instances and the aggregate batch-memory accounting in the same call; exact-head CI remains pending.
