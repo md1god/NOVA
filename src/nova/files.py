@@ -5,6 +5,9 @@ No ambient access, no path traversal, no symlink escapes, no network semantics.
 """
 from __future__ import annotations
 
+import errno
+import os
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -129,6 +132,81 @@ def _resolve_scoped_path(root: Path, requested: str, where: str) -> Path:
     return resolved
 
 
+def _open_scoped_file(root: Path, requested: str, where: str) -> tuple[int, int]:
+    """Open a scoped regular file without following symlinks during traversal.
+
+    The earlier path-resolution checks provide clear validation errors. This
+    descriptor-relative walk is the security boundary: every directory and the
+    final file are opened with O_NOFOLLOW, so swapping a checked component for a
+    symlink cannot redirect the subsequent read outside the granted root.
+    """
+    if (
+        os.open not in getattr(os, "supports_dir_fd", set())
+        or not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+    ):
+        _fail(
+            f"{where}: this host cannot safely enforce File.Read path confinement; refusing the read.",
+            code=ErrorCode.EXECUTION_ERROR,
+            category=ErrorCategory.EXECUTION,
+            payload={"where": where, "authority": FILE_READ_AUTHORITY,
+                     "detail": "secure_descriptor_open_unavailable"},
+        )
+
+    parts = Path(requested).parts
+    if not parts:
+        _fail(f"{where}: File.Read target must be a regular file.",
+              code=ErrorCode.EXECUTION_ERROR, category=ErrorCategory.EXECUTION,
+              payload={"where": where})
+
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    file_flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
+    parent_fd: int | None = None
+    file_fd: int | None = None
+    try:
+        # Walk from the filesystem root rather than reopening a checked string
+        # path. This also rejects symlink substitutions in scope-root ancestors.
+        parent_fd = os.open(os.sep, directory_flags)
+        for component in (*root.parts[1:], *parts[:-1]):
+            child_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = child_fd
+
+        file_fd = os.open(parts[-1], file_flags, dir_fd=parent_fd)
+        file_stat = os.fstat(file_fd)
+        if not stat.S_ISREG(file_stat.st_mode):
+            _fail(
+                f"{where}: File.Read target must be a regular file.",
+                code=ErrorCode.EXECUTION_ERROR,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where},
+            )
+        opened_fd = file_fd
+        file_fd = None
+        return opened_fd, file_stat.st_size
+    except FileNotFoundError:
+        _fail(f"{where}: file not found.", code=ErrorCode.EXECUTION_ERROR,
+              category=ErrorCategory.EXECUTION, payload={"where": where})
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+            _fail(
+                f"{where}: symlinks and non-directory path components are not allowed in File.Read paths.",
+                code=ErrorCode.CAPABILITY_AUTHORITY,
+                category=ErrorCategory.CAPABILITY,
+                payload={"where": where, "authority": FILE_READ_AUTHORITY},
+            )
+        _fail(f"{where}: file is not accessible.", code=ErrorCode.EXECUTION_ERROR,
+              category=ErrorCategory.EXECUTION,
+              payload={"where": where, "detail": type(exc).__name__})
+    finally:
+        for descriptor in (file_fd, parent_fd):
+            if descriptor is not None:
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
+
+
 def read_file_bytes(scope: Any, requested: str, max_bytes: Any, where: str, *,
                     max_array_length: int) -> tuple[int, ...]:
     """Read a bounded file as bytes under an explicit scope root. Fail closed."""
@@ -145,35 +223,47 @@ def read_file_bytes(scope: Any, requested: str, max_bytes: Any, where: str, *,
             code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
             payload={"where": where, "limit": max_array_length, "kind": "max_bytes"},
         )
-    path = _resolve_scoped_path(root, requested, where)
+
+    # Retain the lexical/real-path checks for precise diagnostics. The actual
+    # read below uses descriptor-relative O_NOFOLLOW traversal to close the
+    # check-then-open symlink race.
+    _resolve_scoped_path(root, requested, where)
+    file_fd, size = _open_scoped_file(root, requested, where)
     try:
-        size = path.stat().st_size
-    except OSError as exc:
-        _fail(f"{where}: cannot stat file.", code=ErrorCode.EXECUTION_ERROR,
-              category=ErrorCategory.EXECUTION, payload={"where": where, "detail": type(exc).__name__})
-    if size > max_bytes:
-        _fail(
-            f"{where}: file size {size} exceeds max_bytes {max_bytes}.",
-            code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
-            payload={"where": where, "limit": max_bytes, "kind": "file_size", "size": size},
-        )
-    if size > max_array_length:
-        _fail(
-            f"{where}: file size {size} exceeds the limit of {max_array_length}.",
-            code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
-            payload={"where": where, "limit": max_array_length, "kind": "file_size"},
-        )
-    try:
-        # Read at most max_bytes+1 to detect concurrent growth; do not trust stat alone.
-        with open(path, "rb") as handle:
-            data = handle.read(max_bytes + 1)
+        if size > max_bytes:
+            _fail(
+                f"{where}: file size {size} exceeds max_bytes {max_bytes}.",
+                code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
+                payload={"where": where, "limit": max_bytes, "kind": "file_size", "size": size},
+            )
+        if size > max_array_length:
+            _fail(
+                f"{where}: file size {size} exceeds the limit of {max_array_length}.",
+                code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
+                payload={"where": where, "limit": max_array_length, "kind": "file_size"},
+            )
+
+        # Read at most max_bytes+1 from the already-open descriptor. This bounds
+        # memory even if another process grows the file after fstat().
+        data = bytearray()
+        while len(data) < max_bytes + 1:
+            chunk = os.read(file_fd, min(65536, max_bytes + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+        if len(data) > max_bytes:
+            _fail(
+                f"{where}: file read exceeded max_bytes {max_bytes}.",
+                code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
+                payload={"where": where, "limit": max_bytes, "kind": "file_size"},
+            )
+        return tuple(data)
     except OSError as exc:
         _fail(f"{where}: cannot read file.", code=ErrorCode.EXECUTION_ERROR,
-              category=ErrorCategory.EXECUTION, payload={"where": where, "detail": type(exc).__name__})
-    if len(data) > max_bytes:
-        _fail(
-            f"{where}: file read exceeded max_bytes {max_bytes}.",
-            code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE,
-            payload={"where": where, "limit": max_bytes, "kind": "file_size"},
-        )
-    return tuple(data)
+              category=ErrorCategory.EXECUTION,
+              payload={"where": where, "detail": type(exc).__name__})
+    finally:
+        try:
+            os.close(file_fd)
+        except OSError:
+            pass

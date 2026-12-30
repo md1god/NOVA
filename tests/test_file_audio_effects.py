@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from nova.core import Capability, NovaError, execute_module, validate_module
@@ -114,6 +115,61 @@ class FileReadEffectTests(unittest.TestCase):
                 return
             with self.assertRaises(NovaError) as ctx:
                 execute_module(module, None, {"f": grant}, {"path": "leak.txt"})
+            self.assertEqual(ctx.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+
+
+    def test_file_read_rejects_final_symlink_swap_after_path_preflight(self):
+        from nova.files import read_file_bytes
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "scope"
+            root.mkdir()
+            target = root / "allowed.txt"
+            outside = Path(td) / "outside.txt"
+            target.write_bytes(b"inside")
+            outside.write_bytes(b"outside")
+
+            def swap_after_preflight(scope_root, requested, where):
+                checked = target.resolve(strict=True)
+                target.unlink()
+                try:
+                    target.symlink_to(outside)
+                except (OSError, NotImplementedError):
+                    self.skipTest("symlink creation is not permitted")
+                return checked
+
+            with patch("nova.files._resolve_scoped_path", side_effect=swap_after_preflight):
+                with self.assertRaises(NovaError) as ctx:
+                    read_file_bytes(str(root), "allowed.txt", 32, "test", max_array_length=64)
+            self.assertEqual(ctx.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+
+    def test_file_read_rejects_intermediate_directory_symlink_swap(self):
+        from nova.files import read_file_bytes
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "scope"
+            nested = root / "nested"
+            outside = Path(td) / "outside"
+            nested.mkdir(parents=True)
+            outside.mkdir()
+            target = nested / "allowed.txt"
+            external = outside / "allowed.txt"
+            target.write_bytes(b"inside")
+            external.write_bytes(b"outside")
+
+            def swap_after_preflight(scope_root, requested, where):
+                checked = target.resolve(strict=True)
+                nested.rename(root / "nested-original")
+                try:
+                    nested.symlink_to(outside, target_is_directory=True)
+                except (OSError, NotImplementedError):
+                    self.skipTest("directory symlink creation is not permitted")
+                return checked
+
+            with patch("nova.files._resolve_scoped_path", side_effect=swap_after_preflight):
+                with self.assertRaises(NovaError) as ctx:
+                    read_file_bytes(str(root), "nested/allowed.txt", 32, "test",
+                                    max_array_length=64)
             self.assertEqual(ctx.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
 
     def test_file_read_enforces_max_bytes(self):
