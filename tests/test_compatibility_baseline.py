@@ -76,6 +76,31 @@ class CompatibilityBaselineArtifactTests(unittest.TestCase):
         self.assertIn("manifest", baseline["conformance"])
         self.assertIn("runs", baseline["conformance"])
 
+    def test_baseline_doc_matches_manifest_counts_and_references(self):
+        baseline = _load_baseline()
+        doc = (ROOT / "benchmarks" / "COMPATIBILITY-BASELINE.md").read_text(encoding="utf-8")
+        manifest = baseline["conformance"]["manifest"]
+        total = manifest["case_count"]
+        valid = manifest["kind_counts"]["valid"]
+        invalid = manifest["kind_counts"]["invalid"]
+        self.assertEqual(total, valid + invalid)
+        self.assertIn(f"**{total}** total (**{valid} valid**, **{invalid} invalid**)", doc)
+        for backend in ("interpreter", "python", "wasm"):
+            self.assertIn(
+                f'conformance/compatibility-baseline/v0.1-baseline.json',
+                doc,
+            )
+            self.assertIn(backend, doc.lower())
+        runs = baseline["conformance"]["runs"]
+        interp = runs["interpreter"]["counts"]
+        py = runs["python"]["counts"]
+        wasm = runs["wasm"]["counts"]
+        self.assertIn(f"**{interp['passed']} passed / {interp['unsupported']} unsupported / {interp['failed']} failed**", doc)
+        self.assertIn(f"**{py['passed']} passed / {py['unsupported']} unsupported / {py['failed']} failed**", doc)
+        self.assertIn(f"**{wasm['passed']} passed / {wasm['unsupported']} unsupported / {wasm['failed']} failed**", doc)
+        self.assertIn(baseline["baseline_commit"], doc)
+        self.assertIn(baseline["package_version"], doc)
+
     def test_baseline_manifest_matches_current_conformance_inventory(self):
         baseline = _load_baseline()
         manifest = baseline["conformance"]["manifest"]
@@ -94,6 +119,15 @@ class CompatibilityBaselineArtifactTests(unittest.TestCase):
         # Sanity: the v0.1 baseline is non-trivial.
         self.assertGreaterEqual(manifest["kind_counts"]["valid"], 50)
         self.assertGreaterEqual(manifest["kind_counts"]["invalid"], 50)
+        # Every manifest case exists on disk; valid cases have an expected.json.
+        for case in manifest["cases"]:
+            case_path = CONFORMANCE_ROOT / case["path"]
+            self.assertTrue(case_path.exists(), case["path"])
+            if case["kind"] == "valid":
+                self.assertTrue(case_path.with_suffix(".expected.json").exists(), case["path"])
+                self.assertIsNone(case["expect_error"])
+            else:
+                self.assertTrue(case["expect_error"], case["name"])
 
     def test_recorded_runs_cover_manifest_and_have_no_failures(self):
         baseline = _load_baseline()
