@@ -37,6 +37,7 @@ _DOMAIN_BY_PREFIX = (
     ("core.u64.", "u64"),
     ("core.bytes.", "bytes"),
     ("core.str.", "text"),
+    ("core.text.", "text"),
     ("core.i32.", "i32"),
     ("core.bool.", "bool"),
     ("core.region.", "control"),
@@ -115,7 +116,7 @@ def build_catalog() -> dict[str, Any]:
             "i64_ops": len(int64.I64_OPS),
             "u64_ops": len(uint64.U64_OPS),
             "bytes_ops": len(bytes_mod.BYTES_OPS),
-            "text_ops": len([name for name in OPS if name.startswith("core.str.")]),
+            "text_ops": len([name for name in OPS if name.startswith(("core.str.", "core.text."))]),
         },
         "experiment": {
             "experiment_format": EXPERIMENT_FORMAT,
