@@ -77,8 +77,8 @@ class AgentProtocolTests(unittest.TestCase):
             envelope(sender="../attacker"),
             envelope(kind=7),
             envelope(protocol_version="9.9"),
-            envelope(capability_requirements=["File.Read", "Trace.Write"]),
-            envelope(capability_requirements=["Trace.Write", "Trace.Write"]),
+            envelope(capability_requirements=["Trace.Write", "File.Read"]),
+            envelope(capability_requirements=["File.Read", "File.Read"]),
             envelope(payload=[]),
         )
         for value in cases:
