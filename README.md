@@ -1819,3 +1819,5 @@ NOVA now has a small independent kernel for a restricted intuitionistic proposit
 تضم NOVA نواة صغيرة مستقلة لفحص استدلالات منطق القضايا المحدود، مع فروض معلنة وقواعد مغلقة وحدود صارمة للبيانات والعقد والعمق. قد يقرر التقرير أن الاشتقاق فُحص أو رُفض أو غير مدعوم، لكنه يبقي `formal_status: incomplete`: لا يثبت أن رسم NOVA أو مترجمها يحقق القضية، ولا يتحقق من صحة الفروض الخارجية.
 
 - 2026-12-30: S1-4 CI follow-up: corrected the WASM postcondition error classification/message, repaired the binary-header regression assertion, and reconciled the matrix-contract support wording. The fixes are committed on the active branch; exact-head CI is pending.
+
+- 2026-12-30: S1-4 boundary parity follow-up: WASM `f64[]` outputs are now returned as lists, matching the reference interpreter's public result shape while preserving validated binary64 values. The latest CI failure was one tuple-vs-list mismatch; the focused assertions were corrected on the active branch. Exact-head CI is pending.
