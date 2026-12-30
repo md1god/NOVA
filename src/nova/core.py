@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, regions, uint64
+from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, regions, uint64, text_frequency
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .json_limits import preflight_json_tokens
 
@@ -87,6 +87,8 @@ OPS = {
     "core.i32.trace": (("value",), ("i32",), "i32"),
     "core.str.eq": (("left", "right"), ("str", "str"), "bool"),
     "core.str.normalize_arabic.arabic_1": (("value",), ("str",), "str"),
+    "core.text.token.frequency": (("text", "tokenizer", "normalization"), ("str", "str", "str"), "str"),
+    "core.text.ngram.frequency": (("text", "n", "tokenizer", "normalization"), ("str", "i32", "str", "str"), "str"),
 }
 OPS.update(numeric.NUM_OPS)
 OPS.update(int64.I64_OPS)
@@ -1066,6 +1068,12 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 result = args[0] == args[1]
             elif op == "core.str.normalize_arabic.arabic_1":
                 result = normalize_arabic(args[0], ARABIC_NORMALIZATION_FORM)
+            elif op in text_frequency.TEXT_FREQUENCY_OPS:
+                result = text_frequency.evaluate(
+                    op, args, f"Node {node_id}",
+                    max_array_length=limits.max_array_length,
+                    normalize_arabic=normalize_arabic,
+                )
             elif op in bytes_mod.BYTES_OPS:
                 result = bytes_mod.evaluate(op, args, f"Node {node_id}", limits.max_array_length)
             elif op in int64.I64_OPS:
