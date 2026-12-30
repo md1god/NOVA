@@ -406,7 +406,7 @@ def descriptor_from_array(
     source: dict[str, Any] | None = None,
     label: str | None = None,
     unit: str | None = None,
-    kind: str = "stream",
+    kind: str | None = None,
     max_cells: int = MAX_TENSOR_CELLS,
 ) -> dict[str, Any]:
     """Wrap finite f64 values in a strict descriptor with optional validated provenance."""
@@ -418,7 +418,8 @@ def descriptor_from_array(
         expected = list(shape)
     else:
         _fail("descriptor_from_array.shape", "must be a JSON array of positive integers")
-    semantics: dict[str, str] = {"kind": kind}
+    resolved_kind = kind if kind is not None else ("stream" if len(expected) == 1 else "tensor")
+    semantics: dict[str, str] = {"kind": resolved_kind}
     if label is not None:
         semantics["label"] = label
     if unit is not None:

@@ -409,6 +409,59 @@ class TensorStreamOperationTests(unittest.TestCase):
         self.assertEqual(flatten(reshaped), data)
         self.assertEqual(source_desc, before)
 
+    def test_descriptor_from_array_defaults_rank_aware_semantics(self):
+        vector = descriptor_from_array([1.0, 2.0], label="samples")
+        self.assertEqual(vector["semantics"], {"kind": "stream", "label": "samples"})
+        matrix = descriptor_from_array([1.0, 2.0, 3.0, 4.0], shape=[2, 2], label="grid")
+        self.assertEqual(matrix["semantics"], {"kind": "tensor", "label": "grid"})
+        self.assertEqual(matrix["shape"], [2, 2])
+        self.assertEqual(validate_descriptor(matrix), matrix)
+        cube = descriptor_from_array([1.0] * 8, shape=[2, 2, 2])
+        self.assertEqual(cube["semantics"], {"kind": "tensor"})
+        with self.assertRaises(NovaError):
+            descriptor_from_array([1.0], kind="unknown")
+
+    def test_rank3_and_rank4_extraction_and_indexing_preserve_provenance(self):
+        archive = {
+            "format": "NOVA-OBS-ARCHIVE/0.1",
+            "observations": [{
+                "id": "cube-1",
+                "raw": {"cube": [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]},
+            }],
+        }
+        cube = extract_numeric_path(archive, "cube-1", ["raw", "cube"], [2, 2, 2], unit="relative")
+        self.assertEqual(cube["shape"], [2, 2, 2])
+        self.assertEqual(cube["data"], [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
+        self.assertEqual(cube["semantics"], {"kind": "tensor", "unit": "relative"})
+        self.assertEqual(cube["source"]["path"], ["raw", "cube"])
+        self.assertEqual(index(cube, [1, 0, 1]), 6.0)
+        self.assertEqual(evaluate("core.tensor.f64.index", [cube, 1, 0, 1]), 6.0)
+        self.assertEqual(flatten(cube), cube["data"])
+        carrier = descriptor_from_array(
+            cube["data"], shape=[8], source=cube["source"], kind="tensor", unit="relative"
+        )
+        rank4 = reshape(carrier, [2, 2, 2, 1])
+        self.assertEqual(rank4["shape"], [2, 2, 2, 1])
+        self.assertEqual(rank4["source"], cube["source"])
+        self.assertEqual(rank4["semantics"], cube["semantics"])
+        self.assertEqual(index(rank4, [1, 0, 1, 0]), 6.0)
+        for bad in ([0, 0, 0, 1], [2, 0, 0, 0], [1, 0, 1], [1, 0, 1, 0, 0]):
+            with self.subTest(indices=bad), self.assertRaises(NovaError):
+                index(rank4, bad)
+
+    def test_limit_and_overflow_errors_use_structured_taxonomy(self):
+        with self.assertRaises(NovaError) as caught:
+            reshape([1.0, 2.0, 3.0], [1_000_000, 1_000_000])
+        self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
+        self.assertEqual(caught.exception.category, ErrorCategory.VALIDATION)
+        with self.assertRaises(NovaError) as caught:
+            window_sum([1e308, 1e308], 2, 1)
+        self.assertEqual(caught.exception.code, ErrorCode.OVERFLOW)
+        self.assertEqual(caught.exception.category, ErrorCategory.EXECUTION)
+        with self.assertRaises(NovaError) as caught:
+            evaluate("core.stream.f64.window.mean", [[1.0] * 5, 1, 1], max_cells=3)
+        self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
+
 
 if __name__ == "__main__":
     unittest.main()
