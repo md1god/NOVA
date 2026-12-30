@@ -60,7 +60,7 @@ class S31FftFilterNgramContractDocTests(unittest.TestCase):
     def test_s1_2_baseline_and_versioned_tokenization_contract_are_accurate(self):
         text = SPEC.read_text(encoding="utf-8")
         required = [
-            "str scalar",
+            "existing `str` scalar",
             "core.str.eq",
             "core.str.normalize_arabic.arabic_1",
             "whitespace_1",
