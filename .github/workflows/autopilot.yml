@@ -5,6 +5,10 @@ name: NOVA autopilot
 on:
   schedule:
     - cron: '0 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - "tools/autopilot-batches/2026-12-30.json"
   workflow_dispatch:
     inputs:
       only:
@@ -18,7 +22,7 @@ on:
 
 concurrency:
   group: nova-autopilot
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: write
@@ -74,6 +78,23 @@ jobs:
       - name: Record main SHA before autopilot
         id: before
         run: echo "sha_before=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
+      - name: Validate the full roadmap batch manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          registry = json.loads(Path("tools/autopilot_tasks.json").read_text("utf-8"))
+          manifest = json.loads(Path("tools/autopilot-batches/2026-12-30.json").read_text("utf-8"))
+          expected = [task["id"] for task in registry["tasks"]]
+          ids = manifest.get("task_ids")
+          required = {"S2-1", "X-3", "U2-7", "U3-7", "S3-1", "S3-2"}
+          if len(expected) != 128 or ids != expected:
+              raise SystemExit("Batch manifest does not exactly match the 128-task registry")
+          if not required.issubset(ids):
+              raise SystemExit("The six explicitly requested tasks are missing")
+          print("Validated all 128 roadmap task IDs, including the six requested tasks.")
+          PY
       - name: Run the autopilot
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,7 +115,7 @@ jobs:
           GIT_COMMITTER_NAME: nova-autopilot
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           ONLY: ${{ inputs.only }}
-          MINUTES: ${{ inputs.minutes || '55' }}
+          MINUTES: ${{ inputs.minutes || '300' }}
           PYTHONUNBUFFERED: "1"
           NOVA_AUTOPILOT_ISOLATION: "1"
         run: |
