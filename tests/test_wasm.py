@@ -214,7 +214,7 @@ class WasmBatchResponseTests(unittest.TestCase):
         with patch.object(wasm, "node_path", return_value="node"), \
                 patch.object(wasm.subprocess, "run", return_value=fake):
             result = wasm.run_batch([(program, {"matrix": [1.0, 2.0, 3.0, 4.0]})])
-        self.assertEqual(result, [{"result": (1.0, 3.0, 2.0, 4.0)}])
+        self.assertEqual(result, [{"result": [1.0, 3.0, 2.0, 4.0]}])
 
     def test_array_output_decoder_accepts_typed_node_payload(self):
         packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
@@ -223,7 +223,7 @@ class WasmBatchResponseTests(unittest.TestCase):
             "length": 2,
             "data": base64.b64encode(packed).decode("ascii"),
         }
-        self.assertEqual(wasm._decode_wasm_output(payload, "f64[]"), (1.25, -2.5))
+        self.assertEqual(wasm._decode_wasm_output(payload, "f64[]"), [1.25, -2.5])
 
     def test_array_output_decoder_rejects_inconsistent_length(self):
         packed = wasm.wasm_memory.pack_f64_array((1.25, -2.5))
