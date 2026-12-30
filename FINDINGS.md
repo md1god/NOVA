@@ -1069,3 +1069,6 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 
 - **Observed:** after PR #480 merged, `Delete merged PR branch` returned GitHub HTTP 422 `Reference does not exist` because the concurrent prune workflow had already removed the same ref. The branch was verified absent and the prune workflow completed successfully; the failure was an idempotency defect, not a leftover branch.
 - **Fix:** deletion now handles only that exact missing-reference response as successful concurrent cleanup. It still fails on permission, authentication, and all other API errors. `tests/test_delete_merged_branch_workflow.py` covers both successful deletion and the race.
+
+
+- **CI test-harness failure found and fixed:** PR #481 run `52778722030` failed on Python 3.12 and 3.13 because `run_helper()` returned a path inside `TemporaryDirectory`; the directory was removed before the success test read the fake `gh` argument log. The helper now reads and returns the captured arguments while the temporary directory is still alive, and the `main` refusal test checks for a `None` capture. This was a test-fixture lifetime bug; branch deletion behavior itself was not implicated. Fresh exact-head CI is pending.
