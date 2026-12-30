@@ -17,7 +17,7 @@ Rules that keep the cache from hiding a failure:
 This is a speed-up for repeated checks. It is not a proof: a hit means "the same inputs
 gave this answer before", checked only as far as the audit sample goes.
 
-Usage: python -m nova.incremental validate FILE [FILE ...] [--cache DIR] [--full] [--audit N] [--seed S]
+Usage: python -m nova.incremental {validate|replay|conformance} PATH [PATH ...] [--cache DIR] [--full] [--audit N] [--seed S]
 """
 from __future__ import annotations
 
@@ -25,25 +25,42 @@ import argparse
 import hashlib
 import json
 import random
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from .conformance import Skipped, backend_executor, load_cases, run_case
 from .core import NovaError, load_module, validate_module
-from .receipt import canonical
+from .receipt import canonical, verify_receipt
 
 FORMAT = "nova.incremental/0.1"
 DEFAULT_CACHE = ".nova-cache"
 MAX_ENTRY_BYTES = 1_000_000
 
 
-def implementation_stamp(package_dir: Path | None = None) -> str:
-    """Hash of every NOVA source file; any code change invalidates all entries."""
+def runtime_environment() -> dict[str, str]:
+    """Versions of everything outside ``src/nova`` that can change a check result."""
+    found = {"python": sys.version, "platform": sys.platform}
+    for name, tool in (("node", shutil.which("node")), ("cc", shutil.which("cc"))):
+        try:
+            found[name] = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=30,
+                                         check=True).stdout if tool else "absent"
+        except (OSError, subprocess.SubprocessError):
+            found[name] = "unknown"
+    return found
+
+
+def implementation_stamp(package_dir: Path | None = None,
+                         environment: dict[str, str] | None = None) -> str:
+    """Hash of every NOVA source file and the runtime versions; any change invalidates all entries."""
     root = package_dir or Path(__file__).resolve().parent
     digest = hashlib.sha256()
     for path in sorted(root.glob("*.py")):
         digest.update(path.name.encode("utf-8") + b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest())
+    digest.update(canonical(runtime_environment() if environment is None else environment).encode("utf-8"))
     return digest.hexdigest()
 
 
@@ -136,10 +153,43 @@ def validate_file(path: Path) -> dict[str, Any]:
     return {"ok": True, "graphs": {key: list(value) for key, value in report.items()}}
 
 
+def replay_file(path: Path) -> dict[str, Any]:
+    """Receipt verification (which replays the graph); ``ok`` only when there are no problems."""
+    try:
+        problems = verify_receipt(json.loads(path.read_text("utf-8")))
+    except NovaError as error:
+        problems = [str(error)]
+    return {"ok": not problems, "problems": problems}
+
+
+def _case_result(case: Any, execute: Callable[..., dict]) -> dict[str, str]:
+    try:
+        run_case(case, execute)
+    except Skipped as error:
+        return {"status": "skip", "detail": str(error)}
+    except AssertionError as error:
+        return {"status": "fail", "detail": str(error)}
+    return {"status": "pass", "detail": ""}
+
+
+def run_conformance(checker: IncrementalChecker, root: Path | str, backend: str) -> list[dict[str, str]]:
+    """Run the fixtures, reusing results for cases whose source and expectation are unchanged."""
+    execute = backend_executor(backend)
+    results = []
+    for case in load_cases(root):
+        options = {"backend": backend, "name": case.name, "kind": case.kind,
+                   # fixtures may hold inf/nan, which the canonical form refuses, so key on a digest
+                   "expected": hashlib.sha256(json.dumps(case.expected, sort_keys=True).encode("utf-8")).hexdigest()}
+        result, _ = checker.run("conformance", case.path, lambda _path: _case_result(case, execute), options)
+        results.append({"case": f"{case.kind}/{case.name}", **result})
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m nova.incremental")
-    parser.add_argument("command", choices=["validate"])
-    parser.add_argument("files", nargs="+")
+    parser.add_argument("command", choices=["validate", "replay", "conformance"])
+    parser.add_argument("files", nargs="+", help="graph files, receipt files, or one fixture directory")
+    parser.add_argument("--backend", choices=("interpreter", "python", "wasm", "native"), default="interpreter")
     parser.add_argument("--cache", default=DEFAULT_CACHE)
     parser.add_argument("--full", action="store_true", help="ignore the cache and re-run every check")
     parser.add_argument("--audit", type=int, default=0, help="re-run N cached items in full and compare")
@@ -147,11 +197,27 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     checker = IncrementalChecker(args.cache, force=args.full)
     failed = 0
+    if args.command == "conformance":
+        if args.audit:
+            parser.error("--audit is not available for conformance; use --full")
+        try:
+            results = run_conformance(checker, args.files[0], args.backend)
+        except (AssertionError, NovaError, OSError, ValueError) as error:
+            print(f"Cannot run conformance: {error}")
+            return 2
+        counts = {state: sum(r["status"] == state for r in results) for state in ("pass", "skip", "fail")}
+        for item in results:
+            if item["status"] == "fail":
+                print(f"FAIL {item['case']}: {item['detail']}")
+        print(f"pass={counts['pass']} skip={counts['skip']} fail={counts['fail']} "
+              f"hits={checker.hits} misses={checker.misses}")
+        return 1 if counts["fail"] or not results else 0
+    check = validate_file if args.command == "validate" else replay_file
     for name in args.files:
-        result, hit = checker.run("validate", name, validate_file)
+        result, hit = checker.run(args.command, name, check)
         failed += 0 if result["ok"] else 1
         print(f"{'cached' if hit else 'checked'} {'ok' if result['ok'] else 'FAIL'} {name}")
-    problems = checker.audit("validate", args.files, validate_file, sample=args.audit, seed=args.seed)
+    problems = checker.audit(args.command, args.files, check, sample=args.audit, seed=args.seed)
     for problem in problems:
         print(f"AUDIT MISMATCH {problem['path']}", file=sys.stderr)
     print(f"hits={checker.hits} misses={checker.misses} failed={failed}")

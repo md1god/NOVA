@@ -127,21 +127,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No fixtures found under {args.directory}")
         return 2
 
-    execute: Executor = execute_module
-    if args.backend == "python":
-        from .pybackend import execute_module_compiled as execute
-    elif args.backend == "wasm":
-        from . import wasm
-        if wasm.node_path() is None:
-            print("The wasm backend needs Node.js (`node`) on PATH.")
-            return 2
-        execute = wasm.execute_module_wasm
-    elif args.backend == "native":
-        from . import native
-        if native.compiler_path() is None:
-            print("The native backend needs a host C compiler (`cc`) on PATH.")
-            return 2
-        execute = native.execute_module_native
+    try:
+        execute: Executor = backend_executor(args.backend)
+    except ValueError as exc:
+        print(exc)
+        return 2
     failures = skipped = 0
     for case in cases:
         try:
@@ -163,6 +153,26 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"{passed}/{len(cases)} cases conform on backend '{args.backend}'.")
     return 1 if failures else 0
+
+
+def backend_executor(backend: str) -> Executor:
+    """The executor for a backend name; ``ValueError`` if its host tool is missing."""
+    if backend == "interpreter":
+        return execute_module
+    if backend == "python":
+        from .pybackend import execute_module_compiled
+        return execute_module_compiled
+    if backend == "wasm":
+        from . import wasm
+        if wasm.node_path() is None:
+            raise ValueError("The wasm backend needs Node.js (`node`) on PATH.")
+        return wasm.execute_module_wasm
+    if backend == "native":
+        from . import native
+        if native.compiler_path() is None:
+            raise ValueError("The native backend needs a host C compiler (`cc`) on PATH.")
+        return native.execute_module_native
+    raise ValueError(f"unknown backend: {backend}")
 
 
 def _grants(spec: dict[str, str], trace: list[Any]) -> dict[str, Capability]:
