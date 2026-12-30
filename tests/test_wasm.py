@@ -747,6 +747,33 @@ graph main {
         # A completed transpose must leave the loop, not branch back to its header.
         self.assertEqual(len(actual["result"]), 6)
 
+    def test_matrix_transpose_randomized_batch_matches_reference_bit_for_bit(self):
+        module = parse_text("""graph main {
+  input matrix: f64[]
+  input rows: i32
+  input columns: i32
+  result: f64[] = core.f64m.transpose(matrix: matrix, rows: rows, columns: columns)
+  out result = result
+}
+""")
+        program = wasm.compile_graph(module, "main")
+        generator = random.Random(20261230)
+        jobs = []
+        expected = []
+        for rows, columns in ((1, 1), (2, 3), (3, 2), (4, 5)):
+            values = [generator.uniform(-1e100, 1e100) for _ in range(rows * columns)]
+            inputs = {"matrix": values, "rows": rows, "columns": columns}
+            jobs.append((program, inputs))
+            expected.append(execute_module(module, inputs=inputs)["result"])
+        actual = wasm.run_batch(jobs)
+        self.assertEqual(len(actual), len(expected))
+        for result, reference in zip(actual, expected):
+            self.assertIsInstance(result, dict)
+            self.assertEqual(
+                wasm.wasm_memory.pack_f64_array(result["result"]),
+                wasm.wasm_memory.pack_f64_array(reference),
+            )
+
     def test_matrix_transpose_preserves_signed_zero_subnormal_and_extreme_f64_bits(self):
         module = parse_text("""graph main {
   input matrix: f64[]
