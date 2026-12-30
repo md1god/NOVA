@@ -11,7 +11,7 @@ What each executor accepts today (checked against the code; update with every ch
 | `u64` inputs, constants, checked arithmetic, comparisons, and explicit i64↔u64 checked casts | yes | yes | yes | yes | partial (all listed scalar u64 operations; loops/regions retain their separate limits) | unsupported |
 | `str` inputs/constants and `core.str.normalize_arabic.arabic_1` (versioned Arabic normalization) | yes | yes | yes | **unsupported** | **unsupported** | unsupported |
 | Scalar `f64` inputs, constants, arithmetic, comparison, negation, absolute value, square root, and `i32.to_f64` | yes | yes | yes | yes | **unsupported** | unsupported |
-| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, plus bounded `core.f64m.transpose`/`core.f64m.matmul`; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported; `Limits.max_matrix_work` bounds matrix-operation work) | **WASM: unsupported (no f64)** | unsupported |
+| `f64[]` types, inputs, and array operations | yes | yes | yes | partial (`len`, `get`, `core.f64a.dot`, `sum`, `mean`, `min`, `max`, plus bounded `core.f64m.transpose`/`core.f64m.matmul`; exactly ±2^53 integer inputs are supported, values outside that boundary are unsupported; `Limits.max_matrix_work` bounds matrix-operation work) | partial (one `f64[]` input → bounded row-major `core.f64m.transpose` → one `f64[]` output; host-planned wasm32 memory; finite little-endian f64; positive dimensions and exact shape; `max_array_length`, `max_matrix_work`, and 64-MiB aggregate batch-memory limits; `core.f64m.matmul` and other array operations remain unsupported) | unsupported |
 | Track S numerics (statistics, seeded permutation/bootstrap, p-adjust) | yes | yes | yes | partial (deterministic `f64a.rank`/`corr.pearson`/`corr.spearman`/`var.sample`/`std.sample`/`append`, `stats.cohens_d`, `scan.corr.r`/`scan.spearman.r`, `fisher_exact`, `chi_square`, `p_adjust.bonferroni`/`bh`, `confirm.bh`, `split.discovery`/`holdout`; bounded seeded `power.two_proportion`/`mde.two_proportion` with a 5,000,000-unit replay cap; PRNG-dependent permutation/bootstrap/scan remain unsupported) | **unsupported** | unsupported |
 | `require` / `ensure` contracts | yes | yes | yes | yes | yes | yes: graph-level bool predicates |
 | Contract report and restricted static proof (`nova.contracts`) | n/a | n/a | partial (standalone `bool`/`i32` input-bound abstract interpreter; everything outside the subset is `unproved`) | not implemented | not implemented | not implemented |
@@ -138,7 +138,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.f64a.sum | yes | yes | yes | yes | no | no |
 | core.f64a.var.sample | yes | yes | yes | yes | no | no |
 | core.f64m.matmul | yes | yes | yes | yes | no | no |
-| core.f64m.transpose | yes | yes | yes | yes | no | no |
+| core.f64m.transpose | yes | yes | yes | yes | yes | no |
 | core.file.read.bytes | yes | yes | yes | no | no | no |
 | core.i32.add.checked | yes | yes | yes | yes | yes | yes |
 | core.i32.add.wrapping | yes | yes | yes | yes | yes | yes |
@@ -209,7 +209,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.u64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.u64.to_i64.checked | yes | yes | yes | yes | yes | no |
 
-Registered operation counts: validator 108/108; interpreter 108/108; python 108/108; browser 95/108; wasm 46/108; native_c11 18/108.
+Registered operation counts: validator 108/108; interpreter 108/108; python 108/108; browser 95/108; wasm 47/108; native_c11 18/108.
 
 A no means the executor must reject/report this operation as unsupported. The WASM/native columns also enforce the corresponding backend type subset. Effectful operations retain their explicit host-grant requirements; the passport never implies ambient authority.
 
