@@ -1,0 +1,12 @@
+{
+  "format": "nova.embedded-layout/0.1",
+  "target": "nova-freestanding-x86_64",
+  "entry": "nova_entry",
+  "sections": [
+    {"name": ".text", "align": 4096, "flags": "rx"},
+    {"name": ".rodata", "align": 4096, "flags": "r"},
+    {"name": ".data", "align": 4096, "flags": "rw"},
+    {"name": ".bss", "align": 4096, "flags": "rw"}
+  ],
+  "stack_bytes": 65536
+}
