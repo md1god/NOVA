@@ -1,0 +1,27 @@
+module bootstrap_core_subset
+
+graph main {
+  lit7: i32 = const 7
+  c0: i32 = const 0
+  c2: i32 = const 2
+  c3: i32 = const 3
+  c4: i32 = const 4
+  c5: i32 = const 5
+  c6: i32 = const 6
+  c10: i32 = const 10
+  sum: i32 = core.i32.add.checked(left: lit7, right: c0)
+  addv: i32 = core.i32.add.checked(left: c2, right: c3)
+  subv: i32 = core.i32.sub.checked(left: c10, right: c4)
+  mulv: i32 = core.i32.mul.checked(left: c6, right: c7)
+  c7: i32 = const 7
+  eq1: bool = core.i32.eq(left: c5, right: c5b)
+  c5b: i32 = const 5
+  eq0: bool = core.i32.eq(left: c5, right: c6)
+  out lit = lit7
+  out add_zero = sum
+  out add = addv
+  out sub = subv
+  out mul = mulv
+  out eq_true = eq1.value
+  out eq_false = eq0.value
+}
