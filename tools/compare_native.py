@@ -10,6 +10,7 @@ from nova.native import build_executable
 WORKLOADS = [
     {"name":"add", "nova":"examples/add.json", "graph":"main", "expected":'{"answer":42}', "c":"benchmarks/native-comparisons/add.c", "rs":"benchmarks/native-comparisons/add.rs", "py":"benchmarks/native-comparisons/add.py"},
     {"name":"arith", "nova":"benchmarks/native-comparisons/arith.json", "graph":"main", "expected":'{"result":39}', "c":"benchmarks/native-comparisons/arith.c", "rs":"benchmarks/native-comparisons/arith.rs", "py":"benchmarks/native-comparisons/arith.py"},
+    {"name":"mul", "nova":"benchmarks/native-comparisons/mul.json", "graph":"main", "expected":'{"result":42}', "c":"benchmarks/native-comparisons/mul.c", "rs":"benchmarks/native-comparisons/mul.rs", "py":"benchmarks/native-comparisons/mul.py"},
 ]
 
 def run_cmd(cmd, cwd=None):

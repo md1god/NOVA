@@ -1,0 +1,1 @@
+fn main(){ let a:i32=6; let b:i32=7; let c:i32=a*b; println!("{{\"result\":{}}}", c); }
