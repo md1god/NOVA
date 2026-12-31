@@ -219,11 +219,11 @@ class X3TensorContractSchemaTests(unittest.TestCase):
         ):
             self.assertIn(name, spec_text)
             self.assertIn(name, TENSOR_OPS)
-            self.assertNotIn(name, OPS)
+            self.assertEqual(OPS[name][0], TENSOR_OPS[name])
         for name in ("core.stream.f64.window.mean", "core.stream.f64.window.sum"):
             self.assertIn(name, spec_text)
             self.assertIn(name, STREAM_OPS)
-            self.assertNotIn(name, OPS)
+            self.assertEqual(OPS[name][0], STREAM_OPS[name])
         self.assertEqual(MAX_TENSOR_CELLS, 1_000_000)
         self.assertEqual(MAX_RANK, 4)
         with self.assertRaises(NovaError) as caught:
