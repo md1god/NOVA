@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-31-wasm-interop-slice",
+  "date": "2026-12-31",
+  "type": "interop-surface",
+  "surfaces": ["wasm-module-validation", "cli-run-json", "core-graph-fixtures"],
+  "participants": ["nova-reference-python", "nova-wasm-validator"],
+  "fixtures": ["tests/test_wasm_conformance.py", "tests/fixtures/core_golden/"],
+  "evidence": ["PYTHONPATH=src python3 -m unittest tests.test_wasm_conformance -v", "PYTHONPATH=src python3 -m unittest tests.test_wasm -v"],
+  "result": "pass",
+  "notes": "Internal in-repo interop-surface check; not an independent external implementation event."
+}
