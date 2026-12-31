@@ -1148,6 +1148,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Validation highlights:** all request builders produce deep copies; envelope validated before translation; response parser rejects malformed JSON/UTF-8, non-finite values, tool-call argument errors, and responses over 4 MiB; local provider requires explicit endpoint.
 - **Boundary:** pure request/response translation; no network I/O, subprocess calls, streaming, retries, or live provider conformance. Custom adapters can be registered without modifying built-ins; built-ins cannot be unregistered.
 
+## U14-4 — agent roles, scoped permissions, branch isolation, auditable handoffs · 2026-12-31
+
+- **Change:** added `src/nova/agents/__init__.py`, `src/nova/agents/governance.py`, `tests/test_agent_governance.py` (20 tests), `docs/design/agent-governance.md`. Formats: `nova.agent-grant/0.1`, `nova.agent-handoff/0.1`, `nova.agent-handoff-report/0.1`.
+- **Roles:** observer (`read`), planner (`read`,`propose`,`handoff`), implementer (+`write`,`test`), reviewer (`read`,`review`,`handoff`), integrator (`read`,`review`,`integrate`,`handoff`). Handoffs: planner→implementer; implementer→reviewer/planner; reviewer→integrator/implementer; integrator→planner.
+- **Security behavior:** grants bind agent+task+`agent/<agent>/<task>` branch; authorize fails closed with `nova.capability.missing` for role/grant action gaps and `nova.capability.authority_mismatch` for branch mismatch, protected branches (`main`/`master`/`release/*`), protected write paths (`spec/`, `docs/spec/`, `.github/`), and out-of-scope/traversal paths. Handoff construction requires receiver read scope on every changed path, sender write scope for implementer senders (read scope for reviewer/integrator senders; planners cannot hand off changed paths), and distinct base/head commits when paths change.
+- **Audit chain:** handoff digest is SHA-256 over canonical body; `HandoffLog` validates sequence starting at 1, previous-digest linkage, task continuity, agent/role continuity, branch continuity, and unique ids. Report always states `authenticated: false` and `formal_proof: false`.
+- **Boundary:** no authentication/signatures/git enforcement; chain is tamper-evident only relative to an anchored root digest; re-signing the tail is accepted; handoff is not proof work occurred. Existing `nova.agent_protocol` canonical encoder reused.
+
 ## U14-6 — agent skills requiring code, tests, and evidence · 2026-12-31
 
 - **Change:** added `src/nova/agents/skills.py`, `tests/test_agent_skills.py` (12 test methods), `docs/design/agent-skills.md`. Formats: `nova.agent-skill/0.1`, `nova.agent-evidence-packet/0.1`, `nova.agent-evidence-report/0.1`.
