@@ -12,13 +12,13 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 ## Verified status snapshot · ملخص الحالة المثبتة (2026-12-31)
 
-**English.** Current `main` is `45221c49d6a82a46d313bbf996a5cac16a07ab2c` (2026-12-31). Merged since prior snapshot include PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 (merged after required CI checks). Stale/conflicting PRs (#486/#509/#513/#516/#521/#522) were closed with evidence; obsolete branches deleted.
+**English.** Current `main` is `db192e7a949fcb3a73abe2b70c705247f1e81a88` (2026-12-31). Merged since prior snapshot include PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 (merged after required CI checks). Stale/conflicting PRs (#486/#509/#513/#516/#521/#522) were closed with evidence; obsolete branches deleted.
 
-Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes` on `main` `45221c4`): **50/128 complete, 21 partial, 57 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
+Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes` on `main` `db192e7`): **50/128 complete, 25 partial, 53 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
 
 Autopilot/Codex: manual dispatch created run [52931728000](https://github.com/md1god/NOVA/actions/runs/52931728000) (pending/queued by concurrency) behind in-progress run [52924862475](https://github.com/md1god/NOVA/actions/runs/52924862475). Run 52924862475 shows `Validate Codex CLI subscription auth` **success** in Actions, but remained in `Run the autopilot` with no observed log/update during this pass; no end-to-end proof that all three configured models completed real task work. GitHub Actions variables confirm `CODEX_AUTOPILOT_MODELS=gpt-6.3-astra,gpt-6.2-sol,gpt-6.1-terra` and `NOVA_AUTOPILOT_ENABLED=true`; `CODEX_AUTH_JSON` secret exists by name (value not inspected). Local Codex CLI evidence (no secrets printed): `codex-cli 0.180.0`, logged in via ChatGPT, `codex exec` returned `OK`.
 
-**العربية.** `main` الحالي هو `45221c49d6a82a46d313bbf996a5cac16a07ab2c` (2026-12-31). دُمجت PRs متعددة بعد الفحوصات الخضراء (منها #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542). أُغلقت PRs مكررة/قديمة مع دليل وحُذفت فروعها.
+**العربية.** `main` الحالي هو `db192e7a949fcb3a73abe2b70c705247f1e81a88` (2026-12-31). دُمجت PRs متعددة بعد الفحوصات الخضراء (منها #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542). أُغلقت PRs مكررة/قديمة مع دليل وحُذفت فروعها.
 
 مطابقة سجلات المهام (من `tools/autopilot_tasks.json` مقابل `docs/changes`/`docs/proposals` على `main`): **44/128 مكتملة، 6 جزئية، 1 بدون سطر STATUS (U11-1 ومحتواها يشير إلى partial)، 77 مفقودة**. الجدول التفصيلي في [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). هذه مطابقة سجلات وليست إثباتًا بإعادة تشغيل كل مهمة مكتملة تاريخيًا.
 

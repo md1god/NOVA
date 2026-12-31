@@ -1,12 +1,12 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (05a405396abf6b87578d17a466fe707d37ef166e).
+Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (db192e7a949fcb3a73abe2b70c705247f1e81a88).
 
 ## Counts
 
 - complete: 50
-- partial: 21
-- missing: 57
+- partial: 25
+- missing: 53
 - no-status-line: 0
 - total: 128
 
@@ -67,7 +67,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U6-1 | C ABI and C interoperability. | COMPLETE | docs/changes/U6-1.md |
 | U6-2 | Rust and C++ bindings with explicit ownership and error contracts. | PARTIAL | docs/changes/U6-2.md |
 | U6-3 | Python bindings and scientific-library interoperability. | PARTIAL | docs/changes/U6-3.md |
-| U6-4 | JavaScript/TypeScript and WebAssembly bindings. | MISSING | no docs/changes record on main |
+| U6-4 | JavaScript/TypeScript and WebAssembly bindings. | PARTIAL | docs/changes/U6-4.md |
 | U6-5 | Binding generator and ABI compatibility tests. | MISSING | no docs/changes record on main |
 | U7-1 | WASM backend and independent runtime conformance. | MISSING | no docs/changes record on main |
 | U7-2 | WASI and browser capability profiles. | MISSING | no docs/changes record on main |
@@ -82,8 +82,8 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U8-5 | Accessibility, localization, and cross-platform packaging. | MISSING | no docs/changes record on main |
 | U8-6 | Incremental verification: skip re-checking graphs, tests and receipts whose content hashes are unchanged. | COMPLETE | docs/changes/U8-6.md |
 | U9-1 | Native UI and platform abstraction research. | COMPLETE | docs/changes/U9-1.md |
-| U9-2 | Windows/Linux/macOS application templates. | MISSING | no docs/changes record on main |
-| U9-3 | Android/iOS integration after toolchain and ABI validation. | MISSING | no docs/changes record on main |
+| U9-2 | Windows/Linux/macOS application templates. | PARTIAL | docs/changes/U9-2.md |
+| U9-3 | Android/iOS integration after toolchain and ABI validation. | PARTIAL | docs/changes/U9-3.md |
 | U9-4 | Permissions, signing, packaging, updates, and accessibility. | MISSING | no docs/changes record on main |
 | U9-5 | Ship one useful cross-platform reference application. | MISSING | no docs/changes record on main |
 | U10-1 | Graphics abstraction and rendering backend. | COMPLETE | docs/changes/U10-1.md |
@@ -125,7 +125,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U15-4 | Rebuild the compiler with the newly built compiler. | MISSING | no docs/changes record on main |
 | U15-5 | Compare outputs and test across independent environments. | MISSING | no docs/changes record on main |
 | U15-6 | Document bootstrap trust, reproducibility, and remaining trusted components. | MISSING | no docs/changes record on main |
-| U16-1 | Freestanding target and cross-compiler. | MISSING | no docs/changes record on main |
+| U16-1 | Freestanding target and cross-compiler. | PARTIAL | docs/changes/U16-1.md |
 | U16-2 | Startup, linker scripts, memory layout, interrupts, and device access. | MISSING | no docs/changes record on main |
 | U16-3 | Embedded examples and emulator/hardware CI. | MISSING | no docs/changes record on main |
 | U16-4 | Kernel prototype, scheduler, memory management, drivers, and filesystem. | MISSING | no docs/changes record on main |
