@@ -109,5 +109,38 @@ class RefinementSyntaxTest(unittest.TestCase):
         self.assertNotEqual(verdict, "verified", verdict)
 
 
+
+
+class RefinementIdentityTests(unittest.TestCase):
+    """A refinement name is a type name: one module, one definition."""
+
+    def _two_inputs(self, second: str) -> str:
+        return ("graph g {\n input a: i32 in 1..12 as Month\n"
+                f" input b: {second} as Month\n out r = a\n}}\n")
+
+    def test_same_definition_may_be_repeated(self):
+        validate_module(parse_text(self._two_inputs("i32 in 1..12")))
+
+    def test_conflicting_bounds_are_rejected(self):
+        with self.assertRaisesRegex(NovaError, "Month"):
+            validate_module(parse_text(self._two_inputs("i32 in 1..31")))
+
+    def test_conflicting_base_is_rejected(self):
+        with self.assertRaisesRegex(NovaError, "Month"):
+            validate_module(parse_text(self._two_inputs("i64 in 1..12")))
+
+    def test_conflict_across_graphs_is_rejected(self):
+        source = ("graph a {\n input x: i32 in 1..12 as Month\n out r = x\n}\n"
+                  "graph b {\n input x: i32 in 1..31 as Month\n out r = x\n}\n")
+        with self.assertRaisesRegex(NovaError, "Month"):
+            validate_module(parse_text(source))
+
+    def test_null_refinement_is_rejected_not_ignored(self):
+        module = parse_text("graph g {\n input a: i32\n out r = a\n}\n")
+        module["graphs"][0]["nodes"][0]["attributes"] = {"refinement": None}
+        with self.assertRaisesRegex(NovaError, "refinement"):
+            validate_module(module)
+
+
 if __name__ == "__main__":
     unittest.main()

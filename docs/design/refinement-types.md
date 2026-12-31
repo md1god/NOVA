@@ -1,6 +1,6 @@
 # Refinement value types — bounded integer interval slice
 
-**Status:** partial implementation primitive; not integrated into the Core Graph schema or NOVA Text parser.  
+**Status:** implemented for i32, i64 and u64 in NOVA Text, the Core validator and the reference interpreter; other executors reject refined modules.  
 **Motivation:** a named type such as Month = u8 where 1 <= value <= 12 can make a local invariant explicit and checkable. This is inspired by refinement-type ideas; the implementation below does not copy a general predicate language.
 
 ## 1. Deliberately restricted predicate model
@@ -28,20 +28,18 @@ Example:
 
 A successful check establishes only that this particular value is within the declared interval. It is not a proof about all values, the whole program, or a scientific claim.
 
-## 3. Integration boundary still open
+## 3. Core integration and its limits
 
-This slice does **not** add a refinement declaration field to nova.graph/0.1, extend Core's closed type universe, teach NOVA Text to declare named types, or automatically apply checks to Core constants/inputs. Those changes need a versioned serialization/type-identity contract and explicit validator/backend agreement. Until then, callers must use the checked-construction API at their host boundary; they must not claim a graph input of type Month is already enforced by Core.
+- Text: `input month: i32 in 1..12 as Month` and `m: i32 = const 5 in 1..12 as Month`. They lower to the node attribute `{"refinement": {"name", "min", "max"}}` on `core.input` / `core.const`.
+- A name is one type per module: the same name with a different base or bounds is rejected.
+- The validator rejects a constant outside its range. The interpreter checks refined inputs at ingress, including loop-body and region inputs, and raises `nova.validation.invalid_input`.
+- The checked constructor that returns a result is `refinement.try_construct` (host API).
+- Python, WASM and native compilers raise an explicit unsupported error, and the JavaScript verifier fails closed. No executor erases a predicate.
+- Core has no u8 type, so u8 refinements exist only in the host API; a Core `Month` uses i32.
+- Operation results are not refined: a predicate applies to the declared input or constant only.
 
-Next integration work must define canonical serialization and type identity, make constant validation and input ingress consume the same registry, define typed error payload parity, and add tests proving every executor rejects out-of-range values. Unsupported backends must reject the refinement feature rather than erase its predicate.
+A passing check is evidence for that value only, never a proof for all programs.
 
 ## 4. العربية
 
-**الحالة:** تنفيذ جزئي لأدوات الأنواع المقيدة، دون دمجها بعد في مخطط Core Graph أو محلل NOVA Text.
-
-يدعم الإصدار الأول مجالًا صحيحًا مغلقًا فقط: اسم نوع، ونوع أساس u8 أو i32 أو i64 أو u64، وحد أدنى وأقصى صحيحان ثابتان. لا توجد تعبيرات أو دوال يكتبها المستخدم ولا استخدام لـ eval؛ لذا فإن الفحص محدود وينتهي بعد عدد ثابت من مقارنات النوع والنطاق. تُرفض القيم المنطقية صراحةً حتى لا تُعامل كأعداد صحيحة.
-
-تقدم الوحدة check_value للتحقق الذي يرفع NovaError، وtry_construct الذي يعيد نتيجة صريحة دون رفع خطأ عند إخفاق شرط المجال، وسجلًا يرفض الأسماء المكررة. نجاح الفحص دليل على قيمة واحدة فقط، وليس برهانًا على البرنامج كله.
-
-المتبقي هو تعريف تمثيل وإصدار معياري للأنواع المسماة داخل Core، ودمج سجل الأنواع في فحص الثوابت ومدخلات التنفيذ ومطابقة دلالات الخلفيات. لذلك لا ندّعي حتى الآن أن Core يفرض نوع Month تلقائيًا.
-
-STATUS: partial
+الأنواع المقيدة مدعومة على i32 وi64 وu64 في NOVA Text والمدقق والمفسر المرجعي. الاسم الواحد يعني نوعًا واحدًا داخل الوحدة، والثابت المخالف يرفضه المدقق، والمدخل المخالف يعطي خطأ منظمًا عند الدخول، وبقية المنافذ ترفض صراحة. نوع u8 متاح في واجهة المضيف فقط. نجاح الفحص دليل على تلك القيمة وحدها وليس برهانًا على كل البرامج.
