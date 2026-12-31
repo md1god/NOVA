@@ -1189,3 +1189,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Evaluation:** requires complete matrix × arms with unique trialIds/cells; missing/duplicate/unknown/out-of-range raise `nova.execution.precondition_failed` with `violations`. Deterministic sorted output independent of input order. Per-arm `tokenCost` (input/output/total/mean), `validity`/`correctness`/`completion` counts+rates, `repair` rate/attempts/success rate; paired `baselineComparison` deltas, `tokenSavingsFraction` `(source-nova)/source`, paired better/worse/equal and lower/higher counts; `perTask` rows. Report digest, limitations, `authenticated: false`, `formal_proof: false`; `validate_report` checks digest/manifest binding.
 - **CLI:** real subprocess tests cover stdout/`--out`, incomplete matrix exit 2 with violations, duplicate JSON keys, NaN rejection, broken/missing files.
 - **Boundary:** no live model results claimed; only a labelled synthetic fixture exists. Recorded outcomes/tokens are self-reported; correctness depends on preregistered tests; fairness is a protocol obligation.
+
+## U18-2 — Public conformance suites and reference vectors · 2026-12-31
+
+- **Change:** added `conformance/public/manifest.json` (`nova.public-conformance/0.1`), `conformance/public/README.md`, and `tests/test_public_conformance.py` (4 tests). Change note: `docs/changes/U18-2.md`.
+- **Open terms:** manifest declares `license.spdx=MIT`, points to `LICENSE`, and includes an explicit MIT notice; README states suites/reference vectors are published under repository MIT terms with no separate proprietary license.
+- **Suites indexed:** `valid` (53 `.nova` + `.expected.json` reference-vector pairs), `invalid` (93 cases), `property` (1), `compatibility-baseline` (1); total 148 vectors. Manifest counts match actual files.
+- **Coverage/stability:** tests assert manifest covers the actual suite files exactly, every referenced path exists/is unique/has no traversal, and `nova.conformance.load_cases(ROOT/conformance)` loads 53 valid + 93 invalid cases matching the manifest.
+- **Boundary:** reference-vector package/index only; not a certification program, not a third-party audit, and not a claim that every future NOVA feature has a public vector.
