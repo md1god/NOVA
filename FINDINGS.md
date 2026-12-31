@@ -1207,3 +1207,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Suites indexed:** `valid` (53 `.nova` + `.expected.json` reference-vector pairs), `invalid` (93 cases), `property` (1), `compatibility-baseline` (1); total 148 vectors. Manifest counts match actual files.
 - **Coverage/stability:** tests assert manifest covers the actual suite files exactly, every referenced path exists/is unique/has no traversal, and `nova.conformance.load_cases(ROOT/conformance)` loads 53 valid + 93 invalid cases matching the manifest.
 - **Boundary:** reference-vector package/index only; not a certification program, not a third-party audit, and not a claim that every future NOVA feature has a public vector.
+
+## U13-6 — Determinism and numerical tolerance policy per operation · 2026-12-31
+
+- **Change:** added determinism/tolerance policy metadata to `src/nova/numeric.py` (`POLICY_FORMAT= nova.determinism-policy/0.1`, `operation_policy()`, `determinism_policy()`), plus `docs/determinism-policy.md` and `tests/test_determinism_policy.py` (6 tests). Change note: `docs/changes/U13-6.md`.
+- **Coverage:** all 51 `NUM_OPS` have per-op records (`op,family,determinism,number_format,rounding,nan_inf,tolerance,notes`); unknown op fails closed.
+- **Rules captured:** IEEE-754 binary64 + roundTiesToEven primitives; no transcendentals for core f64 arithmetic; NaN/Inf rejected (NovaError). `math.fsum` order-independent sums/dot products; exact rational/ scaled fallbacks for mean/variance/std overflow/underflow paths. SplitMix64 (i32 seed mod 2^64), unbiased rejection sampling, Fisher-Yates. Permutation p-value add-one `(1+count)/(B+1)` two-sided with conservative `TIE_RTOL=1e-12`. Exact integer/rational Fisher exact/chi-square. Seeded deterministic bootstrap/simulation/split/confirm.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_determinism_policy -v` → Ran 6 tests OK. Regression: `tests.test_numeric` → Ran 40 tests OK.
+- **Boundary:** policy over `nova.numeric` NUM_OPS/seeded primitives only; not a WASM/native FP claim beyond existing conformance/runtime contracts; not a statistical accuracy/power guarantee.
