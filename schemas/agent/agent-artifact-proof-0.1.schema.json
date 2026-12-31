@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova:agent-artifact-proof-0.1",
+  "title": "NOVA Agent Artifact proof 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "kind",
+    "artifactId",
+    "producer",
+    "payload",
+    "digest"
+  ],
+  "properties": {
+    "format": {
+      "const": "nova.agent-artifact/0.1"
+    },
+    "kind": {
+      "const": "proof"
+    },
+    "artifactId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proofFormat",
+        "proofDigest",
+        "formalStatus"
+      ],
+      "properties": {
+        "proofFormat": {
+          "type": "string",
+          "enum": [
+            "nova.proof-artifact/0.1"
+          ]
+        },
+        "proofDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "formalStatus": {
+          "type": "string",
+          "enum": [
+            "incomplete",
+            "candidate"
+          ]
+        },
+        "checkerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "description": "Closed NOVA agent artifact envelope. Payload validation is bounded; the digest binds canonical JSON bytes but is not authentication."
+}
