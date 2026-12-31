@@ -1,0 +1,58 @@
+{
+  "format": "nova.backend-probe/0.1",
+  "prototypes": {
+    "cranelift": {
+      "ok": false,
+      "skipped": "Cranelift prototype path not implemented in this harness"
+    },
+    "llvm_clang": {
+      "artifact_exists": true,
+      "ok": true,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    "mlir": {
+      "ok": false,
+      "skipped": "mlir-opt not found; NOVA->MLIR lowering not implemented"
+    }
+  },
+  "tools": {
+    "clang": {
+      "found": true,
+      "path": "/usr/bin/clang",
+      "version_probe": {
+        "ok": true,
+        "returncode": 0,
+        "stderr": "",
+        "stdout": "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin\n"
+      }
+    },
+    "llc": {
+      "found": true,
+      "path": "/usr/bin/llc",
+      "version_probe": {
+        "ok": true,
+        "returncode": 0,
+        "stderr": "",
+        "stdout": "Ubuntu LLVM version 18.1.3\n  Optimized build.\n  Default target: x86_64-pc-linux-gnu\n  Host CPU: icelake-server\n\n  Registered Targets:\n    aarch64     - AArch64 (little endian)\n    aarch64_32  - AArch64 (little endian ILP32)\n    aarch64_be  - AArch64 (big endian)\n    amdgcn      - AMD GCN GPUs\n    arm         - ARM\n    arm64       - ARM64 (little endian)\n    arm64_32    - ARM64 (little endian ILP32)\n    armeb       - ARM (big endian)\n    avr         - Atmel AVR Microcontroller\n    bpf         - B"
+      }
+    },
+    "mlir-opt": {
+      "found": false,
+      "path": null
+    },
+    "mlir-translate": {
+      "found": false,
+      "path": null
+    },
+    "rustc": {
+      "found": false,
+      "path": null
+    },
+    "wasmtime": {
+      "found": false,
+      "path": null
+    }
+  }
+}
