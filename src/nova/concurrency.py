@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import queue
 import threading
+import time
 from typing import Generic, TypeVar
 
 T = TypeVar('T')
@@ -44,3 +45,36 @@ class Channel(Generic[T]):
     def closed(self) -> bool:
         with self._lock:
             return self._closed
+
+class TaskGroup:
+    def __init__(self):
+        self._threads: list[threading.Thread] = []
+        self._errors: list[BaseException] = []
+        self._lock = threading.Lock()
+    def start(self, fn, *args, **kwargs):
+        def run():
+            try:
+                fn(*args, **kwargs)
+            except BaseException as e:
+                with self._lock:
+                    self._errors.append(e)
+        t = threading.Thread(target=run)
+        with self._lock:
+            self._threads.append(t)
+        t.start()
+        return t
+    def join(self, timeout: float | None = None):
+        deadline = None if timeout is None else (time.monotonic() + timeout)
+        for t in list(self._threads):
+            if deadline is None:
+                t.join()
+            else:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    remaining = 0
+                t.join(timeout=remaining)
+        alive = [t for t in self._threads if t.is_alive()]
+        if alive:
+            raise TimeoutError(f'task group join timed out with {len(alive)} running task(s)')
+        if self._errors:
+            raise RuntimeError(f'task group errors: {self._errors!r}')
