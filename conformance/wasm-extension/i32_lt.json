@@ -1,0 +1,50 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "w_cmp",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "a",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 3
+          }
+        },
+        {
+          "id": "b",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 4
+          }
+        },
+        {
+          "id": "c",
+          "op": "core.i32.lt",
+          "version": 1,
+          "inputs": {
+            "left": "a.value",
+            "right": "b.value"
+          },
+          "outputs": {
+            "value": "bool"
+          }
+        }
+      ],
+      "outputs": {
+        "out": "c.value"
+      }
+    }
+  ]
+}
