@@ -74,6 +74,14 @@ This direction is experimental. A conforming frozen rule set still requires the 
 **Implemented now:** `make_receipt` returns a receipt dict and computes digests over canonical JSON; verification re-executes on interpreter and Python backends. File writing is performed by the caller/CLI (`nova-receipt` prints JSON; callers choose where to write). Receipt paths use deep copies where execution/contract projection is needed.
 **Required:** explicit artifact lifecycle rules for larger resource-backed artifacts (files/archives) and host cleanup guarantees for partially written outputs.
 
+## 2.7 Execution scopes, value release and partial effects (added 2026-12-31)
+
+- `nova.resource_scope.ResourceScope` owns capability handles, files, sockets, devices (anything with `close()`/`release()`) and `HostBuffer`s. It releases them in reverse order on success, error, cancellation and interrupts, attempts all of them, keeps the body error over cleanup errors, and can retry a failed release.
+- When a run fails or is cancelled, the interpreter and compiled Python clear the finished execution frames, so the traceback keeps no intermediate values alive. Caller-owned objects (inputs, `node_trace`) are untouched.
+- The raised error carries `effects_performed`: the `(node id, operation)` pairs that completed before the failure. It is not part of the serialized error payload.
+- `nova.resource_scope.atomic_write` replaces an artifact completely or not at all.
+- Not covered: a killed process, frozen ADR-0019/0021/0022 semantics, an arena allocator. WASM and native backends reject capability graphs, so they own no external resources.
+
 ## 3. Evidence (this change)
 
 Tests in `tests/test_lifetime.py` lock observable behavior:
@@ -86,21 +94,19 @@ Tests in `tests/test_lifetime.py` lock observable behavior:
 - `Capability.close()` / `release_capabilities()` provide deterministic, idempotent, best-effort-all-handles cleanup for handler-owned resources and revoke closed capabilities; `Capability` also supports context-manager scope-exit release;
 - `make_receipt` is observationally pure with respect to the caller's module dict.
 
-Gaps intentionally left open (not claimed by this S2-1 slice): arena allocator implementation, default (non-opt-in) automatic execution-scope cleanup for all caller-supplied capability lifetimes, real long-lived external resource capability types beyond trace/file-read scope (network/device/host-buffer handles), WASM/host-boundary lifetime proof, Browser/WASM cancellation parity, and frozen Core v1 semantics.
+- `tests/test_resource_scope.py` locks section 2.7.
 
+Still open, as design decisions rather than this task's runtime work: frozen lifecycle rules (expiry/delegation), an arena allocator, and a cross-backend cancellation contract.
 
 ## Limits (English)
 
-- Partial runtime/docs slice only; does not claim full S2-1 completion.
-- No arena/region allocator or automatic execution-scope release of all intermediate runtime values (Python GC still owns memory).
-- Automatic execution-scope capability cleanup is opt-in (`auto_release_capabilities=True`) for interpreter/compiled Python; default remains manual (`release_capabilities()` / `Capability.close()` / context manager) for backward compatibility.
-- Only trace is a real effectful capability in core execution; file reads are capability-gated but do not hold long-lived external resource handles. No network/device/host-buffer resource capability types.
-- Cancellation exists in interpreter and compiled Python backends but its cross-backend contract is not frozen and there is no Browser/WASM structured parity.
+- No arena/region allocator: the host runtime still owns memory.
+- Automatic capability cleanup is scoped (`ResourceScope`) or opt-in (`auto_release_capabilities=True`); the default stays manual for backward compatibility.
+- Lifecycle rules and cross-backend cancellation are not frozen.
 
-## ?????? (???????)
+## العربية (الحدود)
 
-- ????? ????? (?????/????????/????? ????? ?????) ????? ??????? ?????? ?? S2-1.
-- ?? ???? ??????? arena/region ??? ????? ?????? ??? ????? ??????? ????? ??????? (????? ?????? ?? ???? ??? GC).
-- ????? ??????? ???????? ??? ???? ??????? ??????? (`auto_release_capabilities=True`) ?? ?????? ?????? ?????? ????????? ????? ????????? ???? ?????? (`release_capabilities()` / `Capability.close()` / context manager) ?????? ??? ???????.
-- ?????? ????????? ???????? ?? ?????? ?? trace ???? ????? ??????? ????? ????? ????? ?? ????? ????? ???? ????? ???? ?????. ?? ???? ????? ????? ??????/???????/_buffers ??????.
-- ??????? ????? ?? ?????? ?????? ?????? ???????? ??? ???? ??? ???????? ??? ????? ??? ???? ????? Browser/WASM ???? ??????? ??????.
+- لا يوجد مخصّص ذاكرة من نوع arena؛ لغة المضيف ما زالت تدير الذاكرة.
+- الإغلاق التلقائي يتم داخل `ResourceScope` أو بخيار `auto_release_capabilities=True`، والافتراضي يدوي للتوافق.
+- قواعد دورة الحياة وإلغاء التنفيذ عبر المنافذ غير مجمّدة.
+
