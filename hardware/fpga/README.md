@@ -3,7 +3,7 @@
 ## Status: NO-GO (prototype not justified)
 
 ## Evidence reviewed
-- U17-1: static workload analysis (enchmarks/hardware-workloads/REPORT.md) identifies hot scalar integer/bool ops.
+- U17-1: static workload analysis (enchmarks/hardware-workloads/REPORT.md) identifies hot scalar integer/bool ops.
 - U17-2: optional extension proposals only; no measured hardware speedup.
 - U17-3: analytic relative cost model only (not RTL/silicon measurement).
 - U17-4: model-vs-published-class comparison only; not measured on real optimized hardware.
