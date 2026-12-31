@@ -1,7 +1,7 @@
 import unittest
 
 from nova.network import HttpRequest
-from nova.async_runtime import TaskSpec
+from nova.async_runtime import DbQuery, TaskSpec
 
 
 class AsyncNetworkContractsTests(unittest.TestCase):
@@ -14,6 +14,13 @@ class AsyncNetworkContractsTests(unittest.TestCase):
         TaskSpec('t').validate()
         with self.assertRaises(ValueError):
             TaskSpec('').validate()
+
+    def test_db_query(self):
+        DbQuery('select 1', (), True, 100).validate()
+        with self.assertRaises(ValueError):
+            DbQuery('', ()).validate()
+        with self.assertRaises(ValueError):
+            DbQuery('select 1', [], True, 100).validate()
 
 
 if __name__ == '__main__':
