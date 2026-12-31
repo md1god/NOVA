@@ -31,3 +31,14 @@ def step_velocity(x: float, y: float, vx: float, vy: float, dt: float) -> tuple[
     if dt < 0:
         raise ValueError('dt must be non-negative')
     return (x + vx * dt, y + vy * dt)
+
+
+def clamp_position(x: float, y: float, min_x: float, min_y: float, max_x: float, max_y: float) -> tuple[float, float]:
+    for name,v in [('x',x),('y',y),('min_x',min_x),('min_y',min_y),('max_x',max_x),('max_y',max_y)]:
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            raise TypeError(f'{name} must be number')
+    if float(min_x) > float(max_x) or float(min_y) > float(max_y):
+        raise ValueError('invalid bounds')
+    nx = min(max(float(x), float(min_x)), float(max_x))
+    ny = min(max(float(y), float(min_y)), float(max_y))
+    return nx, ny
