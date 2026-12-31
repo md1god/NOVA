@@ -10,6 +10,7 @@ class NativeComparisonTests(unittest.TestCase):
         workloads={w['workload'] for w in r['workloads']}
         self.assertIn('add', workloads)
         self.assertIn('arith', workloads)
+        self.assertIn('mul', workloads)
         for w in r['workloads']:
             names={x['name'] for x in w['results']}
             self.assertIn('c', names)
