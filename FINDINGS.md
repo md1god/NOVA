@@ -1156,6 +1156,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Audit chain:** handoff digest is SHA-256 over canonical body; `HandoffLog` validates sequence starting at 1, previous-digest linkage, task continuity, agent/role continuity, branch continuity, and unique ids. Report always states `authenticated: false` and `formal_proof: false`.
 - **Boundary:** no authentication/signatures/git enforcement; chain is tamper-evident only relative to an anchored root digest; re-signing the tail is accepted; handoff is not proof work occurred. Existing `nova.agent_protocol` canonical encoder reused.
 
+## U14-5 — independent adversarial review and multi-model disagreement · 2026-12-31
+
+- **Change:** added `src/nova/agent_review.py`, `tests/test_agent_review.py` (11 test methods), `docs/design/agent-review.md`. Formats: `nova.agent-review/0.1`, `nova.agent-review-report/0.1`.
+- **Independence:** author and reviewer are closed `{agent, model}` identities; self-review by same agent or same model is rejected with `nova.capability.authority_mismatch`. Panels require unique reviewer agents and unique reviewer models (multi-model disagreement), unique review ids, and matching target digest.
+- **Verdict rules:** `approve` forbids `blocker`/`major` findings; `reject` requires a blocking finding; `abstain` forbids blocking findings. Findings have bounded ids, four severities, category tokens, and 1..2048 char messages; canonical records sort findings by id.
+- **Decision rules:** `insufficient_reviews` below quorum; `rejected` if any reject at quorum; `approved` only if quorum and every verdict approve; otherwise `needs_resolution` (abstentions/mixed). Report records verdict/severity counts, `unanimous`, `disagreement`, sorted `pairs` agreement, `cross_model`, per-review digests, canonical report digest, `authenticated: false`, `formal_proof: false`.
+- **Boundary:** pure deterministic records/aggregation; no model calls or authentication; identifiers are not verified identities; decisions apply workflow rules only.
+
 ## U18-4 — versioning, deprecation, compatibility, RFC, and security response processes · 2026-12-31
 
 - **Change:** added `docs/standards/governance.md`, `docs/standards/security-response.md`, `tests/test_governance_processes.py` (9 test methods).
