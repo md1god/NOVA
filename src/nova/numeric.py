@@ -24,7 +24,8 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 from typing import Any, Sequence
 
-from .errors import NovaError
+from . import tensor
+from .errors import ErrorCategory, ErrorCode, NovaError
 
 SCALAR_TYPES = ("f64",)
 ARRAY_TYPE = "f64[]"
@@ -99,6 +100,67 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.stats.split.discovery": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
     "core.stats.split.holdout": (("x", "holdout_percent", "seed"), ("f64[]", "i32", "i32"), "f64[]"),
 }
+
+# Typed stream/tensor operations (X-3, docs/design/core-tensor-ops.md). ``tensor`` is a run-time-only
+# f64 value with an explicit shape; shapes and indices are integral f64[] values.
+NUM_OPS.update({
+    "core.stream.f64.window.mean": (("series", "window", "step"), ("f64[]", "i32", "i32"), "f64[]"),
+    "core.stream.f64.window.sum": (("series", "window", "step"), ("f64[]", "i32", "i32"), "f64[]"),
+    "core.tensor.f64.reshape": (("array", "shape"), ("f64[]", "f64[]"), "tensor"),
+    "core.tensor.f64.shape": (("tensor",), ("tensor",), "f64[]"),
+    "core.tensor.f64.flatten": (("tensor",), ("tensor",), "f64[]"),
+    "core.tensor.f64.index": (("tensor", "indices"), ("tensor", "f64[]"), "f64"),
+})
+MAX_WINDOW_WORK = 20_000_000  # windows x window length
+
+
+class TensorValue(tuple):
+    """Immutable row-major f64 cells plus a shape."""
+
+    def __new__(cls, data: Any, shape: tuple[int, ...]) -> "TensorValue":
+        value = super().__new__(cls, data)
+        value.shape = shape
+        return value
+
+
+def _integers(values: Sequence[float], where: str) -> list[int]:
+    if len(values) > tensor.MAX_RANK or any(not v.is_integer() for v in values):
+        raise NovaError(f"{where}: expected at most {tensor.MAX_RANK} whole numbers.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+    return [int(v) for v in values]
+
+
+def _evaluate_tensor(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
+    cells = max(1, min(lim.max_array_length, tensor.MAX_TENSOR_CELLS))
+    if op.startswith("core.stream."):
+        series, window, step = args
+        if 1 <= window <= len(series) and step >= 1:
+            work = ((len(series) - window) // step + 1) * window
+            if work > MAX_WINDOW_WORK:
+                raise NovaError(f"{where}: window work {work} exceeds the limit of {MAX_WINDOW_WORK}.",
+                                code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.VALIDATION)
+        reducer = tensor.window_mean if op.endswith(".mean") else tensor.window_sum
+        return tuple(reducer(list(series), window, step, max_cells=cells))
+    if op == "core.tensor.f64.reshape":
+        array, shape = args
+        dims = tensor._shape(_integers(shape, f"{where}.shape"), cells, f"{where}.shape")
+        if math.prod(dims) != len(array):
+            raise NovaError(f"{where}: shape product must equal array length.",
+                            code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+        return TensorValue(array, dims)
+    value = args[0]
+    if op == "core.tensor.f64.shape":
+        return tuple(float(d) for d in value.shape)
+    if op == "core.tensor.f64.flatten":
+        return tuple(value)
+    indices = _integers(args[1], f"{where}.indices")
+    if len(indices) != len(value.shape) or any(not 0 <= i < d for i, d in zip(indices, value.shape)):
+        raise NovaError(f"{where}: indices are outside the tensor shape {list(value.shape)}.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+    offset = 0
+    for i, dim in zip(indices, value.shape):
+        offset = offset * dim + i
+    return value[offset]
 
 
 # Determinism / numerical tolerance policy (U13-6). This is descriptive metadata
@@ -227,7 +289,11 @@ _FAMILIES = {
 
 _OP_FAMILY = {}
 for _op in NUM_OPS:
-    if _op == "core.i32.to_f64":
+    if _op.startswith("core.tensor."):
+        _OP_FAMILY[_op] = "array_structural"
+    elif _op.startswith("core.stream."):
+        _OP_FAMILY[_op] = "sum_mean"
+    elif _op == "core.i32.to_f64":
         _OP_FAMILY[_op] = "cast"
     elif _op.startswith("core.f64.") and _op.split(".")[-1] in {"eq", "ne", "lt", "le", "gt", "ge"}:
         _OP_FAMILY[_op] = "f64_compare"
@@ -1267,6 +1333,8 @@ def evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
 
 
 def _evaluate(op: str, args: Sequence[Any], where: str, lim: Any) -> Any:
+    if op.startswith(("core.tensor.", "core.stream.")):
+        return _evaluate_tensor(op, args, where, lim)
     if op == "core.i32.to_f64":
         return float(args[0])
     if op.startswith("core.f64."):

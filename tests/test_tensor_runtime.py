@@ -191,7 +191,7 @@ class TensorStreamOperationTests(unittest.TestCase):
             label="samples", unit="relative",
         )
 
-    def test_reserved_names_are_not_registered_core_ops(self):
+    def test_registered_core_ops_match_the_reserved_surface(self):
         self.assertEqual(
             set(TENSOR_OPS),
             {
@@ -205,8 +205,10 @@ class TensorStreamOperationTests(unittest.TestCase):
             set(STREAM_OPS),
             {"core.stream.f64.window.mean", "core.stream.f64.window.sum"},
         )
-        self.assertFalse(set(TENSOR_OPS) & set(OPS))
-        self.assertFalse(set(STREAM_OPS) & set(OPS))
+        for name, inputs in {**TENSOR_OPS, **STREAM_OPS}.items():
+            self.assertEqual(OPS[name][0], inputs, name)
+        self.assertEqual({name for name in OPS if name.startswith(("core.tensor.", "core.stream."))},
+                         set(TENSOR_OPS) | set(STREAM_OPS))
 
     def test_reshape_preserves_data_semantics_and_provenance(self):
         before = copy.deepcopy(self.stream)

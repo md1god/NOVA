@@ -89,9 +89,9 @@ class OperationPassportGenerationTests(unittest.TestCase):
             self.assertEqual(operation["budget_limits"]["max_tokens"], 1_000_000)
         self.assertEqual(ngram["budget_limits"]["max_ngram_work"], 20_000_000)
         self.assertNotIn("max_ngram_work", token["budget_limits"])
-        self.assertEqual(payload["backend_operation_counts"]["validator"], 108)
-        self.assertEqual(payload["backend_operation_counts"]["interpreter"], 108)
-        self.assertEqual(payload["backend_operation_counts"]["python"], 108)
+        self.assertEqual(payload["backend_operation_counts"]["validator"], 114)
+        self.assertEqual(payload["backend_operation_counts"]["interpreter"], 114)
+        self.assertEqual(payload["backend_operation_counts"]["python"], 114)
 
     def test_generation_check_is_deterministic(self):
         proc = subprocess.run(
