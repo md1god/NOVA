@@ -1,12 +1,12 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (58a4781258649b62ee5bb5e01e4b454a409a0009).
+Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (00a4d9c09d4445687a7b37e310c1c54d348f5dd4).
 
 ## Counts
 
 - complete: 50
-- partial: 28
-- missing: 50
+- partial: 32
+- missing: 46
 - no-status-line: 0
 - total: 128
 
@@ -54,7 +54,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U3-6 | Implement host-enforced sandboxing separately from language validation. | MISSING | no docs/changes record on main |
 | U3-7 | Service effects: graphs declare needs, tests and receipts provide deterministic providers. | COMPLETE | docs/changes/U3-7.md |
 | U4-1 | Prototype LLVM, MLIR, and Cranelift paths against the same representative workloads. | PARTIAL | docs/changes/U4-1.md |
-| U4-2 | Select backend(s) by written decision record. | MISSING | no docs/changes record on main |
+| U4-2 | Select backend(s) by written decision record. | PARTIAL | docs/changes/U4-2.md |
 | U4-3 | Implement native code generation, linker integration, debug symbols, and source mapping. | MISSING | no docs/changes record on main |
 | U4-4 | Build Windows and Linux command-line executables; add macOS/AArch64 when validated. | MISSING | no docs/changes record on main |
 | U4-5 | Compare against equivalent C, C++, Rust, and Python programs. | MISSING | no docs/changes record on main |
@@ -119,14 +119,14 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U14-5 | Create independent adversarial review and multi-model disagreement workflows. | COMPLETE | docs/changes/U14-5.md |
 | U14-6 | Build agent skills that produce code + tests + evidence, not code alone. | COMPLETE | docs/changes/U14-6.md |
 | U14-7 | Benchmark token cost, validity, repair rate, correctness, and task completion against... | COMPLETE | docs/changes/U14-7.md |
-| U15-1 | Implement a compiler subset in a systems language. | MISSING | no docs/changes record on main |
+| U15-1 | Implement a compiler subset in a systems language. | PARTIAL | docs/changes/U15-1.md |
 | U15-2 | Implement the same subset in NOVA. | MISSING | no docs/changes record on main |
 | U15-3 | Build NOVA compiler with the trusted bootstrap compiler. | MISSING | no docs/changes record on main |
 | U15-4 | Rebuild the compiler with the newly built compiler. | MISSING | no docs/changes record on main |
 | U15-5 | Compare outputs and test across independent environments. | MISSING | no docs/changes record on main |
 | U15-6 | Document bootstrap trust, reproducibility, and remaining trusted components. | MISSING | no docs/changes record on main |
 | U16-1 | Freestanding target and cross-compiler. | PARTIAL | docs/changes/U16-1.md |
-| U16-2 | Startup, linker scripts, memory layout, interrupts, and device access. | MISSING | no docs/changes record on main |
+| U16-2 | Startup, linker scripts, memory layout, interrupts, and device access. | PARTIAL | docs/changes/U16-2.md |
 | U16-3 | Embedded examples and emulator/hardware CI. | MISSING | no docs/changes record on main |
 | U16-4 | Kernel prototype, scheduler, memory management, drivers, and filesystem. | MISSING | no docs/changes record on main |
 | U16-5 | Userland, networking, security model, and system services. | MISSING | no docs/changes record on main |
@@ -139,7 +139,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U17-6 | Maintain portable software fallback. | MISSING | no docs/changes record on main |
 | U18-1 | Publish stable language, Core, ABI, package, receipt, proof, and agent protocol... | COMPLETE | docs/changes/U18-1.md |
 | U18-2 | Publish conformance suites and reference vectors under open terms. | COMPLETE | docs/changes/U18-2.md |
-| U18-3 | Support at least two independent compiler/runtime implementations. | MISSING | no docs/changes record on main |
+| U18-3 | Support at least two independent compiler/runtime implementations. | PARTIAL | docs/changes/U18-3.md |
 | U18-4 | Define versioning, deprecation, compatibility, RFC, and security response processes. | COMPLETE | docs/changes/U18-4.md |
 | U18-5 | Establish independent implementation and interoperability events. | MISSING | no docs/changes record on main |
 | U18-6 | Build a community-maintained library ecosystem and governance model. | MISSING | no docs/changes record on main |
