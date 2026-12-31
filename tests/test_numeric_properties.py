@@ -548,6 +548,12 @@ class StatisticalOperationLaws(unittest.TestCase):
 
 
 COVERED_BY = {
+    "core.stream.f64.window.mean": "test_stream_window_laws",
+    "core.stream.f64.window.sum": "test_stream_window_laws",
+    "core.tensor.f64.reshape": "test_tensor_round_trip_laws",
+    "core.tensor.f64.shape": "test_tensor_round_trip_laws",
+    "core.tensor.f64.flatten": "test_tensor_round_trip_laws",
+    "core.tensor.f64.index": "test_tensor_round_trip_laws",
     "core.i32.to_f64": "test_i32_to_f64_is_exact_and_monotone",
     "core.f64.add": "test_float_arithmetic_algebraic_laws",
     "core.f64.sub": "test_float_arithmetic_algebraic_laws",
@@ -628,7 +634,38 @@ class MatrixNumericLaws(unittest.TestCase):
                                           for k in range(inner))
                     assert_close(self, result[r * columns + col], expected, rel=1e-13, abs_tol=1e-12)
 
+    def test_stream_window_laws(self):
+        rng = random.Random(3101)
+        for _ in range(25):
+            series = [_moderate(rng) for _ in range(rng.randint(1, 12))]
+            window, step = rng.randint(1, len(series)), rng.randint(1, 4)
+            total = call_op("core.stream.f64.window.sum", series, window, step)
+            mean = call_op("core.stream.f64.window.mean", series, window, step)
+            self.assertEqual(len(total), (len(series) - window) // step + 1)
+            self.assertEqual(total, [math.fsum(series[i * step:i * step + window]) for i in range(len(total))])
+            self.assertEqual(mean, [value / window for value in total])
 
+    def test_tensor_round_trip_laws(self):
+        rng = random.Random(3102)
+        for _ in range(25):
+            rows, columns = rng.randint(1, 4), rng.randint(1, 4)
+            data = [_moderate(rng) for _ in range(rows * columns)]
+            row, column = rng.randrange(rows), rng.randrange(columns)
+            nodes = [{"id": name, "op": "core.input", "version": 1, "inputs": {},
+                      "outputs": {"value": "f64[]"}, "attributes": {}} for name in ("x", "d", "i")]
+            for node_id, op, inputs, kind in (
+                    ("t", "core.tensor.f64.reshape", {"array": "x", "shape": "d"}, "tensor"),
+                    ("s", "core.tensor.f64.shape", {"tensor": "t"}, "f64[]"),
+                    ("f", "core.tensor.f64.flatten", {"tensor": "t"}, "f64[]"),
+                    ("v", "core.tensor.f64.index", {"tensor": "t", "indices": "i"}, "f64")):
+                nodes.append({"id": node_id, "op": op, "version": 1, "attributes": {},
+                              "inputs": {k: f"{v}.value" for k, v in inputs.items()},
+                              "outputs": {"value": kind}})
+            module = {"format": "nova.graph/0.1", "module": "tensor-laws", "graphs": [
+                {"name": "main", "nodes": nodes,
+                 "outputs": {"s": "s.value", "f": "f.value", "v": "v.value"}}]}
+            out = execute_module(module, inputs={"x": data, "d": [rows, columns], "i": [row, column]})
+            self.assertEqual(out, {"s": [rows, columns], "f": data, "v": data[row * columns + column]})
 
 
 class NumericPropertyCoverage(unittest.TestCase):

@@ -410,15 +410,15 @@
     "generator": "tools/nova_feature_manifest.py",
     "operation_registry": {
       "browser_operation_count": 95,
-      "core_operation_count": 108,
+      "core_operation_count": 114,
       "native_c11_operation_count": 18,
       "passport_format": "nova.operation-passports/0.1",
       "supported_operation_counts": {
         "browser": 95,
-        "interpreter": 108,
+        "interpreter": 114,
         "native_c11": 18,
-        "python": 108,
-        "validator": 108,
+        "python": 114,
+        "validator": 114,
         "wasm": 47
       },
       "wasm_operation_count": 48

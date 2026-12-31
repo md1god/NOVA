@@ -120,7 +120,7 @@ def read_source(grant: Any, where: str) -> int:
 
 
 INPUT_TYPES = {"i32", "i64", "u64", "bool", "f64", "f64[]", "str", "bytes"}
-VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str", "bytes"}
+VALUE_TYPES = {"bool", "i32", "i64", "u64", "f64", "f64[]", "str", "bytes", "tensor"}
 _AUTHORITY = re.compile(r"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$")
 _CAP_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -678,6 +678,8 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             producer, value_name = _split_ref(ref, f"graph output {output_name}")
             _require((producer, value_name) in output_types,
                      f"Graph {name}: invalid graph output reference {ref!r}.")
+            _require(output_types[(producer, value_name)] != "tensor",
+                     f"Graph {name}: a tensor cannot be a graph output; use flatten or shape.")
 
         for kind in ("requires", "ensures"):
             declared = graph.get(kind, [])
@@ -877,6 +879,8 @@ _RESAMPLING = {"core.stats.permutation_test.spearman": 2, "core.stats.permutatio
 
 def _work_units(op: str, args: list[Any]) -> int:
     work = 1 + sum(len(a) for a in args if isinstance(a, (list, tuple)))
+    if op.startswith("core.stream.") and 1 <= args[1] <= len(args[0]) and args[2] >= 1:
+        work += ((len(args[0]) - args[1]) // args[2] + 1) * args[1]
     index = _RESAMPLING.get(op)
     if index is not None and isinstance(args[index], int) and not isinstance(args[index], bool):
         columns = args[2] if op.startswith("core.stats.scan.") else 1

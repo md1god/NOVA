@@ -194,6 +194,12 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.stats.split.holdout | yes | yes | yes | yes | no | no |
 | core.str.eq | yes | yes | yes | no | no | no |
 | core.str.normalize_arabic.arabic_1 | yes | yes | yes | no | no | no |
+| core.stream.f64.window.mean | yes | yes | yes | no | no | no |
+| core.stream.f64.window.sum | yes | yes | yes | no | no | no |
+| core.tensor.f64.flatten | yes | yes | yes | no | no | no |
+| core.tensor.f64.index | yes | yes | yes | no | no | no |
+| core.tensor.f64.reshape | yes | yes | yes | no | no | no |
+| core.tensor.f64.shape | yes | yes | yes | no | no | no |
 | core.text.ngram.frequency | yes | yes | yes | no | no | no |
 | core.text.token.frequency | yes | yes | yes | no | no | no |
 | core.u64.add.checked | yes | yes | yes | yes | yes | no |
@@ -209,7 +215,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.u64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.u64.to_i64.checked | yes | yes | yes | yes | yes | no |
 
-Registered operation counts: validator 108/108; interpreter 108/108; python 108/108; browser 95/108; wasm 47/108; native_c11 18/108.
+Registered operation counts: validator 114/114; interpreter 114/114; python 114/114; browser 95/114; wasm 47/114; native_c11 18/114.
 
 A no means the executor must reject/report this operation as unsupported. The WASM/native columns also enforce the corresponding backend type subset. Effectful operations retain their explicit host-grant requirements; the passport never implies ambient authority.
 
