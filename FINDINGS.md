@@ -1164,6 +1164,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Decision rules:** `insufficient_reviews` below quorum; `rejected` if any reject at quorum; `approved` only if quorum and every verdict approve; otherwise `needs_resolution` (abstentions/mixed). Report records verdict/severity counts, `unanimous`, `disagreement`, sorted `pairs` agreement, `cross_model`, per-review digests, canonical report digest, `authenticated: false`, `formal_proof: false`.
 - **Boundary:** pure deterministic records/aggregation; no model calls or authentication; identifiers are not verified identities; decisions apply workflow rules only.
 
+## U14-6 — agent skills requiring code, tests, and evidence · 2026-12-31
+
+- **Change:** added `src/nova/agents/skills.py`, `tests/test_agent_skills.py` (12 test methods), `docs/design/agent-skills.md`. Formats: `nova.agent-skill/0.1`, `nova.agent-evidence-packet/0.1`, `nova.agent-evidence-report/0.1`.
+- **Skills:** closed manifests with bounded name/semver/description, sorted unique `requiredKinds` (must include `tests` and a code kind among `core`/`patch`/`source`), sorted unique `evidenceKinds` (`proof`/`receipt`), `minTestsPassed` in 1..1000000, and 1..16 bounded instructions. Built-ins: `close-task` (patch+tests+proof/receipt), `fix-bug` (patch+tests+receipt), `add-feature` (core+source+tests+proof/receipt).
+- **Packets:** bind skill name/version/digest, task id, 1..64 validated artifacts with unique sorted `(kind, artifactId)`, bounded summary, and canonical SHA-256 digest; validation revalidates each artifact and rejects tampering.
+- **Gate:** `check_evidence_packet` raises `nova.execution.precondition_failed` with a `violations` list for skill name/version or digest mismatch (modified instructions invalidate packets), missing required/evidence kinds, non-passed tests artifacts, failed tests, or insufficient passed tests; success returns a canonical evidence report with counts, `authenticated: false`, `formalProof: false`.
+- **Boundary:** embedded artifacts are validated; externally referenced receipt/proof/log content is not re-verified. Digests are integrity, not authentication/authorship; the gate is a workflow check, not proof of correctness or a checked proof.
+
 ## U18-4 — versioning, deprecation, compatibility, RFC, and security response processes · 2026-12-31
 
 - **Change:** added `docs/standards/governance.md`, `docs/standards/security-response.md`, `tests/test_governance_processes.py` (9 test methods).
