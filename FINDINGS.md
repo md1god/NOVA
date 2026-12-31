@@ -1189,3 +1189,13 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Evaluation:** requires complete matrix × arms with unique trialIds/cells; missing/duplicate/unknown/out-of-range raise `nova.execution.precondition_failed` with `violations`. Deterministic sorted output independent of input order. Per-arm `tokenCost` (input/output/total/mean), `validity`/`correctness`/`completion` counts+rates, `repair` rate/attempts/success rate; paired `baselineComparison` deltas, `tokenSavingsFraction` `(source-nova)/source`, paired better/worse/equal and lower/higher counts; `perTask` rows. Report digest, limitations, `authenticated: false`, `formal_proof: false`; `validate_report` checks digest/manifest binding.
 - **CLI:** real subprocess tests cover stdout/`--out`, incomplete matrix exit 2 with violations, duplicate JSON keys, NaN rejection, broken/missing files.
 - **Boundary:** no live model results claimed; only a labelled synthetic fixture exists. Recorded outcomes/tokens are self-reported; correctness depends on preregistered tests; fairness is a protocol obligation.
+
+## U13-2 — Dependency-aware scheduler and effect-aware ordering · 2026-12-31
+
+- **Change:** added `src/nova/scheduler.py` and `tests/test_scheduler.py` (14 tests). Change note: `docs/changes/U13-2.md`.
+- **Dependency-aware order:** `build_dependency_graph` extracts producer/output dependencies and unknown refs; `topological_order` uses deterministic Kahn ordering (smallest node id) with optional required-root dependency-closure urgency (preconditions before unrelated nodes). Cycles/unknown refs/bad shapes fail closed.
+- **Parallel waves:** `parallel_waves` groups the topo order by deepest dependency depth into deterministic dependency-safe waves (independent nodes may share a wave).
+- **Effect-aware ordering:** `check_effect_ordering` detects same-effect conflicts not ordered by an explicit dependency-chain ancestor (same rule as `core.validate_module`); different effect kinds do not conflict. `assert_effect_ordering` fails closed with `nova.validation.invalid_input`.
+- **Plan API:** `schedule_graph` / `schedule_module` emit JSON-safe `nova.schedule/0.1` plans (`order`, `waves`, `dependencies`, `dependents`, `urgent`, `effects`, `effect_violations`) and reject module/graph shape errors, duplicates, and effect conflicts.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_scheduler -v` → Ran 14 tests OK. Includes Core parity check (`core.validate_module` order == scheduler order for a valid traced graph using `core.OP_EFFECTS`).
+- **Boundary:** analysis-only layer; no parallel executor, no Core syntax change, no `core.py` refactor (to avoid validation hot-path drift), no memory/data-race proof.
