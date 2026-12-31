@@ -1,0 +1,66 @@
+[
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t1-alpha-1-nova",
+    "taskId": "T1", "arm": "nova", "model": "model-alpha", "replicate": 1,
+    "tokens": {"input": 100, "output": 20},
+    "valid": true, "correct": true, "completed": true, "repairAttempts": 0,
+    "outputDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t1-alpha-1-source",
+    "taskId": "T1", "arm": "source", "model": "model-alpha", "replicate": 1,
+    "tokens": {"input": 200, "output": 40},
+    "valid": true, "correct": true, "completed": true, "repairAttempts": 0,
+    "outputDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t1-beta-1-nova",
+    "taskId": "T1", "arm": "nova", "model": "model-beta", "replicate": 1,
+    "tokens": {"input": 150, "output": 30},
+    "valid": true, "correct": false, "completed": false, "repairAttempts": 1,
+    "outputDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t1-beta-1-source",
+    "taskId": "T1", "arm": "source", "model": "model-beta", "replicate": 1,
+    "tokens": {"input": 300, "output": 60},
+    "valid": true, "correct": true, "completed": true, "repairAttempts": 0,
+    "outputDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t2-alpha-1-nova",
+    "taskId": "T2", "arm": "nova", "model": "model-alpha", "replicate": 1,
+    "tokens": {"input": 80, "output": 10},
+    "valid": false, "correct": false, "completed": false, "repairAttempts": 2,
+    "outputDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t2-alpha-1-source",
+    "taskId": "T2", "arm": "source", "model": "model-alpha", "replicate": 1,
+    "tokens": {"input": 100, "output": 20},
+    "valid": true, "correct": true, "completed": true, "repairAttempts": 1,
+    "outputDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t2-beta-1-nova",
+    "taskId": "T2", "arm": "nova", "model": "model-beta", "replicate": 1,
+    "tokens": {"input": 120, "output": 20},
+    "valid": true, "correct": true, "completed": true, "repairAttempts": 0,
+    "outputDigest": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  {
+    "format": "nova.agent-benchmark-trial/0.1",
+    "trialId": "t2-beta-1-source",
+    "taskId": "T2", "arm": "source", "model": "model-beta", "replicate": 1,
+    "tokens": {"input": 240, "output": 40},
+    "valid": true, "correct": true, "completed": true, "repairAttempts": 0,
+    "outputDigest": "2222222222222222222222222222222222222222222222222222222222222222"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "format": "nova.agent-benchmark/0.1",
+  "benchmarkId": "sample-synthetic",
+  "description": "Synthetic fixture for harness tests only; not empirical model data.",
+  "tasks": [
+    {"taskId": "T1", "description": "Add a bounded checksum helper with tests."},
+    {"taskId": "T2", "description": "Fix an off-by-one loop bound with a regression test."}
+  ],
+  "models": ["model-alpha", "model-beta"],
+  "replicates": 1
+}
