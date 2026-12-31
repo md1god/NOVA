@@ -42,3 +42,36 @@ def clamp_position(x: float, y: float, min_x: float, min_y: float, max_x: float,
     nx = min(max(float(x), float(min_x)), float(max_x))
     ny = min(max(float(y), float(min_y)), float(max_y))
     return nx, ny
+
+def grid_path(start: tuple[int,int], goal: tuple[int,int], blocked: set[tuple[int,int]], width: int, height: int) -> list[tuple[int,int]]:
+    """Deterministic 4-neighborhood BFS path on a grid (U10-4 navigation slice)."""
+    if width <= 0 or height <= 0:
+        raise ValueError('grid size must be positive')
+    for p in (start, goal):
+        if not (0 <= p[0] < width and 0 <= p[1] < height):
+            raise ValueError('point out of bounds')
+    if start in blocked or goal in blocked:
+        return []
+    from collections import deque
+    q = deque([start])
+    prev = {start: None}
+    dirs = [(1,0),(-1,0),(0,1),(0,-1)]  # deterministic order
+    while q:
+        cur = q.popleft()
+        if cur == goal:
+            break
+        for dx,dy in dirs:
+            nx,ny = cur[0]+dx, cur[1]+dy
+            np = (nx,ny)
+            if 0 <= nx < width and 0 <= ny < height and np not in blocked and np not in prev:
+                prev[np] = cur
+                q.append(np)
+    if goal not in prev:
+        return []
+    path = []
+    cur = goal
+    while cur is not None:
+        path.append(cur)
+        cur = prev[cur]
+    path.reverse()
+    return path
