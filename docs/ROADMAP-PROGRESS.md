@@ -1,12 +1,12 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (db192e7a949fcb3a73abe2b70c705247f1e81a88).
+Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (33241071a28372f595c56cf6710660149cc0f92a).
 
 ## Counts
 
 - complete: 50
-- partial: 25
-- missing: 53
+- partial: 28
+- missing: 50
 - no-status-line: 0
 - total: 128
 
@@ -48,7 +48,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U2-7 | Refinement value types: a named type carries a decidable predicate checked at validation and at ingress. | COMPLETE | docs/changes/U2-7.md |
 | U3-1 | Compare ownership/borrowing, regions, reference counting, and tracing GC. | COMPLETE | docs/changes/U3-1.md |
 | U3-2 | Specify lifetimes, allocation, layout, aliasing, atomics, and unsafe boundaries. | COMPLETE | docs/changes/U3-2.md |
-| U3-3 | Implement typed errors, cancellation, cleanup, and structured concurrency semantics. | MISSING | no docs/changes record on main |
+| U3-3 | Implement typed errors, cancellation, cleanup, and structured concurrency semantics. | PARTIAL | docs/changes/U3-3.md |
 | U3-4 | Generalize capabilities and effects with scope, attenuation, expiry, resource... | MISSING | no docs/changes record on main |
 | U3-5 | Add CPU, memory, recursion, file, network, and device budgets. | MISSING | no docs/changes record on main |
 | U3-6 | Implement host-enforced sandboxing separately from language validation. | MISSING | no docs/changes record on main |
@@ -59,8 +59,8 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U4-4 | Build Windows and Linux command-line executables; add macOS/AArch64 when validated. | MISSING | no docs/changes record on main |
 | U4-5 | Compare against equivalent C, C++, Rust, and Python programs. | MISSING | no docs/changes record on main |
 | U4-6 | Publish reproducible performance and binary-size reports. | MISSING | no docs/changes record on main |
-| U5-1 | Implement collections, strings, Unicode, math, time, files, processes, serialization,... | MISSING | no docs/changes record on main |
-| U5-2 | Add networking, async, concurrency, database interfaces, and platform APIs. | MISSING | no docs/changes record on main |
+| U5-1 | Implement collections, strings, Unicode, math, time, files, processes, serialization,... | PARTIAL | docs/changes/U5-1.md |
+| U5-2 | Add networking, async, concurrency, database interfaces, and platform APIs. | PARTIAL | docs/changes/U5-2.md |
 | U5-3 | Design package manager, registry, lockfiles, content-addressed storage, and offline cache. | MISSING | no docs/changes record on main |
 | U5-4 | Add signatures, SBOM, license metadata, vulnerability advisories, and reproducible builds. | MISSING | no docs/changes record on main |
 | U5-5 | Establish library review, maintenance, and deprecation policy. | MISSING | no docs/changes record on main |
