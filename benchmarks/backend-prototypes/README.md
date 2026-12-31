@@ -1,4 +1,4 @@
-# U4-1 backend prototype probe
+# Backend prototypes (U4-1)
 
-- probe_backends.py probes LLVM/Clang, MLIR, and Cranelift tool availability and attempts a representative C compile via clang when present.
-- REPORT.json is a captured probe result from Codespace.
+This directory records prototype notes/fixtures for LLVM/MLIR/Cranelift backend exploration.
+No production backend is selected in this slice.
