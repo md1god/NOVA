@@ -360,9 +360,9 @@ def refinement_of(node: dict[str, Any], where: str) -> "refinement.RefinementTyp
     i32, i64 and u64 nodes; the node's value stays a plain integer of that base type.
     """
     attrs = node.get("attributes", {})
-    declared = attrs.get("refinement") if isinstance(attrs, dict) else None
-    if declared is None:
+    if not isinstance(attrs, dict) or "refinement" not in attrs:
         return None
+    declared = attrs["refinement"]
     value_type = node["outputs"]["value"]
     _require(value_type in REFINEMENT_BASES,
              f"{where}: a refinement needs an i32, i64 or u64 base type, not {value_type!r}.")
@@ -745,7 +745,25 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             for output_name, ref in current_graph.get("outputs", {}).items():
                 _require(_split_ref(ref, f"graph output {output_name}")[0] not in current_taint,
                          f"Graph {graph_name}: adjusted_only: output {output_name} carries an unadjusted p-value.")
+    _check_refinement_identity(module)
     return orders
+
+
+def _check_refinement_identity(module: dict[str, Any]) -> None:
+    """A refinement name denotes one type per module: the same base and bounds everywhere."""
+    seen: dict[str, "refinement.RefinementType"] = {}
+    for graph in module["graphs"]:
+        for node in graph["nodes"]:
+            if node["op"] not in ("core.input", "core.const"):
+                continue
+            declared = refinement_of(node, f"Node {node['id']}")
+            if declared is None:
+                continue
+            first = seen.setdefault(declared.name, declared)
+            _require(first == declared,
+                     f"Graph {graph['name']}, node {node['id']}: refinement {declared.name} is "
+                     f"{declared.base_type} in [{declared.minimum}, {declared.maximum}] here but "
+                     f"{first.base_type} in [{first.minimum}, {first.maximum}] elsewhere in the module.")
 
 
 def has_refinements(module: dict[str, Any]) -> bool:

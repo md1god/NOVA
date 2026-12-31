@@ -178,6 +178,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-31) U2-7 follow-up: refinement ranges now exist in NOVA Text (`input month: i32 in 1..12 as Month`), the validator and the interpreter (ingress check, typed `invalid_input`). Python, WASM and native backends and the browser verifier explicitly refuse refined modules; no backend enforces them. Still partial. · أصبحت المجالات المقيدة في صياغة NOVA Text والمدقق والمفسر؛ ومنافذ Python وWASM وnative ومدقق المتصفح ترفضها صراحة ولا يطبقها أي منفذ. تبقى جزئية.
 
+(2026-12-31) U2-7 review after #514: two definitions of one refinement name were accepted and `refinement: null` passed the interpreter; both now fail validation, and U2-7 is marked complete with its recorded limits. · قُبل تعريفان لنفس الاسم وقُبلت القيمة `null`؛ كلاهما مرفوض الآن، وسُجلت U2-7 مكتملة مع حدودها.
+
 ## Rattle research · أبحاث Rattle
 
 Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics/rattle) on 2026-12-24. The useful design lessons for NOVA are proof-oriented function contracts, explicit proof obligations over an intermediate representation, independently checked lowering stages, and a documented trusted base. Rattle is a research preview, not maintained or accepting contributions, and its own README warns that it is unaudited and has known gaps. NOVA records these as research inputs only; no Rattle proof capability, compiler guarantee, or AnTT dependency is claimed. See `docs/LANGUAGE-RESEARCH-MATRIX.md`.
