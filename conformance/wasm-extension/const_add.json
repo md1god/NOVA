@@ -1,0 +1,50 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "w_add",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "a",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 2
+          }
+        },
+        {
+          "id": "b",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 3
+          }
+        },
+        {
+          "id": "s",
+          "op": "core.i32.add.checked",
+          "version": 1,
+          "inputs": {
+            "left": "a.value",
+            "right": "b.value"
+          },
+          "outputs": {
+            "value": "i32"
+          }
+        }
+      ],
+      "outputs": {
+        "out": "s.value"
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "w_const",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "c",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 7
+          }
+        }
+      ],
+      "outputs": {
+        "out": "c.value"
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "w_sel",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "cond",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "bool"
+          },
+          "attributes": {
+            "value": true
+          }
+        },
+        {
+          "id": "t",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 10
+          }
+        },
+        {
+          "id": "f",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 20
+          }
+        },
+        {
+          "id": "s",
+          "op": "core.bool.select",
+          "version": 1,
+          "inputs": {
+            "condition": "cond.value",
+            "if_true": "t.value",
+            "if_false": "f.value"
+          },
+          "outputs": {
+            "value": "i32"
+          }
+        }
+      ],
+      "outputs": {
+        "out": "s.value"
+      }
+    }
+  ]
+}
