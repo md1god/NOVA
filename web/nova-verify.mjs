@@ -91,6 +91,33 @@ const OPS = {
 // Any field this verifier does not understand might carry semantics (as `requires`/`ensures` once did),
 // so unknown keys make the receipt "unsupported" instead of being silently ignored.
 const MODULE_KEYS = new Set(["format", "module", "graphs"]);
+const REFINEMENT_NAME = /^[A-Z][A-Za-z0-9_]{0,63}$/;
+const REFINEMENT_BASES = new Map([
+  ["i32", [I32_MIN, I32_MAX]],
+  ["i64", [I64_MIN, I64_MAX]],
+  ["u64", [U64_MIN, U64_MAX]],
+]);
+
+function checkRefinementDecl(attrRef, baseType, id) {
+  if (!isObj(attrRef) || !sameKeys(attrRef, ["name", "min", "max"]))
+    fail(`Node ${id}: refinement must be an object with exactly name, min and max.`);
+  const { name, min, max } = attrRef;
+  if (typeof name !== "string" || !REFINEMENT_NAME.test(name))
+    fail(`Node ${id}: invalid refinement name.`);
+  const range = REFINEMENT_BASES.get(baseType);
+  if (!range)
+    fail(`Node ${id}: a refinement needs an i32, i64 or u64 base type, not ${JSON.stringify(baseType)}.`);
+  const lo = asInt(min, baseType);
+  const hi = asInt(max, baseType);
+  if (lo === null || hi === null || lo > hi || lo < range[0] || hi > range[1])
+    fail(`Node ${id}: invalid refinement: refinement bounds must fit the ${baseType} range [${range[0]}, ${range[1]}].`);
+  return { name, baseType, min: lo, max: hi };
+}
+
+function checkRefinementValue(ref, value, id) {
+  if (value < ref.min || value > ref.max)
+    fail(`Node ${id}: received ${typeof value} outside refinement ${ref.name} (${ref.baseType} in [${ref.min}, ${ref.max}]).`);
+}
 const GRAPH_KEYS = new Set(["name", "nodes", "outputs", "capabilities", "requires", "ensures"]);
 const NODE_KEYS = new Set(["id", "op", "version", "inputs", "outputs", "attributes", "capability"]);
 const RECEIPT_KEYS = new Set(["format", "graph", "module", "inputs", "result", "digests", "backends", "contracts", "trustedBase", "assumptions"]);
@@ -1319,6 +1346,7 @@ function validateGraph(graph) {
   }
   const types = new Map();
   const deps = new Map();
+  const refinements = new Map();
   for (const [id, node] of byId) {
     const op = node.op;
     if (typeof op !== "string") fail(`Node ${id}: missing operation.`);
@@ -1335,23 +1363,33 @@ function validateGraph(graph) {
     }
     deps.set(id, new Set());
     if (op === "core.input") {
-      if (Object.keys(inputs).length || Object.keys(attrs).length) fail(`Node ${id}: input takes no inputs or attributes.`);
+      if (Object.keys(inputs).length) fail(`Node ${id}: input takes no inputs or attributes.`);
+      const attrKeys = Object.keys(attrs);
+      const hasRef = Object.hasOwn(attrs, "refinement");
+      if (attrKeys.length && !(hasRef && attrKeys.length === 1))
+        fail(`Node ${id}: input takes no inputs and only an optional refinement attribute.`);
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: input outputs value only.`);
       const t = outputs.value;
       if (!VALUE_TYPES.has(t)) {
         if (OTHER_TYPES.has(t)) unsupported(`input type ${t}`);
         fail(`Node ${id}: unsupported input type.`);
       }
+      if (hasRef) refinements.set(id, checkRefinementDecl(attrs.refinement, t, id));
       types.set(id, t);
       continue;
     }
     if (op === "core.const") {
       if (Object.keys(inputs).length) fail(`Node ${id}: const takes no inputs.`);
       if (!sameKeys(outputs, ["value"])) fail(`Node ${id}: const outputs value only.`);
-      if (!sameKeys(attrs, ["value"])) fail(`Node ${id}: const requires exactly one value attribute.`);
+      const attrKeys = Object.keys(attrs);
+      const hasRef = Object.hasOwn(attrs, "refinement");
+      if (!Object.hasOwn(attrs, "value") || !(attrKeys.length === 1 || (hasRef && attrKeys.length === 2)))
+        fail(`Node ${id}: const requires a value attribute and allows only a refinement besides it.`);
       const t = outputs.value, v = attrs.value;
+      let cval = null;
       if (t === "i32" || t === "i64" || t === "u64") {
-        if (asInt(v, t) === null) fail(`Node ${id}: expected an ${t} constant.`);
+        cval = asInt(v, t);
+        if (cval === null) fail(`Node ${id}: expected an ${t} constant.`);
       } else if (t === "f64") {
         if (asF64(v) === null) fail(`Node ${id}: expected a finite numeric constant.`);
       } else if (t === "f64[]") {
@@ -1360,6 +1398,12 @@ function validateGraph(graph) {
         if (typeof v !== "boolean") fail(`Node ${id}: expected bool constant.`);
       } else if (OTHER_TYPES.has(t)) unsupported(`constant type ${t}`);
       else fail(`Node ${id}: unsupported constant type.`);
+      if (hasRef) {
+        const r = checkRefinementDecl(attrs.refinement, t, id);
+        if (cval === null) fail(`Node ${id}: invalid refinement: refinement base_type must be i32, i64 or u64.`);
+        checkRefinementValue(r, cval, id);
+        refinements.set(id, r);
+      }
       types.set(id, t);
       continue;
     }
@@ -1537,7 +1581,7 @@ function validateGraph(graph) {
     }
     contracts[kind] = declared;
   }
-  return { name, byId, order, types, outs, contracts };
+  return { name, byId, order, types, outs, contracts, refinements };
 }
 
 function checkLoops([, info], infos) {
@@ -1643,6 +1687,7 @@ function execute(info, provided, infos) {
   const declared = [...byId].filter(([, n]) => n.op === "core.input").map(([id]) => id);
   for (const k of Object.keys(provided)) if (!declared.includes(k)) fail(`Unknown input ${JSON.stringify(k)}.`);
   const val = new Map();
+  const refinements = info.refinements ?? new Map();
   for (const id of declared) {
     if (!Object.hasOwn(provided, id)) fail(`Node ${id}: missing input value.`);
     const v = provided[id], t = types.get(id);
@@ -1660,6 +1705,8 @@ function execute(info, provided, infos) {
     } else {
       const n = asInt(v, t);
       if (n === null) fail(`Node ${id}: input must be ${t}.`);
+      const r = refinements.get(id);
+      if (r) checkRefinementValue(r, n, id);
       val.set(id, n);
     }
   }

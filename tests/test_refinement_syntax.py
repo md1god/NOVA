@@ -101,12 +101,21 @@ class RefinementSyntaxTest(unittest.TestCase):
                 compile_graph(const_module)
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_browser_verifier_refuses_refined_module(self):
+    def test_browser_verifier_checks_refinement_domain(self):
+        # The browser verifier must enforce the same refinement domain as Core:
+        # valid refined receipts verify; out-of-domain forged values fail.
         from test_browser_verifier import run_js
-        from nova.receipt import make_receipt
+        from nova.receipt import digest, make_receipt
         receipt = make_receipt(parse_text(MONTH), inputs={"month": 11})
-        verdict = run_js({"refined": receipt})["refined"]
-        self.assertNotEqual(verdict, "verified", verdict)
+        bad = dict(receipt)
+        bad["inputs"] = {"month": 13}
+        bad["digests"] = dict(receipt["digests"])
+        bad["digests"]["inputs"] = digest(bad["inputs"])
+        bad["result"] = {"month": 13}
+        bad["digests"]["result"] = digest(bad["result"])
+        verdicts = run_js({"refined_ok": receipt, "refined_bad": bad})
+        self.assertEqual(verdicts["refined_ok"], "verified")
+        self.assertEqual(verdicts["refined_bad"], "failed")
 
 
 
