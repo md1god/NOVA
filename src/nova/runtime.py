@@ -38,3 +38,31 @@ def run_with_cleanup(step, cleanup, *, token: CancelToken | None = None):
         raise
     finally:
         cleanup(err)
+
+class TaskGroup:
+    """Minimal structured task group contract (deterministic, no scheduler)."""
+
+    def __init__(self, *, token: CancelToken | None = None):
+        self.token = token or CancelToken()
+        self._closed = False
+        self._tasks = []
+
+    def add(self, name: str, fn):
+        if self._closed:
+            raise RuntimeError('task group closed')
+        if not name:
+            raise ValueError('name required')
+        self._tasks.append((name, fn))
+
+    def run_all(self):
+        """Run tasks in registration order; cancel stops before next task; cleanup callers handle resources."""
+        results = []
+        for name, fn in self._tasks:
+            self.token.check()
+            results.append((name, fn()))
+        self._closed = True
+        return results
+
+    def cancel(self, reason: str = 'cancelled'):
+        self.token.cancel(reason)
+
