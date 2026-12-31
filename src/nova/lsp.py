@@ -5,6 +5,7 @@ Diagnostics use the canonical parser and Core validator. This is an experimental
 diagnostic server, not a full workspace/indexing LSP.
 """
 from __future__ import annotations
+from .text import parse_text
 
 import json
 import sys
@@ -334,3 +335,24 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def diagnose_text(source: str, *, uri: str = '<memory>') -> dict:
+    """Minimal diagnostics helper (U7-2 slice)."""
+    diags = []
+    try:
+        parse_text(source)
+    except Exception as e:
+        msg = str(e)
+        line = 1
+        import re
+        m = re.search(r'[Ll]ine\s+(\d+)', msg)
+        if m:
+            line = int(m.group(1))
+        diags.append({
+            'range': {'start': {'line': max(line-1,0), 'character': 0}, 'end': {'line': max(line-1,0), 'character': 1}},
+            'severity': 1,
+            'message': msg,
+            'source': 'nova',
+        })
+    return {'uri': uri, 'diagnostics': diags}
