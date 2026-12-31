@@ -1321,6 +1321,87 @@ def matrix_matmul(
         raise NovaError(f"{where}: internal matrix result length mismatch.")
     return tuple(result)
 
+def _f64_fraction(value: float, where: str) -> Fraction:
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(float(value)):
+        raise NovaError(f"{where}: expected finite f64.")
+    return Fraction(float(value))
+
+
+def _fraction_to_f64(value: Fraction, where: str) -> float:
+    try:
+        result = float(value)
+    except OverflowError:
+        raise NovaError(f"{where}: floating-point result is not finite (overflow or invalid operation).") from None
+    return _finite(result, where)
+
+
+def matrix_identity(size: int, where: str, lim: Any) -> tuple[float, ...]:
+    if not isinstance(size, int) or isinstance(size, bool) or size < 1:
+        raise NovaError(f"{where}: identity size must be a positive integer.")
+    cells = _matrix_cells(size, size, where, lim)
+    out = [0.0] * cells
+    for i in range(size):
+        out[i * size + i] = 1.0
+    return tuple(out)
+
+
+def matrix_trace(matrix: Sequence[float], size: int, where: str, lim: Any) -> float:
+    cells = _matrix_cells(size, size, where, lim)
+    if len(matrix) != cells:
+        raise NovaError(f"{where}: matrix has {len(matrix)} element(s); expected {size}x{size} = {cells}.")
+    return _exact_f64_sum([matrix[i * size + i] for i in range(size)], where)
+
+
+def matrix_scale(matrix: Sequence[float], scalar: float, rows: int, columns: int, where: str, lim: Any) -> tuple[float, ...]:
+    cells = _matrix_cells(rows, columns, where, lim)
+    if len(matrix) != cells:
+        raise NovaError(f"{where}: matrix has {len(matrix)} element(s); expected rows x columns = {rows} x {columns}.")
+    s = _f64_fraction(scalar, where)
+    return tuple(_fraction_to_f64(_f64_fraction(v, where) * s, where) for v in matrix)
+
+
+def matrix_add(left: Sequence[float], right: Sequence[float], rows: int, columns: int, where: str, lim: Any) -> tuple[float, ...]:
+    cells = _matrix_cells(rows, columns, where, lim)
+    if len(left) != cells or len(right) != cells:
+        raise NovaError(f"{where}: matrix add expects two {rows}x{columns} matrices.")
+    return tuple(_finite(float(left[i]) + float(right[i]), where) for i in range(cells))
+
+
+def solve_linear_system(a: Sequence[float], b: Sequence[float], n: int, where: str, lim: Any) -> tuple[float, ...]:
+    """Solve A*x=b for small square A using exact rational Gauss elimination, rounded once per output."""
+    cells = _matrix_cells(n, n, where, lim)
+    if n > 64:
+        raise NovaError(f"{where}: linear system size {n} exceeds the supported bound of 64.")
+    if len(a) != cells:
+        raise NovaError(f"{where}: matrix has {len(a)} element(s); expected {n}x{n} = {cells}.")
+    if len(b) != n:
+        raise NovaError(f"{where}: vector has {len(b)} element(s); expected {n}.")
+    m = [[_f64_fraction(a[r * n + c], where) for c in range(n)] + [_f64_fraction(b[r], where)] for r in range(n)]
+    for i in range(n):
+        pivot = None
+        for r in range(i, n):
+            if m[r][i] != 0:
+                pivot = r
+                break
+        if pivot is None:
+            raise NovaError(f"{where}: singular matrix.")
+        if pivot != i:
+            m[i], m[pivot] = m[pivot], m[i]
+        pv = m[i][i]
+        inv = Fraction(1, 1) / pv
+        for c in range(i, n + 1):
+            m[i][c] = m[i][c] * inv
+        for r in range(n):
+            if r == i or m[r][i] == 0:
+                continue
+            factor = m[r][i]
+            if factor == 0:
+                continue
+            for c in range(i, n + 1):
+                m[r][c] = m[r][c] - factor * m[i][c]
+    return tuple(_fraction_to_f64(m[i][n], where) for i in range(n))
+
+
 
 # ---------------------------------------------------------------- dispatcher --------------
 
