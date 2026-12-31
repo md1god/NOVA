@@ -17,5 +17,10 @@ class PhysicsTests(unittest.TestCase):
             step_velocity(0,0,0,0,-1)
 
 
+    def test_grid_path_navigation_deterministic(self):
+        from nova.physics import grid_path
+        path = grid_path((0,0),(2,0), {(1,0)}, 3, 2)
+        self.assertEqual(path, [(0,0),(0,1),(1,1),(2,1),(2,0)])
+
 if __name__ == '__main__':
     unittest.main()
