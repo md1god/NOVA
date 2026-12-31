@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -16,10 +17,18 @@ class IndependentImplementationSliceTests(unittest.TestCase):
         for op in ['PASS lit=7','PASS add=5','PASS sub=6','PASS mul=42','PASS eq=1','PASS eq=0']:
             self.assertIn(op, out.stdout)
 
-    def test_rust_source_mirrors_case_set(self):
-        rust = (ROOT / 'implementations/rust/nova_core_subset.rs').read_text()
-        for token in ['op:"lit"', 'op:"add"', 'op:"sub"', 'op:"mul"', 'op:"eq"', 'NOVA_RUST_SUBSET_OK']:
-            self.assertIn(token, rust)
+    def test_rust_subset_compiles_and_runs(self):
+        src = ROOT / 'implementations/rust/nova_core_subset.rs'
+        exe = ROOT / '.tmp/nova_rust_subset'
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        rustc = shutil.which('rustc') or (str(Path.home()/'.cargo/bin/rustc') if (Path.home()/'.cargo/bin/rustc').exists() else None)
+        if rustc is None:
+            self.skipTest('rustc not available')
+        subprocess.run([rustc,'-O',str(src),'-o',str(exe)], check=True, cwd=ROOT)
+        out = subprocess.run([str(exe)], check=True, capture_output=True, text=True, cwd=ROOT)
+        self.assertIn('NOVA_RUST_SUBSET_OK', out.stdout)
+        for op in ['PASS lit=7','PASS add=5','PASS sub=6','PASS mul=42','PASS eq=1','PASS eq=0']:
+            self.assertIn(op, out.stdout)
 
 
 if __name__ == '__main__':
