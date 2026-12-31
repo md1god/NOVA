@@ -1215,3 +1215,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Rules captured:** IEEE-754 binary64 + roundTiesToEven primitives; no transcendentals for core f64 arithmetic; NaN/Inf rejected (NovaError). `math.fsum` order-independent sums/dot products; exact rational/ scaled fallbacks for mean/variance/std overflow/underflow paths. SplitMix64 (i32 seed mod 2^64), unbiased rejection sampling, Fisher-Yates. Permutation p-value add-one `(1+count)/(B+1)` two-sided with conservative `TIE_RTOL=1e-12`. Exact integer/rational Fisher exact/chi-square. Seeded deterministic bootstrap/simulation/split/confirm.
 - **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_determinism_policy -v` → Ran 6 tests OK. Regression: `tests.test_numeric` → Ran 40 tests OK.
 - **Boundary:** policy over `nova.numeric` NUM_OPS/seeded primitives only; not a WASM/native FP claim beyond existing conformance/runtime contracts; not a statistical accuracy/power guarantee.
+
+## U12-5 — Formal semantics for a stable Core subset · 2026-12-31
+
+- **Change:** added `docs/formal/core-semantics.md` (`nova.core-semantics/0.1`) and `tests/test_formal_semantics.py` (7 tests). Change note: `docs/changes/U12-5.md`.
+- **Subset semantics:** closed abstract syntax; i32/bool domains; DAG dependencies + deterministic topological evaluation environment; rules for `core.const/input`, bool `and/or/not/select`, i32 checked add/sub/mul/div/rem (div0/overflow/MIN-`-1` cases), wrapping add/sub/mul, and i32 comparisons.
+- **Errors/purity:** fail-closed validation/execution codes (`nova.validation.error`, `nova.execution.overflow`, `nova.execution.divide_by_zero`); pure subset ops reject capability fields.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_formal_semantics -v` → Ran 7 tests OK (doc markers + executable semantic cases).
+- **Boundary:** selected stable subset only; operational spec, not mechanized proof/model checking; no WASM/native UB claim.
