@@ -8,7 +8,8 @@ import heapq
 import json
 import math
 import re
-from dataclasses import dataclass
+import traceback
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -835,6 +836,13 @@ class _ExecutionBudgetState:
     steps: int = 0
     work: int = 0
     region_work: int = 0
+    effects: list[tuple[str, str]] = field(default_factory=list)
+
+
+def _end_failed_run(error: BaseException, state: _ExecutionBudgetState) -> None:
+    """Release the values a failed run still holds and report the effects it had performed."""
+    traceback.clear_frames(error.__traceback__)
+    error.effects_performed = tuple(state.effects)  # type: ignore[attr-defined]
 
 
 def _charge_region_work(
@@ -908,13 +916,23 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     When ``auto_release_capabilities`` is true, granted capabilities are released in
     deterministic order on both success and failure (original execution errors win).
     """
+    state = _budget_state if _budget_state is not None else _ExecutionBudgetState()
+
+    def run() -> dict[str, Any]:
+        try:
+            return _execute_module_impl(module, graph_name, capabilities, inputs, limits, node_trace,
+                                        budget, _orders, state, cancelled)
+        except BaseException as error:
+            _end_failed_run(error, state)
+            raise
+
     if not auto_release_capabilities:
-        return _execute_module_impl(module, graph_name, capabilities, inputs, limits, node_trace, budget, _orders, _budget_state, cancelled)
+        return run()
     grants = dict(capabilities or {})
     _exec_error: BaseException | None = None
     _exec_result: dict[str, Any] | None = None
     try:
-        _exec_result = _execute_module_impl(module, graph_name, capabilities, inputs, limits, node_trace, budget, _orders, _budget_state, cancelled)
+        _exec_result = run()
     except BaseException as _e:
         _exec_error = _e
     try:
@@ -1135,15 +1153,18 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
                 if grant.handler is not None:
                     grant.handler(args[0])
+                budget_state.effects.append((node_id, op))
                 result = args[0]
             elif op in SOURCE_OPS:
                 grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
                 result = read_source(grant, f"Node {node_id}")
+                budget_state.effects.append((node_id, op))
             elif op == "core.file.read.bytes":
                 grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
                 result = files_mod.read_file_bytes(
                     grant.scope, args[0], args[1], f"Node {node_id}", max_array_length=limits.max_array_length
                 )
+                budget_state.effects.append((node_id, op))
             elif op == "core.str.eq":
                 result = args[0] == args[1]
             elif op == "core.str.normalize_arabic.arabic_1":

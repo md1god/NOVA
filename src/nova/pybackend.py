@@ -20,7 +20,7 @@ from .core import (
     SOURCE_OPS, read_source,
     ARABIC_NORMALIZATION_FORM, default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError,
-    _ExecutionBudgetState, _charge_region_work, _split_ref, bind_inputs, has_refinements,
+    _ExecutionBudgetState, _charge_region_work, _end_failed_run, _split_ref, bind_inputs, has_refinements,
     i32_div, i32_rem, normalize_arabic, validate_module, wrap_i32,
 )
 from .errors import ErrorCategory, ErrorCode
@@ -143,7 +143,11 @@ class CompiledGraph:
             cancelled: Callable[[], bool] | None = None,
             *, _region_state: _ExecutionBudgetState | None = None) -> dict[str, Any]:
         region_state = _region_state if _region_state is not None else _ExecutionBudgetState()
-        return self._run(dict(capabilities or {}), inputs, cancelled, region_state)
+        try:
+            return self._run(dict(capabilities or {}), inputs, cancelled, region_state)
+        except BaseException as error:
+            _end_failed_run(error, region_state)
+            raise
 
 
 class PythonBackendUnsupported(NovaError):
@@ -263,15 +267,18 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             authority = OP_EFFECTS[op]["requires"]
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    if _g.handler is not None:\n        _g.handler({args[0]})")
+            lines.append(f"    region_state.effects.append(({node_id!r}, {op!r}))")
             lines.append(f"    {target} = {args[0]}")
         elif op in SOURCE_OPS:
             authority = OP_EFFECTS[op]["requires"]
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    {target} = _source(_g, {where!r})")
+            lines.append(f"    region_state.effects.append(({node_id!r}, {op!r}))")
         elif op == "core.file.read.bytes":
             authority = OP_EFFECTS[op]["requires"]
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    {target} = _file_read(_g.scope, {args[0]}, {args[1]}, {where!r})")
+            lines.append(f"    region_state.effects.append(({node_id!r}, {op!r}))")
         elif op == "core.str.eq":
             lines.append(f"    {target} = {args[0]} == {args[1]}")
         elif op == "core.str.normalize_arabic.arabic_1":

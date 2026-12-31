@@ -178,6 +178,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-31) U2-7 review after #514: two definitions of one refinement name were accepted and `refinement: null` passed the interpreter; both now fail validation, and U2-7 is marked complete with its recorded limits. · قُبل تعريفان لنفس الاسم وقُبلت القيمة `null`؛ كلاهما مرفوض الآن، وسُجلت U2-7 مكتملة مع حدودها.
 
+(2026-12-31) S2-1: failed runs kept intermediate values alive through traceback frames; they are now cleared. Resource scope, effect report and atomic write added. · كانت القيم الوسيطة تبقى بعد فشل التشغيل؛ صارت تُحرَّر، وأضيف نطاق الموارد وتقرير الآثار والكتابة الذرّية.
+
 ## Rattle research · أبحاث Rattle
 
 Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics/rattle) on 2026-12-24. The useful design lessons for NOVA are proof-oriented function contracts, explicit proof obligations over an intermediate representation, independently checked lowering stages, and a documented trusted base. Rattle is a research preview, not maintained or accepting contributions, and its own README warns that it is unaudited and has known gaps. NOVA records these as research inputs only; no Rattle proof capability, compiler guarantee, or AnTT dependency is claimed. See `docs/LANGUAGE-RESEARCH-MATRIX.md`.
