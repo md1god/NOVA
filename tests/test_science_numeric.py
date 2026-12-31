@@ -88,10 +88,6 @@ class ScientificLayerIntegrationTests(unittest.TestCase):
         self.assertEqual(result, (19.0, 22.0, 43.0, 50.0))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LinearAlgebraHelpersTests(unittest.TestCase):
     def test_identity_trace_scale_add(self):
         eye = numeric.matrix_identity(3, 't', DEFAULT_LIMITS)
@@ -108,3 +104,7 @@ class LinearAlgebraHelpersTests(unittest.TestCase):
     def test_solve_singular_rejected(self):
         with self.assertRaises(NovaError):
             numeric.solve_linear_system((1.0,2.0,2.0,4.0), (1.0,2.0), 2, 't', DEFAULT_LIMITS)
+
+
+if __name__ == "__main__":
+    unittest.main()
