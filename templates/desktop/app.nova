@@ -1,0 +1,6 @@
+module desktop_app
+
+graph main {
+  title: str = const "NOVA Desktop"
+  out title = title
+}
