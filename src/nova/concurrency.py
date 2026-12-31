@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import queue
 import threading
+import time
 from typing import Generic, TypeVar
 
 T = TypeVar('T')
@@ -58,11 +59,22 @@ class TaskGroup:
                 with self._lock:
                     self._errors.append(e)
         t = threading.Thread(target=run)
-        self._threads.append(t)
+        with self._lock:
+            self._threads.append(t)
         t.start()
         return t
     def join(self, timeout: float | None = None):
-        for t in self._threads:
-            t.join(timeout=timeout)
+        deadline = None if timeout is None else (time.monotonic() + timeout)
+        for t in list(self._threads):
+            if deadline is None:
+                t.join()
+            else:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    remaining = 0
+                t.join(timeout=remaining)
+        alive = [t for t in self._threads if t.is_alive()]
+        if alive:
+            raise TimeoutError(f'task group join timed out with {len(alive)} running task(s)')
         if self._errors:
             raise RuntimeError(f'task group errors: {self._errors!r}')
