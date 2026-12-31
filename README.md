@@ -1,4 +1,20 @@
 # NOVA
+
+Nova is a reference-first systems language and compute/runtime specification. The repository currently ships a Python reference interpreter, a deterministic IR/runtime, and the semantic contract that later native backends must match.
+
+## Status
+
+**English.** Current main is ce51dcce510fcfb8c74fe36fec2aee9a2b2724bf (2026-12-31). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. Open PR #570 (U4-1) may be pending CI and is not counted as merged.
+
+Task-record reconciliation (from 	ools/autopilot_tasks.json vs docs/changes on main ce51dcc): **50/128 complete, 28 partial, 50 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
+
+Implemented now (reference + evidence): reference IR/runtime + verifier, deterministic audit/resource tracing, Python/browser/WASM surfaces, partial stdlib/runtime/graphics/game/ffi/tooling slices, and audited release evidence for the shipped scope. Not shipped as complete: full language/compiler parity, full stdlib/platform/graphics/runtime scope, independent bootstrap compilers, hardware/FPGA evidence, and spec-blocked S3-1/S3-2 remainder.
+
+**العربية.** main الحالي هو ce51dcce510fcfb8c74fe36fec2aee9a2b2724bf (2026-12-31). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب.
+
+الموجود الآن (مرجع + أدلة): مرجع IR/Runtime + verifier، تتبع حتمي للموارد/التدقيق، أسطح Python/Browser/WASM، وشرائح partial للـ stdlib/runtime/graphics/ffi/tooling مع أدلة إصدار للنطاق المشحون. غير مكتمل: تكافؤ لغة/مترجم كامل، اكتمال stdlib/المنصات/الرسوميات/الruntime، bootstrap مستقل، أدلة عتاد/FPGA، وباقي S3-1/S3-2 المحجوب بالـ spec.
+
+# NOVA
 ### Native Objective Virtual Architecture
 
 **English · العربية** — each section is followed by its Arabic version. Results log: [FINDINGS.md](FINDINGS.md)
