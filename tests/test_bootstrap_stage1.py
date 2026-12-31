@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import unittest
@@ -10,7 +11,9 @@ class BootstrapStage1Tests(unittest.TestCase):
     def test_rust_subset_project_tests_pass(self):
         cargo = shutil.which('cargo') or (str(Path.home()/'.cargo/bin/cargo') if (Path.home()/'.cargo/bin/cargo').exists() else None)
         if cargo is None:
-            self.skipTest('cargo not available')
+            if os.environ.get('GITHUB_ACTIONS') == 'true':
+                self.fail('cargo is required in GitHub Actions; refusing to silently skip Rust tests')
+            self.skipTest('cargo not available outside CI')
         manifest = ROOT / 'bootstrap/rust/Cargo.toml'
         self.assertTrue(manifest.exists())
         p = subprocess.run([cargo,'test','--quiet','--manifest-path',str(manifest)], cwd=ROOT, capture_output=True, text=True)
