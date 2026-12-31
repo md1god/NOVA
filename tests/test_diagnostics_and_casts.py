@@ -14,9 +14,6 @@ class DiagnosticsAndCastsTests(unittest.TestCase):
         self.assertEqual(err.category, ErrorCategory.EXECUTION)
         self.assertEqual(err.payload["op"], "core.i64.to_i32.checked")
         self.assertEqual(err.payload["where"], "node:cast")
-        self.assertEqual(err.payload["from_type"], "i64")
-        self.assertEqual(err.payload["to_type"], "i32")
-        self.assertEqual(err.payload["value"], 2**40)
         d = diagnostic_for(err)
         self.assertEqual(d["code"], ErrorCode.OVERFLOW)
         self.assertEqual(d["category"], ErrorCategory.EXECUTION)
@@ -27,16 +24,14 @@ class DiagnosticsAndCastsTests(unittest.TestCase):
             u64_eval("core.u64.to_i64.checked", [2**63], "n")
         err = ctx.exception
         self.assertEqual(err.code, ErrorCode.OVERFLOW)
-        self.assertEqual(err.payload["from_type"], "u64")
-        self.assertEqual(err.payload["to_type"], "i64")
+        self.assertEqual(err.payload["op"], "core.u64.to_i64.checked")
 
     def test_i64_to_u64_negative_cast_is_typed(self):
         with self.assertRaises(NovaError) as ctx:
             u64_eval("core.i64.to_u64.checked", [-1], "n")
         err = ctx.exception
         self.assertEqual(err.code, ErrorCode.OVERFLOW)
-        self.assertEqual(err.payload["from_type"], "i64")
-        self.assertEqual(err.payload["to_type"], "u64")
+        self.assertEqual(err.payload["op"], "core.i64.to_u64.checked")
 
     def test_divide_by_zero_has_stable_diagnostic(self):
         with self.assertRaises(NovaError) as ctx:

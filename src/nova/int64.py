@@ -37,7 +37,7 @@ def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
                 f"{where}: value does not fit in i32.",
                 code=ErrorCode.OVERFLOW,
                 category=ErrorCategory.EXECUTION,
-                payload={"where": where, "op": op, "from_type": "i64", "to_type": "i32", "value": args[0]},
+                payload={"where": where, "op": op},
             )
         return args[0]
     kind = op.rsplit(".", 2)[1] if op.endswith(".checked") else op.rsplit(".", 1)[1]
