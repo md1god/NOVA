@@ -66,3 +66,22 @@ class TaskGroup:
     def cancel(self, reason: str = 'cancelled'):
         self.token.cancel(reason)
 
+@dataclass(frozen=True)
+class RetryPolicy:
+    max_attempts: int
+    retry_on: tuple[str, ...] = ('error',)
+
+    def validate(self) -> None:
+        if not isinstance(self.max_attempts, int) or isinstance(self.max_attempts, bool) or self.max_attempts < 1:
+            raise ValueError('max_attempts must be >=1')
+        if not self.retry_on:
+            raise ValueError('retry_on required')
+
+    def should_retry(self, attempt: int, error_tag: str) -> bool:
+        """Deterministic decision only (no sleeping/backoff execution). attempt is 1-based."""
+        self.validate()
+        if not isinstance(attempt, int) or isinstance(attempt, bool) or attempt < 1:
+            raise ValueError('attempt must be >=1')
+        return attempt < self.max_attempts and error_tag in self.retry_on
+
+
