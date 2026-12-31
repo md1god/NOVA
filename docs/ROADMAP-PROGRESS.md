@@ -1,12 +1,12 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (56e0b8487218e297e6fcf3f8b275db90886a9751).
+Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (f5689cc812e8ab13452f3b5276780be912500de2).
 
 ## Counts
 
 - complete: 50
-- partial: 33
-- missing: 45
+- partial: 45
+- missing: 33
 - no-status-line: 0
 - total: 128
 
@@ -55,20 +55,20 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U3-7 | Service effects: graphs declare needs, tests and receipts provide deterministic providers. | COMPLETE | docs/changes/U3-7.md |
 | U4-1 | Prototype LLVM, MLIR, and Cranelift paths against the same representative workloads. | PARTIAL | docs/changes/U4-1.md |
 | U4-2 | Select backend(s) by written decision record. | PARTIAL | docs/changes/U4-2.md |
-| U4-3 | Implement native code generation, linker integration, debug symbols, and source mapping. | MISSING | no docs/changes record on main |
+| U4-3 | Implement native code generation, linker integration, debug symbols, and source mapping. | PARTIAL | docs/changes/U4-3.md |
 | U4-4 | Build Windows and Linux command-line executables; add macOS/AArch64 when validated. | MISSING | no docs/changes record on main |
 | U4-5 | Compare against equivalent C, C++, Rust, and Python programs. | MISSING | no docs/changes record on main |
 | U4-6 | Publish reproducible performance and binary-size reports. | MISSING | no docs/changes record on main |
 | U5-1 | Implement collections, strings, Unicode, math, time, files, processes, serialization,... | PARTIAL | docs/changes/U5-1.md |
 | U5-2 | Add networking, async, concurrency, database interfaces, and platform APIs. | PARTIAL | docs/changes/U5-2.md |
-| U5-3 | Design package manager, registry, lockfiles, content-addressed storage, and offline cache. | MISSING | no docs/changes record on main |
-| U5-4 | Add signatures, SBOM, license metadata, vulnerability advisories, and reproducible builds. | MISSING | no docs/changes record on main |
+| U5-3 | Design package manager, registry, lockfiles, content-addressed storage, and offline cache. | PARTIAL | docs/changes/U5-3.md |
+| U5-4 | Add signatures, SBOM, license metadata, vulnerability advisories, and reproducible builds. | PARTIAL | docs/changes/U5-4.md |
 | U5-5 | Establish library review, maintenance, and deprecation policy. | MISSING | no docs/changes record on main |
 | U6-1 | C ABI and C interoperability. | COMPLETE | docs/changes/U6-1.md |
 | U6-2 | Rust and C++ bindings with explicit ownership and error contracts. | PARTIAL | docs/changes/U6-2.md |
 | U6-3 | Python bindings and scientific-library interoperability. | PARTIAL | docs/changes/U6-3.md |
 | U6-4 | JavaScript/TypeScript and WebAssembly bindings. | PARTIAL | docs/changes/U6-4.md |
-| U6-5 | Binding generator and ABI compatibility tests. | MISSING | no docs/changes record on main |
+| U6-5 | Binding generator and ABI compatibility tests. | PARTIAL | docs/changes/U6-5.md |
 | U7-1 | WASM backend and independent runtime conformance. | MISSING | no docs/changes record on main |
 | U7-2 | WASI and browser capability profiles. | MISSING | no docs/changes record on main |
 | U7-3 | DOM/browser API interop and JavaScript boundary. | MISSING | no docs/changes record on main |
@@ -76,7 +76,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U7-5 | Front-end UI and full-stack templates. | MISSING | no docs/changes record on main |
 | U7-6 | Deployable sample website and service. | MISSING | no docs/changes record on main |
 | U8-1 | Language server, editor integration, formatter, debugger, profiler, and test explorer. | PARTIAL | docs/changes/U8-1.md |
-| U8-2 | Project wizard, package UI, build/run/debug workflows. | MISSING | no docs/changes record on main |
+| U8-2 | Project wizard, package UI, build/run/debug workflows. | PARTIAL | docs/changes/U8-2.md |
 | U8-3 | Core Graph visualizer and source-to-machine inspection. | PARTIAL | docs/changes/U8-3.md |
 | U8-4 | Receipt/proof inspector and diagnostic explanations. | MISSING | no docs/changes record on main |
 | U8-5 | Accessibility, localization, and cross-platform packaging. | MISSING | no docs/changes record on main |
@@ -84,7 +84,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U9-1 | Native UI and platform abstraction research. | COMPLETE | docs/changes/U9-1.md |
 | U9-2 | Windows/Linux/macOS application templates. | PARTIAL | docs/changes/U9-2.md |
 | U9-3 | Android/iOS integration after toolchain and ABI validation. | PARTIAL | docs/changes/U9-3.md |
-| U9-4 | Permissions, signing, packaging, updates, and accessibility. | MISSING | no docs/changes record on main |
+| U9-4 | Permissions, signing, packaging, updates, and accessibility. | PARTIAL | docs/changes/U9-4.md |
 | U9-5 | Ship one useful cross-platform reference application. | MISSING | no docs/changes record on main |
 | U10-1 | Graphics abstraction and rendering backend. | COMPLETE | docs/changes/U10-1.md |
 | U10-2 | GPU compute and shader interop. | PARTIAL | docs/changes/U10-2.md |
@@ -93,7 +93,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U10-5 | ECS/data-oriented libraries, multiplayer networking, and profiling. | PARTIAL | docs/changes/U10-5.md |
 | U10-6 | Build a small 2D game, then a 3D demonstrator, then a complete racing game. | MISSING | no docs/changes record on main |
 | U11-1 | Units, uncertainty, matrices, linear algebra, signal processing, and reproducible... | PARTIAL | docs/changes/U11-1.md |
-| U11-2 | Hypothesis, null model, preregistration, data lineage, and immutable experiment schema. | MISSING | no docs/changes record on main |
+| U11-2 | Hypothesis, null model, preregistration, data lineage, and immutable experiment schema. | PARTIAL | docs/changes/U11-2.md |
 | U11-3 | Power analysis, leakage checks, replication workflows, and negative-result handling. | MISSING | no docs/changes record on main |
 | U11-4 | Independent scientific oracles and cross-language comparison. | MISSING | no docs/changes record on main |
 | U11-5 | Explorer archive reader with strict validation and round-trip conformance. | MISSING | no docs/changes record on main |
@@ -101,8 +101,8 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U11-7 | Domain-specific packages for science and engineering. | MISSING | no docs/changes record on main |
 | U12-1 | Separate execution receipts from proof artifacts. | COMPLETE | docs/changes/U12-1.md |
 | U12-2 | Small independent proof checker. | PARTIAL | docs/changes/U12-2.md |
-| U12-3 | Exhaustive finite-range certificates and counterexample certificates. | MISSING | no docs/changes record on main |
-| U12-4 | SMT integration for selected contracts, with solver/version provenance. | MISSING | no docs/changes record on main |
+| U12-3 | Exhaustive finite-range certificates and counterexample certificates. | PARTIAL | docs/changes/U12-3.md |
+| U12-4 | SMT integration for selected contracts, with solver/version provenance. | PARTIAL | docs/changes/U12-4.md |
 | U12-5 | Formal semantics for a stable Core subset. | COMPLETE | docs/changes/U12-5.md |
 | U12-6 | Fuzzing, sandbox escape tests, dependency security, and independent audit. | MISSING | no docs/changes record on main |
 | U12-7 | Reproducible build and signed release pipeline. | MISSING | no docs/changes record on main |
@@ -127,7 +127,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U15-6 | Document bootstrap trust, reproducibility, and remaining trusted components. | MISSING | no docs/changes record on main |
 | U16-1 | Freestanding target and cross-compiler. | PARTIAL | docs/changes/U16-1.md |
 | U16-2 | Startup, linker scripts, memory layout, interrupts, and device access. | PARTIAL | docs/changes/U16-2.md |
-| U16-3 | Embedded examples and emulator/hardware CI. | MISSING | no docs/changes record on main |
+| U16-3 | Embedded examples and emulator/hardware CI. | PARTIAL | docs/changes/U16-3.md |
 | U16-4 | Kernel prototype, scheduler, memory management, drivers, and filesystem. | MISSING | no docs/changes record on main |
 | U16-5 | Userland, networking, security model, and system services. | MISSING | no docs/changes record on main |
 | U16-6 | Independent architecture and security review. | MISSING | no docs/changes record on main |
@@ -136,11 +136,11 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U17-3 | Simulate area, power, latency, throughput, and memory. | PARTIAL | docs/changes/U17-3.md |
 | U17-4 | Compare with optimized existing hardware. | PARTIAL | docs/changes/U17-4.md |
 | U17-5 | Prototype FPGA/accelerator only when evidence justifies cost. | PARTIAL | docs/changes/U17-5.md |
-| U17-6 | Maintain portable software fallback. | MISSING | no docs/changes record on main |
+| U17-6 | Maintain portable software fallback. | PARTIAL | docs/changes/U17-6.md |
 | U18-1 | Publish stable language, Core, ABI, package, receipt, proof, and agent protocol... | COMPLETE | docs/changes/U18-1.md |
 | U18-2 | Publish conformance suites and reference vectors under open terms. | COMPLETE | docs/changes/U18-2.md |
 | U18-3 | Support at least two independent compiler/runtime implementations. | PARTIAL | docs/changes/U18-3.md |
 | U18-4 | Define versioning, deprecation, compatibility, RFC, and security response processes. | COMPLETE | docs/changes/U18-4.md |
-| U18-5 | Establish independent implementation and interoperability events. | MISSING | no docs/changes record on main |
+| U18-5 | Establish independent implementation and interoperability events. | PARTIAL | docs/changes/U18-5.md |
 | U18-6 | Build a community-maintained library ecosystem and governance model. | MISSING | no docs/changes record on main |
 | DOCS | fold change notes into the project documents | COMPLETE | docs/changes/DOCS.md |
