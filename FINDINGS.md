@@ -1172,6 +1172,15 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Gate:** `check_evidence_packet` raises `nova.execution.precondition_failed` with a `violations` list for skill name/version or digest mismatch (modified instructions invalidate packets), missing required/evidence kinds, non-passed tests artifacts, failed tests, or insufficient passed tests; success returns a canonical evidence report with counts, `authenticated: false`, `formalProof: false`.
 - **Boundary:** embedded artifacts are validated; externally referenced receipt/proof/log content is not re-verified. Digests are integrity, not authentication/authorship; the gate is a workflow check, not proof of correctness or a checked proof.
 
+## U18-4 — versioning, deprecation, compatibility, RFC, and security response processes · 2026-12-31
+
+- **Change:** added `docs/standards/governance.md`, `docs/standards/security-response.md`, `tests/test_governance_processes.py` (9 test methods).
+- **Versioning:** `nova.<family>/<major>.<minor>`; patch editorial only; minor only optional/additive where the contract explicitly allows open extension/negotiation (closed records need a new major/family); major for breaking changes; unknown identifiers/operations rejected or `unsupported`; digests are integrity only. Maturity: `draft` → `candidate` → `stable` → `deprecated` → `retired` with required evidence.
+- **Deprecation:** replacement/migration/removal recorded in `docs/standards/specifications.md`; minimum 90 days and two minor releases (or one major release, longer wins); shortened only with published advisory and maintainer approval; removal only in a new major or retirement with fail-closed tests.
+- **RFC:** `docs/rfcs/RFC-NNNN-short-name.md` (historic `docs/RFC-CONTROL-FLOW-001.md` grandfathered); states proposed/accepted/implemented/rejected/withdrawn/superseded; required sections Summary, Motivation, Specification, Compatibility, Security and privacy, Alternatives considered, Conformance and test plan, Unresolved questions; maintainer consensus with no unresolved blocking objection.
+- **Security response:** GitHub private vulnerability reporting (no invented email), severity table targets (Critical 1/3/7; High 3/10/30; Medium 3/10/90 business/calendar days; Low 5/15/next release), coordinated disclosure default 90 days, GitHub Security Advisory, post-incident review; no bug bounty/payment; secret redaction/rotation rules; supply-chain and safe-harbor rules.
+- **Boundary:** process documents, not legal/commercial guarantees or a bug bounty; tests pin required policy text and exact severity targets.
+
 ## U14-7 — agent benchmark harness vs source-code baselines · 2026-12-31
 
 - **Change:** added `benchmarks/agent-benchmarks/agent_benchmarks.py`, `run_benchmark.py`, synthetic fixtures, `benchmarks/agent-benchmarks/README.md`, `tests/test_agent_benchmarks.py` (11 test methods). Formats: `nova.agent-benchmark/0.1`, `nova.agent-benchmark-trial/0.1`, `nova.agent-benchmark-report/0.1`.
