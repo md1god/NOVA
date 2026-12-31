@@ -41,5 +41,23 @@ class ScientificOracleTests(unittest.TestCase):
               {'result':'prod.value'})
         self.assertEqual(execute_module(m)['result'], expected)
 
+    def test_bool_ops_match_python_oracle(self):
+        # Exhaustive truth-table oracle comparison (independent Python semantics).
+        for a in (False, True):
+            for b in (False, True):
+                for op, expected in (
+                    ('core.bool.and', (a and b)),
+                    ('core.bool.or', (a or b)),
+                ):
+                    m=mod([const('a','bool',a), const('b','bool',b),
+                           {'id':'r','op':op,'version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'bool'}}],
+                          {'out':'r.value'})
+                    self.assertEqual(execute_module(m)['out'], expected, (op,a,b))
+        for a in (False, True):
+            m=mod([const('a','bool',a),
+                   {'id':'r','op':'core.bool.not','version':1,'inputs':{'value':'a.value'},'outputs':{'value':'bool'}}],
+                  {'out':'r.value'})
+            self.assertEqual(execute_module(m)['out'], (not a), ('not', a))
+
 if __name__ == '__main__':
     unittest.main()
