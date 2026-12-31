@@ -1147,3 +1147,9 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Security behavior:** closed config with provider-specific rules; recursive secret-like key rejection without echoing values; endpoint validation rejecting embedded credentials, fragments, whitespace, non-http(s) schemes; credentials only via `api_key_env` resolution in memory or an explicit in-memory argument; Claude Code rejects inline credentials and delegates auth to its CLI.
 - **Validation highlights:** all request builders produce deep copies; envelope validated before translation; response parser rejects malformed JSON/UTF-8, non-finite values, tool-call argument errors, and responses over 4 MiB; local provider requires explicit endpoint.
 - **Boundary:** pure request/response translation; no network I/O, subprocess calls, streaming, retries, or live provider conformance. Custom adapters can be registered without modifying built-ins; built-ins cannot be unregistered.
+
+## U17-1 hardware workload analysis (2026-12-31)
+- Added deterministic static analysis over 28 real NOVA workloads (`benchmarks/hardware-workloads/`).
+- Hot ops ranked by workload prevalence then static count; `euler_primes.nova` dominates raw node count and is reported transparently.
+- Evidence: `PYTHONPATH=src python3 -m pytest -q tests/test_hardware_workloads.py` (3 passed) and regenerated `report.json`/`REPORT.md`.
+- Limit: static analysis only; no runtime hardware profiling / fabricated wall-clock numbers.

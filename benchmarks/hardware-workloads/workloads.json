@@ -1,0 +1,175 @@
+{
+  "name": "nova-hardware-workloads",
+  "version": "0.1",
+  "source": "real repository conformance/examples (static analysis)",
+  "workloads": [
+    {
+      "id": "add",
+      "path": "examples/add.json",
+      "class": "example",
+      "label": "scalar-arithmetic"
+    },
+    {
+      "id": "add",
+      "path": "examples/add.nova",
+      "class": "example",
+      "label": "scalar-arithmetic"
+    },
+    {
+      "id": "conditional_region",
+      "path": "examples/conditional_region.nova",
+      "class": "example",
+      "label": "control-flow"
+    },
+    {
+      "id": "collatz_loop",
+      "path": "examples/collatz_loop.nova",
+      "class": "example",
+      "label": "loop"
+    },
+    {
+      "id": "euler_primes",
+      "path": "examples/euler_primes.nova",
+      "class": "example",
+      "label": "loop-numeric"
+    },
+    {
+      "id": "gauss_sum_identity",
+      "path": "examples/gauss_sum_identity.nova",
+      "class": "example",
+      "label": "loop-numeric"
+    },
+    {
+      "id": "nicomachus",
+      "path": "examples/nicomachus.nova",
+      "class": "example",
+      "label": "loop-numeric"
+    },
+    {
+      "id": "odd_square_identity",
+      "path": "examples/odd_square_identity.nova",
+      "class": "example",
+      "label": "loop-numeric"
+    },
+    {
+      "id": "permutation-test",
+      "path": "examples/permutation-test.nova",
+      "class": "example",
+      "label": "stats"
+    },
+    {
+      "id": "trace",
+      "path": "examples/trace.nova",
+      "class": "example",
+      "label": "trace"
+    },
+    {
+      "id": "arith-add-sub-mul",
+      "path": "conformance/valid/arith-add-sub-mul.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "bool-truth-tables",
+      "path": "conformance/valid/bool-truth-tables.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "compare-all-relations",
+      "path": "conformance/valid/compare-all-relations.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "div-rem-truncate-toward-zero",
+      "path": "conformance/valid/div-rem-truncate-toward-zero.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "assert-holds-and-select-array",
+      "path": "conformance/valid/assert-holds-and-select-array.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "bytes-basics",
+      "path": "conformance/valid/bytes-basics.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "adjusted-only-ok",
+      "path": "conformance/valid/adjusted-only-ok.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "bootstrap-effect-intervals",
+      "path": "conformance/valid/bootstrap-effect-intervals.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "capability-declared-unused",
+      "path": "conformance/valid/capability-declared-unused.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "categorical-2x2",
+      "path": "conformance/valid/categorical-2x2.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "chi-square-2x2",
+      "path": "conformance/valid/chi-square-2x2.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "compare-eq-lt",
+      "path": "conformance/valid/compare-eq-lt.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "confirm-bh-family",
+      "path": "conformance/valid/confirm-bh-family.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "contracts-hold",
+      "path": "conformance/valid/contracts-hold.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "declaration-order-independent",
+      "path": "conformance/valid/declaration-order-independent.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "diamond-shared-dependency",
+      "path": "conformance/valid/diamond-shared-dependency.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "div-max-by-minus-one",
+      "path": "conformance/valid/div-max-by-minus-one.nova",
+      "class": "conformance",
+      "label": "conformance"
+    },
+    {
+      "id": "empty-graph-no-outputs",
+      "path": "conformance/valid/empty-graph-no-outputs.nova",
+      "class": "conformance",
+      "label": "conformance"
+    }
+  ]
+}

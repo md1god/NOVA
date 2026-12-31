@@ -467,6 +467,9 @@ python -m nova.contracts examples/inputs.nova
 
 ## Benchmarks
 
+- U17-1 hardware workload analysis: `benchmarks/hardware-workloads/` contains a deterministic static analysis over 28 real repository workloads (manifest + report). It ranks stable hot ops by cross-workload prevalence (not fabricated wall-clock numbers); runtime hardware profiling remains follow-up work.
+
+
 `python benchmarks/bench.py` compares the interpreter, the Python backend, and hand-written Python on synthetic graphs, with warm-up, repeated samples, and environment disclosure. One sandbox run is recorded in [benchmarks/RESULTS.md](benchmarks/RESULTS.md) with its caveats. These are not native-code measurements and show no advantage over native toolchains. `benchmarks/limits_bench.py` adds reproducible timing and traced-allocation measurements at the documented validation and execution limits; its recorded run is in [benchmarks/LIMITS.md](benchmarks/LIMITS.md).
 
 <div dir="rtl" lang="ar">
