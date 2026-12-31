@@ -4,13 +4,13 @@ Nova is a reference-first systems language and compute/runtime specification. Th
 
 ## Status
 
-**English.** Current main is ce51dcce510fcfb8c74fe36fec2aee9a2b2724bf (2026-12-31). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. Open PR #570 (U4-1) may be pending CI and is not counted as merged.
+**English.** Current main is 58a4781bc18c2a87e858e85c062f2a1a9e2d11f7 (2026-12-31). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. Open PR #574 (U18-3 slice) may be pending CI and is not counted as merged.
 
-Task-record reconciliation (from 	ools/autopilot_tasks.json vs docs/changes on main ce51dcc): **50/128 complete, 28 partial, 50 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
+Task-record reconciliation (from 	ools/autopilot_tasks.json vs docs/changes on main 58a4781): **50/128 complete, 28 partial, 50 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
 
 Implemented now (reference + evidence): reference IR/runtime + verifier, deterministic audit/resource tracing, Python/browser/WASM surfaces, partial stdlib/runtime/graphics/game/ffi/tooling slices, and audited release evidence for the shipped scope. Not shipped as complete: full language/compiler parity, full stdlib/platform/graphics/runtime scope, independent bootstrap compilers, hardware/FPGA evidence, and spec-blocked S3-1/S3-2 remainder.
 
-**العربية.** main الحالي هو ce51dcce510fcfb8c74fe36fec2aee9a2b2724bf (2026-12-31). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب.
+**العربية.** main الحالي هو 58a4781bc18c2a87e858e85c062f2a1a9e2d11f7 (2026-12-31). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب (مثل #574 إن لم تُدمج).
 
 الموجود الآن (مرجع + أدلة): مرجع IR/Runtime + verifier، تتبع حتمي للموارد/التدقيق، أسطح Python/Browser/WASM، وشرائح partial للـ stdlib/runtime/graphics/ffi/tooling مع أدلة إصدار للنطاق المشحون. غير مكتمل: تكافؤ لغة/مترجم كامل، اكتمال stdlib/المنصات/الرسوميات/الruntime، bootstrap مستقل، أدلة عتاد/FPGA، وباقي S3-1/S3-2 المحجوب بالـ spec.
 
