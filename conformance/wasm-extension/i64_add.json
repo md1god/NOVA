@@ -1,0 +1,50 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "w_i64",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "a",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i64"
+          },
+          "attributes": {
+            "value": 5
+          }
+        },
+        {
+          "id": "b",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i64"
+          },
+          "attributes": {
+            "value": 7
+          }
+        },
+        {
+          "id": "s",
+          "op": "core.i64.add.checked",
+          "version": 1,
+          "inputs": {
+            "left": "a.value",
+            "right": "b.value"
+          },
+          "outputs": {
+            "value": "i64"
+          }
+        }
+      ],
+      "outputs": {
+        "out": "s.value"
+      }
+    }
+  ]
+}
