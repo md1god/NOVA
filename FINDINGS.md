@@ -1121,3 +1121,10 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Fail-closed evidence validation:** malformed passport/baseline formats, passport operation-count mismatches, backend supported-count mismatches, non-additive conformance counts, totals differing from the manifest case count, and any recorded failed conformance case are rejected before generation.
 - **Regression coverage:** `tests/test_feature_manifest.py` checks generated-vs-checked-in equality, drift detection, live registry counts (`core`, `wasm`, `native_c11`, plus passport backend counts), baseline conformance counts, defensive copies, and rejection paths. Focused suite: 39 tests passed in the Codespace.
 - **Boundary:** the manifest records declared registrations, type subsets and finite conformance counts; it is not a semantic-equivalence proof. The prose feature descriptions remain reviewed source data and must be updated when behavior changes.
+
+## U14-2 — typed agent artifacts · 2026-12-31
+
+- **Change:** added `src/nova/agent_artifacts.py`, `tools/generate_agent_artifact_schemas.py`, nine `schemas/agent/agent-artifact-<kind>-0.1.schema.json` files, `tests/test_agent_artifacts.py` (14 tests), and `docs/design/agent-artifacts.md`. Kinds: task, source, core, plan, patch, diagnostics, tests, receipt, proof.
+- **Validation highlights:** exact envelope/payload field sets; defensive copies; SHA-256 over canonical body; duplicate JSON keys, non-finite numbers, invalid UTF-8, and >1 MiB input rejected; patch added/modified/deleted digest consistency; test counts sum to total and status consistency; proof `formalStatus` restricted to `incomplete`/`candidate`; report always `authenticated: false`, `formalProof: false`.
+- **Drift control:** `tools/generate_agent_artifact_schemas.py --check` output `agent artifact schemas are current`; focused suite 14 tests OK.
+- **Boundary:** schema/integrity only; no signatures, identity, transport, storage, patch application, or proof checking. Referenced source/Core/receipt/proof content is bound by digest only.

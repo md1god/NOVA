@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova:agent-artifact-receipt-0.1",
+  "title": "NOVA Agent Artifact receipt 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "kind",
+    "artifactId",
+    "producer",
+    "payload",
+    "digest"
+  ],
+  "properties": {
+    "format": {
+      "const": "nova.agent-artifact/0.1"
+    },
+    "kind": {
+      "const": "receipt"
+    },
+    "artifactId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receiptFormat",
+        "receiptDigest"
+      ],
+      "properties": {
+        "receiptFormat": {
+          "type": "string",
+          "enum": [
+            "nova.receipt/0.1",
+            "nova.receipt/0.2",
+            "nova.receipt/0.3",
+            "nova.signed-receipt/0.1",
+            "nova.provided-receipt/0.1"
+          ]
+        },
+        "receiptDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1024
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "description": "Closed NOVA agent artifact envelope. Payload validation is bounded; the digest binds canonical JSON bytes but is not authentication."
+}
