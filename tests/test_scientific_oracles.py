@@ -1,0 +1,45 @@
+import json, math, subprocess, sys, unittest
+from pathlib import Path
+from nova.core import execute_module
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def mod(nodes, outputs, name='m'):
+    return {'format':'nova.graph/0.1','module':name,'graphs':[{'name':'main','nodes':nodes,'outputs':outputs}]}
+
+def const(nid, typ, val):
+    return {'id':nid,'op':'core.const','version':1,'inputs':{},'outputs':{'value':typ},'attributes':{'value':val}}
+
+class ScientificOracleTests(unittest.TestCase):
+    def test_i32_arithmetic_matches_python_oracle(self):
+        cases = [
+            ('core.i32.add.checked', 7, 6, 13),
+            ('core.i32.sub.checked', 7, 6, 1),
+            ('core.i32.mul.checked', 7, 6, 42),
+        ]
+        for op,a,b,expected in cases:
+            m=mod([const('a','i32',a), const('b','i32',b),
+                   {'id':'r','op':op,'version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}}],
+                  {'out':'r.value'})
+            self.assertEqual(execute_module(m)['out'], expected)
+
+    def test_f64_arithmetic_matches_python_oracle(self):
+        m=mod([const('a','f64',1.5), const('b','f64',2.25),
+               {'id':'r','op':'core.f64.add','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'f64'}}],
+              {'out':'r.value'})
+        got=execute_module(m)['out']
+        self.assertTrue(math.isclose(got, 3.75, rel_tol=0, abs_tol=1e-12))
+
+    def test_cross_language_python_reference(self):
+        # independent oracle: Python computes same expression
+        py = subprocess.run([sys.executable,'-c','a=7;b=6;print((a+b)*3)'], capture_output=True, text=True)
+        self.assertEqual(py.returncode,0)
+        expected=int(py.stdout.strip())
+        m=mod([const('a','i32',7), const('b','i32',6), const('three','i32',3),
+               {'id':'sum','op':'core.i32.add.checked','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}},
+               {'id':'prod','op':'core.i32.mul.checked','version':1,'inputs':{'left':'sum.value','right':'three.value'},'outputs':{'value':'i32'}}],
+              {'result':'prod.value'})
+        self.assertEqual(execute_module(m)['result'], expected)
+
+if __name__ == '__main__':
+    unittest.main()
