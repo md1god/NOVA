@@ -109,8 +109,6 @@ class RefinementSyntaxTest(unittest.TestCase):
         self.assertNotEqual(verdict, "verified", verdict)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RefinementIdentityTests(unittest.TestCase):
@@ -142,3 +140,7 @@ class RefinementIdentityTests(unittest.TestCase):
         module["graphs"][0]["nodes"][0]["attributes"] = {"refinement": None}
         with self.assertRaisesRegex(NovaError, "refinement"):
             validate_module(module)
+
+
+if __name__ == "__main__":
+    unittest.main()
