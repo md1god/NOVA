@@ -224,5 +224,17 @@ class BoundedPropositionalKernelTests(unittest.TestCase):
                 })
 
 
+
+class ProofShimTests(unittest.TestCase):
+    def test_summarize_result(self):
+        from nova.proof import summarize_result
+        result = check_proof({"implies": [atom("P"), atom("P")]}, {}, {
+            "rule": "imp_intro",
+            "assumption": {"id": "P1", "proposition": atom("P")},
+            "body": assumption("P1"),
+        })
+        self.assertEqual(summarize_result(result), {"status": "checked", "assumption_count": 0, "proof_nodes": 2})
+
+
 if __name__ == "__main__":
     unittest.main()
