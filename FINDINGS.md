@@ -1127,6 +1127,13 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Invariants tested:** spawning outside an active scope fails closed; duplicate names/task limits fail closed; first task failure cancels siblings and root error wins over sibling cancellation; body exceptions cancel and join; close drains buffered items then fails closed; over-release and non-owner mutex release fail closed; atomic overflow leaves state unchanged; concurrent `fetch_add` from 8 threads totals exactly 4000.
 - **Boundary:** Python host library layer only, not Core graph syntax or WASM/browser runtime; cancellation is cooperative and threads are joined, never killed; atomic serialization is not a JIT/native memory-model proof; no scheduler, worker pool, GPU or distributed execution.
 
+## U18-1 — public specifications and ABI summary · 2026-12-31
+
+- **Change:** published `docs/standards/specifications.md` (contract index, maturity labels, versioning rules, evidence separation, package manifest/lockfile contract, gaps) and `docs/standards/abi.md` (C ABI 0.1 scalar slice, `nova.graph/0.1`, portable JSON envelopes, fail-closed unsupported behavior). Added `tests/test_public_spec_coverage.py` and linked both docs from README.
+- **Coverage checks:** every `docs/spec/*.md` is indexed; every C ABI header symbol and status value is documented and the status table matches the header; referenced source/spec paths exist; required non-claim boundaries (draft/partial, not a proof checker, no stable native ABI, no package tooling, no agent transport) are explicit.
+- **Boundary:** publication only; does not freeze Core v0.1, implement package tooling, add a native Core ABI, or modify `spec/`/`docs/spec/`.
+- **Boundary:** Python host library layer only, not Core graph syntax or WASM/browser runtime; cancellation is cooperative and threads are joined, never killed; atomic serialization is not a JIT/native memory-model proof; no scheduler, worker pool, GPU or distributed execution.
+
 ## U14-3 — provider-neutral agent adapters · 2026-12-31
 
 - **Change:** added `src/nova/agents/__init__.py`, `src/nova/agents/providers.py`, `tests/test_agent_providers.py` (16 tests), `docs/design/agent-providers.md`. Built-in adapter names: `claude-code`, `gemini`, `openai-codex`, `local`; formats `nova.provider-request/0.1` and `nova.provider-response/0.1`.
