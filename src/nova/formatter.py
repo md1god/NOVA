@@ -1,117 +1,132 @@
-"""Canonical formatter for the deliberately small NOVA Text v0.1 syntax.
-
-Formatting is semantics-preserving: input is parsed and validated as the existing
-Core Graph before any normalized text is returned. This module does not define a
-second parser or execution model. Documentation comments (``##``) are rendered in
-the canonical ``## text`` form; plain ``#`` comments are preserved verbatim.
-"""
+"""Deterministic NOVA Text formatter (U7-1 slice)."""
 from __future__ import annotations
-import argparse
-import os
-from pathlib import Path
-import sys
-import tempfile
 
+import re
+
+from .text import parse_text
 from .core import validate_module
-from .errors import NovaError
-from .text import _strip_comment, parse_text
+
+
+def _split_comment(line: str) -> tuple[str, str | None]:
+    # split on first # not inside double quotes
+    in_str = False
+    esc = False
+    for i, ch in enumerate(line):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == '\\\\':
+                esc = True
+            elif ch == '"':
+                in_str = False
+        else:
+            if ch == '"':
+                in_str = True
+            elif ch == '#':
+                return line[:i], line[i:]
+    return line, None
 
 
 def _normalize_comment(comment: str) -> str:
-    """Render a ``##`` documentation comment canonically; leave plain comments alone."""
-    if comment.startswith("##"):
-        body = comment[2:].strip()
-        return "##" + (" " + body if body else "")
+    if comment.startswith('##'):
+        rest = comment[2:]
+        if rest == '':
+            return '##'
+        if rest.startswith(' '):
+            # normalize to single space
+            return '## ' + rest.lstrip()
+        return '## ' + rest
+    if comment.startswith('#'):
+        rest = comment[1:]
+        if rest == '':
+            return '#'
+        if rest.startswith(' '):
+            return '# ' + rest.lstrip()
+        return '# ' + rest
     return comment
 
 
+def _format_code(code: str) -> str:
+    # collapse whitespace outside quotes
+    out = []
+    in_str = False
+    esc = False
+    prev_space = False
+    for ch in code:
+        if in_str:
+            out.append(ch)
+            if esc:
+                esc = False
+            elif ch == '\\\\':
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            prev_space = False
+            continue
+        if ch in ' \t':
+            if not prev_space:
+                out.append(' ')
+                prev_space = True
+        else:
+            out.append(ch)
+            prev_space = False
+    return ''.join(out).strip()
+
+
 def format_text(source: str) -> str:
-    """Return idempotently formatted NOVA Text, rejecting invalid source."""
     module = parse_text(source)
+    # semantic validation as existing tooling expects
     validate_module(module)
-    output: list[str] = []
-    repeat_depth = 0
+    lines = source.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    if lines and lines[-1] == '':
+        lines = lines[:-1]
+    out = []
     in_graph = False
-    for raw in source.splitlines():
-        code = _strip_comment(raw)
-        comment = _normalize_comment(raw[len(code):].strip())
-        stripped = code.strip()
-        suffix = "  " + comment if comment else ""
-        if not stripped:
-            if comment:
-                prefix = "  " * (1 + repeat_depth) if in_graph else ""
-                output.append(prefix + comment)
-            elif output and output[-1] != "":
-                output.append("")
+    for raw in lines:
+        line = raw.rstrip()
+        if line.strip() == '':
+            out.append('')
             continue
-        if stripped.startswith("module "):
-            in_graph = False
-            repeat_depth = 0
-            output.append(stripped + suffix)
-            continue
-        if stripped.startswith("graph ") and stripped.endswith("{"):
-            in_graph = True
-            repeat_depth = 0
-            output.append(stripped + suffix)
-            continue
-        if stripped == "}":
-            if in_graph and repeat_depth:
-                repeat_depth -= 1
-                output.append("  " * (1 + repeat_depth) + "}" + suffix)
+        code, comment = _split_comment(line)
+        code_stripped = code.strip()
+        comment_norm = _normalize_comment(comment.strip()) if comment is not None else None
+
+        if code_stripped == '' and comment_norm is not None:
+            # comment-only line
+            if in_graph:
+                out.append('  ' + comment_norm)
             else:
-                output.append("}" + suffix)
-                in_graph = False
+                out.append(comment_norm)
             continue
-        if in_graph:
-            output.append("  " * (1 + repeat_depth) + stripped + suffix)
-            if stripped.startswith("repeat ") and stripped.endswith("{"):
-                repeat_depth += 1
+
+        if code_stripped.startswith('graph ') and code_stripped.endswith('{'):
+            formatted = code_stripped
+            in_graph = True
+        elif code_stripped == '}' and in_graph:
+            formatted = '}'
+            # in_graph will be turned off after appending
+        elif in_graph:
+            formatted = '  ' + _format_code(code_stripped)
         else:
-            output.append(stripped + suffix)
-    while output and output[-1] == "":
-        output.pop()
-    return "\n".join(output) + "\n"
+            formatted = _format_code(code_stripped)
 
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Format and validate NOVA Text v0.1.")
-    parser.add_argument("path", nargs="?", default="-", help="source file, or - for stdin")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="exit 1 when formatting changes are needed")
-    mode.add_argument("--in-place", action="store_true", help="atomically replace the source file")
-    args = parser.parse_args(argv)
-    try:
-        path = None if args.path == "-" else Path(args.path)
-        source = sys.stdin.read() if path is None else path.read_text(encoding="utf-8")
-        formatted = format_text(source)
-        if args.check:
-            if formatted != source:
-                print(f"{args.path}: NOVA Text is not formatted", file=sys.stderr)
-                return 1
-            return 0
-        if args.in_place:
-            if path is None:
-                parser.error("--in-place requires a file path")
-            fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-                    stream.write(formatted)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.replace(temporary, path)
-            except BaseException:
-                try:
-                    os.unlink(temporary)
-                except OSError:
-                    pass
-                raise
+        if comment_norm is not None:
+            if formatted == '':
+                out.append(comment_norm)
+            else:
+                out.append(formatted + '  ' + comment_norm)
         else:
-            sys.stdout.write(formatted)
-        return 0
-    except (OSError, UnicodeError, NovaError) as error:
-        print(f"nova-format: {error}", file=sys.stderr)
-        return 2
+            out.append(formatted)
 
+        if code_stripped == '}' and in_graph:
+            in_graph = False
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+    formatted = '\n'.join(out).rstrip() + '\n'
+    # ensure stable
+    module2 = parse_text(formatted)
+    validate_module(module2)
+    return formatted
