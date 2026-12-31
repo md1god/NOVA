@@ -13,9 +13,9 @@ Each event record is a JSON file under docs/standards/interop-events/ with:
 - 	ype (independent-implementation | interop-surface)
 - surfaces (list of surface names)
 - participants (list; implementation/tool names, not people PII)
-- ixtures (list of fixture/test identifiers or paths)
+- ixtures (list of fixture/test identifiers or paths)
 - evidence (list of commands/reports/artifact paths)
-- esult (pass | ail | partial)
+- esult (pass | ail | partial)
 - 
 otes (string)
 
