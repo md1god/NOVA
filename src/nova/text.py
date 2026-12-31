@@ -14,6 +14,8 @@ Rules:
 - ``input name: type`` declares a graph input (i32 or bool) that the caller supplies at run time;
   other nodes refer to it by ``name`` like any node.
 - ``name: type = const VALUE`` declares a constant (integers, floats, true/false).
+- ``input n: i32 in 1..12 as Month`` and ``n: i32 = const 5 in 1..12 as Month`` add a refinement (i32, i64, u64 only):
+  the value must lie in the inclusive range. Only the reference interpreter supports it; other executors reject it.
 - ``name: type = op.name(input: node, ...)`` declares an operation node (version 1).
   An argument value is a node id (the ``value`` output is implied) or ``node.output``.
 - Experimental ``core.region.if`` calls may include ``@then: GRAPH`` and ``@else: GRAPH`` attributes; these are stored separately from the operation's explicit input references.
@@ -53,7 +55,9 @@ _CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT})$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(.+)$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
-_INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE})$")
+_REFINE = rf"(?:\s+in\s+(-?[0-9]{{1,20}})\s*\.\.\s*(-?[0-9]{{1,20}})\s+as\s+({_IDENT}))?"
+_INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE}){_REFINE}$")
+_CONST_REFINE = re.compile(rf"^(.+?){_REFINE}$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
@@ -299,9 +303,11 @@ def parse_text(source: str) -> dict[str, Any]:
             continue
         match = _INPUT.match(line)
         if match:
-            node_id, value_type = match.groups()
+            node_id, value_type, low, high, refined_name = match.groups()
+            attributes = {} if refined_name is None else {
+                "refinement": {"name": refined_name, "min": int(low), "max": int(high)}}
             graph["nodes"].append({"id": node_id, "op": "core.input", "version": 1, "inputs": {},
-                                   "outputs": {"value": value_type}, "attributes": {}})
+                                   "outputs": {"value": value_type}, "attributes": attributes})
             continue
         match = _CAPABILITY.match(line)
         if match:
@@ -334,9 +340,17 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _CONST.match(line)
         if match:
             node_id, value_type, raw = match.groups()
+            attributes = {}
+            if value_type in ("i32", "i64", "u64"):  # `const 5 in 1..12 as Month` declares a refinement
+                split = _CONST_REFINE.match(raw)
+                if split and split.group(4) is not None:
+                    raw = split.group(1)
+                    attributes["refinement"] = {"name": split.group(4), "min": int(split.group(2)),
+                                                "max": int(split.group(3))}
+            attributes = {"value": _literal(raw, line_no), **attributes}
             graph["nodes"].append({
                 "id": node_id, "op": "core.const", "version": 1, "inputs": {},
-                "outputs": {"value": value_type}, "attributes": {"value": _literal(raw, line_no)},
+                "outputs": {"value": value_type}, "attributes": attributes,
             })
             continue
         match = _NODE.match(line)

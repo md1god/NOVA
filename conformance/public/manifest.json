@@ -1,0 +1,701 @@
+{
+  "format": "nova.public-conformance/0.1",
+  "name": "NOVA public conformance suites and reference vectors",
+  "version": "0.1.0",
+  "license": {
+    "spdx": "MIT",
+    "file": "LICENSE",
+    "notice": "These conformance suites and reference vectors are published under the repository MIT License (see LICENSE). You may use, copy, modify, publish, distribute, sublicense, and/or sell copies under the MIT terms; retain the copyright and permission notice."
+  },
+  "scope": {
+    "public": true,
+    "normative_status": "reference-vectors",
+    "source_of_truth": "conformance/ directory plus this manifest"
+  },
+  "suites": [
+    {
+      "name": "valid",
+      "kind": "valid",
+      "path": "conformance/valid",
+      "description": "Core/NOVA valid graph cases with expected outputs.",
+      "vectors": [
+        {
+          "id": "adjusted-only-ok",
+          "nova": "conformance/valid/adjusted-only-ok.nova",
+          "expected": "conformance/valid/adjusted-only-ok.expected.json"
+        },
+        {
+          "id": "arith-add-sub-mul",
+          "nova": "conformance/valid/arith-add-sub-mul.nova",
+          "expected": "conformance/valid/arith-add-sub-mul.expected.json"
+        },
+        {
+          "id": "assert-holds-and-select-array",
+          "nova": "conformance/valid/assert-holds-and-select-array.nova",
+          "expected": "conformance/valid/assert-holds-and-select-array.expected.json"
+        },
+        {
+          "id": "bool-truth-tables",
+          "nova": "conformance/valid/bool-truth-tables.nova",
+          "expected": "conformance/valid/bool-truth-tables.expected.json"
+        },
+        {
+          "id": "bootstrap-effect-intervals",
+          "nova": "conformance/valid/bootstrap-effect-intervals.nova",
+          "expected": "conformance/valid/bootstrap-effect-intervals.expected.json"
+        },
+        {
+          "id": "bytes-basics",
+          "nova": "conformance/valid/bytes-basics.nova",
+          "expected": "conformance/valid/bytes-basics.expected.json"
+        },
+        {
+          "id": "capability-declared-unused",
+          "nova": "conformance/valid/capability-declared-unused.nova",
+          "expected": "conformance/valid/capability-declared-unused.expected.json"
+        },
+        {
+          "id": "categorical-2x2",
+          "nova": "conformance/valid/categorical-2x2.nova",
+          "expected": "conformance/valid/categorical-2x2.expected.json"
+        },
+        {
+          "id": "chi-square-2x2",
+          "nova": "conformance/valid/chi-square-2x2.nova",
+          "expected": "conformance/valid/chi-square-2x2.expected.json"
+        },
+        {
+          "id": "compare-all-relations",
+          "nova": "conformance/valid/compare-all-relations.nova",
+          "expected": "conformance/valid/compare-all-relations.expected.json"
+        },
+        {
+          "id": "compare-eq-lt",
+          "nova": "conformance/valid/compare-eq-lt.nova",
+          "expected": "conformance/valid/compare-eq-lt.expected.json"
+        },
+        {
+          "id": "confirm-bh-family",
+          "nova": "conformance/valid/confirm-bh-family.nova",
+          "expected": "conformance/valid/confirm-bh-family.expected.json"
+        },
+        {
+          "id": "contracts-hold",
+          "nova": "conformance/valid/contracts-hold.nova",
+          "expected": "conformance/valid/contracts-hold.expected.json"
+        },
+        {
+          "id": "declaration-order-independent",
+          "nova": "conformance/valid/declaration-order-independent.nova",
+          "expected": "conformance/valid/declaration-order-independent.expected.json"
+        },
+        {
+          "id": "diamond-shared-dependency",
+          "nova": "conformance/valid/diamond-shared-dependency.nova",
+          "expected": "conformance/valid/diamond-shared-dependency.expected.json"
+        },
+        {
+          "id": "div-max-by-minus-one",
+          "nova": "conformance/valid/div-max-by-minus-one.nova",
+          "expected": "conformance/valid/div-max-by-minus-one.expected.json"
+        },
+        {
+          "id": "div-rem-truncate-toward-zero",
+          "nova": "conformance/valid/div-rem-truncate-toward-zero.nova",
+          "expected": "conformance/valid/div-rem-truncate-toward-zero.expected.json"
+        },
+        {
+          "id": "empty-graph-no-outputs",
+          "nova": "conformance/valid/empty-graph-no-outputs.nova",
+          "expected": "conformance/valid/empty-graph-no-outputs.expected.json"
+        },
+        {
+          "id": "f64-arith-and-compare",
+          "nova": "conformance/valid/f64-arith-and-compare.nova",
+          "expected": "conformance/valid/f64-arith-and-compare.expected.json"
+        },
+        {
+          "id": "f64a-input-correlation",
+          "nova": "conformance/valid/f64a-input-correlation.nova",
+          "expected": "conformance/valid/f64a-input-correlation.expected.json"
+        },
+        {
+          "id": "f64a-sum-is-exact",
+          "nova": "conformance/valid/f64a-sum-is-exact.nova",
+          "expected": "conformance/valid/f64a-sum-is-exact.expected.json"
+        },
+        {
+          "id": "f64a-summary-statistics",
+          "nova": "conformance/valid/f64a-summary-statistics.nova",
+          "expected": "conformance/valid/f64a-summary-statistics.expected.json"
+        },
+        {
+          "id": "f64m-transpose-matmul",
+          "nova": "conformance/valid/f64m-transpose-matmul.nova",
+          "expected": "conformance/valid/f64m-transpose-matmul.expected.json"
+        },
+        {
+          "id": "i32-boundaries",
+          "nova": "conformance/valid/i32-boundaries.nova",
+          "expected": "conformance/valid/i32-boundaries.expected.json"
+        },
+        {
+          "id": "i32-boundary-identities",
+          "nova": "conformance/valid/i32-boundary-identities.nova",
+          "expected": "conformance/valid/i32-boundary-identities.expected.json"
+        },
+        {
+          "id": "i64-checked-arithmetic",
+          "nova": "conformance/valid/i64-checked-arithmetic.nova",
+          "expected": "conformance/valid/i64-checked-arithmetic.expected.json"
+        },
+        {
+          "id": "input-add-boundary",
+          "nova": "conformance/valid/input-add-boundary.nova",
+          "expected": "conformance/valid/input-add-boundary.expected.json"
+        },
+        {
+          "id": "input-add-negative",
+          "nova": "conformance/valid/input-add-negative.nova",
+          "expected": "conformance/valid/input-add-negative.expected.json"
+        },
+        {
+          "id": "input-add",
+          "nova": "conformance/valid/input-add.nova",
+          "expected": "conformance/valid/input-add.expected.json"
+        },
+        {
+          "id": "input-bool-select-false",
+          "nova": "conformance/valid/input-bool-select-false.nova",
+          "expected": "conformance/valid/input-bool-select-false.expected.json"
+        },
+        {
+          "id": "input-bool-select",
+          "nova": "conformance/valid/input-bool-select.nova",
+          "expected": "conformance/valid/input-bool-select.expected.json"
+        },
+        {
+          "id": "input-divide",
+          "nova": "conformance/valid/input-divide.nova",
+          "expected": "conformance/valid/input-divide.expected.json"
+        },
+        {
+          "id": "input-used-twice-and-passthrough",
+          "nova": "conformance/valid/input-used-twice-and-passthrough.nova",
+          "expected": "conformance/valid/input-used-twice-and-passthrough.expected.json"
+        },
+        {
+          "id": "inputs-per-selected-graph",
+          "nova": "conformance/valid/inputs-per-selected-graph.nova",
+          "expected": "conformance/valid/inputs-per-selected-graph.expected.json"
+        },
+        {
+          "id": "loop-collatz-steps",
+          "nova": "conformance/valid/loop-collatz-steps.nova",
+          "expected": "conformance/valid/loop-collatz-steps.expected.json"
+        },
+        {
+          "id": "multiple-graphs-default-first",
+          "nova": "conformance/valid/multiple-graphs-default-first.nova",
+          "expected": "conformance/valid/multiple-graphs-default-first.expected.json"
+        },
+        {
+          "id": "multiple-graphs-select-second",
+          "nova": "conformance/valid/multiple-graphs-select-second.nova",
+          "expected": "conformance/valid/multiple-graphs-select-second.expected.json"
+        },
+        {
+          "id": "negative-multiplication",
+          "nova": "conformance/valid/negative-multiplication.nova",
+          "expected": "conformance/valid/negative-multiplication.expected.json"
+        },
+        {
+          "id": "node-output-reference",
+          "nova": "conformance/valid/node-output-reference.nova",
+          "expected": "conformance/valid/node-output-reference.expected.json"
+        },
+        {
+          "id": "p-adjust-bonferroni-and-bh",
+          "nova": "conformance/valid/p-adjust-bonferroni-and-bh.nova",
+          "expected": "conformance/valid/p-adjust-bonferroni-and-bh.expected.json"
+        },
+        {
+          "id": "permutation-corr-seeded",
+          "nova": "conformance/valid/permutation-corr-seeded.nova",
+          "expected": "conformance/valid/permutation-corr-seeded.expected.json"
+        },
+        {
+          "id": "rem-int-min-by-minus-one-is-zero",
+          "nova": "conformance/valid/rem-int-min-by-minus-one-is-zero.nova",
+          "expected": "conformance/valid/rem-int-min-by-minus-one-is-zero.expected.json"
+        },
+        {
+          "id": "scan-corr-family",
+          "nova": "conformance/valid/scan-corr-family.nova",
+          "expected": "conformance/valid/scan-corr-family.expected.json"
+        },
+        {
+          "id": "scan-spearman-family",
+          "nova": "conformance/valid/scan-spearman-family.nova",
+          "expected": "conformance/valid/scan-spearman-family.expected.json"
+        },
+        {
+          "id": "select-i32-and-bool",
+          "nova": "conformance/valid/select-i32-and-bool.nova",
+          "expected": "conformance/valid/select-i32-and-bool.expected.json"
+        },
+        {
+          "id": "spearman-ties",
+          "nova": "conformance/valid/spearman-ties.nova",
+          "expected": "conformance/valid/spearman-ties.expected.json"
+        },
+        {
+          "id": "split-discovery-holdout",
+          "nova": "conformance/valid/split-discovery-holdout.nova",
+          "expected": "conformance/valid/split-discovery-holdout.expected.json"
+        },
+        {
+          "id": "str-normalize-arabic",
+          "nova": "conformance/valid/str-normalize-arabic.nova",
+          "expected": "conformance/valid/str-normalize-arabic.expected.json"
+        },
+        {
+          "id": "trace-ordered-chain",
+          "nova": "conformance/valid/trace-ordered-chain.nova",
+          "expected": "conformance/valid/trace-ordered-chain.expected.json"
+        },
+        {
+          "id": "u64-arith",
+          "nova": "conformance/valid/u64-arith.nova",
+          "expected": "conformance/valid/u64-arith.expected.json"
+        },
+        {
+          "id": "wide-constants-unused",
+          "nova": "conformance/valid/wide-constants-unused.nova",
+          "expected": "conformance/valid/wide-constants-unused.expected.json"
+        },
+        {
+          "id": "wrapping-boundaries",
+          "nova": "conformance/valid/wrapping-boundaries.nova",
+          "expected": "conformance/valid/wrapping-boundaries.expected.json"
+        },
+        {
+          "id": "wrapping-with-inputs",
+          "nova": "conformance/valid/wrapping-with-inputs.nova",
+          "expected": "conformance/valid/wrapping-with-inputs.expected.json"
+        }
+      ]
+    },
+    {
+      "name": "invalid",
+      "kind": "invalid",
+      "path": "conformance/invalid",
+      "description": "Cases that must be rejected fail-closed with a stable error contract.",
+      "vectors": [
+        {
+          "id": "adjusted-only-derived-raw-p",
+          "nova": "conformance/invalid/adjusted-only-derived-raw-p.nova"
+        },
+        {
+          "id": "adjusted-only-raw-p",
+          "nova": "conformance/invalid/adjusted-only-raw-p.nova"
+        },
+        {
+          "id": "assert-fails-closed",
+          "nova": "conformance/invalid/assert-fails-closed.nova"
+        },
+        {
+          "id": "bool-and-int-operand",
+          "nova": "conformance/invalid/bool-and-int-operand.nova"
+        },
+        {
+          "id": "bool-not-extra-input",
+          "nova": "conformance/invalid/bool-not-extra-input.nova"
+        },
+        {
+          "id": "bool-not-int-operand",
+          "nova": "conformance/invalid/bool-not-int-operand.nova"
+        },
+        {
+          "id": "bootstrap-corr-constant",
+          "nova": "conformance/invalid/bootstrap-corr-constant.nova"
+        },
+        {
+          "id": "bytes-bad-element",
+          "nova": "conformance/invalid/bytes-bad-element.nova"
+        },
+        {
+          "id": "bytes-get-oob",
+          "nova": "conformance/invalid/bytes-get-oob.nova"
+        },
+        {
+          "id": "capability-malformed-authority",
+          "nova": "conformance/invalid/capability-malformed-authority.nova"
+        },
+        {
+          "id": "capability-name-not-declared",
+          "nova": "conformance/invalid/capability-name-not-declared.nova"
+        },
+        {
+          "id": "capability-on-pure-operation",
+          "nova": "conformance/invalid/capability-on-pure-operation.nova"
+        },
+        {
+          "id": "capability-undeclared",
+          "nova": "conformance/invalid/capability-undeclared.nova"
+        },
+        {
+          "id": "capability-wrong-authority",
+          "nova": "conformance/invalid/capability-wrong-authority.nova"
+        },
+        {
+          "id": "chi-square-zero-margin",
+          "nova": "conformance/invalid/chi-square-zero-margin.nova"
+        },
+        {
+          "id": "compare-gt-wrong-output-type",
+          "nova": "conformance/invalid/compare-gt-wrong-output-type.nova"
+        },
+        {
+          "id": "compare-le-bool-operand",
+          "nova": "conformance/invalid/compare-le-bool-operand.nova"
+        },
+        {
+          "id": "confirm-bh-length-mismatch",
+          "nova": "conformance/invalid/confirm-bh-length-mismatch.nova"
+        },
+        {
+          "id": "const-bool-given-int",
+          "nova": "conformance/invalid/const-bool-given-int.nova"
+        },
+        {
+          "id": "const-int-given-bool",
+          "nova": "conformance/invalid/const-int-given-bool.nova"
+        },
+        {
+          "id": "const-out-of-i32-range",
+          "nova": "conformance/invalid/const-out-of-i32-range.nova"
+        },
+        {
+          "id": "const-unsupported-type",
+          "nova": "conformance/invalid/const-unsupported-type.nova"
+        },
+        {
+          "id": "contract-postcondition-fails",
+          "nova": "conformance/invalid/contract-postcondition-fails.nova"
+        },
+        {
+          "id": "contract-precondition-fails",
+          "nova": "conformance/invalid/contract-precondition-fails.nova"
+        },
+        {
+          "id": "corr-constant-array",
+          "nova": "conformance/invalid/corr-constant-array.nova"
+        },
+        {
+          "id": "dependency-cycle",
+          "nova": "conformance/invalid/dependency-cycle.nova"
+        },
+        {
+          "id": "div-bool-operand",
+          "nova": "conformance/invalid/div-bool-operand.nova"
+        },
+        {
+          "id": "div-by-zero",
+          "nova": "conformance/invalid/div-by-zero.nova"
+        },
+        {
+          "id": "div-int-min-by-minus-one",
+          "nova": "conformance/invalid/div-int-min-by-minus-one.nova"
+        },
+        {
+          "id": "div-wrong-output-type",
+          "nova": "conformance/invalid/div-wrong-output-type.nova"
+        },
+        {
+          "id": "duplicate-argument",
+          "nova": "conformance/invalid/duplicate-argument.nova"
+        },
+        {
+          "id": "duplicate-graph-name",
+          "nova": "conformance/invalid/duplicate-graph-name.nova"
+        },
+        {
+          "id": "duplicate-node-id",
+          "nova": "conformance/invalid/duplicate-node-id.nova"
+        },
+        {
+          "id": "duplicate-output",
+          "nova": "conformance/invalid/duplicate-output.nova"
+        },
+        {
+          "id": "effects-unordered",
+          "nova": "conformance/invalid/effects-unordered.nova"
+        },
+        {
+          "id": "extra-input",
+          "nova": "conformance/invalid/extra-input.nova"
+        },
+        {
+          "id": "f64-const-nan-literal",
+          "nova": "conformance/invalid/f64-const-nan-literal.nova"
+        },
+        {
+          "id": "f64-division-by-zero",
+          "nova": "conformance/invalid/f64-division-by-zero.nova"
+        },
+        {
+          "id": "f64-input-rejects-bool",
+          "nova": "conformance/invalid/f64-input-rejects-bool.nova"
+        },
+        {
+          "id": "f64-input-rejects-infinity",
+          "nova": "conformance/invalid/f64-input-rejects-infinity.nova"
+        },
+        {
+          "id": "f64-input-rejects-nan",
+          "nova": "conformance/invalid/f64-input-rejects-nan.nova"
+        },
+        {
+          "id": "f64-overflow-is-an-error",
+          "nova": "conformance/invalid/f64-overflow-is-an-error.nova"
+        },
+        {
+          "id": "f64-sqrt-negative",
+          "nova": "conformance/invalid/f64-sqrt-negative.nova"
+        },
+        {
+          "id": "f64a-index-out-of-range",
+          "nova": "conformance/invalid/f64a-index-out-of-range.nova"
+        },
+        {
+          "id": "f64m-matmul-inner-mismatch",
+          "nova": "conformance/invalid/f64m-matmul-inner-mismatch.nova"
+        },
+        {
+          "id": "f64m-transpose-shape-mismatch",
+          "nova": "conformance/invalid/f64m-transpose-shape-mismatch.nova"
+        },
+        {
+          "id": "fisher-negative-count",
+          "nova": "conformance/invalid/fisher-negative-count.nova"
+        },
+        {
+          "id": "grant-missing",
+          "nova": "conformance/invalid/grant-missing.nova"
+        },
+        {
+          "id": "grant-wrong-authority",
+          "nova": "conformance/invalid/grant-wrong-authority.nova"
+        },
+        {
+          "id": "i32-const-out-of-range",
+          "nova": "conformance/invalid/i32-const-out-of-range.nova"
+        },
+        {
+          "id": "i64-add-overflow",
+          "nova": "conformance/invalid/i64-add-overflow.nova"
+        },
+        {
+          "id": "i64-narrowing-fails",
+          "nova": "conformance/invalid/i64-narrowing-fails.nova"
+        },
+        {
+          "id": "input-bool-for-i32",
+          "nova": "conformance/invalid/input-bool-for-i32.nova"
+        },
+        {
+          "id": "input-divisor-zero",
+          "nova": "conformance/invalid/input-divisor-zero.nova"
+        },
+        {
+          "id": "input-duplicate-name",
+          "nova": "conformance/invalid/input-duplicate-name.nova"
+        },
+        {
+          "id": "input-float-for-i32",
+          "nova": "conformance/invalid/input-float-for-i32.nova"
+        },
+        {
+          "id": "input-int-for-bool",
+          "nova": "conformance/invalid/input-int-for-bool.nova"
+        },
+        {
+          "id": "input-missing-all",
+          "nova": "conformance/invalid/input-missing-all.nova"
+        },
+        {
+          "id": "input-missing",
+          "nova": "conformance/invalid/input-missing.nova"
+        },
+        {
+          "id": "input-name-collides-with-const",
+          "nova": "conformance/invalid/input-name-collides-with-const.nova"
+        },
+        {
+          "id": "input-out-of-i32-range",
+          "nova": "conformance/invalid/input-out-of-i32-range.nova"
+        },
+        {
+          "id": "input-overflow-at-run",
+          "nova": "conformance/invalid/input-overflow-at-run.nova"
+        },
+        {
+          "id": "input-string-for-i32",
+          "nova": "conformance/invalid/input-string-for-i32.nova"
+        },
+        {
+          "id": "input-unknown",
+          "nova": "conformance/invalid/input-unknown.nova"
+        },
+        {
+          "id": "input-unsupported-type",
+          "nova": "conformance/invalid/input-unsupported-type.nova"
+        },
+        {
+          "id": "invalid-literal-hex",
+          "nova": "conformance/invalid/invalid-literal-hex.nova"
+        },
+        {
+          "id": "loop-iteration-limit",
+          "nova": "conformance/invalid/loop-iteration-limit.nova"
+        },
+        {
+          "id": "missing-input",
+          "nova": "conformance/invalid/missing-input.nova"
+        },
+        {
+          "id": "no-graphs",
+          "nova": "conformance/invalid/no-graphs.nova"
+        },
+        {
+          "id": "overflow-add",
+          "nova": "conformance/invalid/overflow-add.nova"
+        },
+        {
+          "id": "overflow-mul",
+          "nova": "conformance/invalid/overflow-mul.nova"
+        },
+        {
+          "id": "overflow-sub",
+          "nova": "conformance/invalid/overflow-sub.nova"
+        },
+        {
+          "id": "p-value-out-of-range",
+          "nova": "conformance/invalid/p-value-out-of-range.nova"
+        },
+        {
+          "id": "permutation-count-must-be-positive",
+          "nova": "conformance/invalid/permutation-count-must-be-positive.nova"
+        },
+        {
+          "id": "rem-by-zero",
+          "nova": "conformance/invalid/rem-by-zero.nova"
+        },
+        {
+          "id": "scan-matrix-shape",
+          "nova": "conformance/invalid/scan-matrix-shape.nova"
+        },
+        {
+          "id": "scan-spearman-matrix-shape",
+          "nova": "conformance/invalid/scan-spearman-matrix-shape.nova"
+        },
+        {
+          "id": "select-branch-type-mismatch",
+          "nova": "conformance/invalid/select-branch-type-mismatch.nova"
+        },
+        {
+          "id": "self-dependency",
+          "nova": "conformance/invalid/self-dependency.nova"
+        },
+        {
+          "id": "spearman-length-mismatch",
+          "nova": "conformance/invalid/spearman-length-mismatch.nova"
+        },
+        {
+          "id": "split-too-small",
+          "nova": "conformance/invalid/split-too-small.nova"
+        },
+        {
+          "id": "str-normalize-type-mismatch",
+          "nova": "conformance/invalid/str-normalize-type-mismatch.nova"
+        },
+        {
+          "id": "type-mismatch-bool-into-add",
+          "nova": "conformance/invalid/type-mismatch-bool-into-add.nova"
+        },
+        {
+          "id": "u64-overflow",
+          "nova": "conformance/invalid/u64-overflow.nova"
+        },
+        {
+          "id": "undefined-output-reference",
+          "nova": "conformance/invalid/undefined-output-reference.nova"
+        },
+        {
+          "id": "undefined-reference",
+          "nova": "conformance/invalid/undefined-reference.nova"
+        },
+        {
+          "id": "unknown-operation",
+          "nova": "conformance/invalid/unknown-operation.nova"
+        },
+        {
+          "id": "unknown-statement-module-capability",
+          "nova": "conformance/invalid/unknown-statement-module-capability.nova"
+        },
+        {
+          "id": "unterminated-graph",
+          "nova": "conformance/invalid/unterminated-graph.nova"
+        },
+        {
+          "id": "wrapping-bool-operand",
+          "nova": "conformance/invalid/wrapping-bool-operand.nova"
+        },
+        {
+          "id": "wrapping-pure-rejects-capability",
+          "nova": "conformance/invalid/wrapping-pure-rejects-capability.nova"
+        },
+        {
+          "id": "wrapping-wrong-output-type",
+          "nova": "conformance/invalid/wrapping-wrong-output-type.nova"
+        },
+        {
+          "id": "wrong-output-type",
+          "nova": "conformance/invalid/wrong-output-type.nova"
+        }
+      ]
+    },
+    {
+      "name": "property",
+      "kind": "property",
+      "path": "conformance/property",
+      "description": "Property/metamorphic conformance checks.",
+      "vectors": [
+        {
+          "id": "manifest.json",
+          "path": "conformance/property/manifest.json"
+        }
+      ]
+    },
+    {
+      "name": "compatibility-baseline",
+      "kind": "compatibility-baseline",
+      "path": "conformance/compatibility-baseline",
+      "description": "Pinned compatibility baseline artifacts.",
+      "vectors": [
+        {
+          "id": "v0.1-baseline.json",
+          "path": "conformance/compatibility-baseline/v0.1-baseline.json"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "valid": 53,
+    "invalid": 93,
+    "property": 1,
+    "compatibility-baseline": 1
+  },
+  "total_vectors": 148
+}

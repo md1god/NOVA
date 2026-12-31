@@ -625,6 +625,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                   limits: Limits | None = None) -> WasmProgram:
     """Validate ``module`` (same errors as the interpreter) and lower the selected graph to wasm."""
     orders = core.validate_module(module, limits)
+    if core.has_refinements(module):
+        raise WasmUnsupported("the wasm backend does not support refinement attributes")
     graphs = {g["name"]: g for g in module["graphs"]}
     selected = core.default_graph_name(list(graphs)) if graph_name is None else graph_name
     if selected not in graphs:

@@ -85,6 +85,8 @@ def _value_type(node: dict[str, Any]) -> str:
 def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> NativeProgram:
     """Validate and lower one graph to a standalone C11 executable source."""
     orders = core.validate_module(module)
+    if core.has_refinements(module):
+        raise NativeUnsupported("native backend does not support refinement attributes")
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = core.default_graph_name(list(graphs)) if graph_name is None else graph_name
     if selected not in graphs:

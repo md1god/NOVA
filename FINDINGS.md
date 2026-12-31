@@ -176,6 +176,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-29) U2-7 refinement value types implemented as a partial host-side primitive: bounded integer intervals over u8/i32/i64/u64, checked construction, C6 validation errors and deterministic registry. Core Graph/NOVA Text integration and cross-backend enforcement remain open; CI for this branch is pending. U3-7 service effects and U8-6 incremental verification remain queued. · نُفذت أنواع U2-7 المقيدة جزئيًا كبدائيات على حدود المضيف؛ وما زال دمج Core/Text وتكافؤ الخلفيات مفتوحًا، وCI معلق. تبقى U3-7 وU8-6 في الطابور.
 
+(2026-12-31) U2-7 follow-up: refinement ranges now exist in NOVA Text (`input month: i32 in 1..12 as Month`), the validator and the interpreter (ingress check, typed `invalid_input`). Python, WASM and native backends and the browser verifier explicitly refuse refined modules; no backend enforces them. Still partial. · أصبحت المجالات المقيدة في صياغة NOVA Text والمدقق والمفسر؛ ومنافذ Python وWASM وnative ومدقق المتصفح ترفضها صراحة ولا يطبقها أي منفذ. تبقى جزئية.
+
 ## Rattle research · أبحاث Rattle
 
 Reviewed the primary [Anthropic Rattle repository](https://github.com/anthropics/rattle) on 2026-12-24. The useful design lessons for NOVA are proof-oriented function contracts, explicit proof obligations over an intermediate representation, independently checked lowering stages, and a documented trusted base. Rattle is a research preview, not maintained or accepting contributions, and its own README warns that it is unaudited and has known gaps. NOVA records these as research inputs only; no Rattle proof capability, compiler guarantee, or AnTT dependency is claimed. See `docs/LANGUAGE-RESEARCH-MATRIX.md`.
@@ -1148,8 +1150,92 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Validation highlights:** all request builders produce deep copies; envelope validated before translation; response parser rejects malformed JSON/UTF-8, non-finite values, tool-call argument errors, and responses over 4 MiB; local provider requires explicit endpoint.
 - **Boundary:** pure request/response translation; no network I/O, subprocess calls, streaming, retries, or live provider conformance. Custom adapters can be registered without modifying built-ins; built-ins cannot be unregistered.
 
+## U14-4 — agent roles, scoped permissions, branch isolation, auditable handoffs · 2026-12-31
+
+- **Change:** added `src/nova/agents/__init__.py`, `src/nova/agents/governance.py`, `tests/test_agent_governance.py` (20 tests), `docs/design/agent-governance.md`. Formats: `nova.agent-grant/0.1`, `nova.agent-handoff/0.1`, `nova.agent-handoff-report/0.1`.
+- **Roles:** observer (`read`), planner (`read`,`propose`,`handoff`), implementer (+`write`,`test`), reviewer (`read`,`review`,`handoff`), integrator (`read`,`review`,`integrate`,`handoff`). Handoffs: planner→implementer; implementer→reviewer/planner; reviewer→integrator/implementer; integrator→planner.
+- **Security behavior:** grants bind agent+task+`agent/<agent>/<task>` branch; authorize fails closed with `nova.capability.missing` for role/grant action gaps and `nova.capability.authority_mismatch` for branch mismatch, protected branches (`main`/`master`/`release/*`), protected write paths (`spec/`, `docs/spec/`, `.github/`), and out-of-scope/traversal paths. Handoff construction requires receiver read scope on every changed path, sender write scope for implementer senders (read scope for reviewer/integrator senders; planners cannot hand off changed paths), and distinct base/head commits when paths change.
+- **Audit chain:** handoff digest is SHA-256 over canonical body; `HandoffLog` validates sequence starting at 1, previous-digest linkage, task continuity, agent/role continuity, branch continuity, and unique ids. Report always states `authenticated: false` and `formal_proof: false`.
+- **Boundary:** no authentication/signatures/git enforcement; chain is tamper-evident only relative to an anchored root digest; re-signing the tail is accepted; handoff is not proof work occurred. Existing `nova.agent_protocol` canonical encoder reused.
+
+## U14-5 — independent adversarial review and multi-model disagreement · 2026-12-31
+
+- **Change:** added `src/nova/agent_review.py`, `tests/test_agent_review.py` (11 test methods), `docs/design/agent-review.md`. Formats: `nova.agent-review/0.1`, `nova.agent-review-report/0.1`.
+- **Independence:** author and reviewer are closed `{agent, model}` identities; self-review by same agent or same model is rejected with `nova.capability.authority_mismatch`. Panels require unique reviewer agents and unique reviewer models (multi-model disagreement), unique review ids, and matching target digest.
+- **Verdict rules:** `approve` forbids `blocker`/`major` findings; `reject` requires a blocking finding; `abstain` forbids blocking findings. Findings have bounded ids, four severities, category tokens, and 1..2048 char messages; canonical records sort findings by id.
+- **Decision rules:** `insufficient_reviews` below quorum; `rejected` if any reject at quorum; `approved` only if quorum and every verdict approve; otherwise `needs_resolution` (abstentions/mixed). Report records verdict/severity counts, `unanimous`, `disagreement`, sorted `pairs` agreement, `cross_model`, per-review digests, canonical report digest, `authenticated: false`, `formal_proof: false`.
+- **Boundary:** pure deterministic records/aggregation; no model calls or authentication; identifiers are not verified identities; decisions apply workflow rules only.
+
+## U14-6 — agent skills requiring code, tests, and evidence · 2026-12-31
+
+- **Change:** added `src/nova/agents/skills.py`, `tests/test_agent_skills.py` (12 test methods), `docs/design/agent-skills.md`. Formats: `nova.agent-skill/0.1`, `nova.agent-evidence-packet/0.1`, `nova.agent-evidence-report/0.1`.
+- **Skills:** closed manifests with bounded name/semver/description, sorted unique `requiredKinds` (must include `tests` and a code kind among `core`/`patch`/`source`), sorted unique `evidenceKinds` (`proof`/`receipt`), `minTestsPassed` in 1..1000000, and 1..16 bounded instructions. Built-ins: `close-task` (patch+tests+proof/receipt), `fix-bug` (patch+tests+receipt), `add-feature` (core+source+tests+proof/receipt).
+- **Packets:** bind skill name/version/digest, task id, 1..64 validated artifacts with unique sorted `(kind, artifactId)`, bounded summary, and canonical SHA-256 digest; validation revalidates each artifact and rejects tampering.
+- **Gate:** `check_evidence_packet` raises `nova.execution.precondition_failed` with a `violations` list for skill name/version or digest mismatch (modified instructions invalidate packets), missing required/evidence kinds, non-passed tests artifacts, failed tests, or insufficient passed tests; success returns a canonical evidence report with counts, `authenticated: false`, `formalProof: false`.
+- **Boundary:** embedded artifacts are validated; externally referenced receipt/proof/log content is not re-verified. Digests are integrity, not authentication/authorship; the gate is a workflow check, not proof of correctness or a checked proof.
+
+## U18-4 — versioning, deprecation, compatibility, RFC, and security response processes · 2026-12-31
+
+- **Change:** added `docs/standards/governance.md`, `docs/standards/security-response.md`, `tests/test_governance_processes.py` (9 test methods).
+- **Versioning:** `nova.<family>/<major>.<minor>`; patch editorial only; minor only optional/additive where the contract explicitly allows open extension/negotiation (closed records need a new major/family); major for breaking changes; unknown identifiers/operations rejected or `unsupported`; digests are integrity only. Maturity: `draft` → `candidate` → `stable` → `deprecated` → `retired` with required evidence.
+- **Deprecation:** replacement/migration/removal recorded in `docs/standards/specifications.md`; minimum 90 days and two minor releases (or one major release, longer wins); shortened only with published advisory and maintainer approval; removal only in a new major or retirement with fail-closed tests.
+- **RFC:** `docs/rfcs/RFC-NNNN-short-name.md` (historic `docs/RFC-CONTROL-FLOW-001.md` grandfathered); states proposed/accepted/implemented/rejected/withdrawn/superseded; required sections Summary, Motivation, Specification, Compatibility, Security and privacy, Alternatives considered, Conformance and test plan, Unresolved questions; maintainer consensus with no unresolved blocking objection.
+- **Security response:** GitHub private vulnerability reporting (no invented email), severity table targets (Critical 1/3/7; High 3/10/30; Medium 3/10/90 business/calendar days; Low 5/15/next release), coordinated disclosure default 90 days, GitHub Security Advisory, post-incident review; no bug bounty/payment; secret redaction/rotation rules; supply-chain and safe-harbor rules.
+- **Boundary:** process documents, not legal/commercial guarantees or a bug bounty; tests pin required policy text and exact severity targets.
+
+## U14-7 — agent benchmark harness vs source-code baselines · 2026-12-31
+
+- **Change:** added `benchmarks/agent-benchmarks/agent_benchmarks.py`, `run_benchmark.py`, synthetic fixtures, `benchmarks/agent-benchmarks/README.md`, `tests/test_agent_benchmarks.py` (11 test methods). Formats: `nova.agent-benchmark/0.1`, `nova.agent-benchmark-trial/0.1`, `nova.agent-benchmark-report/0.1`.
+- **Manifest:** closed fields, bounded identifier/description, sorted unique tasks and models, replicates 1..20, limits 100 tasks × 8 models × 20 replicates × 2 arms = 64000 trials; canonical SHA-256 `manifest_digest`.
+- **Trials:** closed record with `nova`/`source` arm, model, replicate, non-negative integer input/output tokens, booleans `valid`/`correct`/`completed` (`correct` implies `valid`; `completed` implies both), `repairAttempts` 0..1000, lowercase SHA-256 `outputDigest`; rejects bool-as-int, malformed ids/digests, extra/missing fields.
+- **Evaluation:** requires complete matrix × arms with unique trialIds/cells; missing/duplicate/unknown/out-of-range raise `nova.execution.precondition_failed` with `violations`. Deterministic sorted output independent of input order. Per-arm `tokenCost` (input/output/total/mean), `validity`/`correctness`/`completion` counts+rates, `repair` rate/attempts/success rate; paired `baselineComparison` deltas, `tokenSavingsFraction` `(source-nova)/source`, paired better/worse/equal and lower/higher counts; `perTask` rows. Report digest, limitations, `authenticated: false`, `formal_proof: false`; `validate_report` checks digest/manifest binding.
+- **CLI:** real subprocess tests cover stdout/`--out`, incomplete matrix exit 2 with violations, duplicate JSON keys, NaN rejection, broken/missing files.
+- **Boundary:** no live model results claimed; only a labelled synthetic fixture exists. Recorded outcomes/tokens are self-reported; correctness depends on preregistered tests; fairness is a protocol obligation.
+
+## U13-2 — Dependency-aware scheduler and effect-aware ordering · 2026-12-31
+
+- **Change:** added `src/nova/scheduler.py` and `tests/test_scheduler.py` (14 tests). Change note: `docs/changes/U13-2.md`.
+- **Dependency-aware order:** `build_dependency_graph` extracts producer/output dependencies and unknown refs; `topological_order` uses deterministic Kahn ordering (smallest node id) with optional required-root dependency-closure urgency (preconditions before unrelated nodes). Cycles/unknown refs/bad shapes fail closed.
+- **Parallel waves:** `parallel_waves` groups the topo order by deepest dependency depth into deterministic dependency-safe waves (independent nodes may share a wave).
+- **Effect-aware ordering:** `check_effect_ordering` detects same-effect conflicts not ordered by an explicit dependency-chain ancestor (same rule as `core.validate_module`); different effect kinds do not conflict. `assert_effect_ordering` fails closed with `nova.validation.invalid_input`.
+- **Plan API:** `schedule_graph` / `schedule_module` emit JSON-safe `nova.schedule/0.1` plans (`order`, `waves`, `dependencies`, `dependents`, `urgent`, `effects`, `effect_violations`) and reject module/graph shape errors, duplicates, and effect conflicts.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_scheduler -v` → Ran 14 tests OK. Includes Core parity check (`core.validate_module` order == scheduler order for a valid traced graph using `core.OP_EFFECTS`).
+- **Boundary:** analysis-only layer; no parallel executor, no Core syntax change, no `core.py` refactor (to avoid validation hot-path drift), no memory/data-race proof.
+
+## U18-2 — Public conformance suites and reference vectors · 2026-12-31
+
+- **Change:** added `conformance/public/manifest.json` (`nova.public-conformance/0.1`), `conformance/public/README.md`, and `tests/test_public_conformance.py` (4 tests). Change note: `docs/changes/U18-2.md`.
+- **Open terms:** manifest declares `license.spdx=MIT`, points to `LICENSE`, and includes an explicit MIT notice; README states suites/reference vectors are published under repository MIT terms with no separate proprietary license.
+- **Suites indexed:** `valid` (53 `.nova` + `.expected.json` reference-vector pairs), `invalid` (93 cases), `property` (1), `compatibility-baseline` (1); total 148 vectors. Manifest counts match actual files.
+- **Coverage/stability:** tests assert manifest covers the actual suite files exactly, every referenced path exists/is unique/has no traversal, and `nova.conformance.load_cases(ROOT/conformance)` loads 53 valid + 93 invalid cases matching the manifest.
+- **Boundary:** reference-vector package/index only; not a certification program, not a third-party audit, and not a claim that every future NOVA feature has a public vector.
+
+## U13-6 — Determinism and numerical tolerance policy per operation · 2026-12-31
+
+- **Change:** added determinism/tolerance policy metadata to `src/nova/numeric.py` (`POLICY_FORMAT= nova.determinism-policy/0.1`, `operation_policy()`, `determinism_policy()`), plus `docs/determinism-policy.md` and `tests/test_determinism_policy.py` (6 tests). Change note: `docs/changes/U13-6.md`.
+- **Coverage:** all 51 `NUM_OPS` have per-op records (`op,family,determinism,number_format,rounding,nan_inf,tolerance,notes`); unknown op fails closed.
+- **Rules captured:** IEEE-754 binary64 + roundTiesToEven primitives; no transcendentals for core f64 arithmetic; NaN/Inf rejected (NovaError). `math.fsum` order-independent sums/dot products; exact rational/ scaled fallbacks for mean/variance/std overflow/underflow paths. SplitMix64 (i32 seed mod 2^64), unbiased rejection sampling, Fisher-Yates. Permutation p-value add-one `(1+count)/(B+1)` two-sided with conservative `TIE_RTOL=1e-12`. Exact integer/rational Fisher exact/chi-square. Seeded deterministic bootstrap/simulation/split/confirm.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_determinism_policy -v` → Ran 6 tests OK. Regression: `tests.test_numeric` → Ran 40 tests OK.
+- **Boundary:** policy over `nova.numeric` NUM_OPS/seeded primitives only; not a WASM/native FP claim beyond existing conformance/runtime contracts; not a statistical accuracy/power guarantee.
+
+## U12-5 — Formal semantics for a stable Core subset · 2026-12-31
+
+- **Change:** added `docs/formal/core-semantics.md` (`nova.core-semantics/0.1`) and `tests/test_formal_semantics.py` (7 tests). Change note: `docs/changes/U12-5.md`.
+- **Subset semantics:** closed abstract syntax; i32/bool domains; DAG dependencies + deterministic topological evaluation environment; rules for `core.const/input`, bool `and/or/not/select`, i32 checked add/sub/mul/div/rem (div0/overflow/MIN-`-1` cases), wrapping add/sub/mul, and i32 comparisons.
+- **Errors/purity:** fail-closed validation/execution codes (`nova.validation.error`, `nova.execution.overflow`, `nova.execution.divide_by_zero`); pure subset ops reject capability fields.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_formal_semantics -v` → Ran 7 tests OK (doc markers + executable semantic cases).
+- **Boundary:** selected stable subset only; operational spec, not mechanized proof/model checking; no WASM/native UB claim.
+
+## U13-3 — CPU parallel execution and race detection · 2026-12-31
+
+- **Change:** added `src/nova/parallel.py` and `tests/test_parallel_runtime.py` (9 tests). Change note: `docs/changes/U13-3.md`.
+- **Parallel execution:** `execute_parallel` runs scheduler waves in order; independent nodes in a wave run concurrently via bounded `ThreadPoolExecutor` (`max_workers` 1..64, default 8). `execute_graph_parallel` schedules then executes. Results keyed by node id; deterministic error selection by wave order.
+- **Race detection:** `detect_data_races`/`assert_race_free` fail closed on effect-order violations from scheduler plans, duplicate node ids/output-slot writers, and duplicate node scheduling across waves; runtime duplicate result slot also fails closed.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_parallel_runtime -v` → Ran 9 tests OK. Parallelism proven with `threading.Barrier` (2 threads in same wave).
+- **Boundary:** host-side Python executor; GIL limits pure-Python bytecode CPU scaling (throughput gains when evaluators release GIL/native). Detection is graph-level (effect/schedule/slot), not a proof against races inside opaque native evaluators/shared mutable host state. No Core syntax/WASM change.
+
 ## U17-1 hardware workload analysis (2026-12-31)
 - Added deterministic static analysis over 28 real NOVA workloads (`benchmarks/hardware-workloads/`).
 - Hot ops ranked by workload prevalence then static count; `euler_primes.nova` dominates raw node count and is reported transparently.
-- Evidence: `PYTHONPATH=src python3 -m pytest -q tests/test_hardware_workloads.py` (3 passed) and regenerated `report.json`/`REPORT.md`.
+- Evidence: `PYTHONPATH=src python3 -m unittest tests.test_hardware_workloads -v` (3 tests) and regenerated `report.json`/`REPORT.md`.
 - Limit: static analysis only; no runtime hardware profiling / fabricated wall-clock numbers.

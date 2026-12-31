@@ -101,6 +101,209 @@ NUM_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
 }
 
 
+# Determinism / numerical tolerance policy (U13-6). This is descriptive metadata
+# for the implemented numeric contract; it does not change execution semantics.
+POLICY_FORMAT = "nova.determinism-policy/0.1"
+
+_POLICY_BASE = {
+    "determinism": "bit-identical",
+    "number_format": "IEEE-754 binary64",
+    "rounding": "roundTiesToEven (Python/host IEEE-754)",
+    "nan_inf": "error (NovaError); never produced",
+    "tolerance": {"kind": "exact-ulp", "ulp": 0},
+}
+
+_FAMILIES = {
+    "f64_arith": {
+        **_POLICY_BASE,
+        "notes": "Correctly rounded binary64 primitive (+ - * /, unary neg/abs, sqrt). No transcendental functions.",
+    },
+    "f64_compare": {
+        **_POLICY_BASE,
+        "rounding": "none",
+        "notes": "Exact IEEE-754 comparison on finite binary64 values; result is bool.",
+    },
+    "cast": {
+        **_POLICY_BASE,
+        "notes": "i32-to-f64 is exact for all i32 values.",
+    },
+    "array_structural": {
+        "determinism": "bit-identical",
+        "number_format": "structural/index only",
+        "rounding": "none",
+        "nan_inf": "error on invalid index/shape; no NaN/Inf",
+        "tolerance": {"kind": "exact"},
+        "notes": "Deterministic structural access; bounds/shape checked fail-closed.",
+    },
+    "sum_mean": {
+        **_POLICY_BASE,
+        "rounding": "exactly-rounded fsum; exact rational fallback when intermediate overflow occurs",
+        "tolerance": {"kind": "exact-fsum-or-rational-fallback"},
+        "notes": "Uses math.fsum (order-independent). Mean keeps ordinary path when safe, else exact rational fallback.",
+    },
+    "dot": {
+        **_POLICY_BASE,
+        "rounding": "exactly-rounded fsum of products",
+        "tolerance": {"kind": "exact-fsum-products"},
+        "notes": "Products are binary64; sum is math.fsum over products (order-independent).",
+    },
+    "variance_std": {
+        **_POLICY_BASE,
+        "rounding": "binary64 with scaled exact/rational fallbacks",
+        "tolerance": {"kind": "scaled-fallback-binary64"},
+        "notes": "Scaled variance/std fallbacks when squared deviations or variance representation overflow/underflow; non-finite result is error.",
+    },
+    "minmax": {
+        **_POLICY_BASE,
+        "rounding": "none",
+        "tolerance": {"kind": "exact"},
+        "notes": "Exact selection over finite binary64 inputs.",
+    },
+    "rank": {
+        **_POLICY_BASE,
+        "rounding": "binary64 average for ties",
+        "tolerance": {"kind": "exact-average-rank"},
+        "notes": "Average ranks; ties produce deterministic binary64 averages.",
+    },
+    "corr": {
+        **_POLICY_BASE,
+        "rounding": "binary64 with deterministic zero-variance handling",
+        "tolerance": {"kind": "binary64-deterministic"},
+        "notes": "Pearson/Spearman over finite binary64; constant-input edge cases follow explicit error/defined behavior.",
+    },
+    "permutation_test": {
+        **_POLICY_BASE,
+        "rounding": "binary64 statistic; add-one p-value is exact rational division in f64",
+        "tolerance": {"kind": "pvalue-add-one", "tie_rtol": TIE_RTOL, "tie_rule": "abs(candidate) >= abs(observed)*(1-TIE_RTOL) counts as extreme (conservative)"},
+        "notes": "Seeded SplitMix64 PRNG (i32 seed reduced mod 2^64), unbiased rejection sampling, Fisher-Yates. Add-one p-value (1+count)/(B+1).",
+    },
+    "bootstrap_ci": {
+        **_POLICY_BASE,
+        "rounding": "binary64 statistic; percentile index deterministic",
+        "tolerance": {"kind": "percentile-index-deterministic"},
+        "notes": "Seeded SplitMix64 resampling. Percentile CI uses deterministic index/interval rule; non-finite/stat errors fail closed.",
+    },
+    "p_adjust": {
+        **_POLICY_BASE,
+        "rounding": "binary64 arithmetic on p-values",
+        "tolerance": {"kind": "binary64-deterministic"},
+        "notes": "Bonferroni/BH adjustments are deterministic over finite input p-values; bounds/ordering checked.",
+    },
+    "scan": {
+        **_POLICY_BASE,
+        "rounding": "inherits correlation/permutation family",
+        "tolerance": {"kind": "inherits-corr-or-permutation"},
+        "notes": "Deterministic column-major scan; per-column statistic follows corr/permutation policy.",
+    },
+    "exact_count": {
+        "determinism": "bit-identical",
+        "number_format": "integer exact then binary64 result where applicable",
+        "rounding": "exact integer arithmetic; final p-value as binary64 rational division",
+        "nan_inf": "error (NovaError); never produced",
+        "tolerance": {"kind": "exact-integer-or-rational"},
+        "notes": "Fisher exact 2x2 and chi-square use exact integer/rational arithmetic; no transcendental functions.",
+    },
+    "simulation": {
+        **_POLICY_BASE,
+        "rounding": "binary64 simulation arithmetic",
+        "tolerance": {"kind": "seeded-simulation-deterministic"},
+        "notes": "Seeded SplitMix64 simulation; deterministic for same inputs/seed; not a statistical guarantee of power/MDE accuracy beyond the implemented estimator.",
+    },
+    "split_confirm": {
+        **_POLICY_BASE,
+        "rounding": "none / inherits component policy",
+        "tolerance": {"kind": "exact-or-inherits"},
+        "notes": "Deterministic split by seeded shuffle and holdout rule; confirm.bh inherits BH/p-value policy.",
+    },
+    "assertion": {
+        "determinism": "bit-identical",
+        "number_format": "bool",
+        "rounding": "none",
+        "nan_inf": "not applicable",
+        "tolerance": {"kind": "exact"},
+        "notes": "Assertion is deterministic; failure is an explicit error.",
+    },
+}
+
+_OP_FAMILY = {}
+for _op in NUM_OPS:
+    if _op == "core.i32.to_f64":
+        _OP_FAMILY[_op] = "cast"
+    elif _op.startswith("core.f64.") and _op.split(".")[-1] in {"eq", "ne", "lt", "le", "gt", "ge"}:
+        _OP_FAMILY[_op] = "f64_compare"
+    elif _op.startswith("core.f64."):
+        _OP_FAMILY[_op] = "f64_arith"
+    elif _op == "core.f64m.matmul":
+        _OP_FAMILY[_op] = "dot"
+    elif _op in {"core.f64a.len", "core.f64a.get", "core.f64a.append", "core.f64m.transpose"}:
+        _OP_FAMILY[_op] = "array_structural"
+    elif _op in {"core.f64a.sum", "core.f64a.mean"}:
+        _OP_FAMILY[_op] = "sum_mean"
+    elif _op == "core.f64a.dot":
+        _OP_FAMILY[_op] = "dot"
+    elif _op in {"core.f64a.var.sample", "core.f64a.std.sample"}:
+        _OP_FAMILY[_op] = "variance_std"
+    elif _op in {"core.f64a.min", "core.f64a.max"}:
+        _OP_FAMILY[_op] = "minmax"
+    elif _op == "core.f64a.rank":
+        _OP_FAMILY[_op] = "rank"
+    elif _op in {"core.f64a.corr.pearson", "core.f64a.corr.spearman", "core.stats.cohens_d"}:
+        _OP_FAMILY[_op] = "corr"
+    elif _op.startswith("core.stats.permutation_test."):
+        _OP_FAMILY[_op] = "permutation_test"
+    elif _op.startswith("core.stats.bootstrap_ci."):
+        _OP_FAMILY[_op] = "bootstrap_ci"
+    elif _op.startswith("core.stats.p_adjust."):
+        _OP_FAMILY[_op] = "p_adjust"
+    elif _op.startswith("core.stats.scan.") and _op.endswith(".p"):
+        _OP_FAMILY[_op] = "permutation_test"
+    elif _op.startswith("core.stats.scan.") and _op.endswith(".r"):
+        _OP_FAMILY[_op] = "scan"
+    elif _op in {"core.stats.fisher_exact", "core.stats.chi_square"}:
+        _OP_FAMILY[_op] = "exact_count"
+    elif _op in {"core.stats.power.two_proportion", "core.stats.mde.two_proportion"}:
+        _OP_FAMILY[_op] = "simulation"
+    elif _op.startswith("core.stats.split.") or _op == "core.stats.confirm.bh":
+        _OP_FAMILY[_op] = "split_confirm"
+    elif _op == "core.bool.assert":
+        _OP_FAMILY[_op] = "assertion"
+    else:
+        _OP_FAMILY[_op] = "f64_arith"
+
+for _op in NUM_OPS:
+    _OP_FAMILY.setdefault(_op, "f64_arith")
+
+
+def operation_policy(op_name):
+    '''Return the determinism/tolerance policy record for one numeric op.'''
+    if op_name not in NUM_OPS:
+        raise NovaError(f"Unknown numeric operation {op_name!r}.")
+    family = _OP_FAMILY[op_name]
+    return {"op": op_name, "family": family, **_FAMILIES[family]}
+
+
+def determinism_policy():
+    '''Return the machine-readable determinism/tolerance policy for numeric ops.'''
+    return {
+        "format": POLICY_FORMAT,
+        "scope": "nova.numeric numeric-core operations (NUM_OPS) and seeded numeric primitives",
+        "numeric_format": "IEEE-754 binary64 (f64); integer ranges as declared by op signatures",
+        "nan_inf_policy": "Non-finite inputs/results are rejected as NovaError; NaN/Inf are never produced.",
+        "prng": {
+            "algorithm": "SplitMix64",
+            "seed": "i32 input reduced mod 2^64",
+            "sampling": "unbiased rejection sampling; Fisher-Yates shuffle",
+            "determinism": "bit-identical stream for same seed",
+        },
+        "resampling": {
+            "p_value": "add-one (1+count)/(B+1), two-sided",
+            "tie_tolerance_rtol": TIE_RTOL,
+            "tie_rule": "abs(candidate) >= abs(observed)*(1-TIE_RTOL) counts as extreme (conservative)",
+        },
+        "families": {name: dict(value) for name, value in _FAMILIES.items()},
+        "operations": {op: operation_policy(op) for op in NUM_OPS},
+    }
+
 # ---------------------------------------------------------------- values -------------------
 
 def _is_number(value: Any) -> bool:
