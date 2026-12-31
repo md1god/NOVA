@@ -41,5 +41,20 @@ class ScientificOracleTests(unittest.TestCase):
               {'result':'prod.value'})
         self.assertEqual(execute_module(m)['result'], expected)
 
+    def test_bool_ops_match_python_oracle(self):
+        cases = [
+            ('core.bool.and', True, False, False),
+            ('core.bool.or', True, False, True),
+        ]
+        for op,a,b,expected in cases:
+            m=mod([const('a','bool',a), const('b','bool',b),
+                   {'id':'r','op':op,'version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'bool'}}],
+                  {'out':'r.value'})
+            self.assertEqual(execute_module(m)['out'], expected)
+        m=mod([const('a','bool',True),
+               {'id':'r','op':'core.bool.not','version':1,'inputs':{'value':'a.value'},'outputs':{'value':'bool'}}],
+              {'out':'r.value'})
+        self.assertEqual(execute_module(m)['out'], False)
+
 if __name__ == '__main__':
     unittest.main()
