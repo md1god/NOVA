@@ -1121,7 +1121,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Fail-closed evidence validation:** malformed passport/baseline formats, passport operation-count mismatches, backend supported-count mismatches, non-additive conformance counts, totals differing from the manifest case count, and any recorded failed conformance case are rejected before generation.
 - **Regression coverage:** `tests/test_feature_manifest.py` checks generated-vs-checked-in equality, drift detection, live registry counts (`core`, `wasm`, `native_c11`, plus passport backend counts), baseline conformance counts, defensive copies, and rejection paths. Focused suite: 39 tests passed in the Codespace.
 - **Boundary:** the manifest records declared registrations, type subsets and finite conformance counts; it is not a semantic-equivalence proof. The prose feature descriptions remain reviewed source data and must be updated when behavior changes.
+## U13-1 — structured concurrency foundation · 2026-12-31
 
+- **Change:** added `src/nova/concurrency.py` and `tests/test_concurrency.py` (28 tests). The module provides `Scope` (owned task join, sibling cancellation, root-cause error propagation), `CancellationToken` (cooperative, cascading, typed cancelled error), `Channel` (bounded FIFO, timeouts, close-drain), `Mutex`, `Semaphore`, `AtomicInt` (bounded i64, U3-2 ordering subset), `gather_ordered`, and `run_async`.
+- **Invariants tested:** spawning outside an active scope fails closed; duplicate names/task limits fail closed; first task failure cancels siblings and root error wins over sibling cancellation; body exceptions cancel and join; close drains buffered items then fails closed; over-release and non-owner mutex release fail closed; atomic overflow leaves state unchanged; concurrent `fetch_add` from 8 threads totals exactly 4000.
+- **Boundary:** Python host library layer only, not Core graph syntax or WASM/browser runtime; cancellation is cooperative and threads are joined, never killed; atomic serialization is not a JIT/native memory-model proof; no scheduler, worker pool, GPU or distributed execution.
 
 ## U18-1 — public specifications and ABI summary · 2026-12-31
 
