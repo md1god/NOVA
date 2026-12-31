@@ -1,0 +1,5 @@
+{
+  "format": "nova.mobile-template/0.1",
+  "targets": ["android", "ios"],
+  "status": "scaffold"
+}
