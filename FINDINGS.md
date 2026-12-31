@@ -2,12 +2,12 @@
 
 This file is the honest ledger of NOVA. **Update it in the same PR whenever something is finished, verified or found.**
 Categories: *Implemented* (code + tests), *Verified* (checked by an independent means), *Discovered* (a result about the
-world, with its evidence and its limits), *Rejected* (looked promising, did not hold).
+world, with its evidence and its limits), *Queued* (planned or blocked; not implemented), *Unproven* (not yet supported by sufficient evidence), and *Rejected* (looked promising, did not hold).
 
 <div dir="rtl" lang="ar">
 
 هذا الملف سجل صادق لمشروع NOVA. **يُحدَّث في الـPR نفسه كلما انتهى شيء أو تم التحقق منه أو اكتُشف.**
-الفئات: *منفَّذ* (شيفرة واختبارات)، *متحقَّق* (بوسيلة مستقلة)، *مكتشَف* (نتيجة عن العالم مع دليلها وحدودها)، *مرفوض* (بدا واعدًا ولم يصمد).
+الفئات: *منفَّذ* (شيفرة واختبارات)، *متحقَّق* (بوسيلة مستقلة)، *مكتشَف* (نتيجة عن العالم مع دليلها وحدودها)، *مجدول* (مخطط أو محجوب ولم يُنفَّذ)، *غير مثبت* (لا تدعمه أدلة كافية بعد)، و*مرفوض* (بدا واعدًا ولم يصمد).
 
 </div>
 
