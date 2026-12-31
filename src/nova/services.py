@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping
 
-from .core import Capability, NovaError, default_graph_name, execute_module, load_module
+from .core import Capability, NovaError, default_graph_name, execute_module, load_module, release_capabilities
 from .errors import ErrorCategory, ErrorCode
 from .files import FILE_READ_AUTHORITY
 from .receipt import canonical
@@ -191,9 +191,101 @@ def needs(module: dict[str, Any], graph: str | None = None) -> dict[str, str]:
     return dict(graphs[name].get("capabilities", {}))
 
 
+
+def _provider_metadata(capability: str, provider: Any) -> dict[str, Any]:
+    """Capture provider identity and lifecycle callables before running provider code."""
+    try:
+        authority = provider.authority
+        name = provider.name
+        version = provider.version
+        config_fn = provider.config
+        open_fn = provider.open
+        close_fn = provider.close
+    except Exception:
+        raise NovaError(
+            "Provider metadata must define name, version, authority, config, open, and close.",
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={"capability": capability},
+        ) from None
+
+    if (
+        not isinstance(capability, str) or not capability
+        or not isinstance(authority, str) or not authority
+        or not isinstance(name, str) or not name
+        or type(version) is not int or version < 1
+        or not callable(config_fn) or not callable(open_fn) or not callable(close_fn)
+    ):
+        raise NovaError(
+            "Provider metadata must define a non-empty name/authority, a positive integer version, "
+            "and callable config/open/close methods.",
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={"capability": capability if isinstance(capability, str) else ""},
+        )
+
+    return {
+        "authority": authority,
+        "name": name,
+        "version": version,
+        "config_fn": config_fn,
+        "open_fn": open_fn,
+        "close_fn": close_fn,
+    }
+
+
+def _provider_record_from_metadata(
+    capability: str, metadata: Mapping[str, Any]
+) -> dict[str, Any]:
+    try:
+        config = metadata["config_fn"]()
+        if not isinstance(config, Mapping):
+            raise TypeError("provider config must be a mapping")
+        config_sha256 = _sha(canonical(dict(config)))
+    except Exception:
+        raise NovaError(
+            "Provider config must return a canonicalizable mapping.",
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={"capability": capability},
+        ) from None
+
+    return {
+        "capability": capability,
+        "authority": metadata["authority"],
+        "provider": metadata["name"],
+        "version": metadata["version"],
+        "config_sha256": config_sha256,
+    }
+
+
 def provider_record(capability: str, provider: Any) -> dict[str, Any]:
-    return {"capability": capability, "authority": provider.authority, "provider": provider.name,
-            "version": provider.version, "config_sha256": _sha(canonical(provider.config()))}
+    """Validate and snapshot provider identity/configuration before it can run."""
+    metadata = _provider_metadata(capability, provider)
+    return _provider_record_from_metadata(capability, metadata)
+
+
+def _close_provider_resources(
+    grants: Mapping[str, Capability],
+    close_methods: Mapping[str, Callable[[], Any]],
+    names: list[str],
+    *,
+    suppress_errors: bool,
+) -> None:
+    """Attempt every grant/provider cleanup, preserving execution errors when requested."""
+    first_error: Exception | None = None
+    try:
+        release_capabilities(grants)
+    except Exception as error:
+        first_error = error
+    for name in sorted(names):
+        try:
+            close_methods[name]()
+        except Exception as error:
+            if first_error is None:
+                first_error = error
+    if first_error is not None and not suppress_errors:
+        raise first_error
 
 
 def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[str, Any],
@@ -205,34 +297,81 @@ def run_with_providers(module: dict[str, Any] | str | Path, providers: Mapping[s
     need; otherwise nothing runs. Returns the outputs and the provider records, plus a digest
     of the records so a replay can check it used the same providers.
     """
+    if not isinstance(providers, Mapping):
+        raise NovaError("Providers must be a mapping keyed by declared capability names.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+    try:
+        supplied = dict(providers)
+    except Exception:
+        raise NovaError("Providers must be a readable mapping.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION) from None
+    if any(not isinstance(name, str) or not name for name in supplied):
+        raise NovaError("Provider keys must be non-empty capability-name strings.",
+                        code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION)
+
     loaded = load_module(module) if not isinstance(module, dict) else module
     declared = needs(loaded, graph)
-    for name, authority in declared.items():
-        provider = providers.get(name)
-        if provider is None:
-            raise NovaError(f"No provider for needed capability {name} ({authority}).",
-                            code=ErrorCode.CAPABILITY_MISSING, category=ErrorCategory.CAPABILITY,
-                            payload={"capability": name, "authority": authority})
-        if provider.authority != authority:
-            raise NovaError(f"Provider {provider.name} carries {provider.authority}, but {name} needs {authority}.",
-                            code=ErrorCode.CAPABILITY_AUTHORITY, category=ErrorCategory.CAPABILITY,
-                            payload={"capability": name, "expected": authority, "actual": provider.authority})
-    extra = sorted(set(providers) - set(declared))
+
+    extra = sorted(set(supplied) - set(declared))
     if extra:
         raise NovaError(f"Providers given for capabilities the graph does not need: {', '.join(extra)}.",
                         code=ErrorCode.INVALID_INPUT, category=ErrorCategory.VALIDATION,
                         payload={"unused": extra})
+
+    # Capture every provider object and lifecycle callable before invoking any provider code.
+    metadata_by_name: dict[str, dict[str, Any]] = {}
+    for name, authority in declared.items():
+        provider = supplied.get(name)
+        if provider is None:
+            raise NovaError(f"No provider for needed capability {name} ({authority}).",
+                            code=ErrorCode.CAPABILITY_MISSING, category=ErrorCategory.CAPABILITY,
+                            payload={"capability": name, "authority": authority})
+        metadata = _provider_metadata(name, provider)
+        if metadata["authority"] != authority:
+            raise NovaError(
+                f"Provider {metadata['name']} carries {metadata['authority']}, but {name} needs {authority}.",
+                code=ErrorCode.CAPABILITY_AUTHORITY, category=ErrorCategory.CAPABILITY,
+                payload={"capability": name, "expected": authority, "actual": metadata["authority"]},
+            )
+        metadata_by_name[name] = metadata
+
+    records_by_name = {
+        name: _provider_record_from_metadata(name, metadata)
+        for name, metadata in metadata_by_name.items()
+    }
+    open_methods = {name: metadata["open_fn"] for name, metadata in metadata_by_name.items()}
+    close_methods = {name: metadata["close_fn"] for name, metadata in metadata_by_name.items()}
+
     grants: dict[str, Capability] = {}
+    attempted: list[str] = []
     try:
-        for name in declared:
-            grants[name] = providers[name].open()
+        for name, authority in declared.items():
+            attempted.append(name)
+            grant = open_methods[name]()
+            if not isinstance(grant, Capability):
+                raise NovaError(
+                    f"Provider {name} did not return a Capability handle.",
+                    code=ErrorCode.INVALID_INPUT,
+                    category=ErrorCategory.VALIDATION,
+                    payload={"capability": name},
+                )
+            grants[name] = grant
+            if grant.authority != authority:
+                raise NovaError(
+                    f"Provider {name} opened authority {grant.authority}, expected {authority}.",
+                    code=ErrorCode.CAPABILITY_AUTHORITY,
+                    category=ErrorCategory.CAPABILITY,
+                    payload={"capability": name, "expected": authority, "actual": grant.authority},
+                )
         outputs = execute(loaded, graph, grants, dict(inputs or {}))
-    finally:
-        for grant in grants.values():
-            grant.close()
-        for name in declared:
-            providers[name].close()
-    records = [provider_record(name, providers[name]) for name in sorted(declared)]
+    except BaseException:
+        # Preserve the original opening/execution failure, but never skip other cleanup.
+        _close_provider_resources(grants, close_methods, attempted, suppress_errors=True)
+        raise
+    else:
+        _close_provider_resources(grants, close_methods, attempted, suppress_errors=False)
+
+    records = [records_by_name[name] for name in sorted(declared)]
     return {"outputs": outputs, "providers": records, "providers_sha256": _sha(canonical(records))}
 
 

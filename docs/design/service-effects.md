@@ -40,6 +40,15 @@ compiled-Python backends; other backends reject them.
 `verify_provided_receipt` replays it. The existing `nova.receipt` formats are unchanged and refuse clock and random
 graphs.
 
+
+## Provider metadata preflight
+
+Before any provider is opened or the graph is executed, NOVA validates and snapshots the provider's identity and configuration. A provider must expose a non-empty name and authority, a positive integer version, callable `config`, `open`, and `close` methods, and a configuration mapping that can be canonically serialized. Invalid provider metadata is rejected with `nova.validation.invalid_input` before an effect can run. The provider records and configuration digests used in the result/receipt are the pre-execution snapshots; they are not recomputed after providers close. Every opened provider must also return an actual `Capability` handle with the declared authority; the graph is not executed until all opened handles pass that check. Cleanup attempts every opened capability and every provider even when one close operation fails. A cleanup failure after successful execution is reported after all cleanup attempts; when execution itself fails, cleanup errors do not mask the original execution error.
+
+### الفحص المسبق لبيانات المزوّد
+
+قبل فتح أي مزوّد أو تنفيذ الرسم، تتحقق NOVA من هوية المزوّد وإعداده وتحفظ نسخة ثابتة منهما. يجب أن يوفّر المزوّد اسمًا وصلاحية غير فارغين، وإصدارًا صحيحًا موجبًا، ودوال `config` و`open` و`close` قابلة للاستدعاء، وأن يعيد `config` خريطة قابلة للتسلسل المعياري. تُرفض البيانات غير الصالحة بالخطأ `nova.validation.invalid_input` قبل تنفيذ أي أثر. وتُستخدم سجلات المزوّدين وبصمات إعداداتهم المحفوظة قبل التنفيذ في النتيجة والإيصال، ولا يعاد حسابها بعد إغلاق المزوّدين. ويجب كذلك أن يعيد كل مزوّد مفتوح مقبض `Capability` فعليًا يحمل الصلاحية المعلنة؛ ولا يبدأ تنفيذ الرسم حتى تجتاز جميع المقابض هذا الفحص. تحاول NOVA إغلاق كل الصلاحيات المفتوحة وكل المزوّدين حتى عند فشل عملية إغلاق واحدة. فإذا نجح التنفيذ وأخفق الإغلاق، يُبلّغ عن خطأ الإغلاق بعد إتمام جميع المحاولات؛ أما إذا أخفق التنفيذ نفسه فلا يُحجب خطؤه الأصلي بأخطاء التنظيف.
+
 ## Limits
 
 The provided receipt is not signed. `needs`/`provide` is a Python API, not NOVA Text syntax. `SeededRandom` is not
