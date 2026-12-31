@@ -18,6 +18,7 @@ graph main {
   c5b: i32 = const 5
   eq0: bool = core.i32.eq(left: c5, right: c6)
   out lit = lit7
+  out add_zero = sum
   out add = addv
   out sub = subv
   out mul = mulv
