@@ -1,8 +1,8 @@
 # BOOTSTRAP TRUST (U15-6 slice)
 
 ## Scope (verified)
-- Stage1: Rust subset (ootstrap/rust) built+tested by cargo test (lit/add/sub/mul/eq).
-- Stage2: NOVA subset (ootstrap/nova/core_subset.nova) parsed+executed by reference runtime.
+- Stage1: Rust subset (ootstrap/rust) built+tested by cargo test (lit/add/sub/mul/eq).
+- Stage2: NOVA subset (ootstrap/nova/core_subset.nova) parsed+executed by reference runtime.
 - Orchestrator: 	ools/nova_bootstrap.py runs stages and compares expected outputs.
 - Rebuild/reproducibility slice: python3 tools/nova_bootstrap.py rebuild --json runs twice and compares normalized reports (same environment).
 
