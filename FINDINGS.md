@@ -178,6 +178,8 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 (2026-12-31) U2-7 follow-up: refinement ranges now exist in NOVA Text (`input month: i32 in 1..12 as Month`), the validator and the interpreter (ingress check, typed `invalid_input`). Python, WASM and native backends and the browser verifier explicitly refuse refined modules; no backend enforces them. Still partial. · أصبحت المجالات المقيدة في صياغة NOVA Text والمدقق والمفسر؛ ومنافذ Python وWASM وnative ومدقق المتصفح ترفضها صراحة ولا يطبقها أي منفذ. تبقى جزئية.
 
+(2026-12-31) U2-7: compiled Python backend now enforces refinement ranges identically to the interpreter; only WASM/native reject them. · منفذ Python المترجم يطبّق المجالات المقيدة كالمفسر؛ وWASM/native فقط يرفضانها.
+
 (2026-12-31) U2-7 review after #514: two definitions of one refinement name were accepted and `refinement: null` passed the interpreter; both now fail validation, and U2-7 is marked complete with its recorded limits. · قُبل تعريفان لنفس الاسم وقُبلت القيمة `null`؛ كلاهما مرفوض الآن، وسُجلت U2-7 مكتملة مع حدودها.
 
 (2026-12-31) S2-1: failed runs kept intermediate values alive through traceback frames; they are now cleared. Resource scope, effect report and atomic write added. · كانت القيم الوسيطة تبقى بعد فشل التشغيل؛ صارت تُحرَّر، وأضيف نطاق الموارد وتقرير الآثار والكتابة الذرّية.

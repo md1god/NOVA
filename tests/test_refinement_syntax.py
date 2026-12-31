@@ -6,7 +6,7 @@ from nova.core import NovaError, execute_module, validate_module
 from nova.errors import ErrorCode
 from nova.formatter import format_text
 from nova.native import NativeUnsupported, compile_graph as native_compile
-from nova.pybackend import PythonBackendUnsupported, compile_graph as py_compile
+from nova.pybackend import compile_graph as py_compile
 from nova.text import parse_text
 from nova.wasm import WasmUnsupported, compile_graph as wasm_compile
 
@@ -86,19 +86,27 @@ class RefinementSyntaxTest(unittest.TestCase):
         self.assertIn("in 1..12 as Month", once)
         self.assertEqual(format_text(once), once)
 
-    def test_other_executors_reject_explicitly_never_ignore(self):
+    def test_python_backend_enforces_like_the_interpreter(self):
         module = parse_text(MONTH)
-        for compile_graph, error in ((py_compile, PythonBackendUnsupported),
-                                     (wasm_compile, WasmUnsupported),
-                                     (native_compile, NativeUnsupported)):
-            with self.assertRaises(error) as ctx:
-                compile_graph(module)
-            self.assertTrue(ctx.exception.unsupported_by_backend)
-            self.assertIn("refinement", str(ctx.exception))
-        const_module = parse_text(CONST_OK)
-        for compile_graph in (py_compile, wasm_compile, native_compile):
-            with self.assertRaises(NovaError):
-                compile_graph(const_module)
+        compiled = py_compile(module)
+        self.assertEqual(compiled.run(inputs={"month": 11}), {"next": 12})
+        for bad in (0, 13, -1):
+            with self.assertRaises(NovaError) as ctx:
+                compiled.run(inputs={"month": bad})
+            self.assertEqual(ctx.exception.code, ErrorCode.INVALID_INPUT)
+            with self.assertRaises(NovaError) as ref:
+                execute_module(module, inputs={"month": bad})
+            self.assertEqual(str(ctx.exception), str(ref.exception))
+        self.assertEqual(py_compile(parse_text(CONST_OK)).run(), execute_module(parse_text(CONST_OK)))
+
+    def test_wasm_and_native_reject_explicitly_never_ignore(self):
+        for source in (MONTH, CONST_OK):
+            module = parse_text(source)
+            for compile_graph, error in ((wasm_compile, WasmUnsupported), (native_compile, NativeUnsupported)):
+                with self.assertRaises(error) as ctx:
+                    compile_graph(module)
+                self.assertTrue(ctx.exception.unsupported_by_backend)
+                self.assertIn("refinement", str(ctx.exception))
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_browser_verifier_checks_refinement_domain(self):

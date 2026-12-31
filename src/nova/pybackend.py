@@ -20,7 +20,7 @@ from .core import (
     SOURCE_OPS, read_source,
     ARABIC_NORMALIZATION_FORM, default_graph_name,
     DEFAULT_LIMITS, I32_MAX, I32_MIN, OP_EFFECTS, Limits, OPS, Capability, NovaError,
-    _ExecutionBudgetState, _charge_region_work, _end_failed_run, _split_ref, bind_inputs, has_refinements,
+    _ExecutionBudgetState, _charge_region_work, _end_failed_run, _split_ref, bind_inputs,
     i32_div, i32_rem, normalize_arabic, validate_module, wrap_i32,
 )
 from .errors import ErrorCategory, ErrorCode
@@ -78,6 +78,7 @@ class CompiledGraph:
     name: str
     source: str
     declared_inputs: Mapping[str, str] = field(default_factory=dict)
+    input_attributes: Mapping[str, Any] = field(default_factory=dict)
     folds: Mapping[str, Any] = field(default_factory=dict)
     limits: Any = field(default=None, compare=False)
     conditionals: Mapping[str, tuple["CompiledGraph", "CompiledGraph"]] = field(default_factory=dict, kw_only=True)
@@ -134,7 +135,8 @@ class CompiledGraph:
 
     def _bind(self, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
         stub = {"name": self.name, "nodes": [
-            {"id": name, "op": "core.input", "outputs": {"value": value_type}}
+            {"id": name, "op": "core.input", "outputs": {"value": value_type},
+             **({"attributes": self.input_attributes[name]} if name in self.input_attributes else {})}
             for name, value_type in self.declared_inputs.items()]}
         return bind_inputs(stub, inputs, self.limits)
 
@@ -150,15 +152,6 @@ class CompiledGraph:
             raise
 
 
-class PythonBackendUnsupported(NovaError):
-    """The module uses semantics the compiled Python backend does not implement."""
-
-    unsupported_by_backend = True
-
-    def __init__(self, message: str) -> None:
-        super().__init__(message, code=ErrorCode.UNSUPPORTED, category=ErrorCategory.VALIDATION)
-
-
 def compile_graph(module: dict[str, Any], graph_name: str | None = None,
                   limits: Limits | None = None, *,
                   _orders: Mapping[str, list[str]] | None = None,
@@ -166,8 +159,6 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     # Nested region graphs share one validated order map and one compilation cache.
     # This avoids repeatedly validating/recompiling shared region subgraphs.
     orders = validate_module(module, limits) if _orders is None else _orders
-    if _orders is None and has_refinements(module):
-        raise PythonBackendUnsupported("the Python backend does not support refinement attributes")
     cache = {} if _cache is None else _cache
     graphs = {graph["name"]: graph for graph in module["graphs"]}
     selected = default_graph_name(list(graphs)) if graph_name is None else graph_name
@@ -311,7 +302,9 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
     outputs = ", ".join(f"{name!r}: _out({ref(raw, name)})" for name, raw in graph.get("outputs", {}).items())
     lines.append(f"    return {{{outputs}}}")
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
-    compiled = CompiledGraph(selected, "\n".join(lines) + "\n", declared, folds, limits,
+    input_attributes = {node["id"]: node["attributes"] for node in graph["nodes"]
+                        if node["op"] == "core.input" and node.get("attributes")}
+    compiled = CompiledGraph(selected, "\n".join(lines) + "\n", declared, input_attributes, folds, limits,
                               conditionals=conditionals, node_count=len(graph["nodes"]))
     cache[selected] = compiled
     return compiled
