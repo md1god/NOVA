@@ -1140,3 +1140,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Validation highlights:** exact envelope/payload field sets; defensive copies; SHA-256 over canonical body; duplicate JSON keys, non-finite numbers, invalid UTF-8, and >1 MiB input rejected; patch added/modified/deleted digest consistency; test counts sum to total and status consistency; proof `formalStatus` restricted to `incomplete`/`candidate`; report always `authenticated: false`, `formalProof: false`.
 - **Drift control:** `tools/generate_agent_artifact_schemas.py --check` output `agent artifact schemas are current`; focused suite 14 tests OK.
 - **Boundary:** schema/integrity only; no signatures, identity, transport, storage, patch application, or proof checking. Referenced source/Core/receipt/proof content is bound by digest only.
+
+## U14-5 — independent adversarial review and multi-model disagreement · 2026-12-31
+
+- **Change:** added `src/nova/agent_review.py`, `tests/test_agent_review.py` (11 test methods), `docs/design/agent-review.md`. Formats: `nova.agent-review/0.1`, `nova.agent-review-report/0.1`.
+- **Independence:** author and reviewer are closed `{agent, model}` identities; self-review by same agent or same model is rejected with `nova.capability.authority_mismatch`. Panels require unique reviewer agents and unique reviewer models (multi-model disagreement), unique review ids, and matching target digest.
+- **Verdict rules:** `approve` forbids `blocker`/`major` findings; `reject` requires a blocking finding; `abstain` forbids blocking findings. Findings have bounded ids, four severities, category tokens, and 1..2048 char messages; canonical records sort findings by id.
+- **Decision rules:** `insufficient_reviews` below quorum; `rejected` if any reject at quorum; `approved` only if quorum and every verdict approve; otherwise `needs_resolution` (abstentions/mixed). Report records verdict/severity counts, `unanimous`, `disagreement`, sorted `pairs` agreement, `cross_model`, per-review digests, canonical report digest, `authenticated: false`, `formal_proof: false`.
+- **Boundary:** pure deterministic records/aggregation; no model calls or authentication; identifiers are not verified identities; decisions apply workflow rules only.
