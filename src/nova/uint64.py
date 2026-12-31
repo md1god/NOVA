@@ -34,7 +34,7 @@ def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
                 f"{where}: value does not fit in u64.",
                 code=ErrorCode.OVERFLOW,
                 category=ErrorCategory.EXECUTION,
-                payload={"where": where, "op": op},
+                payload={"where": where, "op": op, "from_type": "i64", "to_type": "u64", "value": args[0]},
             )
         return args[0]
     if op == "core.u64.to_i64.checked":
@@ -43,7 +43,7 @@ def evaluate(op: str, args: Sequence[Any], where: str) -> Any:
                 f"{where}: value does not fit in i64.",
                 code=ErrorCode.OVERFLOW,
                 category=ErrorCategory.EXECUTION,
-                payload={"where": where, "op": op},
+                payload={"where": where, "op": op, "from_type": "u64", "to_type": "i64", "value": args[0]},
             )
         return args[0]
     kind = op.rsplit(".", 2)[1] if op.endswith(".checked") else op.rsplit(".", 1)[1]
