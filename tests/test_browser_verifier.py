@@ -114,6 +114,37 @@ if (quotedResult.status === "unsupported") process.exit(2);
         forged["digests"]["module"] = digest(forged["module"])
         self.assertEqual(run_js({"forged_loop": forged}), {"forged_loop": "failed"})
 
+    def test_refinement_receipt_domain_is_checked(self):
+        module = {
+            "format": "nova.graph/0.1",
+            "module": "refinement-demo",
+            "graphs": [
+                {
+                    "name": "main",
+                    "nodes": [
+                        {
+                            "id": "m",
+                            "op": "core.input",
+                            "version": 1,
+                            "inputs": {},
+                            "outputs": {"value": "i32"},
+                            "attributes": {"refinement": {"name": "Month", "min": 1, "max": 12}},
+                        }
+                    ],
+                    "outputs": {"m": "m.value"},
+                }
+            ],
+        }
+        ok = make_receipt(module, inputs={"m": 3})
+        bad = copy.deepcopy(ok)
+        bad["inputs"]["m"] = 13
+        bad["digests"]["inputs"] = digest(bad["inputs"])
+        bad["result"]["m"] = 13
+        bad["digests"]["result"] = digest(bad["result"])
+        got = run_js({"ok": ok, "bad_domain": bad})
+        self.assertEqual(got["ok"], "verified")
+        self.assertEqual(got["bad_domain"], "failed")
+
     def test_unsupported_is_never_verified(self):
         array_mod = {
             "format":"nova.graph/0.1","module":"m","graphs":[{"name":"main","nodes":[
