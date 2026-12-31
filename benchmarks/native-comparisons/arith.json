@@ -1,0 +1,74 @@
+{
+  "format": "nova.graph/0.1",
+  "module": "arith_demo",
+  "graphs": [
+    {
+      "name": "main",
+      "nodes": [
+        {
+          "id": "a",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 7
+          }
+        },
+        {
+          "id": "b",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 6
+          }
+        },
+        {
+          "id": "sum",
+          "op": "core.i32.add.checked",
+          "version": 1,
+          "inputs": {
+            "left": "a.value",
+            "right": "b.value"
+          },
+          "outputs": {
+            "value": "i32"
+          }
+        },
+        {
+          "id": "three",
+          "op": "core.const",
+          "version": 1,
+          "inputs": {},
+          "outputs": {
+            "value": "i32"
+          },
+          "attributes": {
+            "value": 3
+          }
+        },
+        {
+          "id": "prod",
+          "op": "core.i32.mul.checked",
+          "version": 1,
+          "inputs": {
+            "left": "sum.value",
+            "right": "three.value"
+          },
+          "outputs": {
+            "value": "i32"
+          }
+        }
+      ],
+      "outputs": {
+        "result": "prod.value"
+      }
+    }
+  ]
+}
