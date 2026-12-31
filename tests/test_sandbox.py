@@ -36,4 +36,17 @@ class SandboxTests(unittest.TestCase):
         with self.assertRaises(BudgetExceeded):
             run_sandboxed(MODULE, policy=SandboxPolicy(budgets=Budgets(cpu_steps=1)))
 
+    def test_denies_network_capability_kind(self):
+        mod = json.loads(json.dumps(CAP_MODULE))
+        mod['graphs'][0]['capabilities'] = {'n':'Network.Send'}
+        with self.assertRaises(NovaError) as ctx:
+            run_sandboxed(mod, policy=SandboxPolicy(allowed_capability_kinds=frozenset({'File.Read'})))
+        self.assertIn('Sandbox denied', str(ctx.exception))
+
+    def test_network_budget_denied(self):
+        mod = json.loads(json.dumps(CAP_MODULE))
+        mod['graphs'][0]['capabilities'] = {'n':'Network.Send'}
+        with self.assertRaises(Exception):
+            run_sandboxed(mod, policy=SandboxPolicy(allowed_capability_kinds=frozenset({'Network.Send'}), budgets=Budgets(network_ops=0)))
+
 if __name__=='__main__': unittest.main()
