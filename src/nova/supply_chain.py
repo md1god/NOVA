@@ -1,6 +1,6 @@
 from __future__ import annotations
-import hashlib, json
-from dataclasses import dataclass
+import hashlib, hmac, json
+from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Dependency:
@@ -20,3 +20,60 @@ def make_lock(deps: list[Dependency]) -> dict:
         d.validate(); items.append({'name':d.name,'version':d.version,'sha256':d.sha256})
     body=json.dumps({'deps':items}, sort_keys=True, separators=(',',':')).encode()
     return {'format':'nova-lock/0.1','deps':items,'lock_sha256':hashlib.sha256(body).hexdigest()}
+
+
+def make_sbom(deps: list[Dependency], *, name: str, version: str) -> dict:
+    lock = make_lock(deps)
+    components = [{'name':d['name'],'version':d['version'],'sha256':d['sha256'],'type':'library'} for d in lock['deps']]
+    sbom = {
+        'format': 'nova-sbom/0.1',
+        'name': name,
+        'version': version,
+        'components': components,
+        'lock_sha256': lock['lock_sha256'],
+    }
+    body = json.dumps(sbom, sort_keys=True, separators=(',',':')).encode()
+    sbom['sbom_sha256'] = hashlib.sha256(body).hexdigest()
+    return sbom
+
+
+def provenance(lock: dict, *, builder: str, source: str) -> dict:
+    if lock.get('format') != 'nova-lock/0.1':
+        raise ValueError('unsupported lock format')
+    prov = {
+        'format': 'nova-provenance/0.1',
+        'builder': builder,
+        'source': source,
+        'lock_sha256': lock['lock_sha256'],
+        'deps': lock['deps'],
+    }
+    body = json.dumps(prov, sort_keys=True, separators=(',',':')).encode()
+    prov['provenance_sha256'] = hashlib.sha256(body).hexdigest()
+    return prov
+
+
+def sign_digest(digest_hex: str, key: bytes, *, key_id: str = 'default') -> dict:
+    if not isinstance(key, (bytes, bytearray)) or not key:
+        raise ValueError('key required')
+    if len(digest_hex) != 64:
+        raise ValueError('digest must be sha256 hex')
+    mac = hmac.new(bytes(key), digest_hex.encode(), hashlib.sha256).hexdigest()
+    return {'format':'nova-sig/0.1','alg':'hmac-sha256','key_id':key_id,'digest':digest_hex,'sig':mac}
+
+
+def verify_signature(sig: dict, key: bytes) -> bool:
+    if sig.get('format') != 'nova-sig/0.1' or sig.get('alg') != 'hmac-sha256':
+        raise ValueError('unsupported signature format')
+    expected = sign_digest(sig['digest'], key, key_id=sig.get('key_id','default'))
+    return hmac.compare_digest(expected['sig'], sig.get('sig',''))
+
+
+@dataclass
+class TrustPolicy:
+    trusted_keys: dict[str, bytes] = field(default_factory=dict)
+
+    def verify(self, sig: dict) -> bool:
+        key_id = sig.get('key_id')
+        if key_id not in self.trusted_keys:
+            return False
+        return verify_signature(sig, self.trusted_keys[key_id])
