@@ -612,6 +612,8 @@ Each stage has detailed work items and exit criteria in the [full roadmap](docs/
 The earlier implementation notes for the current v0.1 subset and scientific Track S remain available in [docs/roadmap.md](docs/roadmap.md). Where that historical plan conflicts with the universal roadmap, the universal roadmap is the strategic authority; source code and tests remain the authority for what is implemented.
 
 ### Roadmap log
+- 2026-12-31: U2-7 follow-up: the compiled Python backend now enforces refined inputs identically to the interpreter (same `nova.validation.invalid_input` error) instead of rejecting them; WASM and native still reject explicitly.
+- 2026-12-31: متابعة U2-7: منفذ Python المترجم صار يطبّق المدخلات المقيدة مثل المفسر تمامًا (نفس الخطأ `nova.validation.invalid_input`) بدل رفضها؛ وWASM وnative ما زالا يرفضان صراحة.
 - 2026-12-31: U2-7 slice (partial): NOVA Text `input month: i32 in 1..12 as Month` (and `const 5 in 1..12 as Month`) lowers to a closed node attribute; the validator rejects bad declarations and out-of-range constants, the interpreter rejects out-of-range inputs with `nova.validation.invalid_input`; Python/WASM/native raise explicit unsupported errors and the browser verifier fails closed. `spec/` untouched.
 - 2026-12-31: شريحة U2-7 (جزئية): صياغة NOVA Text `input month: i32 in 1..12 as Month` (و`const 5 in 1..12 as Month`) تتحول إلى سمة عقدة مغلقة؛ المدقق يرفض التصريحات الخاطئة والثوابت خارج المجال، والمفسر يرفض المدخلات خارج المجال بالخطأ `nova.validation.invalid_input`؛ ومنافذ Python/WASM/native ترفض صراحة والمدقق في المتصفح يفشل بأمان. لم يُعدَّل `spec/`.
 - 2026-12-31: U2-7 closed: a refinement name has one definition per module and `"refinement": null` is rejected. Limits: i32/i64/u64 only, reference interpreter only.
