@@ -1,12 +1,12 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from `tools/autopilot_tasks.json` against `main` (`45221c49d6a82a46d313bbf996a5cac16a07ab2c`).
+Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (05a405396abf6b87578d17a466fe707d37ef166e).
 
 ## Counts
 
-- complete: 49
+- complete: 50
 - partial: 21
-- missing: 58
+- missing: 57
 - no-status-line: 0
 - total: 128
 
@@ -69,13 +69,13 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U6-3 | Python bindings and scientific-library interoperability. | PARTIAL | docs/changes/U6-3.md |
 | U6-4 | JavaScript/TypeScript and WebAssembly bindings. | MISSING | no docs/changes record on main |
 | U6-5 | Binding generator and ABI compatibility tests. | MISSING | no docs/changes record on main |
-| U7-1 | WASM backend and independent runtime conformance. | PARTIAL | docs/changes/U7-1.md |
+| U7-1 | WASM backend and independent runtime conformance. | MISSING | no docs/changes record on main |
 | U7-2 | WASI and browser capability profiles. | MISSING | no docs/changes record on main |
 | U7-3 | DOM/browser API interop and JavaScript boundary. | MISSING | no docs/changes record on main |
 | U7-4 | HTTP, WebSocket, server APIs, and database adapters. | MISSING | no docs/changes record on main |
 | U7-5 | Front-end UI and full-stack templates. | MISSING | no docs/changes record on main |
 | U7-6 | Deployable sample website and service. | MISSING | no docs/changes record on main |
-| U8-1 | Language server, editor integration, formatter, debugger, profiler, and test explorer. | MISSING | no docs/changes record on main |
+| U8-1 | Language server, editor integration, formatter, debugger, profiler, and test explorer. | PARTIAL | docs/changes/U8-1.md |
 | U8-2 | Project wizard, package UI, build/run/debug workflows. | MISSING | no docs/changes record on main |
 | U8-3 | Core Graph visualizer and source-to-machine inspection. | PARTIAL | docs/changes/U8-3.md |
 | U8-4 | Receipt/proof inspector and diagnostic explanations. | MISSING | no docs/changes record on main |
@@ -143,4 +143,4 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U18-4 | Define versioning, deprecation, compatibility, RFC, and security response processes. | COMPLETE | docs/changes/U18-4.md |
 | U18-5 | Establish independent implementation and interoperability events. | MISSING | no docs/changes record on main |
 | U18-6 | Build a community-maintained library ecosystem and governance model. | MISSING | no docs/changes record on main |
-| DOCS | fold change notes into the project documents | MISSING | no docs/changes record on main |
+| DOCS | fold change notes into the project documents | COMPLETE | docs/changes/DOCS.md |
