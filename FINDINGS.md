@@ -1121,3 +1121,10 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Fail-closed evidence validation:** malformed passport/baseline formats, passport operation-count mismatches, backend supported-count mismatches, non-additive conformance counts, totals differing from the manifest case count, and any recorded failed conformance case are rejected before generation.
 - **Regression coverage:** `tests/test_feature_manifest.py` checks generated-vs-checked-in equality, drift detection, live registry counts (`core`, `wasm`, `native_c11`, plus passport backend counts), baseline conformance counts, defensive copies, and rejection paths. Focused suite: 39 tests passed in the Codespace.
 - **Boundary:** the manifest records declared registrations, type subsets and finite conformance counts; it is not a semantic-equivalence proof. The prose feature descriptions remain reviewed source data and must be updated when behavior changes.
+
+
+## U18-1 — public specifications and ABI summary · 2026-12-31
+
+- **Change:** published `docs/standards/specifications.md` (contract index, maturity labels, versioning rules, evidence separation, package manifest/lockfile contract, gaps) and `docs/standards/abi.md` (C ABI 0.1 scalar slice, `nova.graph/0.1`, portable JSON envelopes, fail-closed unsupported behavior). Added `tests/test_public_spec_coverage.py` and linked both docs from README.
+- **Coverage checks:** every `docs/spec/*.md` is indexed; every C ABI header symbol and status value is documented and the status table matches the header; referenced source/spec paths exist; required non-claim boundaries (draft/partial, not a proof checker, no stable native ABI, no package tooling, no agent transport) are explicit.
+- **Boundary:** publication only; does not freeze Core v0.1, implement package tooling, add a native Core ABI, or modify `spec/`/`docs/spec/`.

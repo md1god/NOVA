@@ -1836,3 +1836,10 @@ NOVA now has a small independent kernel for a restricted intuitionistic proposit
 - 2026-12-30: The NOVA autopilot now bounds provider readiness checks to two rounds with a 120-second timeout per model. Permanent model errors are dropped immediately; transient failures receive one retry, then the run exits with a clear shortage so the hourly schedule can retry instead of idling through the full five-hour task budget.
 
 - 2026-12-31: U0-5 feature-status manifest generation: `tools/nova_feature_manifest.py` now regenerates `docs/FEATURE-STATUS.json` from the live operation passports and the recorded v0.1 conformance baseline, validates their consistency, and supports `--check` drift detection. The declarative feature descriptions remain reviewed data in `src/nova/catalog.py`; evidence counts are recorded in the manifest's `evidence` section. · توليد ملف حالة الميزات: يعيد `tools/nova_feature_manifest.py` توليد `docs/FEATURE-STATUS.json` من جوازات العمليات الحية وأساس التوافق v0.1 المسجل، ويتحقق من اتساقها ويدعم `--check` لكشف الانحراف. تبقى أوصاف الميزات بيانات مراجعة في `src/nova/catalog.py`، وتسجل أعداد الأدلة في قسم `evidence`.
+
+
+## Public specifications and ABI
+
+The public contract index is [docs/standards/specifications.md](docs/standards/specifications.md) and the C ABI / wire boundary summary is [docs/standards/abi.md](docs/standards/abi.md). The index records maturity labels and known gaps; it does not freeze draft Core v0.1 contracts.
+
+- 2026-12-31: U18-1 public specifications published: `docs/standards/specifications.md` lists versioned formats, maturity levels, versioning/compatibility rules, receipt/proof evidence separation, the package manifest/lockfile contract, and known gaps. `docs/standards/abi.md` summarizes the C ABI 0.1 scalar slice, `nova.graph/0.1`, and portable JSON envelopes (tests: `tests/test_public_spec_coverage.py`). · نُشرت المواصفات العامة: يفهرس `docs/standards/specifications.md` الصيغ المؤرخة ومستويات النضج وقواعد التوافق وفصل الإيصالات عن أدلة البرهان وعقد الحزم والثغرات المعروفة، ويلخص `docs/standards/abi.md` واجهة C ABI 0.1 وتنسيق `nova.graph/0.1` والأغلفة المحمولة.
