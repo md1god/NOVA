@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, regions, uint64, ngram
+from . import bytes as bytes_mod, files as files_mod, int64, loops, ngram, numeric, refinement, regions, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .json_limits import preflight_json_tokens
 
@@ -350,6 +350,30 @@ def _split_ref(ref: Any, node_id: str) -> tuple[str, str]:
     return producer, output
 
 
+REFINEMENT_BASES = ("i32", "i64", "u64")
+
+
+def refinement_of(node: dict[str, Any], where: str) -> "refinement.RefinementType | None":
+    """The refinement a ``core.input``/``core.const`` node declares, validated, or ``None``.
+
+    The attribute is ``{"refinement": {"name": "Month", "min": 1, "max": 12}}`` and applies only to
+    i32, i64 and u64 nodes; the node's value stays a plain integer of that base type.
+    """
+    attrs = node.get("attributes", {})
+    declared = attrs.get("refinement") if isinstance(attrs, dict) else None
+    if declared is None:
+        return None
+    value_type = node["outputs"]["value"]
+    _require(value_type in REFINEMENT_BASES,
+             f"{where}: a refinement needs an i32, i64 or u64 base type, not {value_type!r}.")
+    _require(isinstance(declared, dict) and set(declared) == {"name", "min", "max"},
+             f"{where}: refinement must be an object with exactly name, min and max.")
+    try:
+        return refinement.RefinementType(declared["name"], value_type, declared["min"], declared["max"])
+    except ValueError as exc:
+        raise NovaError(f"{where}: invalid refinement: {exc}.") from None
+
+
 def _constant(value: Any, value_type: str, where: str, limits: Limits | None = None) -> None:
     if value_type == "f64[]":
         _require(isinstance(value, list), f"{where}: expected an array constant.")
@@ -471,7 +495,9 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
                          f"Node {node_id}: {op} is pure and does not accept a capability.")
 
             if op == "core.input":
-                _require(not inputs and not attrs, f"Node {node_id}: input takes no inputs or attributes.")
+                _require(not inputs and set(attrs) <= {"refinement"},
+                         f"Node {node_id}: input takes no inputs and only an optional refinement attribute.")
+                refinement_of(node, f"Node {node_id}")
                 _require(set(outputs) == {"value"}, f"Node {node_id}: input outputs value only.")
                 _require(isinstance(outputs["value"], str) and outputs["value"] in INPUT_TYPES,
                          f"Node {node_id}: unsupported input type {outputs['value']!r}.")
@@ -481,12 +507,18 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
             if op == "core.const":
                 _require(not inputs, f"Node {node_id}: const takes no inputs.")
                 _require(set(outputs) == {"value"}, f"Node {node_id}: const outputs value only.")
-                _require(set(attrs) == {"value"},
-                         f"Node {node_id}: const requires exactly one value attribute.")
+                _require("value" in attrs and set(attrs) <= {"value", "refinement"},
+                         f"Node {node_id}: const requires a value attribute and allows only a refinement besides it.")
                 value_type = outputs["value"]
                 _require(isinstance(value_type, str) and value_type in CONSTANT_TYPES,
                          f"Node {node_id}: unsupported constant type {value_type!r}.")
                 _constant(attrs["value"], value_type, f"Node {node_id}", limits)
+                declared_refinement = refinement_of(node, f"Node {node_id}")
+                if declared_refinement is not None:
+                    try:
+                        refinement.check_value(declared_refinement, attrs["value"], where=f"Node {node_id}")
+                    except NovaError as exc:
+                        raise NovaError(str(exc)) from None
                 output_types[(node_id, "value")] = value_type
                 continue
 
@@ -716,6 +748,12 @@ def validate_module(module: dict[str, Any], limits: Limits | None = None) -> dic
     return orders
 
 
+def has_refinements(module: dict[str, Any]) -> bool:
+    """True if any graph node declares a refinement (executors without support must reject these)."""
+    return any(isinstance(node.get("attributes"), dict) and "refinement" in node["attributes"]
+               for graph in module.get("graphs", []) for node in graph.get("nodes", []))
+
+
 def check_input_value(value: Any, value_type: str, where: str, limits: Limits | None = None) -> Any:
     """Validate an input and return its normalized form (f64 -> float, f64[]/bytes -> tuple)."""
     if value_type in ("f64", "f64[]"):
@@ -738,6 +776,8 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
     """Match caller-supplied inputs to the graph's ``core.input`` nodes. Missing, unknown, and
     wrongly typed inputs fail closed. Returns node id -> value."""
     declared = {node["id"]: node["outputs"]["value"] for node in graph["nodes"] if node["op"] == "core.input"}
+    refinements = {node["id"]: refinement_of(node, f"Node {node['id']}")
+                   for node in graph["nodes"] if node["op"] == "core.input"}
     provided = {} if provided is None else provided
     _require(isinstance(provided, Mapping), "Inputs must be an object mapping names to values.")
     for name in provided:
@@ -746,6 +786,8 @@ def bind_inputs(graph: dict[str, Any], provided: Mapping[str, Any] | None,
     for name, value_type in declared.items():
         _require(name in provided, f"Node {name}: missing input value.")
         bound[name] = check_input_value(provided[name], value_type, f"Node {name}", limits)
+        if refinements[name] is not None:
+            refinement.check_value(refinements[name], bound[name], where=f"Node {name}")
     return bound
 
 
