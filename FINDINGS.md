@@ -1223,3 +1223,11 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Errors/purity:** fail-closed validation/execution codes (`nova.validation.error`, `nova.execution.overflow`, `nova.execution.divide_by_zero`); pure subset ops reject capability fields.
 - **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_formal_semantics -v` → Ran 7 tests OK (doc markers + executable semantic cases).
 - **Boundary:** selected stable subset only; operational spec, not mechanized proof/model checking; no WASM/native UB claim.
+
+## U13-3 — CPU parallel execution and race detection · 2026-12-31
+
+- **Change:** added `src/nova/parallel.py` and `tests/test_parallel_runtime.py` (9 tests). Change note: `docs/changes/U13-3.md`.
+- **Parallel execution:** `execute_parallel` runs scheduler waves in order; independent nodes in a wave run concurrently via bounded `ThreadPoolExecutor` (`max_workers` 1..64, default 8). `execute_graph_parallel` schedules then executes. Results keyed by node id; deterministic error selection by wave order.
+- **Race detection:** `detect_data_races`/`assert_race_free` fail closed on effect-order violations from scheduler plans, duplicate node ids/output-slot writers, and duplicate node scheduling across waves; runtime duplicate result slot also fails closed.
+- **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_parallel_runtime -v` → Ran 9 tests OK. Parallelism proven with `threading.Barrier` (2 threads in same wave).
+- **Boundary:** host-side Python executor; GIL limits pure-Python bytecode CPU scaling (throughput gains when evaluators release GIL/native). Detection is graph-level (effect/schedule/slot), not a proof against races inside opaque native evaluators/shared mutable host state. No Core syntax/WASM change.
