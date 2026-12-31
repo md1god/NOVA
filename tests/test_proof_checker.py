@@ -236,5 +236,24 @@ class ProofShimTests(unittest.TestCase):
         self.assertEqual(summarize_result(result), {"status": "checked", "assumption_count": 0, "proof_nodes": 2})
 
 
+    def test_cli_e2e_proof_check(self):
+        import json, subprocess, sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        proof = {
+            "proposition": {"implies": [atom("P"), atom("P")]},
+            "assumptions": {},
+            "proof": {"rule": "imp_intro", "assumption": {"id": "P1", "proposition": atom("P")}, "body": assumption("P1")}
+        }
+        f = root / '.tmp-proof.json'
+        f.write_text(json.dumps(proof))
+        try:
+            p = subprocess.run([sys.executable, str(root/'tools/nova_proof_check.py'), str(f)], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stdout+p.stderr)
+            r = json.loads(p.stdout)
+            self.assertEqual(r['status'], 'checked')
+        finally:
+            f.unlink(missing_ok=True)
+
 if __name__ == "__main__":
     unittest.main()
