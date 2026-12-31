@@ -10,5 +10,9 @@ class MiniLangTests(unittest.TestCase):
         m = compile_expression_program('x = 10\ny = 4\nx - y * 2\n')
         self.assertEqual(execute_module(m)['result'], 2)
 
+    def test_if_compare(self):
+        m = compile_expression_program('a = 7\nb = 6\n(10 if a > b else 20)\n')
+        self.assertEqual(execute_module(m)['result'], 10)
+
 if __name__ == '__main__':
     unittest.main()
