@@ -1,12 +1,12 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (00a4d9c09d4445687a7b37e310c1c54d348f5dd4).
+Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (56e0b8487218e297e6fcf3f8b275db90886a9751).
 
 ## Counts
 
 - complete: 50
-- partial: 32
-- missing: 46
+- partial: 33
+- missing: 45
 - no-status-line: 0
 - total: 128
 
@@ -120,7 +120,7 @@ This is a record reconciliation based on docs/changes presence and STATUS lines.
 | U14-6 | Build agent skills that produce code + tests + evidence, not code alone. | COMPLETE | docs/changes/U14-6.md |
 | U14-7 | Benchmark token cost, validity, repair rate, correctness, and task completion against... | COMPLETE | docs/changes/U14-7.md |
 | U15-1 | Implement a compiler subset in a systems language. | PARTIAL | docs/changes/U15-1.md |
-| U15-2 | Implement the same subset in NOVA. | MISSING | no docs/changes record on main |
+| U15-2 | Implement the same subset in NOVA. | PARTIAL | docs/changes/U15-2.md |
 | U15-3 | Build NOVA compiler with the trusted bootstrap compiler. | MISSING | no docs/changes record on main |
 | U15-4 | Rebuild the compiler with the newly built compiler. | MISSING | no docs/changes record on main |
 | U15-5 | Compare outputs and test across independent environments. | MISSING | no docs/changes record on main |

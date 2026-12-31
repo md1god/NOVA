@@ -4,13 +4,13 @@ Nova is a reference-first systems language and compute/runtime specification. Th
 
 ## Status
 
-**English.** Current main is 00a4d9c09d4445687a7b37e310c1c54d348f5dd4 (2026-12-31). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. Open PR #578 (U15-2) may be pending CI and is not counted as merged.
+**English.** Current main is 56e0b8487218e297e6fcf3f8b275db90886a9751 (2026-12-31). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. No open task PR counted as merged at this snapshot.
 
-Task-record reconciliation (from 	ools/autopilot_tasks.json vs docs/changes on main 00a4d9c): **50/128 complete, 32 partial, 46 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
+Task-record reconciliation (from 	ools/autopilot_tasks.json vs docs/changes on main 56e0b84): **50/128 complete, 33 partial, 45 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
 
 Implemented now (reference + evidence): reference IR/runtime + verifier, deterministic audit/resource tracing, Python/browser/WASM surfaces, partial stdlib/runtime/graphics/game/ffi/tooling slices, and audited release evidence for the shipped scope. Not shipped as complete: full language/compiler parity, full stdlib/platform/graphics/runtime scope, independent bootstrap compilers, hardware/FPGA evidence, and spec-blocked S3-1/S3-2 remainder.
 
-**العربية.** main الحالي هو 00a4d9c09d4445687a7b37e310c1c54d348f5dd4 (2026-12-31). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب (مثل #574 إن لم تُدمج).
+**العربية.** main الحالي هو 56e0b8487218e297e6fcf3f8b275db90886a9751 (2026-12-31). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب (مثل #574 إن لم تُدمج).
 
 الموجود الآن (مرجع + أدلة): مرجع IR/Runtime + verifier، تتبع حتمي للموارد/التدقيق، أسطح Python/Browser/WASM، وشرائح partial للـ stdlib/runtime/graphics/ffi/tooling مع أدلة إصدار للنطاق المشحون. غير مكتمل: تكافؤ لغة/مترجم كامل، اكتمال stdlib/المنصات/الرسوميات/الruntime، bootstrap مستقل، أدلة عتاد/FPGA، وباقي S3-1/S3-2 المحجوب بالـ spec.
 
@@ -30,7 +30,7 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 **English.** Current `main` is `5ff48aaa949fcb3a73abe2b70c705247f1e81a88` (2026-12-31). Merged since prior snapshot include PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 (merged after required CI checks). Stale/conflicting PRs (#486/#509/#513/#516/#521/#522) were closed with evidence; obsolete branches deleted.
 
-Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes` on `main` `5ff48aa`): **50/128 complete, 32 partial, 46 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
+Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes` on `main` `5ff48aa`): **50/128 complete, 33 partial, 45 missing, 0 no-status-line**. See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
 
 Autopilot/Codex: manual dispatch created run [52931728000](https://github.com/md1god/NOVA/actions/runs/52931728000) (pending/queued by concurrency) behind in-progress run [52924862475](https://github.com/md1god/NOVA/actions/runs/52924862475). Run 52924862475 shows `Validate Codex CLI subscription auth` **success** in Actions, but remained in `Run the autopilot` with no observed log/update during this pass; no end-to-end proof that all three configured models completed real task work. GitHub Actions variables confirm `CODEX_AUTOPILOT_MODELS=gpt-6.3-astra,gpt-6.2-sol,gpt-6.1-terra` and `NOVA_AUTOPILOT_ENABLED=true`; `CODEX_AUTH_JSON` secret exists by name (value not inspected). Local Codex CLI evidence (no secrets printed): `codex-cli 0.180.0`, logged in via ChatGPT, `codex exec` returned `OK`.
 
