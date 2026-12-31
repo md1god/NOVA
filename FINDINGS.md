@@ -1141,6 +1141,13 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Drift control:** `tools/generate_agent_artifact_schemas.py --check` output `agent artifact schemas are current`; focused suite 14 tests OK.
 - **Boundary:** schema/integrity only; no signatures, identity, transport, storage, patch application, or proof checking. Referenced source/Core/receipt/proof content is bound by digest only.
 
+## U14-3 — provider-neutral agent adapters · 2026-12-31
+
+- **Change:** added `src/nova/agents/__init__.py`, `src/nova/agents/providers.py`, `tests/test_agent_providers.py` (16 tests), `docs/design/agent-providers.md`. Built-in adapter names: `claude-code`, `gemini`, `openai-codex`, `local`; formats `nova.provider-request/0.1` and `nova.provider-response/0.1`.
+- **Security behavior:** closed config with provider-specific rules; recursive secret-like key rejection without echoing values; endpoint validation rejecting embedded credentials, fragments, whitespace, non-http(s) schemes; credentials only via `api_key_env` resolution in memory or an explicit in-memory argument; Claude Code rejects inline credentials and delegates auth to its CLI.
+- **Validation highlights:** all request builders produce deep copies; envelope validated before translation; response parser rejects malformed JSON/UTF-8, non-finite values, tool-call argument errors, and responses over 4 MiB; local provider requires explicit endpoint.
+- **Boundary:** pure request/response translation; no network I/O, subprocess calls, streaming, retries, or live provider conformance. Custom adapters can be registered without modifying built-ins; built-ins cannot be unregistered.
+
 ## U14-5 — independent adversarial review and multi-model disagreement · 2026-12-31
 
 - **Change:** added `src/nova/agent_review.py`, `tests/test_agent_review.py` (11 test methods), `docs/design/agent-review.md`. Formats: `nova.agent-review/0.1`, `nova.agent-review-report/0.1`.
