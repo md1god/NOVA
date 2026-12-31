@@ -125,3 +125,12 @@ ERROR_HINTS: dict[str, str] = {
 def hint_for_code(code: str) -> str:
     """Return a short non-normative fix hint for a C6 error code."""
     return ERROR_HINTS.get(str(code), "Inspect the error code, message, and payload for details.")
+
+def diagnostic_for(error: NovaError) -> dict[str, str]:
+    """Return a stable, user-facing diagnostic summary for a NovaError."""
+    return {
+        "code": error.code,
+        "category": error.category,
+        "message": str(error),
+        "hint": hint_for_code(error.code),
+    }
