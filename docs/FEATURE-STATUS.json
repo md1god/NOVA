@@ -1,6 +1,6 @@
 {
   "schema": "nova-feature-status/1",
-  "as_of": "2026-12-30",
+  "as_of": "2026-12-31",
   "project": "NOVA",
   "baseline": {
     "core_graph": "v0.1-draft",
@@ -379,6 +379,51 @@
       ]
     }
   ],
+  "evidence": {
+    "conformance": {
+      "baseline_commit": "b9741a93f44ba3e71ad354f1d3f9aee9e1ee9160",
+      "manifest_case_count": 146,
+      "package_version": "0.1.0",
+      "recorded_at": "2026-12-29T13:04:56.374484Z",
+      "runs": {
+        "interpreter": {
+          "failed": 0,
+          "passed": 146,
+          "total": 146,
+          "unsupported": 0
+        },
+        "python": {
+          "failed": 0,
+          "passed": 146,
+          "total": 146,
+          "unsupported": 0
+        },
+        "wasm": {
+          "failed": 0,
+          "passed": 102,
+          "total": 146,
+          "unsupported": 44
+        }
+      },
+      "schema": "nova.compatibility-baseline/0.1"
+    },
+    "generator": "tools/nova_feature_manifest.py",
+    "operation_registry": {
+      "browser_operation_count": 95,
+      "core_operation_count": 108,
+      "native_c11_operation_count": 18,
+      "passport_format": "nova.operation-passports/0.1",
+      "supported_operation_counts": {
+        "browser": 95,
+        "interpreter": 108,
+        "native_c11": 18,
+        "python": 108,
+        "validator": 108,
+        "wasm": 47
+      },
+      "wasm_operation_count": 48
+    }
+  },
   "authoritative_detail": [
     "docs/support-matrix.md",
     "docs/TYPE-OPERATION-MATRIX.md",
