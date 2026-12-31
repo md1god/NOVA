@@ -1,5 +1,5 @@
 import threading, time, unittest
-from nova.concurrency import AtomicInt, Channel
+from nova.concurrency import AtomicInt, Channel, TaskGroup
 
 class ConcurrencyTests(unittest.TestCase):
     def test_atomic_int(self):
@@ -30,6 +30,14 @@ class ConcurrencyTests(unittest.TestCase):
         self.assertTrue(ch.closed)
         with self.assertRaises(RuntimeError):
             ch.send(1)
+
+    def test_task_group(self):
+        a = AtomicInt(0)
+        tg = TaskGroup()
+        for _ in range(5):
+            tg.start(lambda: a.add(1))
+        tg.join(timeout=1)
+        self.assertEqual(a.get(), 5)
 
 if __name__ == '__main__':
     unittest.main()

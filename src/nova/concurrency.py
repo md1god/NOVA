@@ -44,3 +44,25 @@ class Channel(Generic[T]):
     def closed(self) -> bool:
         with self._lock:
             return self._closed
+
+class TaskGroup:
+    def __init__(self):
+        self._threads: list[threading.Thread] = []
+        self._errors: list[BaseException] = []
+        self._lock = threading.Lock()
+    def start(self, fn, *args, **kwargs):
+        def run():
+            try:
+                fn(*args, **kwargs)
+            except BaseException as e:
+                with self._lock:
+                    self._errors.append(e)
+        t = threading.Thread(target=run)
+        self._threads.append(t)
+        t.start()
+        return t
+    def join(self, timeout: float | None = None):
+        for t in self._threads:
+            t.join(timeout=timeout)
+        if self._errors:
+            raise RuntimeError(f'task group errors: {self._errors!r}')
