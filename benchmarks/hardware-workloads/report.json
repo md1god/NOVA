@@ -1,0 +1,1020 @@
+{
+  "workload_count": 28,
+  "missing": [],
+  "total_nodes": 12662,
+  "total_graphs": 34,
+  "distinct_ops": 47,
+  "hot_ops": [
+    [
+      "core.const",
+      2164,
+      27
+    ],
+    [
+      "core.input",
+      28,
+      10
+    ],
+    [
+      "core.i32.add.checked",
+      103,
+      8
+    ],
+    [
+      "core.bool.and",
+      2076,
+      5
+    ],
+    [
+      "core.i64.add.checked",
+      11,
+      5
+    ],
+    [
+      "core.i64.mul.checked",
+      6,
+      4
+    ],
+    [
+      "core.loop.fold",
+      4,
+      4
+    ],
+    [
+      "core.i32.eq",
+      2028,
+      3
+    ],
+    [
+      "core.i32.lt",
+      2028,
+      3
+    ],
+    [
+      "core.bool.select",
+      48,
+      3
+    ],
+    [
+      "core.i32.mul.checked",
+      48,
+      3
+    ],
+    [
+      "core.i64.eq",
+      3,
+      3
+    ],
+    [
+      "core.i64.le",
+      3,
+      3
+    ],
+    [
+      "core.i32.rem.checked",
+      2033,
+      2
+    ],
+    [
+      "core.bool.or",
+      2027,
+      2
+    ],
+    [
+      "core.i32.div.checked",
+      10,
+      2
+    ],
+    [
+      "core.i32.gt",
+      3,
+      2
+    ],
+    [
+      "core.i64.div.checked",
+      2,
+      2
+    ],
+    [
+      "core.i64.sub.checked",
+      2,
+      2
+    ],
+    [
+      "core.i32.ge",
+      3,
+      1
+    ],
+    [
+      "core.i32.le",
+      3,
+      1
+    ],
+    [
+      "core.bool.not",
+      2,
+      1
+    ],
+    [
+      "core.i32.ne",
+      2,
+      1
+    ],
+    [
+      "core.i32.trace",
+      2,
+      1
+    ],
+    [
+      "core.bool.assert",
+      1,
+      1
+    ],
+    [
+      "core.bytes.concat",
+      1,
+      1
+    ],
+    [
+      "core.bytes.eq",
+      1,
+      1
+    ],
+    [
+      "core.bytes.get",
+      1,
+      1
+    ],
+    [
+      "core.bytes.len",
+      1,
+      1
+    ],
+    [
+      "core.bytes.slice",
+      1,
+      1
+    ],
+    [
+      "core.f64a.corr.pearson",
+      1,
+      1
+    ],
+    [
+      "core.f64a.len",
+      1,
+      1
+    ],
+    [
+      "core.f64a.sum",
+      1,
+      1
+    ],
+    [
+      "core.i32.sub.checked",
+      1,
+      1
+    ],
+    [
+      "core.i64.gt",
+      1,
+      1
+    ],
+    [
+      "core.i64.ne",
+      1,
+      1
+    ],
+    [
+      "core.i64.rem.checked",
+      1,
+      1
+    ],
+    [
+      "core.region.if",
+      1,
+      1
+    ],
+    [
+      "core.stats.bootstrap_ci.corr",
+      1,
+      1
+    ],
+    [
+      "core.stats.bootstrap_ci.mean_diff",
+      1,
+      1
+    ],
+    [
+      "core.stats.chi_square",
+      1,
+      1
+    ],
+    [
+      "core.stats.confirm.bh",
+      1,
+      1
+    ],
+    [
+      "core.stats.fisher_exact",
+      1,
+      1
+    ],
+    [
+      "core.stats.p_adjust.bh",
+      1,
+      1
+    ],
+    [
+      "core.stats.permutation_test.corr",
+      1,
+      1
+    ],
+    [
+      "core.stats.scan.corr.p",
+      1,
+      1
+    ],
+    [
+      "core.stats.scan.corr.r",
+      1,
+      1
+    ]
+  ],
+  "node_kinds": [
+    [
+      "op",
+      10465
+    ],
+    [
+      "value",
+      2192
+    ],
+    [
+      "loop",
+      4
+    ],
+    [
+      "branch",
+      1
+    ]
+  ],
+  "feature_prevalence": [
+    [
+      "numeric",
+      12
+    ],
+    [
+      "loop",
+      4
+    ],
+    [
+      "control_flow",
+      1
+    ],
+    [
+      "bytes",
+      1
+    ]
+  ],
+  "per_workload": [
+    {
+      "id": "add",
+      "path": "examples/add.json",
+      "class": "example",
+      "graphs": 1,
+      "nodes": 3,
+      "distinct_ops": 2,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.i32.add.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "add",
+      "path": "examples/add.nova",
+      "class": "example",
+      "graphs": 1,
+      "nodes": 3,
+      "distinct_ops": 2,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.i32.add.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "conditional_region",
+      "path": "examples/conditional_region.nova",
+      "class": "example",
+      "graphs": 3,
+      "nodes": 9,
+      "distinct_ops": 5,
+      "features": [
+        "control_flow",
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.input",
+          4
+        ],
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.i64.add.checked",
+          1
+        ],
+        [
+          "core.i64.sub.checked",
+          1
+        ],
+        [
+          "core.region.if",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "collatz_loop",
+      "path": "examples/collatz_loop.nova",
+      "class": "example",
+      "graphs": 2,
+      "nodes": 17,
+      "distinct_ops": 10,
+      "features": [
+        "loop",
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          5
+        ],
+        [
+          "core.input",
+          3
+        ],
+        [
+          "core.i64.add.checked",
+          2
+        ],
+        [
+          "core.i64.rem.checked",
+          1
+        ],
+        [
+          "core.i64.ne",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "euler_primes",
+      "path": "examples/euler_primes.nova",
+      "class": "example",
+      "graphs": 1,
+      "nodes": 12427,
+      "distinct_ops": 9,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2075
+        ],
+        [
+          "core.bool.and",
+          2070
+        ],
+        [
+          "core.i32.eq",
+          2025
+        ],
+        [
+          "core.i32.rem.checked",
+          2024
+        ],
+        [
+          "core.i32.lt",
+          2024
+        ]
+      ]
+    },
+    {
+      "id": "gauss_sum_identity",
+      "path": "examples/gauss_sum_identity.nova",
+      "class": "example",
+      "graphs": 2,
+      "nodes": 17,
+      "distinct_ops": 9,
+      "features": [
+        "loop",
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          6
+        ],
+        [
+          "core.input",
+          3
+        ],
+        [
+          "core.i64.add.checked",
+          2
+        ],
+        [
+          "core.i64.mul.checked",
+          1
+        ],
+        [
+          "core.i64.div.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "nicomachus",
+      "path": "examples/nicomachus.nova",
+      "class": "example",
+      "graphs": 2,
+      "nodes": 19,
+      "distinct_ops": 8,
+      "features": [
+        "loop",
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          5
+        ],
+        [
+          "core.input",
+          4
+        ],
+        [
+          "core.i64.mul.checked",
+          3
+        ],
+        [
+          "core.i64.add.checked",
+          3
+        ],
+        [
+          "core.i64.eq",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "odd_square_identity",
+      "path": "examples/odd_square_identity.nova",
+      "class": "example",
+      "graphs": 2,
+      "nodes": 17,
+      "distinct_ops": 9,
+      "features": [
+        "loop",
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          5
+        ],
+        [
+          "core.input",
+          3
+        ],
+        [
+          "core.i64.add.checked",
+          3
+        ],
+        [
+          "core.i64.sub.checked",
+          1
+        ],
+        [
+          "core.i64.mul.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "permutation-test",
+      "path": "examples/permutation-test.nova",
+      "class": "example",
+      "graphs": 1,
+      "nodes": 6,
+      "distinct_ops": 4,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.input",
+          2
+        ],
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.f64a.corr.pearson",
+          1
+        ],
+        [
+          "core.stats.permutation_test.corr",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "trace",
+      "path": "examples/trace.nova",
+      "class": "example",
+      "graphs": 1,
+      "nodes": 6,
+      "distinct_ops": 3,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.i32.add.checked",
+          2
+        ],
+        [
+          "core.i32.trace",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "arith-add-sub-mul",
+      "path": "conformance/valid/arith-add-sub-mul.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 5,
+      "distinct_ops": 4,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.i32.mul.checked",
+          1
+        ],
+        [
+          "core.i32.sub.checked",
+          1
+        ],
+        [
+          "core.i32.add.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "bool-truth-tables",
+      "path": "conformance/valid/bool-truth-tables.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 10,
+      "distinct_ops": 4,
+      "features": [],
+      "top_ops": [
+        [
+          "core.bool.and",
+          3
+        ],
+        [
+          "core.bool.or",
+          3
+        ],
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.bool.not",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "compare-all-relations",
+      "path": "conformance/valid/compare-all-relations.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 13,
+      "distinct_ops": 5,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          3
+        ],
+        [
+          "core.i32.le",
+          3
+        ],
+        [
+          "core.i32.ge",
+          3
+        ],
+        [
+          "core.i32.ne",
+          2
+        ],
+        [
+          "core.i32.gt",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "div-rem-truncate-toward-zero",
+      "path": "conformance/valid/div-rem-truncate-toward-zero.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 36,
+      "distinct_ops": 3,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          18
+        ],
+        [
+          "core.i32.div.checked",
+          9
+        ],
+        [
+          "core.i32.rem.checked",
+          9
+        ]
+      ]
+    },
+    {
+      "id": "assert-holds-and-select-array",
+      "path": "conformance/valid/assert-holds-and-select-array.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 7,
+      "distinct_ops": 5,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          3
+        ],
+        [
+          "core.f64a.len",
+          1
+        ],
+        [
+          "core.i32.eq",
+          1
+        ],
+        [
+          "core.bool.assert",
+          1
+        ],
+        [
+          "core.bool.select",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "bytes-basics",
+      "path": "conformance/valid/bytes-basics.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 10,
+      "distinct_ops": 6,
+      "features": [
+        "bytes"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          5
+        ],
+        [
+          "core.bytes.concat",
+          1
+        ],
+        [
+          "core.bytes.len",
+          1
+        ],
+        [
+          "core.bytes.get",
+          1
+        ],
+        [
+          "core.bytes.slice",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "adjusted-only-ok",
+      "path": "conformance/valid/adjusted-only-ok.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 8,
+      "distinct_ops": 5,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          3
+        ],
+        [
+          "core.input",
+          2
+        ],
+        [
+          "core.stats.scan.corr.p",
+          1
+        ],
+        [
+          "core.stats.p_adjust.bh",
+          1
+        ],
+        [
+          "core.stats.scan.corr.r",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "bootstrap-effect-intervals",
+      "path": "conformance/valid/bootstrap-effect-intervals.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 7,
+      "distinct_ops": 4,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          3
+        ],
+        [
+          "core.input",
+          2
+        ],
+        [
+          "core.stats.bootstrap_ci.corr",
+          1
+        ],
+        [
+          "core.stats.bootstrap_ci.mean_diff",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "capability-declared-unused",
+      "path": "conformance/valid/capability-declared-unused.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 1,
+      "distinct_ops": 1,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "categorical-2x2",
+      "path": "conformance/valid/categorical-2x2.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 5,
+      "distinct_ops": 2,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          4
+        ],
+        [
+          "core.stats.fisher_exact",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "chi-square-2x2",
+      "path": "conformance/valid/chi-square-2x2.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 5,
+      "distinct_ops": 2,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.const",
+          4
+        ],
+        [
+          "core.stats.chi_square",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "compare-eq-lt",
+      "path": "conformance/valid/compare-eq-lt.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 8,
+      "distinct_ops": 3,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          3
+        ],
+        [
+          "core.i32.lt",
+          3
+        ],
+        [
+          "core.i32.eq",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "confirm-bh-family",
+      "path": "conformance/valid/confirm-bh-family.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 7,
+      "distinct_ops": 4,
+      "features": [
+        "numeric"
+      ],
+      "top_ops": [
+        [
+          "core.input",
+          4
+        ],
+        [
+          "core.const",
+          1
+        ],
+        [
+          "core.stats.confirm.bh",
+          1
+        ],
+        [
+          "core.f64a.sum",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "contracts-hold",
+      "path": "conformance/valid/contracts-hold.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 6,
+      "distinct_ops": 5,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.input",
+          1
+        ],
+        [
+          "core.i32.gt",
+          1
+        ],
+        [
+          "core.i32.add.checked",
+          1
+        ],
+        [
+          "core.i32.lt",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "declaration-order-independent",
+      "path": "conformance/valid/declaration-order-independent.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 3,
+      "distinct_ops": 2,
+      "features": [],
+      "top_ops": [
+        [
+          "core.i32.add.checked",
+          2
+        ],
+        [
+          "core.const",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "diamond-shared-dependency",
+      "path": "conformance/valid/diamond-shared-dependency.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 4,
+      "distinct_ops": 3,
+      "features": [],
+      "top_ops": [
+        [
+          "core.i32.add.checked",
+          2
+        ],
+        [
+          "core.const",
+          1
+        ],
+        [
+          "core.i32.mul.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "div-max-by-minus-one",
+      "path": "conformance/valid/div-max-by-minus-one.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 3,
+      "distinct_ops": 2,
+      "features": [],
+      "top_ops": [
+        [
+          "core.const",
+          2
+        ],
+        [
+          "core.i32.div.checked",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "empty-graph-no-outputs",
+      "path": "conformance/valid/empty-graph-no-outputs.nova",
+      "class": "conformance",
+      "graphs": 1,
+      "nodes": 0,
+      "distinct_ops": 0,
+      "features": [],
+      "top_ops": []
+    }
+  ]
+}

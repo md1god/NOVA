@@ -1235,3 +1235,9 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Race detection:** `detect_data_races`/`assert_race_free` fail closed on effect-order violations from scheduler plans, duplicate node ids/output-slot writers, and duplicate node scheduling across waves; runtime duplicate result slot also fails closed.
 - **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_parallel_runtime -v` → Ran 9 tests OK. Parallelism proven with `threading.Barrier` (2 threads in same wave).
 - **Boundary:** host-side Python executor; GIL limits pure-Python bytecode CPU scaling (throughput gains when evaluators release GIL/native). Detection is graph-level (effect/schedule/slot), not a proof against races inside opaque native evaluators/shared mutable host state. No Core syntax/WASM change.
+
+## U17-1 hardware workload analysis (2026-12-31)
+- Added deterministic static analysis over 28 real NOVA workloads (`benchmarks/hardware-workloads/`).
+- Hot ops ranked by workload prevalence then static count; `euler_primes.nova` dominates raw node count and is reported transparently.
+- Evidence: `PYTHONPATH=src python3 -m unittest tests.test_hardware_workloads -v` (3 tests) and regenerated `report.json`/`REPORT.md`.
+- Limit: static analysis only; no runtime hardware profiling / fabricated wall-clock numbers.
