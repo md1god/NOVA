@@ -1,6 +1,6 @@
 # ROADMAP PROGRESS (reconciled)
 
-Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (5ff48aa5dfe03714bc0c431d22ba2f079735dbd8).
+Generated: 2026-12-31 from tools/autopilot_tasks.json against main (ce51dcce510fcfb8c74fe36fec2aee9a2b2724bf).
 
 ## Counts
 
@@ -10,7 +10,7 @@ Generated: 2026-12-31 from 	ools/autopilot_tasks.json against main (5ff48aa5dfe0
 - no-status-line: 0
 - total: 128
 
-This is a record reconciliation based on docs/changes presence and STATUS lines. It is not proof that every historical complete task was re-run in this pass.
+This is a record reconciliation based on docs/changes presence and STATUS lines. It is not proof that every historical complete task was re-run in this pass. Open PRs not merged are not counted as merged evidence.
 
 ## Per-task
 
