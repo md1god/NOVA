@@ -13,6 +13,7 @@ class BootstrapStage2Tests(unittest.TestCase):
         module = parse_text(src)
         result = execute_module(module)
         self.assertEqual(result['lit'], 7)
+        self.assertEqual(result['add_zero'], 7)
         self.assertEqual(result['add'], 5)
         self.assertEqual(result['sub'], 6)
         self.assertEqual(result['mul'], 42)
