@@ -116,12 +116,13 @@ All operations below are **pure** and **deterministic** (NOVA determinism tier: 
 | `max_shape_dim` | 1,000,000 | bounded by max_tensor_cells/product rule |
 | `max_window` | <= series length and <= `max_tensor_cells` | fail closed |
 | `max_window_count` | derived; output array <= `max_array_length` | existing limit |
+| `max_stream_work` | at most 20,000,000 window-element visits (`window_count * window`) | X-3 runtime bound |
 | non-finite numbers | forbidden everywhere | existing f64 rule |
 | unknown fields/ops/versions | reject | ADR-0024 / schema fail-closed |
 | shape/data mismatch | reject | no implicit reshape/pad/broadcast |
 | integer overflow in shape product | reject | fail closed |
 
-Budget interaction (future implementation): tensor/stream ops MUST account work and cells in `Budget`/`Limits` the same way existing array ops do (cells counted, work bounded). This document does not add runtime budget code.
+Runtime budget: the library-layer sliding-window mean/sum operations reject before slicing or summing when `window_count * window` exceeds 20,000,000 element visits. Output-cell limits are checked separately. This deterministic ceiling prevents a valid but highly overlapping window request from causing unbounded repeated work; callers cannot raise it.
 
 ## 6. Determinism and conformance expectations
 

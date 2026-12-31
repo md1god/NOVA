@@ -16,6 +16,7 @@ TENSOR_FORMAT = "nova.tensor-descriptor/0.1"
 ARCHIVE_FORMAT = "NOVA-OBS-ARCHIVE/0.1"
 MAX_TENSOR_CELLS = 1_000_000
 MAX_RANK = 4
+MAX_STREAM_WORK = 20_000_000
 MAX_I32 = (1 << 31) - 1
 _MAX_TEXT = 256
 _PATH_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
@@ -305,6 +306,14 @@ def _window_result(
     if window > length:
         _fail(where, "window must not exceed series length")
     count = (length - window) // step + 1
+    work = count * window
+    if work > MAX_STREAM_WORK:
+        _fail(
+            where,
+            f"window work {work} exceeds limit {MAX_STREAM_WORK}",
+            code=ErrorCode.LIMIT_EXCEEDED,
+            category=ErrorCategory.RESOURCE,
+        )
     if count > max_cells:
         _fail(where, f"output length {count} exceeds limit {max_cells}", code=ErrorCode.LIMIT_EXCEEDED)
     divisor = float(window)
@@ -535,6 +544,7 @@ __all__ = [
     "ARCHIVE_FORMAT",
     "MAX_I32",
     "MAX_RANK",
+    "MAX_STREAM_WORK",
     "MAX_TENSOR_CELLS",
     "STREAM_OPS",
     "TENSOR_FORMAT",

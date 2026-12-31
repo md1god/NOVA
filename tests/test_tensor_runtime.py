@@ -463,5 +463,24 @@ class TensorStreamOperationTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
 
 
+    def test_window_work_is_bounded_before_window_slicing(self):
+        # 5,000 overlapping windows of 5,000 values would visit 25M values.
+        # Reject before constructing any per-window slices or sums.
+        from nova.tensor import MAX_STREAM_WORK
+        width = 5_000
+        series = [1.0] * width
+        with self.assertRaises(NovaError) as caught:
+            window_sum(series, width, 1)
+        self.assertEqual(caught.exception.code, ErrorCode.LIMIT_EXCEEDED)
+        self.assertEqual(caught.exception.category, ErrorCategory.RESOURCE)
+        # A boundary-sized workload remains supported.
+        count = 4_000
+        window = 5_000
+        self.assertLessEqual(count * window, MAX_STREAM_WORK)
+        result = window_mean([1.0] * (window + count - 1), window, 1)
+        self.assertEqual(len(result), count)
+        self.assertEqual(result[0], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
