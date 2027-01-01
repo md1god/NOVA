@@ -80,7 +80,7 @@ test "same" {
         import io
         from contextlib import redirect_stderr
         from nova.cli import main
-        with patch("nova.cli.collect_tests", side_effect=AssertionError("test collection ran before parsing")):
+        with patch("nova.text.collect_tests", side_effect=AssertionError("test collection ran before parsing")):
             with patch.object(Path, "read_text", return_value="not a valid NOVA statement\n"):
                 with patch("sys.argv", ["nova", "test", "invalid.nova"]):
                     stderr = io.StringIO()
