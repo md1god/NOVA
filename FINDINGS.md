@@ -778,6 +778,13 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 </div>
 
 
+
+## CapabilityGrant expiry and attenuation
+
+- **Discovered:** An expiring grant previously allowed access when `now_ms` was omitted; attenuation could accept `True` as an expiry timestamp.
+- **Implemented (verification pending):** PR #679 fails closed without a valid integer clock and validates the attenuated result. Regression tests cover missing-clock and boolean/negative expiry cases.
+- **Evidence status:** Exact-head CI remains pending.
+
 ## Scoped capability-grant expiry and attenuation · صلاحيات محددة النطاق وانتهاء المهلة
 
 - **Implemented:** `CapabilityGrant` validates non-empty identity/kind/scope and non-negative integer expiry. For expiring grants, `allows()` fails closed unless `now_ms` is an actual integer (not `bool`) and the current time is not later than the inclusive expiry boundary.
