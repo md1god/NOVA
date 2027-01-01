@@ -35,7 +35,7 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 ### Platform capability boundary hardening
 
-PR #684 pins scoped SQLite targets with descriptor-relative no-follow traversal, rejects symlink/hard-link and SQLite sidecar hazards, rechecks each operation's authority, bounds platform JSON inputs, and closes loopback network resources in `finally` paths. Receipt replay has an in-memory effect simulator to avoid opening host services. Exact-head CI is pending; descriptor-backed SQLite fails closed on hosts without `/proc/self/fd` or `/dev/fd` support.
+PR #684 pins scoped SQLite targets with descriptor-relative no-follow traversal, rejects symlink/hard-link and SQLite sidecar hazards, rechecks each operation's authority, bounds platform JSON inputs, and closes loopback network resources in `finally` paths. Receipt replay has an in-memory effect simulator to avoid opening host services. Merged on main; descriptor-backed SQLite fails closed on hosts without `/proc/self/fd` or `/dev/fd` support.
 
 ## Verified status snapshot · ملخص الحالة المثبتة (2026-12-31)
 
@@ -395,7 +395,7 @@ python -m unittest discover -s tests -v
 
 ### Native compiler and linker trust boundary
 
-PR #686 limits compiler selection to `cc`, `gcc`, or `clang`; rejects custom `-L` search paths and rpath; and constrains extra object files to single-link regular `.o`/`.obj` files inside the trusted working directory. Exact-head CI is pending. Native compilation remains a host tool invocation, not a sandbox.
+PR #686 limits compiler selection to `cc`, `gcc`, or `clang`; rejects custom `-L` search paths and rpath; and constrains extra object files to single-link regular `.o`/`.obj` files inside the trusted working directory. Merged on main. Native compilation remains a host tool invocation, not a sandbox.
 
 ## Browser verifier (no server)
 
@@ -465,7 +465,7 @@ python -m nova.contracts examples/inputs.nova
 
 ### SMT and DOM boundary validation
 
-PR #682 adds a finite 5-second Z3 timeout, constrains div/mod expressions to non-zero divisors, validates SMT-LIB export atoms, and allow-lists DOM capabilities plus import parameter/result types. Exact-head CI is pending. A timeout bounds solver work; it does not guarantee every query is decided.
+PR #682 adds a finite 5-second Z3 timeout, constrains div/mod expressions to non-zero divisors, validates SMT-LIB export atoms, and allow-lists DOM capabilities plus import parameter/result types. Merged on main. A timeout bounds solver work; it does not guarantee every query is decided.
 
 ## Untrusted-input fuzzing and repository hygiene
 
@@ -476,7 +476,7 @@ PR #682 adds a finite 5-second Z3 timeout, constrains div/mod expressions to non
 
 ### File capability scope hardening
 
-PR #687 makes the original `File.Read` scope path undergo component-by-component no-follow inspection before canonicalization and rejects hard-linked targets as well as non-regular files. Descriptor-relative opening remains the read boundary; exact-head CI is pending.
+PR #687 makes the original `File.Read` scope path undergo component-by-component no-follow inspection before canonicalization and rejects hard-linked targets as well as non-regular files. Descriptor-relative opening remains the read boundary; merged on main.
 
 ## Performance and memory at documented limits
 
@@ -532,7 +532,7 @@ PR #681 extends the shared JSON preflight with a 128-level nesting ceiling and a
 
 ### Loop-body compile cache
 
-PR #680 passes the parent validation order and compiled-graph cache into loop-body compilation, matching the conditional-region path. A regression test asserts one module validation per top-level compile. Exact-head CI is pending; runtime loop semantics are unchanged.
+PR #680 passes the parent validation order and compiled-graph cache into loop-body compilation, matching the conditional-region path. A regression test asserts one module validation per top-level compile. Merged on main; runtime loop semantics are unchanged.
 
 ## Benchmarks
 
@@ -914,7 +914,7 @@ The validator now has a scale regression test for a 25,000-node ordered effect c
 
 ### Sandbox enforcement boundary
 
-PR #683 adds nested-graph capability checks and a live interpreter `BudgetMeter` for per-node CPU steps, retained-result memory estimates, effect counts, and nested execution depth. Supplied grants are filtered against declared allow-listed authorities, and sandbox graph selection follows NOVA's `main`/first-graph default. Exact-head CI is pending. The meter is host accounting, not an OS-level memory or process sandbox.
+PR #683 adds nested-graph capability checks and a live interpreter `BudgetMeter` for per-node CPU steps, retained-result memory estimates, effect counts, and nested execution depth. Supplied grants are filtered against declared allow-listed authorities, and sandbox graph selection follows NOVA's `main`/first-graph default. Merged on main. The meter is host accounting, not an OS-level memory or process sandbox.
 
 ## Documentation consistency follow-up
 
@@ -1788,7 +1788,7 @@ Regression tests cover both receipt versions in Python and the browser verifier,
 
 ### Effect-free receipt replay and safe CLI inputs
 
-PR #685 gives each receipt and each verifier backend a fresh inert capability state, and routes effectful operations through deterministic in-memory replay substitutes. The receipt CLI now opens only regular non-symlink files with no-follow flags, and signed wrappers reject unknown/missing fields before canonicalization. Exact-head CI is pending. External effects are not performed during receipt generation or replay; the receipt records that deterministic in-memory stubs stand in for them, and does not claim to prove external outcomes.
+PR #685 gives each receipt and each verifier backend a fresh inert capability state, and routes effectful operations through deterministic in-memory replay substitutes. The receipt CLI now opens only regular non-symlink files with no-follow flags, and signed wrappers reject unknown/missing fields before canonicalization. Merged on main. External effects are not performed during receipt generation or replay; the receipt records that deterministic in-memory stubs stand in for them, and does not claim to prove external outcomes.
 
 ## Prototype-safe browser receipt outputs / حماية مفاتيح مخرجات الإيصال في المتصفح
 
