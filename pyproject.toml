@@ -21,6 +21,9 @@ nova-native = "nova.native:main"
 nova-format = "nova.formatter:main"
 nova-lsp = "nova.lsp:main"
 
+[project.optional-dependencies]
+smt = ["z3-solver>=4.12"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
