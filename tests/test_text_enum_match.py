@@ -1,5 +1,6 @@
 import json, unittest
 from pathlib import Path
+from nova.pybackend import execute_module_compiled
 from nova.text import parse_text
 from nova.core import execute_module, NovaError
 
@@ -57,7 +58,28 @@ graph main {
 
     def test_old_program_byte_identical(self):
         src = "module m\ngraph main {\n  a: i32 = const 1\n  out result = a\n}\n"
-        self.assertEqual(json.dumps(parse_text(src), sort_keys=True), json.dumps(parse_text(src), sort_keys=True))
+        expected = (
+            '{"format": "nova.graph/0.1", "graphs": [{"name": "main", "nodes": [{"attributes": {"value": 1}, '
+            '"id": "a", "inputs": {}, "op": "core.const", "outputs": {"value": "i32"}, "version": 1}], '
+            '"outputs": {"result": "a.value"}}], "module": "m"}'
+        )
+        self.assertEqual(json.dumps(parse_text(src), sort_keys=True), expected)
+
+    def test_tag_outside_the_enum_is_rejected(self):
+        for variants in (("X",), ("X", "Y", "Z")):
+            arms = "".join(f" {v} => {n}\n" for n, v in enumerate(variants, 1))
+            body = "".join(f" {v}\n" for v in variants)
+            module = parse_text(
+                "enum E {\n" + body + "}\ngraph main {\n input p: i32\n r: i32 = match p {\n"
+                + arms + " }\n out o = r\n}\n"
+            )
+            for tag in range(len(variants)):
+                self.assertEqual(execute_module(module, inputs={"p": tag}), {"o": tag + 1})
+            for tag in (-1, len(variants), 99):
+                with self.assertRaises(NovaError):
+                    execute_module(module, inputs={"p": tag})
+                with self.assertRaises(NovaError):
+                    execute_module_compiled(module, inputs={"p": tag})
 
     def test_arms_with_different_types_rejected(self):
         # one arm is bool literal, other i32 literal, declared as i32
