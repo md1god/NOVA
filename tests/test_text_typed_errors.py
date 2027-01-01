@@ -151,9 +151,31 @@ graph main {
         mod = parse_text(src)
         self.assertEqual(execute_module(mod, "main", {}, {}), {"result": 77})
 
+    def test_fn_name_cannot_collide_with_enum_name(self):
+        src = """
+module m
+enum Foo {
+  A
+  B
+}
+fn Foo(x: i32) -> i32 {
+  y: i32 = core.i32.add.checked(left: x, right: x)
+  return y
+}
+graph main {
+  a: i32 = const 1
+  out result = a
+}
+"""
+        with self.assertRaises(Exception) as ctx:
+            parse_text(src)
+        self.assertIn("duplicate", str(ctx.exception).lower())
+
     def test_old_program_byte_identical(self):
+        # baseline generated from main (origin/main) for this exact source
         src = "module m\ngraph main {\n  a: i32 = const 1\n  out result = a\n}\n"
-        self.assertEqual(json.dumps(parse_text(src), sort_keys=True), json.dumps(parse_text(src), sort_keys=True))
+        expected = {"format": "nova.graph/0.1", "graphs": [{"name": "main", "nodes": [{"attributes": {"value": 1}, "id": "a", "inputs": {}, "op": "core.const", "outputs": {"value": "i32"}, "version": 1}], "outputs": {"result": "a.value"}}], "module": "m"}
+        self.assertEqual(parse_text(src), expected)
 
 if __name__ == "__main__":
     unittest.main()

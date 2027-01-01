@@ -977,6 +977,8 @@ def parse_text(source: str) -> dict[str, Any]:
                 if fn_current.get('return_ref') is None:
                     raise _error(line_no, f"fn {fn_current['name']!r} is missing return.")
                 _check_fn(fn_current)
+                if fn_current['name'] in enums or fn_current['name'] in structs:
+                    raise _error(line_no, f"duplicate type/fn name {fn_current['name']!r}.")
                 if fn_current.get('fails') and fn_current['fails'] not in enums:
                     raise _error(line_no, f"fn {fn_current['name']!r} declares fails {fn_current['fails']!r} but no such enum exists.")
                 functions[fn_current['name']] = fn_current
