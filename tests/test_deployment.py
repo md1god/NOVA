@@ -164,6 +164,28 @@ class DeployTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
                 create_package(root, [wrong], "ci", KEY)
 
+    def test_verify_rejects_too_many_entries(self):
+        buf = BytesIO()
+        with zipfile.ZipFile(buf, "w") as archive:
+            for i in range(1025):
+                archive.writestr(f"f{i}.txt", b"x")
+        with self.assertRaisesRegex(ValueError, "too many entries"):
+            verify_package(buf.getvalue(), b"k")
+
+    def test_verify_rejects_oversized_entry(self):
+        # oversized single entry (by declared/read size)
+        import nova.deployment as dep
+        old = dep.MAX_PACKAGE_ENTRY_BYTES
+        try:
+            dep.MAX_PACKAGE_ENTRY_BYTES = 16
+            buf = BytesIO()
+            with zipfile.ZipFile(buf, "w") as archive:
+                archive.writestr("big.bin", b"b" * 32)
+            with self.assertRaisesRegex(ValueError, "too large|exceeds"):
+                dep.verify_package(buf.getvalue(), b"k")
+        finally:
+            dep.MAX_PACKAGE_ENTRY_BYTES = old
+
     def test_sign_and_verify_cli_without_printing_signing_key(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
