@@ -331,6 +331,11 @@ class PlatformBoundaryHardeningTests(unittest.TestCase):
             with self.assertRaises(NovaError):
                 _scoped_db_target(str(alias), "safe.db", "test")
 
+    def test_database_scope_rejects_nul_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(NovaError):
+                _scoped_db_target(directory, "bad\\x00name.db", "test")
+
     def test_database_scope_rejects_hardlinks_and_sqlite_sidecars(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
