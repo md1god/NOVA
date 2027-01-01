@@ -59,5 +59,16 @@ class ScientificOracleTests(unittest.TestCase):
                   {'out':'r.value'})
             self.assertEqual(execute_module(m)['out'], (not a), ('not', a))
 
+    def test_cross_language_node_oracle(self):
+        # independent cross-language oracle: Node.js computes same expression
+        node = subprocess.run(['node','-e','const a=7,b=6; console.log((a+b)*3)'], capture_output=True, text=True)
+        self.assertEqual(node.returncode, 0, node.stderr)
+        expected = int(node.stdout.strip())
+        m=mod([const('a','i32',7), const('b','i32',6), const('three','i32',3),
+               {'id':'sum','op':'core.i32.add.checked','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}},
+               {'id':'prod','op':'core.i32.mul.checked','version':1,'inputs':{'left':'sum.value','right':'three.value'},'outputs':{'value':'i32'}}],
+              {'result':'prod.value'})
+        self.assertEqual(execute_module(m)['result'], expected)
+
 if __name__ == '__main__':
     unittest.main()
