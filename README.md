@@ -291,6 +291,11 @@ The next semantic design phase is tracked in the [NOVA Core v1 semantic blueprin
 
 </div>
 
+
+## Capability expiry and attenuation hardening
+
+PR #679 changes expiring capability grants to fail closed when the caller omits the clock, and validates every attenuated grant before returning it. Regression tests were added; exact-head CI is pending. Callers must still supply a trusted current timestamp.
+
 ## Experimental integration with Explorer
 
 A bridge in [Explorer](https://github.com/md1god/MDM1.org/tree/main/Explorer) archives multi-model discovery runs, acoustic measurements, hypotheses, and provenance in portable project records.
