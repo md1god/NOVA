@@ -122,7 +122,7 @@ def _scoped_db_target(scope: Any, requested: Any, where: str) -> int:
     if not root.is_absolute():
         _fail(f"{where}: database scope must be an absolute directory.",
               code=ErrorCode.CAPABILITY_AUTHORITY, category=ErrorCategory.CAPABILITY)
-    if (not isinstance(requested, str) or not requested or "\\x00" in requested
+    if (not isinstance(requested, str) or not requested or "\x00" in requested
             or requested.startswith("/") or "\\" in requested or ":" in requested):
         _fail(f"{where}: database path must be a relative POSIX path inside the scope.",
               code=ErrorCode.CAPABILITY_AUTHORITY, category=ErrorCategory.CAPABILITY)
@@ -202,15 +202,18 @@ def _receipt_replay_result(op: str, args: list[Any], grant: Any, where: str) -> 
     """Deterministic in-memory substitutes used only by receipt creation/replay."""
     if op == "core.net.tcp.echo":
         message = args[0]
-        if not isinstance(message, (tuple, list)) or any(
-            type(item) is not int or not 0 <= item <= 255 for item in message
-        ):
-            _fail(f"{where}: message must contain byte values in [0, 255].")
+        if (not isinstance(message, (tuple, list)) or len(message) > 4096
+                or any(type(item) is not int or not 0 <= item <= 255 for item in message)):
+            _fail(f"{where}: message must contain at most 4096 byte values in [0, 255].")
         return tuple(message)
     if op == "core.net.http.get":
         path = args[0]
-        if not isinstance(path, str) or not path.startswith("/") or len(path) > 256:
-            _fail(f"{where}: invalid loopback HTTP path.")
+        decoded_path = unquote(path) if isinstance(path, str) else ""
+        if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
+                or len(path) > 256 or any(ch in path + decoded_path for ch in
+                    ("\\r", "\\n", "\\t", " ", "\\x00", "#", "?", "\\\\"))
+                or any(part in (".", "..") for part in decoded_path.split("/"))):
+            _fail(f"{where}: invalid safe loopback HTTP path.")
         return json.dumps({"ok": True, "path": path}, sort_keys=True, separators=(",", ":"))
     if op in ("core.async.map", "core.concurrent.map"):
         items = _parse_items(args[0], where)
@@ -226,7 +229,7 @@ def _receipt_replay_result(op: str, args: list[Any], grant: Any, where: str) -> 
     if op == "core.db.sqlite.roundtrip":
         path = args[0]
         if (not isinstance(path, str) or not path or path.startswith("/")
-                or "\\" in path or ":" in path or "\\x00" in path
+                or "\\" in path or ":" in path or "\x00" in path
                 or any(part in ("", ".", "..") for part in path.split("/"))):
             _fail(f"{where}: invalid relative database path for receipt replay.")
         key = _short_text(args[1], "key", where)
