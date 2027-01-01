@@ -83,14 +83,14 @@ class SandboxTests(unittest.TestCase):
         mod = {
             "format": "nova.graph/0.1",
             "graphs": [
-                {"name": "main", "nodes": [
+                {"name": "main", "capabilities": {"nested": "Network.Client"}, "nodes": [
                     {"id": "condition", "op": "core.const", "version": 1, "inputs": {},
                      "outputs": {"value": "bool"}, "attributes": {"value": True}},
                     {"id": "branch", "op": "core.region.if", "version": 1,
                      "inputs": {"condition": "condition.value"}, "outputs": {"value": "i32"},
                      "attributes": {"then": "trusted", "else": "plain"}},
                 ], "outputs": {"answer": "branch.value"}},
-                {"name": "trusted", "capabilities": {"nested": "Network.Client"}, "nodes": [
+                {"name": "trusted", "nodes": [
                     {"id": "value", "op": "core.const", "version": 1, "inputs": {},
                      "outputs": {"value": "i32"}, "attributes": {"value": 1}},
                 ], "outputs": {"value": "value.value"}},
