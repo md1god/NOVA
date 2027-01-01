@@ -16,7 +16,11 @@ class TextTestBlocksTests(unittest.TestCase):
 
     def test_parse_rejects_unterminated_test_block(self):
         src = (ROOT / "examples/test_blocks.nova").read_text(encoding="utf-8")
-        src = src.rsplit('test "adds" {', 1)[0] + 'test "unfinished" {\\n  graph main\\n  expect result = 5\\n'
+        src = src.rsplit('test "adds" {', 1)[0] + "\n".join([
+            'test "unfinished" {',
+            "  graph main",
+            "  expect result = 5",
+        ])
         with self.assertRaisesRegex(Exception, "unterminated test"):
             parse_text(src)
 
