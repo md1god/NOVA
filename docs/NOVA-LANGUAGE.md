@@ -421,3 +421,27 @@ graph main {
 Rules: declared field names and types are mandatory; field types must be supported scalar types (`bool`, `i32`, `i64`, `u64`, `f64`, `str`, or `bytes`); arrays, tensors, and unknown types are rejected. Missing/extra/duplicate fields and unknown field names are rejected. Each constructor field must reference an earlier graph value of exactly the declared type. Field aliases such as `p.x` resolve in node inputs (including inlined function-call arguments), graph outputs, and `require`/`ensure` contracts. Aliases are scoped to one graph; the struct binding name must remain unique among graph values and cannot be reused by a later input or node declaration. Structs create no runtime object and do not change Core or receipt formats.
 
 **بالعربية:** تُلزم البنية أسماء الحقول وأنواعها المعلنة، ويقتصر نوع الحقل على الأنواع القياسية المدعومة (`bool` و`i32` و`i64` و`u64` و`f64` و`str` و`bytes`)؛ وتُرفض المصفوفات والموترات والأنواع غير المعروفة. كما تُرفض الحقول الناقصة أو الزائدة أو المكررة أو غير المعروفة. يجب أن يشير كل حقل عند الإنشاء إلى قيمة سابقة في الرسم البياني من النوع المطابق تمامًا. تعمل مراجع الحقول مثل `p.x` في مدخلات العقد (بما في ذلك معاملات الدوال المضمنة) ومخرجات الرسم وعقود `require` و`ensure`. وتظل الأسماء المستعارة محصورة داخل الرسم الواحد، ويجب أن يظل اسم ربط البنية فريدًا وألا يُعاد استخدامه لتعريف قيمة لاحقة؛ ولا تُنشئ البنية كائنًا وقت التشغيل أو تغيّر صيغة Core أو الإيصالات.
+
+
+## 5.4 Enum + match (lazy, exhaustive)
+
+Top-level `enum` declares variants (i32 tags). `match` lowers to nested `core.region.if` region graphs (lazy), not `core.bool.select`.
+
+```nova
+enum Choice {
+  Safe
+  Boom
+}
+graph main {
+  pick: i32 = const 0
+  x: i32 = const 10
+  zero: i32 = const 0
+  r: i32 = match pick {
+    Safe => x
+    Boom => core.i32.div.checked(left: x, right: zero)
+  }
+  out result = r
+}
+```
+
+Rules: arms must cover every variant exactly once (non-exhaustive/duplicate/unknown => error). Arm expression may be a literal, node ref, or a single op call; the selected arm executes lazily in a region graph, so an unselected failing arm does not run. No Core/receipt format change.
