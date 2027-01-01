@@ -72,5 +72,27 @@ class ConcurrencyTests(unittest.TestCase):
             return await gather_async(f(1), f(2), f(3))
         self.assertEqual(run_async(main()), [2,3,4])
 
+    def test_async_failure_propagates(self):
+        async def boom():
+            raise ValueError('boom')
+        with self.assertRaises(ValueError):
+            run_async(boom())
+        async def main():
+            return await gather_async(boom())
+        with self.assertRaises(ValueError):
+            run_async(main())
+
+    def test_async_cancellation(self):
+        import asyncio
+        async def slow():
+            await asyncio.sleep(10)
+        async def main():
+            task = asyncio.create_task(slow())
+            await asyncio.sleep(0)
+            task.cancel()
+            await task
+        with self.assertRaises(asyncio.CancelledError):
+            run_async(main())
+
 if __name__ == '__main__':
     unittest.main()
