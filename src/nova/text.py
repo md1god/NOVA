@@ -60,6 +60,11 @@ _INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE}){_REFINE}$")
 _CONST_REFINE = re.compile(rf"^(.+?){_REFINE}$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 
+_TEST = re.compile(r'^test\s+"([^"]+)"\s*\{$')
+_TEST_GRAPH = re.compile(rf"^graph\s+({_IDENT})$")
+_TEST_INPUT = re.compile(rf"^input\s+({_IDENT})\s*=\s*(.+)$")
+_TEST_EXPECT = re.compile(rf"^expect\s+({_IDENT})\s*=\s*(.+)$")
+
 _FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
 _RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
 MAX_FN_PARAMS = 16
@@ -320,10 +325,82 @@ def _check_fn(fn: dict[str, Any]) -> None:
         local_types[name] = value_type
 
 
+
+def collect_tests(source: str) -> list[dict[str, Any]]:
+    "Collect NOVA Text test blocks. Does not affect parse_text output."
+    if not isinstance(source, str):
+        raise NovaError("NOVA Text source must be a string.")
+    tests: list[dict[str, Any]] = []
+    cur: dict[str, Any] | None = None
+    for line_no, original in enumerate(source.splitlines(), start=1):
+        line = _strip_comment(original).strip()
+        if not line:
+            continue
+        if cur is None:
+            m = _TEST.match(line)
+            if m:
+                cur = {"name": m.group(1), "graph": None, "inputs": {}, "expect": {}, "line": line_no}
+            continue
+        if line == '}':
+            if cur.get('graph') is None:
+                raise _error(cur['line'], f"test {cur['name']!r} is missing 'graph NAME'.")
+            if not cur.get('expect'):
+                raise _error(cur['line'], f"test {cur['name']!r} is missing 'expect' assertions.")
+            tests.append(cur)
+            cur = None
+            continue
+        m = _TEST_GRAPH.match(line)
+        if m:
+            if cur['graph'] is not None:
+                raise _error(line_no, "duplicate graph in test.")
+            cur['graph'] = m.group(1); continue
+        m = _TEST_INPUT.match(line)
+        if m:
+            name, raw = m.groups()
+            if name in cur['inputs']:
+                raise _error(line_no, f"duplicate test input {name!r}.")
+            cur['inputs'][name] = _literal(raw, line_no); continue
+        m = _TEST_EXPECT.match(line)
+        if m:
+            name, raw = m.groups()
+            if name in cur['expect']:
+                raise _error(line_no, f"duplicate expect {name!r}.")
+            cur['expect'][name] = _literal(raw, line_no); continue
+        raise _error(line_no, f"unrecognized test statement {line!r}.")
+    if cur is not None:
+        raise _error(cur['line'], f"unterminated test {cur['name']!r}.")
+    return tests
+
+
+def strip_test_blocks(source: str) -> str:
+    "Remove test blocks so parse_text/graph fingerprint is unchanged."
+    out = []
+    in_test = False
+    depth = 0
+    for original in source.splitlines():
+        line = _strip_comment(original).strip()
+        if not in_test:
+            if _TEST.match(line):
+                in_test = True
+                depth = 1
+                out.append('')
+                continue
+            out.append(original)
+        else:
+            if line.endswith('{'):
+                depth += 1
+            if line == '}':
+                depth -= 1
+                if depth <= 0:
+                    in_test = False
+            out.append('')
+    return '\n'.join(out) + ('\n' if source.endswith('\n') else '')
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
         raise NovaError("NOVA Text source must be a string.")
+    source = strip_test_blocks(source)
     utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
     if utf8_ok is None:
         raise NovaError("NOVA Text source must contain valid Unicode scalar values.")

@@ -10,6 +10,42 @@ from .json_limits import preflight_json_tokens
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "test":
+        from .text import collect_tests, parse_text
+        from .core import execute_module, validate_module
+        from pathlib import Path as _Path
+        if len(sys.argv) < 3:
+            print("usage: nova test FILE.nova", file=sys.stderr)
+            return 2
+        path = sys.argv[2]
+        src = _Path(path).read_text(encoding="utf-8")
+        tests = collect_tests(src)
+        if not tests:
+            print(f"no tests found in {path}")
+            return 0
+        module = parse_text(src)
+        validate_module(module)
+        failed = 0
+        for t in tests:
+            graph = t.get("graph") or "main"
+            try:
+                out = execute_module(module, graph, {}, t.get("inputs", {}))
+            except Exception as e:
+                print(f"FAIL {t['name']}: runtime error: {e}")
+                failed += 1
+                continue
+            exp = t.get("expect", {})
+            ok = True
+            for k, v in exp.items():
+                if out.get(k) != v:
+                    print(f"FAIL {t['name']}: {k} expected {v!r} got {out.get(k)!r}")
+                    ok = False
+            if ok:
+                print(f"ok   {t['name']}")
+            else:
+                failed += 1
+        print(f"{len(tests)-failed}/{len(tests)} passed")
+        return 1 if failed else 0
     parser = argparse.ArgumentParser(description="Validate and run a NOVA v0.1 JSON graph.")
     parser.add_argument("module", help="Path to a NOVA JSON module")
     parser.add_argument("--graph", help="Graph name (defaults to `main` if the module has one, else the first graph)")

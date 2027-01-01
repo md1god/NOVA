@@ -381,3 +381,17 @@ fn add2(a: i32, b: i32) -> i32 {
 
 Call form: `r: i32 = add2(a: x, b: y)` (lowers to normal Core nodes).
 Limits: non-recursive, bounded params/body/inline depth/expansions; duplicate fn/param or bad return/type/args rejected.
+
+## 5.2 Test blocks (`nova test`)
+
+Source-level test blocks can be appended to a `.nova` file. They are ignored by `parse_text`/graph lowering (graph/receipt fingerprint unchanged).
+
+```nova
+test \"adds\" {
+  graph main
+  expect result = 5
+}
+```
+
+Run: `python -m nova.cli test examples/test_blocks.nova` (or `nova test ...`).
+Each block names a graph, optional `input name = <literal>`, and one or more `expect name = <literal>` checks. Tests execute through the normal Core path; they do not add runtime ops or change receipts.
