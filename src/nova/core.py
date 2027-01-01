@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import bytes as bytes_mod, files as files_mod, int64, loops, ngram, numeric, refinement, regions, uint64
+from . import bytes as bytes_mod, files as files_mod, int64, loops, ngram, numeric, platform_ops, refinement, regions, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .json_limits import preflight_json_tokens
 
@@ -98,6 +98,7 @@ OPS.update(int64.I64_OPS)
 OPS.update(uint64.U64_OPS)
 OPS.update(bytes_mod.BYTES_OPS)
 OPS.update(files_mod.FILE_OPS)
+OPS.update(platform_ops.PLATFORM_OPS)
 # Effect contract per operation: declared effects and the authority a capability must carry.
 # Operations absent from this table are pure and accept no capability.
 OP_EFFECTS = {
@@ -106,6 +107,7 @@ OP_EFFECTS = {
     "core.random.u64": {"effects": ("random.read",), "requires": "Random.Read"},
     "core.file.read.bytes": {"effects": ("file.read",), "requires": files_mod.FILE_READ_AUTHORITY},
 }
+OP_EFFECTS.update(platform_ops.PLATFORM_EFFECTS)
 # Effects that read a value from the host: the granted capability's handler supplies it.
 SOURCE_OPS = ("core.clock.now_ms", "core.random.u64")
 
@@ -1167,6 +1169,12 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
                 result = files_mod.read_file_bytes(
                     grant.scope, args[0], args[1], f"Node {node_id}", max_array_length=limits.max_array_length
+                )
+                budget_state.effects.append((node_id, op))
+            elif op in platform_ops.PLATFORM_OPS:
+                grant = checked_grant(node["capability"], OP_EFFECTS[op]["requires"], f"Node {node_id}")
+                result = platform_ops.evaluate(
+                    op, args, grant, f"Node {node_id}", limits.max_array_length
                 )
                 budget_state.effects.append((node_id, op))
             elif op == "core.str.eq":

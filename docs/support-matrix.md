@@ -100,6 +100,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 
 | Operation | Validator | Interpreter | Python | Browser | WASM | Native C11 |
 |---|---:|---:|---:|---:|---:|---:|
+| core.async.map | yes | yes | yes | no | no | no |
 | core.bool.and | yes | yes | yes | yes | yes | yes |
 | core.bool.assert | yes | yes | yes | no | no | no |
 | core.bool.not | yes | yes | yes | yes | yes | yes |
@@ -111,6 +112,8 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.bytes.len | yes | yes | yes | no | no | no |
 | core.bytes.slice | yes | yes | yes | no | no | no |
 | core.clock.now_ms | yes | yes | yes | no | yes | no |
+| core.concurrent.map | yes | yes | yes | no | no | no |
+| core.db.sqlite.roundtrip | yes | yes | yes | no | no | no |
 | core.f64.abs | yes | yes | yes | yes | no | no |
 | core.f64.add | yes | yes | yes | yes | no | no |
 | core.f64.div | yes | yes | yes | yes | no | no |
@@ -170,6 +173,9 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.i64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.i64.to_i32.checked | yes | yes | yes | yes | yes | no |
 | core.i64.to_u64.checked | yes | yes | yes | yes | yes | no |
+| core.net.http.get | yes | yes | yes | no | no | no |
+| core.net.tcp.echo | yes | yes | yes | no | no | no |
+| core.platform.info | yes | yes | yes | no | no | no |
 | core.random.u64 | yes | yes | yes | no | yes | no |
 | core.stats.bootstrap_ci.corr | yes | yes | yes | yes | no | no |
 | core.stats.bootstrap_ci.mean | yes | yes | yes | yes | no | no |
@@ -215,7 +221,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.u64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.u64.to_i64.checked | yes | yes | yes | yes | yes | no |
 
-Registered operation counts: validator 114/114; interpreter 114/114; python 114/114; browser 95/114; wasm 47/114; native_c11 18/114.
+Registered operation counts: validator 120/120; interpreter 120/120; python 120/120; browser 95/120; wasm 47/120; native_c11 18/120.
 
 A no means the executor must reject/report this operation as unsupported. The WASM/native columns also enforce the corresponding backend type subset. Effectful operations retain their explicit host-grant requirements; the passport never implies ambient authority.
 
