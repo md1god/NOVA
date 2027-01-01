@@ -1014,7 +1014,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 ## Native compiler, linker, and object-input restrictions
 
 - **Discovered:** `compiler_path()` accepted arbitrary executable names/paths; `-Wl,-rpath` and arbitrary `-L` directories could alter runtime library resolution; extra object files were accepted without trust-root, symlink, hard-link, or file-type checks.
-- **Implemented (verification pending):** PR #686 allow-lists compiler driver names (`cc`, `gcc`, `clang`), rejects `-rpath` and custom `-L`, and restricts extra objects to single-link regular `.o`/`.obj` files under the current working directory.
+- **Implemented (verification pending):** PR #686 allow-lists compiler driver names (`cc`, `gcc`, `clang`), rejects `-rpath` and custom `-L`, and restricts extra objects to single-link regular `.o`/`.obj` files under private process-owned working/output directories that are not group/world-writable; symlink components and paths outside those roots are rejected.
 - **Regression coverage:** Non-allow-listed compilers, rpath/custom library paths, symlinks, and out-of-root object paths are rejected.
 - **Evidence status:** Exact-head CI is pending; the native backend remains an experimental host compiler integration, not an execution sandbox.
 
