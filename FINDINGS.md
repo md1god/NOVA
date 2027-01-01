@@ -1253,6 +1253,8 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 
 **Finding and correction (PR #671).** The new `nova test` branch imported `execute_module` inside `cli.main()`. That made the name local throughout the function and broke every ordinary CLI execution path with `UnboundLocalError`. The exact-head Actions logs for the first PR revision showed the regression on Python 3.10, 3.12 and 3.13. The local import was removed; the existing module-level import remains the single binding.
 
+The same path now validates test blocks before stripping them from ordinary `parse_text()` input, so an unterminated test block is rejected instead of silently disappearing. `nova test` also reports file, encoding, parse, and Core-validation errors as concise NOVA errors (exit code 2), rather than exposing a traceback. Regression coverage includes a real multi-line unterminated block.
+
 **Finding and correction (PR #672).** Struct field declarations stored field types but the constructor did not enforce them. A mismatched field could therefore be accepted until some later Core operation happened to use it. Struct construction now requires every field reference to resolve to an earlier graph value of exactly the declared type. Struct aliases are graph-scoped and resolve consistently when used as node inputs, graph outputs, and `require`/`ensure` contracts. The struct regression tests now cover missing/duplicate fields, mismatched types, output/contract aliases, and a fixed golden Core graph for an unchanged old program (replacing a self-comparison that could never detect a change).
 
 **Verification boundary.** These corrections and regression tests are committed to the open PR branches. The exact-head Python matrix and required audits are still pending; this entry does not claim CI verification or merge completion.
@@ -1260,6 +1262,8 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 <div dir="rtl" lang="ar">
 
 **الخلل والإصلاح (PR #671).** استورد مسار `nova test` الدالة `execute_module` داخل `cli.main()`، فاعتبرها Python متغيرًا محليًا في الدالة كلها، وتعطلت أوامر CLI العادية بخطأ `UnboundLocalError`. أظهرت سجلات Actions للرأس الأول الفشل على Python 3.10 و3.12 و3.13. أزلنا الاستيراد المحلي وأبقينا الاستيراد الموجود على مستوى الوحدة.
+
+كما يتحقق المحلل الآن من كتل الاختبار قبل إزالتها من الإدخال العادي إلى `parse_text()`، ولذلك تُرفض الكتلة غير المكتملة بدل إسقاطها بصمت. ويعرض `nova test` أخطاء الملف والترميز والتحليل والتحقق برسائل NOVA واضحة ورمز خروج 2 بدل traceback. ويغطي اختبار الانحدار كتلة متعددة الأسطر غير مكتملة بالفعل.
 
 **الخلل والإصلاح (PR #672).** كانت تعريفات حقول `struct` تخزن الأنواع دون أن يتحقق المُنشئ من مطابقة أنواع القيم. أصبح الإنشاء يتطلب أن يشير كل حقل إلى قيمة سابقة في الرسم من النوع المعلن تمامًا. كما أصبحت الأسماء المستعارة محصورة في الرسم الواحد وتُحل في مدخلات العقد ومخرجات الرسم وعقود `require` و`ensure`. وتغطي الاختبارات الحقول الناقصة والمكررة وعدم تطابق الأنواع واستخدام الأسماء المستعارة في المخرجات والعقود، إضافة إلى رسم Core متوقع ثابت للتحقق من عدم تغيير البرامج القديمة.
 
