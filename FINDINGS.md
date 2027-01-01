@@ -553,6 +553,7 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 - **Discovered:** Sandbox policy previously checked only top-level declarations, passed caller grants through unfiltered, and used static estimates instead of counters during execution. `allow_no_capabilities` was unused; negative meter charges could replenish budgets.
 - **Implemented (verification pending):** PR #683 checks reachable conditional/loop graphs, filters grants, enforces the empty-capability setting, and passes a live meter into the interpreter for CPU, retained-result memory estimates, effect counts, and nesting depth. Budget charges reject booleans, negative, and non-integer values.
 - **Boundary:** Metered memory is an estimate of retained runtime results; this is not OS-level process isolation or a hard cap on allocations made before a result is produced.
+- **Additional CI finding:** The first regression run exposed a sandbox graph-selection mismatch for multi-graph modules (`Unknown graph None`). PR #683 now uses `core.default_graph_name`, matching the interpreter's `main`/first-graph rule.
 - **Evidence status:** Exact-head CI remains pending.
 
 ## Receipt envelope accepted non-object forms · قبول أشكال غير كائنية داخل غلاف الإيصال
