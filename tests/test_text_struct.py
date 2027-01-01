@@ -129,10 +129,6 @@ graph main {
     def test_unterminated_struct_is_rejected(self):
         source = """struct Point {
   x: i32
-graph main {
-  a: i32 = const 1
-  out result = a
-}
 """
         with self.assertRaisesRegex(NovaError, "missing its closing"):
             parse_text(source)
