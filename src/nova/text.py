@@ -675,6 +675,8 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _CONST.match(line)
         if match:
             node_id, value_type, raw = match.groups()
+            if any(key.startswith(node_id + ".") for key in aliases):
+                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
             attributes = {}
             if value_type in ("i32", "i64", "u64"):  # `const 5 in 1..12 as Month` declares a refinement
                 split = _CONST_REFINE.match(raw)
@@ -719,6 +721,8 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _NODE.match(line)
         if match:
             node_id, value_type, op, args, using = match.groups()
+            if any(key.startswith(node_id + ".") for key in aliases):
+                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
             attributes: dict[str, Any] = {}
             if op == "core.loop.fold":  # attributes are written @body: g, @max_iters: N, @result: s
                 kept = []
