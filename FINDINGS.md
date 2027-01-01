@@ -385,6 +385,14 @@ Post-merge verification on `main` commit `ff92ac8` ([run 51604581069](https://gi
 </div>
 
 
+
+## Receipt replay side-effect isolation and CLI/signature checks
+
+- **Discovered:** `_noop_grants` created real network/database capabilities; `verify_receipt` could start loopback services and shared a process-global SQLite directory. The CLI followed final symlinks and could block on special files. Signature verification canonicalized before validating the key and ignored unknown wrapper fields.
+- **Implemented (verification pending):** PR #685 replaces the shared temp directory with per-receipt inert replay state; platform effects use deterministic in-memory substitutes. The CLI opens regular files with `O_NOFOLLOW`/`O_NONBLOCK`; signature wrappers require the exact field set and validate key/receipt canonicalization safely.
+- **Regression coverage:** Host network/SQLite calls are patched to fail during effectful receipt creation and verification; tests cover separate per-receipt state, symlink/FIFO rejection, unknown fields, invalid keys and non-canonical payloads.
+- **Evidence status:** Exact-head CI is pending.
+
 ## NOVA Text oversized loop limit token · منع تسريب استثناء تحويل عدد الحلقات
 **Finding and correction:** `core.loop.fold` parses its `@max_iters` decimal token before semantic validation. The parser previously called `int(raw)` for any digit sequence accepted by its integer regex. A token longer than Python's configured decimal conversion limit could leak a host `ValueError` instead of a line-scoped `NovaError`. The parser now rejects tokens with more digits than the supported `MAX_ITERS_LIMIT` requires before conversion. Semantic range validation remains in `loops.check_attributes` (1–1,000,000,000).
 
