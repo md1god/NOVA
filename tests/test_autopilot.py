@@ -598,7 +598,9 @@ class AutopilotTests(unittest.TestCase):
             cargo_bin = runner_home / ".cargo" / "bin"
             rustup_home = runner_home / ".rustup"
             cargo_bin.mkdir(parents=True)
-            (cargo_bin / "cargo").write_text("trusted runner cargo shim", encoding="utf-8")
+            cargo = cargo_bin / "cargo"
+            cargo.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            cargo.chmod(0o755)
             (rustup_home / "toolchains" / "stable").mkdir(parents=True)
             task_home = Path(tmp) / "task-home"
 
@@ -612,6 +614,7 @@ class AutopilotTests(unittest.TestCase):
 
         self.assertEqual(child["HOME"], str(task_home))
         self.assertEqual(child["PATH"].split(os.pathsep)[0], str(cargo_bin))
+        self.assertEqual(shutil.which("cargo", path=child["PATH"]), str(cargo))
         self.assertEqual(child["RUSTUP_HOME"], str(rustup_home))
         self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
         self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))

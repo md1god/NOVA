@@ -1263,5 +1263,5 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 
 - **Finding:** the scheduled autopilot run `53126433010` stopped in its preflight before spending model quota. Its isolated task environment replaced the runner `HOME` but did not put the runner's `.cargo/bin` shims or `RUSTUP_HOME` on the child environment; bootstrap and Rust FFI checks therefore reported `cargo not available`.
 - **Fix:** isolated children now receive the runner's Cargo executable directory and read-only rustup toolchain directory when present, while `HOME` and `CARGO_HOME` remain task-local. The host `.cargo` config, registry cache, and credentials are not reused.
-- **Regression coverage:** `tests/test_autopilot.py::test_ci_children_expose_rust_toolchain_without_host_cargo_home` checks PATH/RUSTUP_HOME visibility and ensures CARGO_HOME remains under the task home.
+- **Regression coverage:** `tests/test_autopilot.py::test_ci_children_expose_rust_toolchain_without_host_cargo_home` checks PATH/RUSTUP_HOME visibility, proves `shutil.which` resolves the executable Cargo shim, and ensures CARGO_HOME remains under the task home.
 - **Verification status:** PR-head CI is pending. The earlier scheduled run is historical failure evidence, not evidence for the corrected head; the autopilot workflow remains enabled.

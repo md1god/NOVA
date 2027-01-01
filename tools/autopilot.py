@@ -488,7 +488,8 @@ def child_env(worktree, permission=None, home=None, codex=False):
         runner_home = Path(os.environ.get("HOME") or Path.home())
         cargo_bin = runner_home / ".cargo" / "bin"
         rustup_home = runner_home / ".rustup"
-        if (cargo_bin / "cargo").is_file():
+        cargo_executable = cargo_bin / "cargo"
+        if cargo_executable.is_file() and os.access(cargo_executable, os.X_OK):
             path_entries = env["PATH"].split(os.pathsep)
             if str(cargo_bin) not in path_entries:
                 env["PATH"] = os.pathsep.join([str(cargo_bin), *path_entries])
