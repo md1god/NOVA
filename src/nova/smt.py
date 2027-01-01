@@ -1,15 +1,91 @@
-"""SMT integration for selected NOVA contracts (U12-4).
-
-Uses Z3 when available. Records solver/version provenance in every result.
-"""
 from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Callable
 
 MAX_SMT_VARS = 32
 
+
+@dataclass(frozen=True)
+class SolverProvenance:
+    solver: str
+    version: str
+    mode: str  # 'z3' or 'builtin-bounded'
+
+
+@dataclass(frozen=True)
+class SmtResult:
+    status: str  # 'unsat' | 'sat' | 'unknown'
+    model: dict | None
+    provenance: SolverProvenance
+
+
+def _builtin_version() -> str:
+    return 'nova-bounded-smt-0.1'
+
+
+def provenance() -> SolverProvenance:
+    try:
+        import z3  # type: ignore
+        ver = getattr(z3, 'get_version_string', lambda: 'unknown')()
+        return SolverProvenance('z3', str(ver), 'z3')
+    except Exception:
+        return SolverProvenance('builtin-bounded', _builtin_version(), 'builtin-bounded')
+
+
+def check_i32_add_no_overflow() -> SmtResult:
+    '''Selected contract: exists i32 a,b where checked add overflows? (sat means counterexample).'''
+    prov = provenance()
+    if prov.mode == 'z3':
+        import z3  # type: ignore
+        a, b = z3.BitVecs('a b', 32)
+        s = z3.Solver()
+        # overflow for signed add when not in i32 range
+        res = a + b
+        # signed overflow condition
+        s.add(z3.Or(z3.And(a >= 0, b >= 0, res < 0), z3.And(a < 0, b < 0, res >= 0)))
+        r = s.check()
+        if r == z3.sat:
+            m = s.model()
+            return SmtResult('sat', {'a': int(m[a].as_signed_long()), 'b': int(m[b].as_signed_long())}, prov)
+        if r == z3.unsat:
+            return SmtResult('unsat', None, prov)
+        return SmtResult('unknown', None, prov)
+    # builtin bounded: find witness in edge domain
+    edges = [-(2**31), -1, 0, 1, 2**31-1]
+    for a in edges:
+        for b in edges:
+            s = a + b
+            if s < -(2**31) or s > 2**31 - 1:
+                return SmtResult('sat', {'a': a, 'b': b}, prov)
+    return SmtResult('unknown', None, prov)
+
+
+def check_bool_not_involution() -> SmtResult:
+    '''Selected contract: not(not(x)) == x for all bool. unsat means no counterexample.'''
+    prov = provenance()
+    if prov.mode == 'z3':
+        import z3  # type: ignore
+        x = z3.Bool('x')
+        s = z3.Solver()
+        s.add(z3.Not(z3.Not(z3.Not(x)) == x))  # look for counterexample to not(not(x)) == x
+        r = s.check()
+        if r == z3.sat:
+            m = s.model()
+            return SmtResult('sat', {'x': bool(z3.is_true(m.evaluate(x, model_completion=True)))}, prov)
+        if r == z3.unsat:
+            return SmtResult('unsat', None, prov)
+        return SmtResult('unknown', None, prov)
+    # bounded exhaustive for bool
+    for x in (False, True):
+        if (not (not x)) != x:
+            return SmtResult('sat', {'x': x}, prov)
+    return SmtResult('unsat', None, prov)
+
+
+# --- Generic contract SMT engine (U12-4) ---
 
 def _require_z3():
     try:
@@ -24,7 +100,6 @@ def _require_z3():
 def _solver_provenance(z3) -> dict[str, str]:
     ver = getattr(z3, "get_version_string", None)
     version = ver() if callable(ver) else "unknown"
-    # z3 module may also expose Z3_get_full_version
     try:
         full = z3.Z3_get_full_version().decode() if hasattr(z3, 'Z3_get_full_version') else version
     except Exception:
@@ -40,11 +115,6 @@ def _bv_const(z3, name: str, ty: str):
     raise ValueError(f'unsupported type: {ty}')
 
 
-def _as_bv32(z3, expr):
-    # ensure bitvector width 32
-    return expr
-
-
 def _z3_expr(z3, expr: Any, env: dict[str, Any]):
     if isinstance(expr, dict) and 'var' in expr:
         name = expr['var']
@@ -55,9 +125,11 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any]):
         v = expr['const']
         if isinstance(v, bool):
             return z3.BoolVal(v)
-        if isinstance(v, int) and not isinstance(v, bool):
-            # treat as i32 bitvector constant
-            return z3.BitVecVal(int(v), 32)
+        if isinstance(v, int):
+            # reject out-of-range i32 constants instead of silently wrapping
+            if v < -(2**31) or v > 2**31 - 1:
+                raise ValueError(f'i32 constant out of range: {v}')
+            return z3.BitVecVal(v, 32)
         raise ValueError('unsupported const')
     if not isinstance(expr, dict) or 'op' not in expr:
         raise ValueError('invalid expr')
@@ -78,7 +150,6 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any]):
             return l == r
         if op == 'ne':
             return l != r
-        # signed comparisons for i32 bitvectors
         if op == 'lt':
             return l < r
         if op == 'le':
@@ -97,25 +168,25 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any]):
         if op == 'mul':
             return l * r
     if op == 'div':
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
-        return l / r
+        return _z3_expr(z3, expr['left'], env) / _z3_expr(z3, expr['right'], env)
     if op == 'mod':
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
-        return l % r
+        return _z3_expr(z3, expr['left'], env) % _z3_expr(z3, expr['right'], env)
     if op == 'overflow_add':
         l = _z3_expr(z3, expr['left'], env)
         r = _z3_expr(z3, expr['right'], env)
-        return z3.BVAddNoOverflow(l, r, True) == False  # noqa: E712
+        return z3.Or(z3.Not(z3.BVAddNoOverflow(l, r, True)), z3.Not(z3.BVAddNoUnderflow(l, r)))
     if op == 'overflow_sub':
         l = _z3_expr(z3, expr['left'], env)
         r = _z3_expr(z3, expr['right'], env)
-        return z3.BVSubNoOverflow(l, r) == False  # noqa: E712
+        return z3.Or(z3.Not(z3.BVSubNoOverflow(l, r)), z3.Not(z3.BVSubNoUnderflow(l, r, True)))
     if op == 'overflow_mul':
         l = _z3_expr(z3, expr['left'], env)
         r = _z3_expr(z3, expr['right'], env)
-        return z3.BVMulNoOverflow(l, r, True) == False  # noqa: E712
+        return z3.Or(z3.Not(z3.BVMulNoOverflow(l, r, True)), z3.Not(z3.BVMulNoUnderflow(l, r)))
+    if op == 'overflow_div':
+        l = _z3_expr(z3, expr['left'], env)
+        r = _z3_expr(z3, expr['right'], env)
+        return z3.Not(z3.BVSDivNoOverflow(l, r))
     raise ValueError(f'unsupported op: {op}')
 
 
@@ -123,12 +194,10 @@ def _model_value(z3, model, sym, ty: str):
     val = model.evaluate(sym, model_completion=True)
     if ty == 'bool':
         return bool(z3.is_true(val))
-    # i32 bitvector
     try:
         n = val.as_signed_long()
     except Exception:
         n = val.as_long()
-    # normalize to signed i32 range
     if n > 2**31 - 1:
         n -= 2**32
     return int(n)
@@ -192,7 +261,6 @@ def check_smt(spec: dict) -> dict:
     prop_z3 = _z3_expr(z3, prop, env)
 
     s = z3.Solver()
-    # counterexample exists when property is false
     s.add(z3.Not(prop_z3))
     status = s.check()
     prov = _solver_provenance(z3)
