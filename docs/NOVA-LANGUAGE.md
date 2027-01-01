@@ -381,3 +381,24 @@ fn add2(a: i32, b: i32) -> i32 {
 
 Call form: `r: i32 = add2(a: x, b: y)` (lowers to normal Core nodes).
 Limits: non-recursive, bounded params/body/inline depth/expansions; duplicate fn/param or bad return/type/args rejected.
+
+
+## 5.3 Structs (parse-time lowering)
+
+Top-level `struct` declarations are lowered at parse time into scalar node references (no Core/receipt format change).
+
+```nova
+struct Point {
+  x: i32
+  y: i32
+}
+graph main {
+  a: i32 = const 2
+  b: i32 = const 3
+  p: Point = Point(x: a, y: b)
+  sum: i32 = core.i32.add.checked(left: p.x, right: p.y)
+  out result = sum
+}
+```
+
+Rules: declared field names/types are required; missing/extra/duplicate/unknown fields rejected. Field access (`p.x`) resolves to the bound node ref; type mismatches are caught by normal Core validation/execution.

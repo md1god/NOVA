@@ -1,0 +1,12 @@
+module struct_demo
+struct Point {
+  x: i32
+  y: i32
+}
+graph main {
+  a: i32 = const 2
+  b: i32 = const 3
+  p: Point = Point(x: a, y: b)
+  sum: i32 = core.i32.add.checked(left: p.x, right: p.y)
+  out result = sum
+}

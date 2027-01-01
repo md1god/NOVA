@@ -60,6 +60,10 @@ _INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE}){_REFINE}$")
 _CONST_REFINE = re.compile(rf"^(.+?){_REFINE}$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
 
+_STRUCT = re.compile(rf"^struct\s+({_IDENT})\s*\{{\s*$")
+_FIELD = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})$")
+_STRUCT_CTOR = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_IDENT})\s*\(([^()]*)\)\s*$")
+
 _FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
 _RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
 MAX_FN_PARAMS = 16
@@ -320,6 +324,10 @@ def _check_fn(fn: dict[str, Any]) -> None:
         local_types[name] = value_type
 
 
+def _resolve_alias(ref: str, aliases: dict[str, str]) -> str:
+    return aliases.get(ref, ref)
+
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
@@ -343,6 +351,9 @@ def parse_text(source: str) -> dict[str, Any]:
     functions: dict[str, dict[str, Any]] = {}
     fn_current: dict[str, Any] | None = None
     inline_budget = [0]
+    structs: dict[str, dict[str, str]] = {}
+    struct_current: dict[str, Any] | None = None
+    aliases: dict[str, str] = {}  # name.field -> node_ref
 
     def _inline_fn(line_no: int, node_id: str, value_type: str, op: str, args_raw: str, using: str | None, depth: int):
         if using:
@@ -441,6 +452,23 @@ def parse_text(source: str) -> dict[str, Any]:
         return out_nodes, node_id + '.' + (final_ref.split('.',1)[1] if '.' in final_ref else 'value')
 
     for line_no, line in _expand(source):
+        if struct_current is not None:
+            if line == '}':
+                if not struct_current['fields']:
+                    raise _error(line_no, f"struct {struct_current['name']!r} must declare at least one field.")
+                structs[struct_current['name']] = dict(struct_current['fields'])
+                struct_current = None
+                continue
+            mfield = _FIELD.match(line)
+            if not mfield:
+                raise _error(line_no, f"invalid struct field {line!r}; expected name: type.")
+            fname, ftype = mfield.groups()
+            if fname in struct_current['fields']:
+                raise _error(line_no, f"duplicate field {fname!r} in struct {struct_current['name']!r}.")
+            if len(struct_current['fields']) >= 64:
+                raise _error(line_no, "struct has too many fields (max 64).")
+            struct_current['fields'][fname] = ftype
+            continue
         if fn_current is not None:
             if line == '}':
                 if fn_current.get('return_ref') is None:
@@ -471,6 +499,13 @@ def parse_text(source: str) -> dict[str, Any]:
                     raise _error(line_no, "'module' must appear once, before any graph or fn.")
                 module["module"] = match.group(1)
                 seen_module = True
+                continue
+            match = _STRUCT.match(line)
+            if match:
+                sname = match.group(1)
+                if sname in structs or sname in functions:
+                    raise _error(line_no, f"duplicate type/fn name {sname!r}.")
+                struct_current = {"name": sname, "fields": {}, "line_no": line_no}
                 continue
             match = _FN.match(line)
             if match:
@@ -542,6 +577,18 @@ def parse_text(source: str) -> dict[str, Any]:
                 "outputs": {"value": value_type}, "attributes": attributes,
             })
             continue
+        match = _STRUCT_CTOR.match(line)
+        if match:
+            node_id, declared_type, ctor_name, args = match.groups()
+            if ctor_name in structs and declared_type == ctor_name:
+                sdef = structs[ctor_name]
+                ctor_args = _arguments(args, line_no)
+                if set(ctor_args.keys()) != set(sdef.keys()):
+                    raise _error(line_no, f"struct {ctor_name!r} expects fields {list(sdef.keys())!r}.")
+                for fname, ftype in sdef.items():
+                    aliases[f"{node_id}.{fname}"] = _resolve_alias(ctor_args[fname], aliases)
+                aliases[f"{node_id}.__struct__"] = ctor_name
+                continue
         match = _NODE.match(line)
         if match:
             node_id, value_type, op, args, using = match.groups()
@@ -582,8 +629,9 @@ def parse_text(source: str) -> dict[str, Any]:
                 inlined, _ = _inline_fn(line_no, node_id, value_type, op, args, using, 0)
                 graph["nodes"].extend(inlined)
                 continue
+            resolved_inputs = {k: _resolve_alias(v, aliases) for k, v in _arguments(args, line_no).items()}
             node = {
-                "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
+                "id": node_id, "op": op, "version": 1, "inputs": resolved_inputs,
                 "outputs": {"value": value_type}, "attributes": attributes,
             }
             if using:
