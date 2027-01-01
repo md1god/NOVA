@@ -242,6 +242,13 @@ Results below are what the pipeline found; most re-derive known facts.
 |---|---|
 | Scalar `f64` cross-runtime portability evidence · أدلة نقل `f64` بين بيئات التشغيل | Finite differential evidence now covers `f64.sqrt` (140 Decimal-derived vectors) and scalar arithmetic/comparisons/negation/absolute value (169 exact-rational input pairs, 2,028 JavaScript checks), exercised on Ubuntu x64/ARM64 per commit and macOS ARM64 in a scheduled/manual workflow. This remains **finite evidence, not an exhaustive proof** over all binary64 inputs or platforms; composite `f64[]`/statistical oracles remain open. See [baseline audit §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and [the oracle findings](FINDINGS.md#independent-binary64-square-root-oracle--مرجع-مستقل-للجذر-التربيعي-binary64). · تغطي أدلة تفاضلية محدودة الآن `f64.sqrt` (140 متجهًا من مرجع `Decimal`) والحساب والمقارنات والنفي والقيمة المطلقة (169 زوج مدخلات كسريًا، 2028 فحصًا في JavaScript)، وتُجرَّب على Ubuntu x64/ARM64 لكل التزام وعلى macOS ARM64 في Workflow مجدول/يدوي. تبقى **أدلة محدودة لا برهانًا شاملًا** لكل مدخلات binary64 أو المنصات؛ وتبقى مراجع `f64[]` والإحصاء مفتوحة. راجع [التدقيق §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) و[نتائج المرجع](FINDINGS.md#independent-binary64-square-root-oracle--مرجع-مستقل-للجذر-التربيعي-binary64). |
 
+
+## SMT-LIB export, solver budgets, and DOM import schema
+
+- **Discovered:** SMT-LIB interpolation accepted arbitrary text, Z3 calls lacked a solver timeout, and DOM capability/result validation was too broad or incomplete.
+- **Implemented (verification pending):** PR #682 restricts export inputs to safe atoms, sets a 5-second solver timeout, constrains div/mod to non-zero divisors, validates solver executable provenance, and allow-lists DOM capabilities and both signature sides.
+- **Evidence status:** Exact-head CI remains pending; optional Z3 tests can be skipped when the dependency is unavailable.
+
 ## Validator scalability · قابلية توسع المدقق
 
 **Finding and correction:** effect-order validation previously retained a transitive-ancestor integer bitset for every node, even when a graph had no effectful operations. For a dependency chain of `V` nodes, the total retained ancestor bits grow as `V(V-1)/2`, giving quadratic memory growth. At the configured 100,000-node per-graph limit, the bit payload alone can approach 625,000,000 bytes (about 596 MiB), excluding Python object overhead.
@@ -1240,6 +1247,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_determinism_policy -v` → Ran 6 tests OK. Regression: `tests.test_numeric` → Ran 40 tests OK.
 - **Boundary:** policy over `nova.numeric` NUM_OPS/seeded primitives only; not a WASM/native FP claim beyond existing conformance/runtime contracts; not a statistical accuracy/power guarantee.
 
+## Restricted SMT expressions and exact DOM import allow-list · مجموعة SMT محدودة وقائمة استيراد DOM دقيقة
+
+- **SMT expression boundary:** `src/nova/smt.py` restricts the formula language to its declared scalar i32/boolean expression operators and caps variables/time (`MAX_SMT_VARS = 32`, solver timeout 5,000 ms). Division/modulo definedness requires a non-zero divisor; `overflow_div` rejects a statically zero divisor and records the non-zero condition for symbolic divisors. An implication passes the definedness conditions of its child expressions to the enclosing check.
+- **SMT-LIB output:** contract names/atoms remain validated and the exporter emits actual line breaks. Exact-output regression coverage prevents literal backslash-`n` text from being mistaken for a valid multi-line SMT-LIB script.
+- **DOM imports:** `src/nova/web_boundary.py` now requires an exact member of `ALLOWED_DOM_IMPORTS` (module, name, params, results, capability), not merely a capability string and a set of valid WASM value types. Current allow-list: `nova_dom.get_text` (`dom:read`), `nova_dom.set_text` (`dom:write`), and `nova_dom.dispatch_event` (`dom:events`). This is a contract validator, not a browser process sandbox.
+- **Regression/verification:** `tests/test_smt.py`, `tests/test_smt_export.py`, and `tests/test_web_boundary.py` cover non-zero divisor propagation, zero-divisor rejection, real SMT-LIB line endings, and invalid import names/signatures/capabilities. Exact-head CI for PR #682 is still required before these changes are marked verified.
 ## U12-5 — Formal semantics for a stable Core subset · 2026-12-31
 
 - **Change:** added `docs/formal/core-semantics.md` (`nova.core-semantics/0.1`) and `tests/test_formal_semantics.py` (7 tests). Change note: `docs/changes/U12-5.md`.
