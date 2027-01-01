@@ -50,4 +50,55 @@ class PkgTests(unittest.TestCase):
             with self.assertRaises(KeyError):
                 reg.resolve('hello','9.9.9')
 
+    def test_registry_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as d:
+            reg = LocalRegistry(d)
+            bad = PackageManifest('../escaped','1.0.0',())
+            with self.assertRaises(ValueError):
+                reg.publish(bad)
+            with self.assertRaises(ValueError):
+                reg.resolve('../escaped','1.0.0')
+
+    def test_store_get_rejects_tampered_blob(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = ContentAddressedStore(os.path.join(d,'cas'))
+            digest = store.put(b'data')
+            # tamper
+            p = os.path.join(d,'cas', digest)
+            with open(p,'wb') as f: f.write(b'tampered')
+            with self.assertRaises(ValueError):
+                store.get(digest)
+            with self.assertRaises(ValueError):
+                store.get('../bad')
+
+    def test_republish_same_version_different_content_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            reg = LocalRegistry(d)
+            m1=PackageManifest('hello','0.1.0',('a@1.0.0',))
+            m2=PackageManifest('hello','0.1.0',('b@1.0.0',))
+            reg.publish(m1)
+            with self.assertRaises(ValueError):
+                reg.publish(m2)
+
+    def test_cli_publish_resolve(self):
+        import json, subprocess, sys, os
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            manifest = os.path.join(d, 'manifest.json')
+            with open(manifest,'w',encoding='utf-8') as f:
+                json.dump({'name':'hello','version':'0.1.0','deps':['core@1.0.0']}, f)
+            regdir = os.path.join(d, 'reg')
+            env = os.environ.copy()
+            env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
+            cmd = [sys.executable, str(Path(__file__).resolve().parents[1] / 'tools' / 'nova_pkg.py'), manifest, 'publish', '--registry', regdir]
+            r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads(r.stdout)
+            self.assertEqual(out['name'], 'hello')
+            cmd2 = [sys.executable, str(Path(__file__).resolve().parents[1] / 'tools' / 'nova_pkg.py'), manifest, 'resolve', '--registry', regdir, '--name', 'hello', '--version', '0.1.0']
+            r2 = subprocess.run(cmd2, capture_output=True, text=True, env=env)
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+            out2 = json.loads(r2.stdout)
+            self.assertEqual(out2['manifest']['name'], 'hello')
+
 if __name__=='__main__': unittest.main()

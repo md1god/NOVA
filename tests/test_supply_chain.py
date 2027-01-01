@@ -16,13 +16,14 @@ class SupplyChainTests(unittest.TestCase):
         with self.assertRaises(ValueError): make_lock([Dependency('a','1','bad')])
 
     def test_sbom_and_provenance(self):
-        deps=[Dependency('lib','2.0','a'*64)]
+        deps=[Dependency('lib','2.0','a'*64, license='Apache-2.0')]
         sbom = make_sbom(deps, name='app', version='0.1.0', license='MIT', vulnerability_advisories=[{'id':'CVE-2026-0001','status':'not_affected','component':'lib'}])
         self.assertEqual(sbom['format'], 'nova-sbom/0.1')
         self.assertEqual(sbom['lock_sha256'], make_lock(deps)['lock_sha256'])
         self.assertEqual(len(sbom['sbom_sha256']), 64)
         self.assertEqual(sbom['license'], 'MIT')
         self.assertIn('MIT', sbom['licenses'])
+        self.assertEqual(sbom['components'][0]['license'], 'Apache-2.0')
         self.assertEqual(sbom['vulnerability_advisories'][0]['id'], 'CVE-2026-0001')
         prov = provenance(make_lock(deps), builder='ci', source='git:abc')
         self.assertEqual(prov['format'], 'nova-provenance/0.1')

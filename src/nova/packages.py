@@ -3,6 +3,26 @@ import hashlib, json
 from dataclasses import dataclass
 from pathlib import Path
 
+def _safe_segment(value: str, label: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f'bad {label}')
+    if value in {'.', '..'} or '/' in value or '\\' in value:
+        raise ValueError(f'bad {label}')
+    allowed = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-'
+    if any(ch not in allowed for ch in value):
+        raise ValueError(f'bad {label}')
+    return value
+
+
+def _safe_digest(value: str) -> str:
+    if not isinstance(value, str) or len(value) != 64:
+        raise ValueError('bad digest')
+    allowed = '0123456789abcdef'
+    if any(ch not in allowed for ch in value.lower()):
+        raise ValueError('bad digest')
+    return value.lower()
+
+
 @dataclass(frozen=True)
 class PackageManifest:
     name: str
@@ -10,10 +30,11 @@ class PackageManifest:
     deps: tuple[str, ...]
 
     def validate(self):
-        if not self.name or '/' in self.name: raise ValueError('bad name')
-        if not self.version: raise ValueError('bad version')
+        _safe_segment(self.name, 'name')
+        _safe_segment(self.version, 'version')
         for d in self.deps:
-            if not d or ' ' in d: raise ValueError('bad dep')
+            if not isinstance(d, str) or not d or ' ' in d or '/' in d or '\\' in d:
+                raise ValueError('bad dep')
 
     def digest(self):
         obj={'name':self.name,'version':self.version,'deps':list(self.deps)}
@@ -59,21 +80,29 @@ class ContentAddressedStore:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
 
+    def _path(self, digest: str) -> Path:
+        d = _safe_digest(digest)
+        return self.root / d
+
     def put(self, data: bytes) -> str:
         digest = hashlib.sha256(data).hexdigest()
-        p = self.root / digest
+        p = self._path(digest)
         if not p.exists():
             p.write_bytes(data)
         return digest
 
     def get(self, digest: str) -> bytes:
-        p = self.root / digest
+        p = self._path(digest)
         if not p.exists():
             raise KeyError(digest)
-        return p.read_bytes()
+        data = p.read_bytes()
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != _safe_digest(digest):
+            raise ValueError('content-addressed digest mismatch')
+        return data
 
     def has(self, digest: str) -> bool:
-        return (self.root / digest).exists()
+        return self._path(digest).exists()
 
 
 class OfflineCache(ContentAddressedStore):
@@ -88,18 +117,28 @@ class LocalRegistry:
         self.cache = OfflineCache(str(self.root / 'cache'))
         self.manifests.mkdir(parents=True, exist_ok=True)
 
+    def _meta_path(self, name: str, version: str) -> Path:
+        n = _safe_segment(name, 'name')
+        v = _safe_segment(version, 'version')
+        return self.manifests / n / f'{v}.json'
+
     def publish(self, manifest: PackageManifest) -> dict:
         manifest.validate()
         lock = manifest.lock()
         payload = json.dumps({'manifest': {'name':manifest.name,'version':manifest.version,'deps':list(manifest.deps)}, 'lock': lock}, sort_keys=True, separators=(',',':')).encode()
         digest = self.cache.put(payload)
-        name_dir = self.manifests / manifest.name
-        name_dir.mkdir(parents=True, exist_ok=True)
-        (name_dir / f'{manifest.version}.json').write_text(json.dumps({'digest': digest, 'name': manifest.name, 'version': manifest.version}, sort_keys=True), encoding='utf-8')
+        meta = self._meta_path(manifest.name, manifest.version)
+        if meta.exists():
+            existing = json.loads(meta.read_text(encoding='utf-8'))
+            if existing.get('digest') != digest:
+                raise ValueError('cannot republish different content for same name@version')
+            return {'name': manifest.name, 'version': manifest.version, 'digest': digest}
+        meta.parent.mkdir(parents=True, exist_ok=True)
+        meta.write_text(json.dumps({'digest': digest, 'name': manifest.name, 'version': manifest.version}, sort_keys=True), encoding='utf-8')
         return {'name': manifest.name, 'version': manifest.version, 'digest': digest}
 
     def resolve(self, name: str, version: str) -> dict:
-        meta = self.manifests / name / f'{version}.json'
+        meta = self._meta_path(name, version)
         if not meta.exists():
             raise KeyError(f'{name}@{version}')
         info = json.loads(meta.read_text(encoding='utf-8'))
