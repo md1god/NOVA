@@ -1,34 +1,131 @@
 from __future__ import annotations
-from dataclasses import dataclass, field
 
-SUPPORTED_PERMISSIONS = {'filesystem','network','camera','microphone','notifications'}
+from dataclasses import dataclass, field
+import hashlib
+import hmac
+import math
+import re
+from urllib.parse import urlsplit
+
+
+SUPPORTED_PERMISSIONS = frozenset({
+    "filesystem", "network", "camera", "microphone", "notifications"
+})
+_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+_VERSION = re.compile(r"^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$")
+
+
+def validate_permissions(permissions) -> tuple[str, ...]:
+    if not isinstance(permissions, (list, tuple, set, frozenset)):
+        raise ValueError("permissions must be a collection")
+    values = tuple(permissions)
+    if len(set(values)) != len(values):
+        raise ValueError("duplicate permission")
+    for name in values:
+        if not isinstance(name, str) or name not in SUPPORTED_PERMISSIONS:
+            raise ValueError(f"unsupported permission: {name!r}")
+    return tuple(sorted(values))
+
 
 @dataclass
 class PermissionPolicy:
+    """Explicit host-side allowlist for application permission checks."""
+
     granted: set[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        self.granted = set(validate_permissions(self.granted))
+
     def grant(self, name: str) -> None:
-        if name not in SUPPORTED_PERMISSIONS: raise ValueError(f'unknown permission: {name}')
+        validate_permissions([name])
         self.granted.add(name)
+
+    def revoke(self, name: str) -> None:
+        validate_permissions([name])
+        self.granted.discard(name)
+
     def check(self, name: str) -> bool:
-        if name not in SUPPORTED_PERMISSIONS: raise ValueError(f'unknown permission: {name}')
+        validate_permissions([name])
         return name in self.granted
 
-@dataclass
+    def require(self, name: str) -> None:
+        if not self.check(name):
+            raise PermissionError(f"application permission denied: {name}")
+
+
+@dataclass(frozen=True)
 class AccessibilityReport:
     labels_ok: bool
     contrast_ok: bool
     keyboard_ok: bool
-    def ok(self) -> bool:
-        return bool(self.labels_ok and self.contrast_ok and self.keyboard_ok)
+    issues: tuple[str, ...] = ()
 
-@dataclass
+    def ok(self) -> bool:
+        return bool(self.labels_ok and self.contrast_ok and self.keyboard_ok and not self.issues)
+
+    @classmethod
+    def from_audit(
+        cls,
+        *,
+        unlabeled_controls=(),
+        contrast_ratios=(),
+        keyboard_unreachable=(),
+        minimum_contrast: float = 4.5,
+    ) -> "AccessibilityReport":
+        issues = []
+        unlabeled = tuple(unlabeled_controls)
+        ratios = tuple(contrast_ratios)
+        unreachable = tuple(keyboard_unreachable)
+        if unlabeled:
+            issues.append("unlabeled controls: " + ", ".join(map(str, unlabeled)))
+        if not ratios:
+            issues.append("no contrast measurements supplied")
+        for index, ratio in enumerate(ratios):
+            try:
+                value = float(ratio)
+            except (TypeError, ValueError):
+                issues.append(f"invalid contrast ratio at index {index}")
+                continue
+            if not math.isfinite(value) or value < minimum_contrast:
+                issues.append(f"contrast ratio below {minimum_contrast:g} at index {index}")
+        if unreachable:
+            issues.append("keyboard-unreachable controls: " + ", ".join(map(str, unreachable)))
+        return cls(
+            labels_ok=not unlabeled,
+            contrast_ok=bool(ratios) and all(
+                isinstance(r, (int, float)) and math.isfinite(float(r)) and float(r) >= minimum_contrast
+                for r in ratios
+            ),
+            keyboard_ok=not unreachable,
+            issues=tuple(issues),
+        )
+
+
+@dataclass(frozen=True)
 class UpdateManifest:
     app: str
     version: str
     url: str
     sha256: str
+
     def validate(self) -> None:
-        for k in ('app','version','url','sha256'):
-            v=getattr(self,k)
-            if not isinstance(v,str) or not v.strip(): raise ValueError(f'{k} required')
-        if len(self.sha256) < 16: raise ValueError('sha256 too short')
+        for key in ("app", "version", "url", "sha256"):
+            value = getattr(self, key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{key} required")
+        if not _VERSION.fullmatch(self.version):
+            raise ValueError("version must use semantic versioning")
+        if not _SHA256.fullmatch(self.sha256):
+            raise ValueError("sha256 must be a 64-character hexadecimal digest")
+        parsed = urlsplit(self.url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("update URL must be an HTTPS URL without embedded credentials")
+
+    def verify_payload(self, payload: bytes) -> bool:
+        self.validate()
+        if not isinstance(payload, bytes):
+            raise ValueError("update payload must be bytes")
+        actual = hashlib.sha256(payload).hexdigest()
+        if not hmac.compare_digest(actual, self.sha256.lower()):
+            raise ValueError("update payload digest mismatch")
+        return True
