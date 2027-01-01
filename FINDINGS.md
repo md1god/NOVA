@@ -270,6 +270,13 @@ The code and regression test passed the complete Python 3.10/3.12/3.13 workflow 
 
 Loop body execution now receives a body budget of the remaining cells (`Budget(max_cells=budget.max_cells - cells)`), and body results do not accumulate across iterations. Evidence: `tests/test_budget.py` (`LoopCellBudgetTests`): with `Budget(max_cells=6)` and a loop body whose results exceed the remaining budget the run fails with a memory-budget `NovaError`; with `Budget(max_cells=7)` the same loop returns the same result for `limit` in (0, 1, 99).
 
+
+## Python backend loop-body compilation cache
+
+- **Discovered:** The `core.loop.fold` compilation path called `compile_graph` without the parent `_orders` and `_cache`, unlike conditional regions.
+- **Implemented (verification pending):** PR #680 shares both structures and tests one validation per top-level compile.
+- **Evidence status:** Exact-head CI remains pending.
+
 ## Receipt top-level field strictness · صرامة حقول الإيصال العلوية
 
 **Finding and correction:** `verify_receipt` now rejects any top-level field outside `{format, graph, module, inputs, result, digests, backends, contracts}`, returning one `Unknown receipt field 'x'.` message per unknown field, sorted. The 0.1 rule (no `contracts`) is unchanged. Evidence: `tests/test_receipt.py` (`UnknownTopLevelFieldTests`): unknown field `future_meta` → `["Unknown receipt field 'future_meta'."]`; two unknowns (`zeta`, `alpha`) → sorted `["Unknown receipt field 'alpha'.", "Unknown receipt field 'zeta'."]`; a 0.1 receipt with `contracts` → `["A 0.1 receipt cannot carry contract verdicts."]`.
