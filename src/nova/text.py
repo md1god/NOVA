@@ -115,6 +115,23 @@ def _utf8_within_limit(source: str, limit: int) -> bool | None:
     return True
 
 
+def _preflight_text_source(source: str) -> None:
+    if not isinstance(source, str):
+        raise NovaError("NOVA Text source must be a string.")
+    utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
+    if utf8_ok is None:
+        raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
+    if not utf8_ok:
+        raise NovaError(f"NOVA Text source exceeds {MAX_TEXT_SOURCE_BYTES} bytes.")
+    line_breaks = sum(
+        1 for _ in re.finditer(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", source)
+    )
+    trailing_break = bool(source) and source[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+    physical_lines = line_breaks + (0 if trailing_break else 1 if source else 0)
+    if physical_lines > MAX_SOURCE_LINES:
+        raise NovaError(f"NOVA Text source exceeds {MAX_SOURCE_LINES} physical lines.")
+
+
 def _literal(raw: str, line_no: int, depth: int = 0) -> Any:
     if depth > MAX_LITERAL_DEPTH:
         raise _error(line_no, f"literal nesting exceeds {MAX_LITERAL_DEPTH} levels.")
@@ -326,12 +343,12 @@ def _check_fn(fn: dict[str, Any]) -> None:
 
 
 
-def collect_tests(source: str) -> list[dict[str, Any]]:
-    "Collect NOVA Text test blocks. Does not affect parse_text output."
-    if not isinstance(source, str):
-        raise NovaError("NOVA Text source must be a string.")
+def _collect_tests(source: str) -> list[dict[str, Any]]:
+    """Collect test blocks after source preflight; blocks must be module-level."""
     tests: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
     cur: dict[str, Any] | None = None
+    scope_depth = 0
     for line_no, original in enumerate(source.splitlines(), start=1):
         line = _strip_comment(original).strip()
         if not line:
@@ -339,42 +356,62 @@ def collect_tests(source: str) -> list[dict[str, Any]]:
         if cur is None:
             m = _TEST.match(line)
             if m:
-                cur = {"name": m.group(1), "graph": None, "inputs": {}, "expect": {}, "line": line_no}
+                if scope_depth:
+                    raise _error(line_no, "test blocks are only allowed at module scope.")
+                name = m.group(1)
+                if name in seen_names:
+                    raise _error(line_no, f"duplicate test name {name!r}.")
+                seen_names.add(name)
+                cur = {"name": name, "graph": None, "inputs": {}, "expect": {}, "line": line_no}
+                continue
+            if line.endswith("{"):
+                scope_depth += 1
+            elif line == "}" and scope_depth:
+                scope_depth -= 1
             continue
-        if line == '}':
-            if cur.get('graph') is None:
-                raise _error(cur['line'], f"test {cur['name']!r} is missing 'graph NAME'.")
-            if not cur.get('expect'):
-                raise _error(cur['line'], f"test {cur['name']!r} is missing 'expect' assertions.")
+        if line == "}":
+            if cur.get("graph") is None:
+                raise _error(cur["line"], f"test {cur['name']!r} is missing 'graph NAME'.")
+            if not cur.get("expect"):
+                raise _error(cur["line"], f"test {cur['name']!r} is missing 'expect' assertions.")
             tests.append(cur)
             cur = None
             continue
         m = _TEST_GRAPH.match(line)
         if m:
-            if cur['graph'] is not None:
+            if cur["graph"] is not None:
                 raise _error(line_no, "duplicate graph in test.")
-            cur['graph'] = m.group(1); continue
+            cur["graph"] = m.group(1)
+            continue
         m = _TEST_INPUT.match(line)
         if m:
             name, raw = m.groups()
-            if name in cur['inputs']:
+            if name in cur["inputs"]:
                 raise _error(line_no, f"duplicate test input {name!r}.")
-            cur['inputs'][name] = _literal(raw, line_no); continue
+            cur["inputs"][name] = _literal(raw, line_no)
+            continue
         m = _TEST_EXPECT.match(line)
         if m:
             name, raw = m.groups()
-            if name in cur['expect']:
+            if name in cur["expect"]:
                 raise _error(line_no, f"duplicate expect {name!r}.")
-            cur['expect'][name] = _literal(raw, line_no); continue
+            cur["expect"][name] = _literal(raw, line_no)
+            continue
         raise _error(line_no, f"unrecognized test statement {line!r}.")
     if cur is not None:
-        raise _error(cur['line'], f"unterminated test {cur['name']!r}.")
+        raise _error(cur["line"], f"unterminated test {cur['name']!r}.")
     return tests
 
 
+def collect_tests(source: str) -> list[dict[str, Any]]:
+    """Collect test blocks after applying the NOVA Text source/resource preflight."""
+    _preflight_text_source(source)
+    return _collect_tests(source)
+
 def strip_test_blocks(source: str) -> str:
-    "Remove valid test blocks so parse_text/graph fingerprint is unchanged."
-    collect_tests(source)  # Reject malformed or unterminated blocks even for ordinary parse/run.
+    """Preflight and remove valid module-level test blocks before graph parsing."""
+    _preflight_text_source(source)
+    _collect_tests(source)  # Reject malformed, misplaced, duplicate-name, or unterminated blocks.
     out = []
     in_test = False
     depth = 0
@@ -398,22 +435,7 @@ def strip_test_blocks(source: str) -> str:
     return '\n'.join(out) + ('\n' if source.endswith('\n') else '')
 
 def parse_text(source: str) -> dict[str, Any]:
-    """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
-    if not isinstance(source, str):
-        raise NovaError("NOVA Text source must be a string.")
-    utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
-    if utf8_ok is None:
-        raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
-    if not utf8_ok:
-        raise NovaError(f"NOVA Text source exceeds {MAX_TEXT_SOURCE_BYTES} bytes.")
-    line_breaks = sum(
-        1 for _ in re.finditer(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", source)
-    )
-    trailing_break = bool(source) and source[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
-    physical_lines = line_breaks + (0 if trailing_break else 1 if source else 0)
-    if physical_lines > MAX_SOURCE_LINES:
-        raise NovaError(f"NOVA Text source exceeds {MAX_SOURCE_LINES} physical lines.")
-    # Enforce source resource limits before collect_tests()/splitlines() scans test blocks.
+    """Parse NOVA Text into a nova.graph/0.1 module dict (not yet validated)."""
     source = strip_test_blocks(source)
     module: dict[str, Any] = {"format": "nova.graph/0.1", "graphs": []}
     seen_module = False
