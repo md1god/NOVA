@@ -1093,7 +1093,7 @@ class Autopilot:
             except RuntimeError as error:
                 return [f"could not isolate checks: {error}"]
             if code:
-                return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
+                return [f"{' '.join(command[1:])} failed:\n{out[-16000:]}"]
         return []
 
     @staticmethod
