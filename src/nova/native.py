@@ -114,6 +114,33 @@ def _comment_safe(value: str) -> str:
     )
 
 
+_WL_PLAIN = frozenset({
+    "--as-needed", "--no-as-needed", "--gc-sections", "--no-gc-sections",
+    "--whole-archive", "--no-whole-archive", "--export-dynamic", "--no-undefined",
+    "--build-id", "-Bstatic", "-Bdynamic", "-s", "-S", "--strip-all", "--strip-debug",
+})
+_WL_WITH_VALUE = {"-rpath": r"[A-Za-z0-9_./:+\\$-]+", "-z": r"[a-z][a-z0-9-]*(=[0-9]+)?"}
+
+
+def _linker_passthrough_ok(items: list[str]) -> bool:
+    """Strict allow-list for -Wl,: no long-option abbreviations, no file-writing options."""
+    index = 0
+    while index < len(items):
+        item = items[index]
+        if item in _WL_PLAIN:
+            index += 1
+        elif item in _WL_WITH_VALUE:
+            if index + 1 >= len(items):
+                return False
+            value = items[index + 1]
+            if value.startswith("-") or not re.fullmatch(_WL_WITH_VALUE[item], value):
+                return False
+            index += 2
+        else:
+            return False
+    return bool(items)
+
+
 def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
     """Validate allow-listed linker driver flags (no option injection)."""
     if isinstance(link_flags, (str, bytes)) or not isinstance(link_flags, (list, tuple)):
@@ -134,16 +161,7 @@ def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
                 raise NovaError(f"Invalid native link search path flag {flag!r}.")
         elif flag.startswith("-Wl,"):
             items = flag[4:].split(",")
-            unsafe = (
-                "-o", "-T", "-Map", "-plugin", "--plugin", "--script",
-                "--version-script", "--dynamic-list", "--just-symbols",
-                "--retain-symbols-file", "-R",
-            )
-            if not items or any(
-                not re.fullmatch(r"[A-Za-z0-9_./=:+\\-]+", item)
-                or item.startswith(unsafe)
-                for item in items
-            ):
+            if not _linker_passthrough_ok(items):
                 raise NovaError(f"Invalid native linker pass-through flag {flag!r}.")
         else:
             raise NovaError(

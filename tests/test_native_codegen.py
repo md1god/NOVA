@@ -267,13 +267,17 @@ class NativeLinkerIntegrationTests(unittest.TestCase):
             self.assertIn("nova_u4_3_marker", symbols.stdout)
 
             self.assertEqual(
-                native.validate_link_flags(["-lm", "-L/tmp", "-Wl,-rpath,/tmp", "-pthread"]),
-                ("-lm", "-L/tmp", "-Wl,-rpath,/tmp", "-pthread"),
+                native.validate_link_flags(["-lm", "-L/tmp", "-Wl,-rpath,/tmp", "-pthread",
+                                            "-Wl,--as-needed", "-Wl,-z,relro"]),
+                ("-lm", "-L/tmp", "-Wl,-rpath,/tmp", "-pthread", "-Wl,--as-needed", "-Wl,-z,relro"),
             )
             for bad in (
                 "-lm", None, [123], [""], ["-o"], ["-o", "evil"], ["-c"], ["--shared"],
                 ["-lm -O2"], ["-lm\n"], ["-Wl,"], ["-L"], ["--"], ["@response"],
                 ["-Wl,-o,evil"], ["-l"], ["-Lbad path"],
+                ["-Wl,--output=evil"], ["-Wl,--outp=evil"], ["-Wl,--Map=m"], ["-Wl,-dT,x"],
+                ["-Wl,--dependency-file=d"], ["-Wl,--default-script=s"], ["-Wl,-rpath"],
+                ["-Wl,-rpath,-o"], ["-Wl,--unknown-option"],
             ):
                 with self.subTest(bad=bad):
                     with self.assertRaises(NovaError):
