@@ -1,9 +1,11 @@
 import random
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from nova.conformance import load_cases, run_case
 from nova.core import Capability, NovaError, execute_module
+import nova.pybackend as pybackend
 from nova.pybackend import compile_graph, execute_module_compiled
 from nova.text import parse_text
 
@@ -184,6 +186,26 @@ class BenchmarkHarnessTests(unittest.TestCase):
             module, hand = build()
             self.assertEqual(execute_module(module), compile_graph(module).run())
             self.assertEqual(execute_module(module), hand())
+
+
+class CompileCacheTests(unittest.TestCase):
+    def test_loop_body_compilation_reuses_validation_and_cache(self):
+        module = parse_text("""
+graph body {
+  input x: i32
+  stop: bool = const false
+  out continue = stop
+}
+graph main {
+  input start: i32
+  result: i32 = core.loop.fold(x: start, @body: body, @max_iters: 4, @result: x)
+  out result = result
+}
+""")
+        with patch.object(pybackend, "validate_module", wraps=pybackend.validate_module) as validate:
+            compiled = pybackend.compile_graph(module)
+        self.assertEqual(validate.call_count, 1)
+        self.assertEqual(compiled.run(inputs={"start": 7}), {"result": 7})
 
 
 if __name__ == "__main__":
