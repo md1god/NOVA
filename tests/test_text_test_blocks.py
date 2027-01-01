@@ -1,5 +1,6 @@
 import json, subprocess, sys, unittest
 from pathlib import Path
+from unittest.mock import patch
 from nova.text import parse_text, collect_tests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,11 @@ class TextTestBlocksTests(unittest.TestCase):
         # parse_text ignores test blocks
         mod = parse_text(src)
         self.assertEqual(len(mod["graphs"]), 1)
+
+    def test_source_unicode_preflight_precedes_test_block_scan(self):
+        with patch("nova.text.collect_tests", side_effect=AssertionError("test scan ran too early")):
+            with self.assertRaisesRegex(Exception, "valid Unicode scalar"):
+                parse_text("\ud800")
 
     def test_parse_rejects_unterminated_test_block(self):
         src = (ROOT / "examples/test_blocks.nova").read_text(encoding="utf-8")
