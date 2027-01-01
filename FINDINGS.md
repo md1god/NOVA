@@ -753,6 +753,14 @@ The shared preflight now independently enforces `MAX_JSON_CHARS = 16 MiB` and `M
 
 </div>
 
+
+## Shared JSON preflight: depth and total text size
+
+- **Discovered:** Token-count limiting alone did not bound deep nesting or very large single-string tokens before object construction.
+- **Implemented (verification pending):** PR #681 adds a maximum nesting depth of 128 and text length of 16 MiB while preserving the 500,000-token ceiling.
+- **Regression coverage:** Deep arrays and oversized single-string payloads are rejected during preflight.
+- **Evidence status:** Exact-head CI remains pending.
+
 ## Autopilot stall under CI isolation · توقف الـautopilot مع العزل
 
 **Finding.** After agents moved to separate Linux users, the timeout's `killpg` from the runner could not signal them. A hung model held the run until it gave up by itself: in runs 52025512617 and 52032061270 the model probes ended after about 2 h and 68 min, past `--max-minutes 60`, so 125 tasks stayed waiting, nothing was attempted, and the job was green. Reproduced locally: a 3 s limit returned after 25 s; after the fix it returns after 3 s.
