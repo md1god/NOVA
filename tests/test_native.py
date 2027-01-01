@@ -15,6 +15,35 @@ CC = native.compiler_path()
 
 
 class NativeBuildArgumentTests(unittest.TestCase):
+    def test_compiler_driver_is_allowlisted(self):
+        for compiler in ("/tmp/attacker", "python", "sh", "../cc"):
+            with self.subTest(compiler=compiler), self.assertRaisesRegex(NovaError, "one of"):
+                native.compiler_path(compiler)
+
+    def test_rpath_and_custom_library_search_paths_are_rejected(self):
+        for flag in ("-Wl,-rpath,$ORIGIN", "-Wl,-rpath,/tmp/lib", "-L/tmp/untrusted"):
+            with self.subTest(flag=flag), self.assertRaises(NovaError):
+                native.validate_link_flags([flag])
+
+    def test_extra_objects_must_be_trusted_single_link_object_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            obj = root / "trusted.o"
+            obj.write_bytes(b"not actually linked by this validation test")
+            outside = Path(directory).parent / "outside.o"
+            outside.write_bytes(b"untrusted")
+            try:
+                # Current working directory is the trust root; object paths outside it fail.
+                with self.assertRaisesRegex(NovaError, "inside trusted working directory"):
+                    native._validate_extra_objects([outside])
+            finally:
+                outside.unlink(missing_ok=True)
+            if hasattr(Path, "symlink_to"):
+                link = root / "linked.o"
+                link.symlink_to(obj)
+                with self.assertRaisesRegex(NovaError, "must not be a symlink"):
+                    native._validate_extra_objects([link])
+
     def test_compiler_timeout_must_be_positive_integer(self):
         for timeout in (0, -1, 1.5, True, "1", None):
             with self.subTest(timeout=timeout):
