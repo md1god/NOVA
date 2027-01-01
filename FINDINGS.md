@@ -778,6 +778,13 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 </div>
 
 
+## Scoped capability-grant expiry and attenuation · صلاحيات محددة النطاق وانتهاء المهلة
+
+- **Implemented:** `CapabilityGrant` validates non-empty identity/kind/scope and non-negative integer expiry. For expiring grants, `allows()` fails closed unless `now_ms` is an actual integer (not `bool`) and the current time is not later than the inclusive expiry boundary.
+- **Attenuation:** a derived grant may preserve or narrow the scope and preserve or shorten expiry; widening scope or extending expiry is rejected. The derived record is validated before it is returned, preventing Python's bool-is-int behavior from admitting a boolean expiry.
+- **Regression evidence:** `tests/test_capabilities.py` covers missing/boolean clock values, the inclusive expiry instant, attempted scope/deadline widening, and invalid boolean/negative derived expiry.
+- **Boundary:** this immutable grant helper is not by itself a complete runtime authorization system or a process sandbox. Exact-head CI evidence is tracked on PR #679.
+
 ## Engineering batches · دفعات الهندسة
 
 | Batch | Files inspected | Coverage | Defects fixed | CI / security results | Last commit | Next batch |
