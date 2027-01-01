@@ -452,5 +452,96 @@ class TrustedBaseReceiptTests(unittest.TestCase):
         self.assertEqual(got["contract"]["contracts"], "holds")
         self.assertEqual(got["tampered"]["status"], "failed")
 
+class ReceiptSideEffectIsolationTests(unittest.TestCase):
+    def test_effectful_receipts_do_not_open_network_or_database_resources(self):
+        from unittest.mock import patch
+        from nova import platform_apis
+        from nova.core import Capability
+
+        network = parse_text("""
+graph main {
+  capability net: Network.Client
+  message: bytes = const [112, 105, 110, 103]
+  echoed: bytes = core.net.tcp.echo(message: message) using net
+  out value = echoed
+}
+""")
+        database = parse_text("""
+graph main {
+  capability db: Database.ReadWrite
+  path: str = const "receipt.db"
+  key: str = const "k"
+  value: str = const "v"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        with patch.object(platform_apis, "tcp_echo_roundtrip",
+                          side_effect=AssertionError("receipt replay opened a TCP socket")), \\
+             patch.object(platform_apis, "db_put_get_fd",
+                          side_effect=AssertionError("receipt replay opened SQLite")):
+            net_receipt = make_receipt(network)
+            db_receipt = make_receipt(database)
+            self.assertEqual(verify_receipt(net_receipt), [])
+            self.assertEqual(verify_receipt(db_receipt), [])
+
+    def test_receipt_noop_grants_have_independent_state_per_receipt(self):
+        from nova.receipt import _noop_grants
+        module = parse_text("""
+graph main {
+  capability db: Database.ReadWrite
+  path: str = const "state.db"
+  key: str = const "k"
+  value: str = const "v"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        first = _noop_grants(module, "main")["db"]
+        second = _noop_grants(module, "main")["db"]
+        self.assertIsNot(first.receipt_state, second.receipt_state)
+        self.assertFalse(hasattr(receipt_module, "_RECEIPT_DB_SCOPE"))
+
+    def test_receipt_cli_rejects_symlink_and_fifo(self):
+        import os
+        import tempfile
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from pathlib import Path
+        from nova.receipt import main as receipt_main
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            regular = root / "receipt.json"
+            regular.write_text("{}", encoding="utf-8")
+            link = root / "receipt-link.json"
+            link.symlink_to(regular)
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                status = receipt_main(["verify", str(link)])
+            self.assertEqual(status, 2)
+            self.assertTrue(stderr.getvalue())
+            if hasattr(os, "mkfifo"):
+                fifo = root / "receipt.fifo"
+                os.mkfifo(fifo)
+                stderr = StringIO()
+                with redirect_stderr(stderr):
+                    status = receipt_main(["verify", str(fifo)])
+                self.assertEqual(status, 2)
+                self.assertIn("regular file", stderr.getvalue())
+
+    def test_signature_wrapper_rejects_unknown_fields_and_invalid_keys_safely(self):
+        base = make_receipt(parse_text(SRC), inputs={"x": 1, "y": 2})
+        signed = receipt_module.sign_receipt(base, key=b"secret", key_id="k1")
+        unknown = dict(signed, extra="ignored?")
+        self.assertTrue(receipt_module.verify_receipt_signature(unknown, key=b"secret"))
+        self.assertTrue(receipt_module.verify_receipt_signature(signed, key=b""))
+        malformed = dict(signed, receipt={"value": float("nan")})
+        self.assertIn(
+            "receipt is not canonically serialisable",
+            receipt_module.verify_receipt_signature(malformed, key=b"secret"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
