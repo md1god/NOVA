@@ -3,10 +3,17 @@ enum MathErr {
   DivByZero
 }
 fn safe_div(a: i32, b: i32) -> i32 fails MathErr {
+  zero: i32 = const 0
+  is_zero: bool = core.i32.eq(left: b, right: zero)
+  when is_zero fail DivByZero
   r: i32 = core.i32.div.checked(left: a, right: b)
   return r
 }
 graph main {
-  x: i32 = const 1
-  out result = x
+  x: i32 = const 10
+  y: i32 = const 2
+  v: i32 = safe_div(a: x, b: y) handle {
+    DivByZero => 0
+  }
+  out result = v
 }
