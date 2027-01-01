@@ -18,7 +18,8 @@ const FORMAT = "nova.receipt/0.1";
 const FORMAT_V2 = "nova.receipt/0.2";
 const FORMAT_V3 = "nova.receipt/0.3";
 const ENSURE_PREFIX = "ensure:";
-const EFFECT_ASSUMPTION = "host grants the declared capability and executes the effect; external effect output is outside this receipt";
+const EFFECT_ASSUMPTION = "the declared capability is validated; deterministic in-memory replay stubs stand in for effects and perform no external host I/O";
+const LEGACY_EFFECT_ASSUMPTION = "host grants the declared capability and executes the effect; external effect output is outside this receipt";
 const I32_MIN = -(2n ** 31n);
 const I32_MAX = 2n ** 31n - 1n;
 const MAX_NODES = 100000;
@@ -2046,8 +2047,8 @@ function checkAssumptionsShape(value) {
       fail(`${where}.op must be a supported effectful operation.`);
     if (!Array.isArray(item.effects) || item.effects.length !== 1 || item.effects[0] !== "trace.write")
       fail(`${where}.effects must match the operation's declared effects.`);
-    if (item.assumption !== EFFECT_ASSUMPTION)
-      fail(`${where}.assumption must be the documented host-effect assumption.`);
+    if (item.assumption !== EFFECT_ASSUMPTION && item.assumption !== LEGACY_EFFECT_ASSUMPTION)
+      fail(`${where}.assumption must be a recognized receipt effect assumption.`);
   }
 }
 
@@ -2124,7 +2125,12 @@ export async function verifyReceipt(receipt) {
         fail("A 0.3 receipt for a graph with ensures must carry contracts.");
       if (!declared.length && "contracts" in receipt)
         fail("A 0.3 receipt may carry contracts only for a graph with ensures.");
-      if (canonical(receipt.assumptions) !== canonical(expectedAssumptions(info)))
+      const normalizedAssumptions = receipt.assumptions.map(item =>
+        item.assumption === LEGACY_EFFECT_ASSUMPTION
+          ? { ...item, assumption: EFFECT_ASSUMPTION }
+          : item
+      );
+      if (canonical(normalizedAssumptions) !== canonical(expectedAssumptions(info)))
         fail("Trusted assumptions do not match the effectful steps of the graph.");
     }
     if (v2 || (v3 && declared.length)) {

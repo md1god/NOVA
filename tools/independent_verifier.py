@@ -35,6 +35,14 @@ EXPECTED_BACKENDS = ["interpreter", "python"]
 MAX_RECEIPT_BYTES = 64 * 1024 * 1024
 MAX_JSON_TOKENS = 500_000
 MAX_RECEIPT_FILES = 10_000
+EFFECT_ASSUMPTION = (
+    "the declared capability is validated; deterministic in-memory replay stubs "
+    "stand in for effects and perform no external host I/O"
+)
+LEGACY_EFFECT_ASSUMPTION = (
+    "host grants the declared capability and executes the effect; "
+    "external effect output is outside this receipt"
+)
 
 # Top-level fields allowed per format (based on observed receipt surface).
 COMMON_FIELDS = {"format", "graph", "module", "inputs", "result", "digests", "backends"}
@@ -281,7 +289,7 @@ def _replay_graph(graph: dict[str, Any], inputs: dict[str, Any]) -> tuple[dict[s
                     "node": node_id,
                     "op": "core.i32.trace",
                     "effects": ["trace.write"],
-                    "assumption": "host grants the declared capability and executes the effect; external effect output is outside this receipt",
+                    "assumption": EFFECT_ASSUMPTION,
                 })
             else:
                 return None, [f"Replay unsupported for op {op!r} (node {node_id!r})."], []
@@ -638,7 +646,13 @@ def _verify_receipt_impl(receipt: Any) -> tuple[list[str], list[str]]:
         # Receipts canonically sort declared effect assumptions by node ID.
         # Replay visits nodes in dependency order, which need not be lexical order.
         assumptions_seen.sort(key=lambda item: item["node"])
-        if assumptions_seen != receipt.get("assumptions"):
+        claimed_assumptions = [
+            ({**item, "assumption": EFFECT_ASSUMPTION}
+             if isinstance(item, dict) and item.get("assumption") == LEGACY_EFFECT_ASSUMPTION
+             else item)
+            for item in receipt.get("assumptions", [])
+        ]
+        if assumptions_seen != claimed_assumptions:
             # This can also catch tampering that kept digest consistent? no, digest checked above.
             # But it catches semantic inconsistency.
             problems.append("Replay assumptions do not match receipt assumptions.")

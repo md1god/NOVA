@@ -33,6 +33,7 @@ class NativeBuildArgumentTests(unittest.TestCase):
             root = Path(directory)
             obj = root / "trusted.o"
             obj.write_bytes(b"not actually linked by this validation test")
+            obj.chmod(0o600)
             self.assertEqual(
                 native._validate_extra_objects([obj], trusted_roots=(root,)),
                 (obj.resolve(),),
@@ -53,6 +54,7 @@ class NativeBuildArgumentTests(unittest.TestCase):
                 nested.mkdir()
                 nested_obj = nested / "inner.o"
                 nested_obj.write_bytes(b"inner")
+                nested_obj.chmod(0o600)
                 parent_link = root / "linked-parent"
                 parent_link.symlink_to(nested, target_is_directory=True)
                 with self.assertRaisesRegex(NovaError, "symlinks"):
