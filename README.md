@@ -875,7 +875,7 @@ The validator now has a scale regression test for a 25,000-node ordered effect c
 
 ### Sandbox enforcement boundary
 
-PR #683 adds nested-graph capability checks and a live interpreter `BudgetMeter` for per-node CPU steps, retained-result memory estimates, effect counts, and nested execution depth. Supplied grants are filtered against declared allow-listed authorities. Exact-head CI is pending. The meter is host accounting, not an OS-level memory or process sandbox.
+PR #683 adds nested-graph capability checks and a live interpreter `BudgetMeter` for per-node CPU steps, retained-result memory estimates, effect counts, and nested execution depth. Supplied grants are filtered against declared allow-listed authorities, and sandbox graph selection follows NOVA's `main`/first-graph default. Exact-head CI is pending. The meter is host accounting, not an OS-level memory or process sandbox.
 
 ## Documentation consistency follow-up
 
