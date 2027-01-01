@@ -42,10 +42,9 @@ PROBE_TASK = ("Create a file named probe.txt in this folder containing the singl
               "Do not change anything else.\n")
 SCRATCH = (".autopilot-task.md", ".autopilot-review.md", ".autopilot-diff.patch", ".autopilot-ref/", ".autopilot-home/", ".autopilot-tmp/")
 FORBIDDEN = (".github/*", "spec/*", "docs/spec/*", "tools/autopilot*", "tests/test_autopilot.py")
-PREFERRED = ("google/gemini-3.8-flash", "deepseek/deepseek-v4-pro",
-             "openrouter/cohere/north-mini-code:free",
-             "groq/openai/gpt-oss-120b", "groq/qwen/qwen3.8-27b",
-             "mistral/devstral-medium-latest", "mistral/codestral-latest")
+# Only explicitly free API endpoints are eligible. Codex CLI models use the
+# existing ChatGPT-plan auth file and do not use metered API keys.
+PREFERRED = ("openrouter/cohere/north-mini-code:free",)
 SECRET_NAME = re.compile(r"(_API_KEY|_TOKEN)$")
 MODEL_API_KEYS = (
     "OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY",
@@ -1537,16 +1536,22 @@ def load_task_document(path):
     return document
 
 
+def model_is_allowed_without_metered_api(name, codex_enabled=False):
+    """Allow explicitly free provider IDs or Codex CLI models covered by plan auth."""
+    if name.startswith("codex/"):
+        return codex_enabled
+    return name.endswith(":free") or (name.startswith("opencode/") and name.endswith("-free"))
+
+
 def find_models(opencode, cwd, codex=None):
-    """Discover OpenCode models and Codex CLI models when a credential is configured."""
+    """Discover only explicitly free OpenCode models and authenticated Codex CLI models."""
     names = []
     if opencode:
         _, out = run([*opencode, "models"], cwd, timeout=300)
         listed = [line.strip() for line in ANSI.sub("", out).splitlines()
                   if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
         names.extend(m for m in PREFERRED if m in listed)
-        names.extend(m for m in listed if m.startswith("opencode/")
-                     and (m.endswith("-free") or m == "opencode/big-pickle"))
+        names.extend(m for m in listed if m.startswith("opencode/") and m.endswith("-free"))
     if (codex and os.environ.get("GITHUB_ACTIONS") == "true"
             and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1"
             and os.environ.get("CODEX_AUTH_JSON")):
@@ -1597,9 +1602,19 @@ def main(argv=None):
             tasks = select_task_dependencies(tasks, requested)
         except ValueError as error:
             sys.exit(str(error))
+    codex_enabled = bool(
+        codex and os.environ.get("GITHUB_ACTIONS") == "true"
+        and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1"
+        and os.environ.get("CODEX_AUTH_JSON")
+    )
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
     if chosen:
-        names = [item.strip() for item in chosen.split(",") if item.strip()]
+        requested = [item.strip() for item in chosen.split(",") if item.strip()]
+        names = [name for name in requested
+                 if model_is_allowed_without_metered_api(name, codex_enabled=codex_enabled)]
+        skipped = [name for name in requested if name not in names]
+        if skipped:
+            print(f"Skipping model IDs without an explicit free tier or Codex plan auth: {', '.join(skipped)}")
         names.extend(name for name in find_models([], repo, codex) if name not in names)
     else:
         names = find_models(opencode, repo, codex)
