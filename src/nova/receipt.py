@@ -358,8 +358,9 @@ def verify_receipt(receipt: Any) -> list[str]:
             expected_assumptions = _effect_nodes(module, graph)
             if canonical(receipt["assumptions"]) != canonical(expected_assumptions):
                 problems.append("Trusted assumptions do not match the effectful steps of the graph.")
-        grants = _noop_grants(module, graph) if v3 else None
         for backend, run in (("interpreter", execute_module), ("python", execute_module_compiled)):
+            # Each verifier backend receives a fresh, isolated in-memory capability state.
+            grants = _noop_grants(module, graph) if v3 else None
             if v3:
                 if "contracts" in receipt:
                     got, verdicts = _verdict_run(module, graph, receipt["inputs"], run, grants)
