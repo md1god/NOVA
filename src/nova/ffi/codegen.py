@@ -20,6 +20,15 @@ C_TYPES = {
     "f64": ("double", "ctypes.c_double", "number", 8, 8),
 }
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+C_KEYWORDS = {
+    "auto", "break", "case", "char", "const", "continue", "default", "do",
+    "double", "else", "enum", "extern", "float", "for", "goto", "if",
+    "inline", "int", "long", "register", "restrict", "return", "short",
+    "signed", "sizeof", "static", "struct", "switch", "typedef", "union",
+    "unsigned", "void", "volatile", "while", "_Alignas", "_Alignof",
+    "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary", "_Noreturn",
+    "_Static_assert", "_Thread_local",
+}
 
 
 @dataclass(frozen=True)
@@ -34,7 +43,9 @@ class FnSig:
 def _identifier(value: object, what: str) -> str:
     if not isinstance(value, str) or not IDENTIFIER.fullmatch(value):
         raise ValueError(f"invalid {what}: {value!r}")
-    if keyword.iskeyword(value):
+    if keyword.iskeyword(value) or value in C_KEYWORDS or value.startswith("__") or (
+        value.startswith("_") and len(value) > 1 and value[1].isupper()
+    ):
         raise ValueError(f"reserved {what}: {value}")
     return value
 
