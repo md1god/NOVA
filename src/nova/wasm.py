@@ -96,6 +96,8 @@ def _worst_case_region_work(graphs: Mapping[str, dict[str, Any]], entry: str) ->
 # ------------------------------------------------------------------ binary encoder ---------------
 
 def _uleb(n: int) -> bytes:
+    if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+        raise NovaError(f"uleb128 expects a non-negative integer, got {n!r}")
     out = bytearray()
     while True:
         b = n & 0x7F
