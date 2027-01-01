@@ -138,7 +138,7 @@ _WL_PLAIN = frozenset({
     "--whole-archive", "--no-whole-archive", "--export-dynamic", "--no-undefined",
     "--build-id", "-Bstatic", "-Bdynamic", "-s", "-S", "--strip-all", "--strip-debug",
 })
-_WL_WITH_VALUE = {"-z": r"[a-z][a-z0-9-]*(=[0-9]+)?"}
+_WL_WITH_VALUE = {"-z": r"(?:relro|now|noexecstack)"}
 
 
 def _linker_passthrough_ok(items: list[str]) -> bool:
