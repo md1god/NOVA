@@ -115,6 +115,15 @@ class ScientificOracleHarnessTests(unittest.TestCase):
         self.assertIn('f64m_matmul', names)
         self.assertIn('signal_fir_filter', names)
 
+    def test_fir_reference_does_not_call_the_code_under_test(self):
+        from unittest import mock
+        import scientific_oracles
+
+        with mock.patch.object(scientific_oracles, 'fir_filter', lambda samples, kernel: (0.0,) * 7):
+            report = scientific_oracles.run_all()
+        failed = [r['name'] for r in report['results'] if not r['ok']]
+        self.assertEqual(failed, ['signal_fir_filter'])
+
     def test_cross_language_node_reference_harness(self):
         import scientific_oracles
 

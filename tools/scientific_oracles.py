@@ -48,6 +48,15 @@ def _f64_close(a: float, b: float, tol: float = 1e-12) -> bool:
     return math.isclose(a, b, rel_tol=0.0, abs_tol=tol)
 
 
+def _convolution_reference(samples: list[float], kernel: list[float]) -> list[float]:
+    """Full FIR convolution written independently of nova.signal."""
+    out = [Fraction(0)] * (len(samples) + len(kernel) - 1)
+    for i, sample in enumerate(samples):
+        for j, coefficient in enumerate(kernel):
+            out[i + j] += Fraction(sample) * Fraction(coefficient)
+    return [float(value) for value in out]
+
+
 def cases() -> list[OracleCase]:
     # Independent Python references
     add_ref = 7 + 6
@@ -56,7 +65,7 @@ def cases() -> list[OracleCase]:
     dot_ref = sum(x * y for x, y in zip([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]))
     mean_ref = sum([1.0, 2.0, 3.0, 4.0]) / 4.0
     var_ref = sum((x - mean_ref) ** 2 for x in [1.0, 2.0, 3.0, 4.0]) / 3.0
-    fir_ref = list(fir_filter([1.0, 2.0, 3.0, 4.0], [0.25, 0.25, 0.25, 0.25]))
+    fir_ref = _convolution_reference([1.0, 2.0, 3.0, 4.0], [0.25, 0.25, 0.25, 0.25])
     # rational reference for exactness sanity
     frac_ref = float(Fraction(1, 3) + Fraction(1, 6))
     matmul_ref = [19.0, 22.0, 43.0, 50.0]  # [[1,2],[3,4]] * [[5,6],[7,8]]
