@@ -21,6 +21,11 @@ class DeployTests(unittest.TestCase):
     def test_legacy_manifest_digest_and_invalid_artifact(self):
         manifest = sign_manifest([DeployArtifact("app", "dist/app.bin", "0" * 64)], "ci")
         self.assertEqual(len(manifest["manifest_sha256"]), 64)
+        legacy_body = json.dumps(
+            {"signer": "ci", "artifacts": [{"name": "app", "path": "dist/app.bin", "sha256": "0" * 64}]},
+            sort_keys=True, separators=(",", ":"),
+        ).encode()
+        self.assertEqual(manifest["manifest_sha256"], hashlib.sha256(legacy_body).hexdigest())
         self.assertEqual(manifest["signer"], "ci")
         with self.assertRaises(ValueError):
             sign_manifest([DeployArtifact("a", "b", "bad")], "ci")
