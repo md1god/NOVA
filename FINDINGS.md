@@ -747,6 +747,8 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 **Additional bounds.** The independent verifier caps each receipt at 64 MiB and directory scans at 10,000 files. OBS retains its 64 MiB archive, 10,000-record, 1 MiB-per-record, and 24-level nesting limits, while its depth walk now uses temporary memory proportional to nesting depth. NOVA Text caps source input at 64 MiB and 250,000 physical lines, flat array literals at 1,000,000 elements, and node calls at 64 arguments before temporary splitting; nested array literals are rejected because Core v0.1 supports flat arrays only.
 
+The shared preflight now independently enforces `MAX_JSON_CHARS = 16 MiB` and `MAX_JSON_DEPTH = 128` before Python object construction. Closing `]`/`}` delimiters are recognized even immediately after primitive values, so sibling containers decrement depth correctly instead of being swallowed into the preceding token. Regression cases cover a balanced pair of nested arrays under a patched depth ceiling and a single overlong string rejected before `json.loads`.
+
 **Regression evidence.** The changes are covered by `tests/test_json_preflight.py`, `tests/test_obs_resource_limits.py`, `tests/test_text.py`, `tests/test_conformance_suite.py`, `tests/test_nova_orchestrator.py`, `tests/test_independent_verifier.py`, and `tests/test_browser_verifier.py`. The scanner tests include pretty-printed JSON and escaped quotes, separators, brackets, braces, backslashes, and whitespace inside strings.
 
 **Boundary.** A token ceiling is a structural resource bound, not a complete memory/RSS guarantee or a sandbox. Parsed objects, strings, and downstream validation still consume memory; authenticity and source trust are separate concerns.
@@ -757,11 +759,21 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 **حدود إضافية.** يحد المدقق المستقل كل إيصال إلى 64 MiB ومسح المجلدات إلى 10,000 ملف. ويحتفظ OBS بحدود 64 MiB للأرشيف و10,000 سجل و1 MiB للسجل و24 مستوى للتداخل، بينما يستخدم فحص العمق ذاكرة تتناسب مع عمق التداخل. ويحد NOVA Text المصدر إلى 64 MiB و250,000 سطر فعلي والمصفوفات المسطحة إلى مليون عنصر واستدعاءات العقدة إلى 64 وسيطاً قبل تقسيم النصوص المؤقتة؛ وتُرفض المصفوفات المتداخلة لأن Core v0.1 يدعم المصفوفات المسطحة فقط.
 
+يفرض الفحص المشترك أيضًا `MAX_JSON_CHARS = 16 MiB` و`MAX_JSON_DEPTH = 128` قبل إنشاء كائنات Python. ويتعرف الماسح إلى أقواس الإغلاق `]` و`}` حتى عند مجيئها مباشرة بعد قيمة بدائية، كي يُنقص العمق عند الانتقال بين الحاويات الشقيقة بدل ابتلاع القوس ضمن الرمز السابق. وتشمل اختبارات الانحدار مصفوفتين متوازنتين تحت حد عمق مختبر ونصًا منفردًا يتجاوز حد الحجم ويُرفض قبل `json.loads`.
+
 **دليل الانحدار.** تغطي التغييرات اختبارات `tests/test_json_preflight.py` و`tests/test_obs_resource_limits.py` و`tests/test_text.py` و`tests/test_conformance_suite.py` و`tests/test_nova_orchestrator.py` و`tests/test_independent_verifier.py` و`tests/test_browser_verifier.py`. وتشمل اختبارات الماسح JSON المنسقاً على أسطر متعددة والاقتباسات المهروبة والفواصل والأقواس والشرطات العكسية والمسافات البيضاء داخل النصوص.
 
 **الحدود.** سقف الرموز حد بنيوي للموارد، وليس ضماناً كاملاً لاستهلاك الذاكرة أو صندوق عزل. فالكائنات والنصوص والتحقق اللاحق تستهلك الذاكرة، كما أن إثبات الأصالة والثقة بالمصدر مسألتان منفصلتان.
 
 </div>
+
+
+## Shared JSON preflight: depth and total text size
+
+- **Discovered:** Token-count limiting alone did not bound deep nesting or very large single-string tokens before object construction.
+- **Implemented (verification pending):** PR #681 adds a maximum nesting depth of 128 and text length of 16 MiB while preserving the 500,000-token ceiling.
+- **Regression coverage:** Deep arrays and oversized single-string payloads are rejected during preflight.
+- **Evidence status:** Exact-head CI remains pending.
 
 ## Autopilot stall under CI isolation · توقف الـautopilot مع العزل
 
