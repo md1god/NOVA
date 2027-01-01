@@ -521,6 +521,14 @@ A test-only expansion now adds direct graph-operation cases for checked i32 subt
 </div>
 
 
+
+## Platform operations: scoped SQLite and effect checks
+
+- **Discovered:** SQLite scope validation checked only the final component, had a check/open race, ignored SQLite sidecars and hard links, and some platform operations did not recheck grant authority. Several inputs lacked strict validation and network resources were not always closed on exceptions.
+- **Implemented (verification pending):** PR #684 uses descriptor-relative no-follow traversal for SQLite, requires a single-link regular database file, rejects existing `-wal`/`-shm`/`-journal` sidecars, switches SQLite to in-memory journaling, rechecks every operation authority, bounds JSON/path/byte inputs, and closes sockets/HTTP resources in `finally` blocks.
+- **Receipt isolation:** An internal replay marker selects deterministic in-memory substitutes for network, database, and concurrency effects, avoiding external host I/O during receipt creation/verification.
+- **Evidence status:** Exact-head CI remains pending; descriptor-backed SQLite intentionally fails closed on unsupported hosts.
+
 ## Unequal-sample mean-difference work-budget undercount · نقص حساب ميزانية عمل فرق المتوسط للعينات غير المتساوية
 
 **Finding:** `_work_units` used `len(args[0])` as the sample size for every resampling operation. However, `core.stats.permutation_test.mean_diff` shuffles the pooled samples, and `core.stats.bootstrap_ci.mean_diff` resamples each sample independently. Their work is proportional to `B * (len(x) + len(y))`, not `B * len(x)`. With unequal sample sizes, the interpreter therefore undercharged the optional `Budget.max_work` estimate and could accept work above the caller's stated budget.
