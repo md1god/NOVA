@@ -786,37 +786,42 @@ class AutopilotTests(unittest.TestCase):
                 sandbox = self.autopilot()
                 sandbox.ci_sandbox = True
                 sandbox.change_owner(task_home, username)
-                with mock.patch.dict(os.environ, {
-                    "GITHUB_ACTIONS": "true",
-                    "NOVA_AUTOPILOT_ISOLATION": "1",
-                    "PATH": "/usr/bin:/bin",
-                    "HOME": str(runner_home),
-                }, clear=True):
-                    env = pilot.child_env(
-                        self.repo, home=str(task_home), rust_toolchain=staged
+                try:
+                    with mock.patch.dict(os.environ, {
+                        "GITHUB_ACTIONS": "true",
+                        "NOVA_AUTOPILOT_ISOLATION": "1",
+                        "PATH": "/usr/bin:/bin",
+                        "HOME": str(runner_home),
+                    }, clear=True):
+                        env = pilot.child_env(
+                            self.repo, home=str(task_home), rust_toolchain=staged
+                        )
+    
+                    program = (
+                        "import os, pathlib, shutil, subprocess\n"
+                        "cargo = shutil.which('cargo')\n"
+                        "assert cargo, 'cargo is not visible to the isolated UID'\n"
+                        "rustup = pathlib.Path(os.environ['RUSTUP_HOME'])\n"
+                        "assert (rustup / 'settings.toml').is_file()\n"
+                        "assert (rustup / 'toolchains' / 'stable').is_dir()\n"
+                        "assert (rustup / 'toolchains').is_symlink()\n"
+                        "assert (rustup / 'update-hashes').is_dir()\n"
+                        "assert os.access(rustup / 'update-hashes', os.W_OK)\n"
+                        "assert not os.access(rustup / 'toolchains' / 'stable' / 'bin', os.W_OK)\n"
+                        "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
+                        "assert result.returncode == 0, result.stderr\n"
+                        "assert (rustup / 'update-hashes' / 'cargo-probe').read_text() == 'updated'\n"
+                        "print(result.stdout.strip())\n"
                     )
-
-                program = (
-                    "import os, pathlib, shutil, subprocess\n"
-                    "cargo = shutil.which('cargo')\n"
-                    "assert cargo, 'cargo is not visible to the isolated UID'\n"
-                    "rustup = pathlib.Path(os.environ['RUSTUP_HOME'])\n"
-                    "assert (rustup / 'settings.toml').is_file()\n"
-                    "assert (rustup / 'toolchains' / 'stable').is_dir()\n"
-                    "assert (rustup / 'toolchains').is_symlink()\n"
-                    "assert (rustup / 'update-hashes').is_dir()\n"
-                    "assert os.access(rustup / 'update-hashes', os.W_OK)\n"
-                    "assert not os.access(rustup / 'toolchains' / 'stable' / 'bin', os.W_OK)\n"
-                    "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
-                    "assert result.returncode == 0, result.stderr\n"
-                    "assert (rustup / 'update-hashes' / 'cargo-probe').read_text() == 'updated'\n"
-                    "print(result.stdout.strip())\n"
-                )
-                code, output = pilot.run_as_user(
-                    [sys.executable, "-c", program], root, env, username, timeout=30
-                )
-                self.assertEqual(code, 0, output)
-                self.assertIn("isolated-cargo-ok", output)
+                    code, output = pilot.run_as_user(
+                        [sys.executable, "-c", program], root, env, username, timeout=30
+                    )
+                    self.assertEqual(code, 0, output)
+                    self.assertIn("isolated-cargo-ok", output)
+                finally:
+                    # Restore runner ownership before TemporaryDirectory cleanup;
+                    # otherwise the runner cannot remove the mode-0700 task home.
+                    sandbox.change_owner(task_home, f"{os.getuid()}:{os.getgid()}")
         finally:
             subprocess.run([sudo, "-n", "userdel", username], check=True,
                            capture_output=True, text=True)
