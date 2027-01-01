@@ -1,6 +1,7 @@
 import unittest
 from nova.text import parse_text
 from nova.core import execute_module
+from nova.errors import NovaError
 
 class TextFnTests(unittest.TestCase):
     def test_fn_inlines_to_graph(self):
@@ -45,6 +46,23 @@ graph main { out result = x }
         m2 = parse_text(src)
         import json
         self.assertEqual(json.dumps(m1, sort_keys=True), json.dumps(m2, sort_keys=True))
+
+    def test_fn_scope_and_types_are_enforced(self):
+        graph = "graph main {\n  secret: i32 = const 100\n  flag: bool = const true\n  r: i32 = f(a: %s)\n  out result = r\n}\n"
+        body = "module m\nfn f(a: i32) -> i32 {\n%s\n}\n"
+        good = "  c: i32 = const 7\n  return c"
+        bad = {
+            "reads caller value": ("  c: i32 = core.i32.add.checked(left: a, right: secret)\n  return c", "secret"),
+            "wrong return type": ("  c: bool = core.i32.eq(left: a, right: a)\n  return c", "secret"),
+            "garbage line": ("  this is nonsense\n  return a", "secret"),
+            "wrong argument type": (good, "flag"),
+            "unknown argument": (good, "nothing"),
+        }
+        for name, (fn_body, arg) in bad.items():
+            with self.subTest(name), self.assertRaises(NovaError):
+                parse_text(body % fn_body + graph % arg)
+        out = execute_module(parse_text(body % good + graph % "secret"), "main", {}, {})
+        self.assertEqual(out["result"], 7)
 
 if __name__ == "__main__":
     unittest.main()

@@ -284,6 +284,42 @@ def _parse_fn_params(raw: str, line_no: int):
     return params
 
 
+def _check_fn(fn: dict[str, Any]) -> None:
+    """Validate a ``fn`` body when it is declared, whether or not it is called.
+
+    A body sees only its parameters and its own earlier values, never the
+    caller's names, and the returned value has the declared type.
+    """
+    params = {name for name, _ in fn["params"]}
+    local_types: dict[str, str] = {}
+    returned = False
+    for line_no, line in fn["body"]:
+        if returned:
+            raise _error(line_no, "statement after return.")
+        if line.startswith("return "):
+            ref = _RETURN.match(line).group(1)
+            base, _, port = ref.partition(".")
+            if base not in local_types or port not in ("", "value"):
+                raise _error(line_no, f"fn {fn['name']!r} must return a value produced inside the fn body.")
+            if local_types[base] != fn["return_type"]:
+                raise _error(line_no, f"fn {fn['name']!r} declares {fn['return_type']} but returns {local_types[base]}.")
+            returned = True
+            continue
+        const = _CONST.match(line)
+        node = None if const else _NODE.match(line)
+        if not const and not node:
+            raise _error(line_no, f"unsupported statement inside fn {fn['name']!r}: {line!r}.")
+        name, value_type = (const or node).group(1), (const or node).group(2)
+        if name in params or name in local_types:
+            raise _error(line_no, f"duplicate name {name!r} inside fn {fn['name']!r}.")
+        if node:
+            for ref in _arguments(node.group(4), line_no).values():
+                base, _, port = ref.partition(".")
+                if port != "value" or (base not in params and base not in local_types):
+                    raise _error(line_no, f"fn {fn['name']!r} cannot use {ref!r}: it is not a parameter or local value.")
+        local_types[name] = value_type
+
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
@@ -326,6 +362,11 @@ def parse_text(source: str) -> dict[str, Any]:
         if set(call_args.keys()) != set(expected):
             raise _error(line_no, f"fn {op!r} expects arguments {expected!r}.")
         param_map = {name: call_args[name] for name in expected}
+        defined = {n["id"]: n["outputs"] for n in graph["nodes"]}
+        for name, type_name in fn["params"]:
+            base, _, port = param_map[name].partition(".")
+            if defined.get(base, {}).get(port) != type_name:
+                raise _error(line_no, f"fn {op!r} argument {name!r} must be an earlier {type_name} value.")
         renames: dict[str, str] = {}
         ret_ref = None
         for body_line_no, bline in fn["body"]:
@@ -404,6 +445,7 @@ def parse_text(source: str) -> dict[str, Any]:
             if line == '}':
                 if fn_current.get('return_ref') is None:
                     raise _error(line_no, f"fn {fn_current['name']!r} is missing return.")
+                _check_fn(fn_current)
                 functions[fn_current['name']] = fn_current
                 fn_current = None
                 continue
