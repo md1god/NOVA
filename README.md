@@ -1744,7 +1744,7 @@ Regression tests cover both receipt versions in Python and the browser verifier,
 
 ### Effect-free receipt replay and safe CLI inputs
 
-PR #685 gives each receipt and each verifier backend a fresh inert capability state, and routes effectful operations through deterministic in-memory replay substitutes. The receipt CLI now opens only regular non-symlink files with no-follow flags, and signed wrappers reject unknown/missing fields before canonicalization. Exact-head CI is pending. External effect outcomes remain assumptions, not independently verified facts.
+PR #685 gives each receipt and each verifier backend a fresh inert capability state, and routes effectful operations through deterministic in-memory replay substitutes. The receipt CLI now opens only regular non-symlink files with no-follow flags, and signed wrappers reject unknown/missing fields before canonicalization. Exact-head CI is pending. External effects are not performed during receipt generation or replay; the receipt records that deterministic in-memory stubs stand in for them, and does not claim to prove external outcomes.
 
 ## Prototype-safe browser receipt outputs / حماية مفاتيح مخرجات الإيصال في المتصفح
 
