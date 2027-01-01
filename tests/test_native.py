@@ -15,6 +15,51 @@ CC = native.compiler_path()
 
 
 class NativeBuildArgumentTests(unittest.TestCase):
+    def test_compiler_driver_is_allowlisted(self):
+        for compiler in ("/tmp/attacker", "python", "sh", "../cc"):
+            with self.subTest(compiler=compiler), self.assertRaisesRegex(NovaError, "one of"):
+                native.compiler_path(compiler)
+
+    def test_rpath_custom_search_paths_and_executable_stack_are_rejected(self):
+        for flag in (
+            "-Wl,-rpath,$ORIGIN", "-Wl,-rpath,/tmp/lib", "-L/tmp/untrusted",
+            "-Wl,-z,execstack",
+        ):
+            with self.subTest(flag=flag), self.assertRaises(NovaError):
+                native.validate_link_flags([flag])
+
+    def test_extra_objects_must_be_inside_private_roots_and_single_linked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            obj = root / "trusted.o"
+            obj.write_bytes(b"not actually linked by this validation test")
+            self.assertEqual(
+                native._validate_extra_objects([obj], trusted_roots=(root,)),
+                (obj.resolve(),),
+            )
+            outside = Path(directory).parent / "outside.o"
+            outside.write_bytes(b"untrusted")
+            try:
+                with self.assertRaisesRegex(NovaError, "private trusted directory"):
+                    native._validate_extra_objects([outside], trusted_roots=(root,))
+            finally:
+                outside.unlink(missing_ok=True)
+            if hasattr(Path, "symlink_to"):
+                link = root / "linked.o"
+                link.symlink_to(obj)
+                with self.assertRaisesRegex(NovaError, "symlinks"):
+                    native._validate_extra_objects([link], trusted_roots=(root,))
+                nested = root / "nested"
+                nested.mkdir()
+                nested_obj = nested / "inner.o"
+                nested_obj.write_bytes(b"inner")
+                parent_link = root / "linked-parent"
+                parent_link.symlink_to(nested, target_is_directory=True)
+                with self.assertRaisesRegex(NovaError, "symlinks"):
+                    native._validate_extra_objects(
+                        [parent_link / "inner.o"], trusted_roots=(root,)
+                    )
+
     def test_compiler_timeout_must_be_positive_integer(self):
         for timeout in (0, -1, 1.5, True, "1", None):
             with self.subTest(timeout=timeout):
@@ -203,7 +248,7 @@ graph main {
     def test_compiler_failure_does_not_publish_partial_output(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "program"
-            with self.assertRaisesRegex(NovaError, "No host C compiler found"):
+            with self.assertRaisesRegex(NovaError, "Native compiler must be one of"):
                 native.build_executable(
                     load_module(ROOT / "examples" / "add.nova"), output,
                     compiler="nova-no-such-compiler-should-exist",

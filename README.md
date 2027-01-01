@@ -392,6 +392,11 @@ python -m unittest discover -s tests -v
 
 </div>
 
+
+### Native compiler and linker trust boundary
+
+PR #686 limits compiler selection to `cc`, `gcc`, or `clang`; rejects custom `-L` search paths and rpath; and constrains extra object files to single-link regular `.o`/`.obj` files inside the trusted working directory. Exact-head CI is pending. Native compilation remains a host tool invocation, not a sandbox.
+
 ## Browser verifier (no server)
 
 `web/index.html` verifies receipts entirely in the browser: open it from any static host (or `python -m http.server` in `web/`), paste a receipt or choose a file, and it re-executes the program with `web/nova-verify.mjs` (dependency-free; SHA-256 via Web Crypto). The same module can be imported by Explorer: `import { verifyReceiptText } from "./nova-verify.mjs"` returns `{status: "verified" | "failed" | "unsupported", problems, contracts}` (`contracts` is `none`, `holds` or `violated`).

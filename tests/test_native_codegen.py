@@ -267,10 +267,12 @@ class NativeLinkerIntegrationTests(unittest.TestCase):
             self.assertIn("nova_u4_3_marker", symbols.stdout)
 
             self.assertEqual(
-                native.validate_link_flags(["-lm", "-L/tmp", "-Wl,-rpath,/tmp", "-pthread",
-                                            "-Wl,--as-needed", "-Wl,-z,relro"]),
-                ("-lm", "-L/tmp", "-Wl,-rpath,/tmp", "-pthread", "-Wl,--as-needed", "-Wl,-z,relro"),
+                native.validate_link_flags(["-lm", "-pthread", "-Wl,--as-needed", "-Wl,-z,relro"]),
+                ("-lm", "-pthread", "-Wl,--as-needed", "-Wl,-z,relro"),
             )
+            for unsafe_path_flag in ("-L/tmp", "-Wl,-rpath,/tmp", "-Wl,-rpath,$ORIGIN"):
+                with self.subTest(unsafe_path_flag=unsafe_path_flag), self.assertRaises(NovaError):
+                    native.validate_link_flags([unsafe_path_flag])
             for bad in (
                 "-lm", None, [123], [""], ["-o"], ["-o", "evil"], ["-c"], ["--shared"],
                 ["-lm -O2"], ["-lm\n"], ["-Wl,"], ["-L"], ["--"], ["@response"],
