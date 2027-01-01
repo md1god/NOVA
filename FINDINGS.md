@@ -1010,6 +1010,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - CI evidence is pending for the rebased PR head; do not treat this change as verified until required checks pass.
 
 
+
+## Native compiler, linker, and object-input restrictions
+
+- **Discovered:** `compiler_path()` accepted arbitrary executable names/paths; `-Wl,-rpath` and arbitrary `-L` directories could alter runtime library resolution; extra object files were accepted without trust-root, symlink, hard-link, or file-type checks.
+- **Implemented (verification pending):** PR #686 allow-lists compiler driver names (`cc`, `gcc`, `clang`), rejects `-rpath` and custom `-L`, and restricts extra objects to single-link regular `.o`/`.obj` files under the current working directory.
+- **Regression coverage:** Non-allow-listed compilers, rpath/custom library paths, symlinks, and out-of-root object paths are rejected.
+- **Evidence status:** Exact-head CI is pending; the native backend remains an experimental host compiler integration, not an execution sandbox.
+
 ## U3-7 service providers — fixture validation hardening · 2026-12-30
 
 - Added a partial Python API for binding named providers to graph-declared `Trace.Write` and `File.Read` capabilities. It rejects missing, mismatched, and unused providers before execution and returns deterministic provider records plus a digest.
