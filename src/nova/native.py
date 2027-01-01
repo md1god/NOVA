@@ -86,9 +86,28 @@ class NativeLink:
     link_flags: tuple[str, ...]
 
 
+_ALLOWED_COMPILER_NAMES = frozenset({"cc", "gcc", "clang"})
+
+
 def compiler_path(compiler: str | None = None) -> str | None:
-    """Return the resolved host C compiler path, if one is available."""
-    return shutil.which(compiler or "cc")
+    """Resolve only explicitly supported C compiler drivers (never arbitrary executables)."""
+    selected = "cc" if compiler is None else compiler
+    if not isinstance(selected, str) or selected not in _ALLOWED_COMPILER_NAMES:
+        raise NovaError("Native compiler must be one of: cc, gcc, clang.")
+    resolved = shutil.which(selected)
+    if resolved is None:
+        return None
+    path = Path(resolved)
+    try:
+        info = path.stat()
+        if not path.is_file() or not (info.st_mode & 0o111):
+            raise NovaError("Resolved native compiler is not an executable regular file.")
+        resolved_name = path.resolve(strict=True).name.lower()
+        if not re.fullmatch(r"(?:cc|gcc|clang)(?:-[0-9]+(?:\\.[0-9]+)*)?", resolved_name):
+            raise NovaError("Resolved native compiler is not an allow-listed compiler driver.")
+    except OSError:
+        raise NovaError("Resolved native compiler is not safely accessible.") from None
+    return str(path.resolve(strict=True))
 
 
 def _c_string(value: str) -> str:
@@ -119,7 +138,7 @@ _WL_PLAIN = frozenset({
     "--whole-archive", "--no-whole-archive", "--export-dynamic", "--no-undefined",
     "--build-id", "-Bstatic", "-Bdynamic", "-s", "-S", "--strip-all", "--strip-debug",
 })
-_WL_WITH_VALUE = {"-rpath": r"[A-Za-z0-9_./:+\\$-]+", "-z": r"[a-z][a-z0-9-]*(=[0-9]+)?"}
+_WL_WITH_VALUE = {"-z": r"[a-z][a-z0-9-]*(=[0-9]+)?"}
 
 
 def _linker_passthrough_ok(items: list[str]) -> bool:
@@ -157,8 +176,9 @@ def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
             if not re.fullmatch(r"[A-Za-z0-9_+.-]+", flag[2:]):
                 raise NovaError(f"Invalid native link library flag {flag!r}.")
         elif flag.startswith("-L"):
-            if not flag[2:] or not re.fullmatch(r"[A-Za-z0-9_./\\:+-]+", flag[2:]):
-                raise NovaError(f"Invalid native link search path flag {flag!r}.")
+            raise NovaError(
+                "Custom native library search paths (-L) are disabled; use system linker paths only."
+            )
         elif flag.startswith("-Wl,"):
             items = flag[4:].split(",")
             if not _linker_passthrough_ok(items):
@@ -176,14 +196,29 @@ def _validate_extra_objects(extra_objects: Any) -> tuple[Path, ...]:
         extra_objects, (list, tuple)
     ):
         raise NovaError("Native extra objects must be a sequence of object file paths.")
+    trusted_root = Path.cwd().resolve(strict=True)
     objects: list[Path] = []
     for item in extra_objects:
         if not isinstance(item, (str, Path)) or not str(item):
             raise NovaError("Native extra object path must be a non-empty path.")
         path = Path(item)
-        if not path.is_file():
-            raise NovaError(f"Native extra object does not exist: {path}")
-        objects.append(path)
+        try:
+            if path.is_symlink():
+                raise NovaError(f"Native extra object must not be a symlink: {path}")
+            resolved = path.resolve(strict=True)
+            resolved.relative_to(trusted_root)
+            info = resolved.stat()
+        except ValueError:
+            raise NovaError(f"Native extra object must be inside trusted working directory: {path}") from None
+        except FileNotFoundError:
+            raise NovaError(f"Native extra object does not exist: {path}") from None
+        except OSError:
+            raise NovaError(f"Native extra object is not safely accessible: {path}") from None
+        if not resolved.is_file() or info.st_nlink != 1:
+            raise NovaError(f"Native extra object must be a single-link regular file: {path}")
+        if resolved.suffix.lower() not in {".o", ".obj"}:
+            raise NovaError(f"Native extra object must use .o or .obj extension: {path}")
+        objects.append(resolved)
     return tuple(objects)
 
 
@@ -707,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--link-flag", action="append", default=[],
-        help="Allow-listed linker flag (-l<lib>, -L<dir>, -Wl,<opts>, -pthread); repeatable",
+        help="Allow-listed linker flag (-l<system-lib>, -Wl,<safe-opts>, -pthread); repeatable",
     )
     parser.add_argument(
         "--source-map", help="Write the generated-C to graph-node source map JSON here",
