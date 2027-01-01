@@ -610,7 +610,7 @@ class AutopilotTests(unittest.TestCase):
                 "PATH": "/usr/bin:/bin",
                 "HOME": str(runner_home),
             }, clear=True):
-                child = self.autopilot().child_env(self.repo, home=str(task_home))
+                child = pilot.child_env(self.repo, home=str(task_home))
 
         self.assertEqual(child["HOME"], str(task_home))
         self.assertEqual(child["PATH"].split(os.pathsep)[0], str(cargo_bin))
