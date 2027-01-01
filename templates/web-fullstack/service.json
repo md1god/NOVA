@@ -1,0 +1,5 @@
+{
+  "name": "nova-fullstack-template",
+  "routes": [{"method": "GET", "path": "/health", "handler": "health"}],
+  "static": {"root": ".", "index": "index.html"}
+}

@@ -1,0 +1,1 @@
+{"name":"nova-engineering","version":"0.1.0","domain":"engineering","modules":["nova.units","nova.tensor","nova.signal"],"description":"Engineering-oriented NOVA package manifest"}

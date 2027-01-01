@@ -1,0 +1,1 @@
+{"name":"nova-science","version":"0.1.0","domain":"science","modules":["nova.units","nova.numeric","nova.stats","nova.study"],"description":"Science-oriented NOVA package manifest"}
