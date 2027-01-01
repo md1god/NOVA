@@ -495,6 +495,11 @@ python -m nova.contracts examples/inputs.nova
 
 </div>
 
+
+### Loop-body compile cache
+
+PR #680 passes the parent validation order and compiled-graph cache into loop-body compilation, matching the conditional-region path. A regression test asserts one module validation per top-level compile. Exact-head CI is pending; runtime loop semantics are unchanged.
+
 ## Benchmarks
 
 - U17-1 hardware workload analysis: `benchmarks/hardware-workloads/` contains a deterministic static analysis over 28 real repository workloads (manifest + report). It ranks stable hot ops by cross-workload prevalence (not fabricated wall-clock numbers); runtime hardware profiling remains follow-up work.
