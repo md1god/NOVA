@@ -1,5 +1,5 @@
 import os, tempfile, unittest
-from nova.packages import PackageManifest, reproducible_build
+from nova.packages import PackageManifest, reproducible_build, ContentAddressedStore, OfflineCache, LocalRegistry
 
 class PkgTests(unittest.TestCase):
     def test_manifest(self):
@@ -26,5 +26,28 @@ class PkgTests(unittest.TestCase):
             b=reproducible_build(m,[p])
             self.assertEqual(a['build_sha256'], b['build_sha256'])
             self.assertEqual(a['files'][0]['bytes'], 5)
+
+    def test_content_addressed_store_and_offline_cache(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = ContentAddressedStore(os.path.join(d,'cas'))
+            digest = store.put(b'data')
+            self.assertTrue(store.has(digest))
+            self.assertEqual(store.get(digest), b'data')
+            cache = OfflineCache(os.path.join(d,'cache'))
+            d2 = cache.put(b'data')
+            self.assertEqual(d2, digest)
+            self.assertEqual(cache.get(d2), b'data')
+
+    def test_local_registry_publish_resolve(self):
+        with tempfile.TemporaryDirectory() as d:
+            reg = LocalRegistry(d)
+            m=PackageManifest('hello','0.1.0',('core@1.0.0',))
+            pub = reg.publish(m)
+            self.assertEqual(pub['name'],'hello')
+            resolved = reg.resolve('hello','0.1.0')
+            self.assertEqual(resolved['manifest']['name'],'hello')
+            self.assertEqual(resolved['lock']['format'],'nova-pkg-lock/0.1')
+            with self.assertRaises(KeyError):
+                reg.resolve('hello','9.9.9')
 
 if __name__=='__main__': unittest.main()

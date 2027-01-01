@@ -22,14 +22,17 @@ def make_lock(deps: list[Dependency]) -> dict:
     return {'format':'nova-lock/0.1','deps':items,'lock_sha256':hashlib.sha256(body).hexdigest()}
 
 
-def make_sbom(deps: list[Dependency], *, name: str, version: str) -> dict:
+def make_sbom(deps: list[Dependency], *, name: str, version: str, license: str = 'NOASSERTION', licenses: list[str] | None = None, vulnerability_advisories: list[dict] | None = None) -> dict:
     lock = make_lock(deps)
     components = [{'name':d['name'],'version':d['version'],'sha256':d['sha256'],'type':'library'} for d in lock['deps']]
     sbom = {
         'format': 'nova-sbom/0.1',
         'name': name,
         'version': version,
+        'license': license,
+        'licenses': sorted(licenses or [license]),
         'components': components,
+        'vulnerability_advisories': vulnerability_advisories or [],
         'lock_sha256': lock['lock_sha256'],
     }
     body = json.dumps(sbom, sort_keys=True, separators=(',',':')).encode()

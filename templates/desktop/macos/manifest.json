@@ -1,0 +1,8 @@
+{
+  "format": "nova.desktop-template/0.1",
+  "platform": "macos",
+  "entry_module": "../app.nova",
+  "entry_graph": "main",
+  "packaging": "app-bundle",
+  "capabilities": ["platform.ui/window@0.1"]
+}

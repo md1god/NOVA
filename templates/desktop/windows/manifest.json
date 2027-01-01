@@ -1,0 +1,8 @@
+{
+  "format": "nova.desktop-template/0.1",
+  "platform": "windows",
+  "entry_module": "../app.nova",
+  "entry_graph": "main",
+  "packaging": "msix-or-zip",
+  "capabilities": ["platform.ui/window@0.1"]
+}
