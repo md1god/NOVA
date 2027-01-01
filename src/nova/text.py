@@ -930,8 +930,24 @@ def parse_text(source: str) -> dict[str, Any]:
                 graph['nodes'].append({"id": tag_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": tag}})
                 graph['nodes'].append({"id": eq_id, "op": "core.i32.eq", "version": 1,
                     "inputs": {"left": scrut_ref, "right": f"{tag_id}.value"}, "outputs": {"value": "bool"}, "attributes": {}})
+                # Reject tags outside the enum before any arm can run: the last
+                # arm is otherwise reached by every unmatched value.
+                guard = f"__match_{mc['name']}_valid"
+                any_ref = f"{eq_id}.value"
+                for other in variants[1:]:
+                    k = variants.index(other)
+                    graph['nodes'].append({"id": f"{guard}_c{k}", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": k}})
+                    graph['nodes'].append({"id": f"{guard}_e{k}", "op": "core.i32.eq", "version": 1,
+                        "inputs": {"left": scrut_ref, "right": f"{guard}_c{k}.value"}, "outputs": {"value": "bool"}, "attributes": {}})
+                    graph['nodes'].append({"id": f"{guard}_o{k}", "op": "core.bool.or", "version": 1,
+                        "inputs": {"left": any_ref, "right": f"{guard}_e{k}.value"}, "outputs": {"value": "bool"}, "attributes": {}})
+                    any_ref = f"{guard}_o{k}.value"
+                graph['nodes'].append({"id": guard, "op": "core.bool.assert", "version": 1,
+                    "inputs": {"condition": any_ref}, "outputs": {"value": "bool"}, "attributes": {}})
+                graph['nodes'].append({"id": f"{guard}_gate", "op": "core.bool.and", "version": 1,
+                    "inputs": {"left": f"{eq_id}.value", "right": f"{guard}.value"}, "outputs": {"value": "bool"}, "attributes": {}})
                 graph['nodes'].append({"id": mc['name'], "op": "core.region.if", "version": 1,
-                    "inputs": {"condition": f"{eq_id}.value", **pass_args},
+                    "inputs": {"condition": f"{guard}_gate.value", **pass_args},
                     "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}})
             else:
                 gname = f"{prefix}_decide_{i}_{v}"
