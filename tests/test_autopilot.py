@@ -210,6 +210,7 @@ class AutopilotTests(unittest.TestCase):
             "openrouter/example/fast:free",
             "opencode/big-pickle",
             "opencode/beam-free",
+            "opencode/other:free",
         ]
         script = self.root / "list.py"
         script.write_text("print(" + repr("\n".join(listed)) + ")\n")
@@ -219,6 +220,7 @@ class AutopilotTests(unittest.TestCase):
                 "openrouter/cohere/north-mini-code:free",
                 "openrouter/example/fast:free",
                 "opencode/beam-free",
+                "opencode/other:free",
             ]),
         )
 
