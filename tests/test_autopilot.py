@@ -687,9 +687,13 @@ class AutopilotTests(unittest.TestCase):
                 (runner_home / ".cargo").chmod(0o700)
                 rustup_home.chmod(0o700)
 
-                staged = pilot.stage_shared_rust_toolchain(
-                    runner_home, root / "shared-rust"
-                )
+                with mock.patch.dict(os.environ, {
+                    "CARGO_HOME": str(runner_home / ".cargo"),
+                    "RUSTUP_HOME": str(rustup_home),
+                }, clear=True):
+                    staged = pilot.stage_shared_rust_toolchain(
+                        runner_home, root / "shared-rust"
+                    )
                 task_home = root / "task-home"
                 task_home.mkdir(mode=0o755)
                 with mock.patch.dict(os.environ, {
@@ -708,6 +712,7 @@ class AutopilotTests(unittest.TestCase):
                     "assert cargo, 'cargo is not visible to the isolated UID'\n"
                     "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\n"
                     "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\n"
+                    "assert not os.access(pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml'), os.W_OK)\n"
                     "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
                     "assert result.returncode == 0, result.stderr\n"
                     "print(result.stdout.strip())\n"
