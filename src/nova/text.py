@@ -568,6 +568,19 @@ def parse_text(source: str) -> dict[str, Any]:
 
     def _lower_match(mc: dict[str, Any]) -> None:
         scrut = _resolve_alias(mc['scrutinee'], aliases)
+        scrut_base = scrut.split('.')[0]
+        # scrutinee must be a known i32-typed value (graph input or declared node)
+        node_types_known: dict[str, str] = {}
+        for n2 in graph['nodes']:
+            for _outname, outtype in n2.get('outputs', {}).items():
+                node_types_known[n2['id']] = outtype
+        for inp_name, inp_def in (graph.get('inputs') or {}).items():
+            node_types_known[inp_name] = inp_def.get('type') if isinstance(inp_def, dict) else inp_def
+        scrut_type = node_types_known.get(scrut_base)
+        if scrut_type is None:
+            raise _error(mc['line_no'], f"unknown match scrutinee {mc['scrutinee']!r}.")
+        if scrut_type != 'i32':
+            raise _error(mc['line_no'], f"match scrutinee must be an i32 enum tag, got {scrut_type!r}.")
         scrut_ref = scrut if '.' in scrut else scrut + '.value'
         enum_name = None
         for arm_variant, _expr in mc['arms']:
