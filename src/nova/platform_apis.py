@@ -19,25 +19,36 @@ from typing import Any, Callable
 # --- networking (loopback TCP/HTTP) ---
 def tcp_echo_roundtrip(message: bytes, host: str = "127.0.0.1") -> bytes:
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv.bind((host, 0))
-    srv.listen(1)
-    port = srv.getsockname()[1]
-    got: dict[str, bytes] = {}
+    srv.settimeout(2)
+    try:
+        srv.bind((host, 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        got: dict[str, bytes] = {}
 
-    def server():
-        conn, _ = srv.accept()
-        with conn:
-            got["data"] = conn.recv(4096)
-            conn.sendall(got["data"])
+        def server():
+            try:
+                conn, _ = srv.accept()
+                with conn:
+                    got["data"] = conn.recv(4096)
+                    conn.sendall(got["data"])
+            except OSError:
+                return
 
-    t = threading.Thread(target=server, daemon=True)
-    t.start()
-    with socket.create_connection((host, port), timeout=2) as c:
-        c.sendall(message)
-        out = c.recv(4096)
-    t.join(timeout=2)
-    srv.close()
-    return out
+        t = threading.Thread(target=server, daemon=True)
+        t.start()
+        try:
+            with socket.create_connection((host, port), timeout=2) as client:
+                client.sendall(message)
+                out = client.recv(4096)
+            t.join(timeout=2)
+            return out
+        finally:
+            srv.close()
+            t.join(timeout=2)
+    except BaseException:
+        srv.close()
+        raise
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -55,17 +66,22 @@ class _Handler(BaseHTTPRequestHandler):
 
 def http_get_json(host: str = "127.0.0.1", path: str = "/ping") -> dict[str, Any]:
     server = ThreadingHTTPServer((host, 0), _Handler)
+    server.timeout = 2
     port = server.server_port
     t = threading.Thread(target=server.handle_request, daemon=True)
+    conn = None
     t.start()
-    conn = HTTPConnection(host, port, timeout=2)
-    conn.request("GET", path)
-    resp = conn.getresponse()
-    data = json.loads(resp.read().decode())
-    conn.close()
-    server.server_close()
-    t.join(timeout=2)
-    return {"status": resp.status, "body": data}
+    try:
+        conn = HTTPConnection(host, port, timeout=2)
+        conn.request("GET", path)
+        resp = conn.getresponse()
+        data = json.loads(resp.read().decode())
+        return {"status": resp.status, "body": data}
+    finally:
+        if conn is not None:
+            conn.close()
+        server.server_close()
+        t.join(timeout=2)
 
 
 # --- async / concurrency ---
@@ -87,18 +103,39 @@ def concurrent_map(func: Callable[[Any], Any], items: list[Any], max_workers: in
 
 
 # --- database interface (sqlite3) ---
-def db_put_get(db_path: str, key: str, value: str) -> str | None:
-    con = sqlite3.connect(db_path)
+def db_put_get_fd(db_fd: int, key: str, value: str) -> str | None:
+    """Run a SQLite roundtrip against a pinned descriptor with no pathname sidecars."""
+    if not os.path.isdir("/proc/self/fd"):
+        raise OSError("descriptor-backed SQLite is unavailable on this host")
+    connection = sqlite3.connect(f"/proc/self/fd/{db_fd}", timeout=2)
     try:
-        cur = con.cursor()
-        cur.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
-        cur.execute("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)", (key, value))
-        con.commit()
-        cur.execute("SELECT v FROM kv WHERE k=?", (key,))
-        row = cur.fetchone()
+        # Memory journaling prevents SQLite from creating path-based -journal/-wal/-shm
+        # files that would escape the descriptor-relative no-follow checks.
+        connection.execute("PRAGMA journal_mode=MEMORY")
+        connection.execute("PRAGMA synchronous=FULL")
+        cursor = connection.cursor()
+        cursor.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+        cursor.execute("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)", (key, value))
+        connection.commit()
+        cursor.execute("SELECT v FROM kv WHERE k=?", (key,))
+        row = cursor.fetchone()
         return row[0] if row else None
     finally:
-        con.close()
+        connection.close()
+
+
+def db_put_get(db_path: str, key: str, value: str) -> str | None:
+    connection = sqlite3.connect(db_path)
+    try:
+        cursor = connection.cursor()
+        cursor.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+        cursor.execute("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)", (key, value))
+        connection.commit()
+        cursor.execute("SELECT v FROM kv WHERE k=?", (key,))
+        row = cursor.fetchone()
+        return row[0] if row else None
+    finally:
+        connection.close()
 
 
 def db_roundtrip(db_path: str) -> dict[str, Any]:
