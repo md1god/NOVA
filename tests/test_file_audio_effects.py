@@ -81,6 +81,40 @@ class FileReadEffectTests(unittest.TestCase):
                 execute_module(module, None, {"f": grant}, {"path": "a.txt"})
             self.assertEqual(err.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
 
+    def test_file_read_rejects_symlinked_scope_ancestor(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            real_parent = base / "real"
+            scope_child = real_parent / "scope"
+            scope_child.mkdir(parents=True)
+            (scope_child / "a.txt").write_bytes(b"secret")
+            alias_parent = base / "alias"
+            try:
+                alias_parent.symlink_to(real_parent, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink not supported")
+            module = parse_text(FILE_READ)
+            grant = Capability("File.Read", scope=str(alias_parent / "scope"))
+            with self.assertRaises(NovaError) as ctx:
+                execute_module(module, None, {"f": grant}, {"path": "a.txt"})
+            self.assertEqual(ctx.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+
+    def test_file_read_rejects_hardlinked_target(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "scope"
+            root.mkdir()
+            original = Path(td) / "original.txt"
+            original.write_bytes(b"secret")
+            linked = root / "linked.txt"
+            try:
+                os.link(original, linked)
+            except OSError:
+                self.skipTest("hard links are unavailable")
+            module = parse_text(FILE_READ)
+            grant = Capability("File.Read", scope=str(root))
+            with self.assertRaisesRegex(NovaError, "single-link regular file"):
+                execute_module(module, None, {"f": grant}, {"path": "linked.txt"})
+
     def test_file_read_rejects_path_traversal_and_absolute(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

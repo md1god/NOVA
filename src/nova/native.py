@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -86,9 +87,28 @@ class NativeLink:
     link_flags: tuple[str, ...]
 
 
+_ALLOWED_COMPILER_NAMES = frozenset({"cc", "gcc", "clang"})
+
+
 def compiler_path(compiler: str | None = None) -> str | None:
-    """Return the resolved host C compiler path, if one is available."""
-    return shutil.which(compiler or "cc")
+    """Resolve only explicitly supported C compiler drivers (never arbitrary executables)."""
+    selected = "cc" if compiler is None else compiler
+    if not isinstance(selected, str) or selected not in _ALLOWED_COMPILER_NAMES:
+        raise NovaError("Native compiler must be one of: cc, gcc, clang.")
+    resolved = shutil.which(selected)
+    if resolved is None:
+        return None
+    path = Path(resolved)
+    try:
+        info = path.stat()
+        if not path.is_file() or not (info.st_mode & 0o111):
+            raise NovaError("Resolved native compiler is not an executable regular file.")
+        resolved_name = path.resolve(strict=True).name.lower()
+        if not re.search(r"(?:^|[-_])(?:cc|gcc|clang)(?:-[0-9]+(?:[.][0-9]+)*)?(?:[.]exe)?$", resolved_name):
+            raise NovaError("Resolved native compiler is not an allow-listed compiler driver.")
+    except OSError:
+        raise NovaError("Resolved native compiler is not safely accessible.") from None
+    return str(path.resolve(strict=True))
 
 
 def _c_string(value: str) -> str:
@@ -119,7 +139,7 @@ _WL_PLAIN = frozenset({
     "--whole-archive", "--no-whole-archive", "--export-dynamic", "--no-undefined",
     "--build-id", "-Bstatic", "-Bdynamic", "-s", "-S", "--strip-all", "--strip-debug",
 })
-_WL_WITH_VALUE = {"-rpath": r"[A-Za-z0-9_./:+\\$-]+", "-z": r"[a-z][a-z0-9-]*(=[0-9]+)?"}
+_WL_WITH_VALUE = {"-z": r"(?:relro|now|noexecstack)"}
 
 
 def _linker_passthrough_ok(items: list[str]) -> bool:
@@ -157,8 +177,9 @@ def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
             if not re.fullmatch(r"[A-Za-z0-9_+.-]+", flag[2:]):
                 raise NovaError(f"Invalid native link library flag {flag!r}.")
         elif flag.startswith("-L"):
-            if not flag[2:] or not re.fullmatch(r"[A-Za-z0-9_./\\:+-]+", flag[2:]):
-                raise NovaError(f"Invalid native link search path flag {flag!r}.")
+            raise NovaError(
+                "Custom native library search paths (-L) are disabled; use system linker paths only."
+            )
         elif flag.startswith("-Wl,"):
             items = flag[4:].split(",")
             if not _linker_passthrough_ok(items):
@@ -171,19 +192,89 @@ def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
     return tuple(flags)
 
 
-def _validate_extra_objects(extra_objects: Any) -> tuple[Path, ...]:
+def _trusted_object_roots(extra_roots: tuple[str | Path, ...] = ()) -> tuple[Path, ...]:
+    """Return private, process-owned directories permitted to supply link objects."""
+    roots: list[Path] = []
+    for candidate in (Path.cwd(), *extra_roots):
+        try:
+            path = Path(candidate)
+            if path.is_symlink():
+                continue
+            resolved = path.resolve(strict=True)
+            info = resolved.stat()
+        except (OSError, RuntimeError, TypeError):
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            continue
+        if hasattr(os, "geteuid") and info.st_uid != os.geteuid():
+            continue
+        # A group/world-writable directory is not a trusted object-input root.
+        if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            continue
+        if resolved not in roots:
+            roots.append(resolved)
+    return tuple(roots)
+
+
+def _validate_extra_objects(
+    extra_objects: Any, *, trusted_roots: tuple[str | Path, ...] = ()
+) -> tuple[Path, ...]:
     if isinstance(extra_objects, (str, bytes, Path)) or not isinstance(
         extra_objects, (list, tuple)
     ):
         raise NovaError("Native extra objects must be a sequence of object file paths.")
+    if not extra_objects:
+        return ()
+    roots = _trusted_object_roots(trusted_roots)
+    if not roots:
+        raise NovaError("No private trusted directory is available for native object inputs.")
     objects: list[Path] = []
     for item in extra_objects:
         if not isinstance(item, (str, Path)) or not str(item):
             raise NovaError("Native extra object path must be a non-empty path.")
         path = Path(item)
-        if not path.is_file():
-            raise NovaError(f"Native extra object does not exist: {path}")
-        objects.append(path)
+        lexical = path if path.is_absolute() else Path.cwd() / path
+        try:
+            trusted_root = None
+            relative = None
+            for root in roots:
+                try:
+                    relative = lexical.relative_to(root)
+                    trusted_root = root
+                    break
+                except ValueError:
+                    continue
+            if trusted_root is None or relative is None:
+                raise NovaError(
+                    f"Native extra object must be inside a private trusted directory: {path}"
+                )
+            if any(part in ("", ".", "..") for part in relative.parts):
+                raise NovaError(f"Native extra object path traversal is not allowed: {path}")
+            current = trusted_root
+            for component in relative.parts:
+                current = current / component
+                if current.is_symlink():
+                    raise NovaError(f"Native extra object path must not contain symlinks: {path}")
+            resolved = lexical.resolve(strict=True)
+            resolved.relative_to(trusted_root)
+            info = resolved.stat()
+        except NovaError:
+            raise
+        except ValueError:
+            raise NovaError(f"Native extra object escapes its trusted directory: {path}") from None
+        except FileNotFoundError:
+            raise NovaError(f"Native extra object does not exist: {path}") from None
+        except (OSError, RuntimeError):
+            raise NovaError(f"Native extra object is not safely accessible: {path}") from None
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise NovaError(f"Native extra object must be a single-link regular file: {path}")
+        if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise NovaError(f"Native extra object must not be group/world-writable: {path}")
+        if hasattr(os, "geteuid") and info.st_uid != os.geteuid():
+            raise NovaError(f"Native extra object must be owned by the current user: {path}")
+        if resolved.suffix.lower() not in {".o", ".obj"}:
+            raise NovaError(f"Native extra object must use .o or .obj extension: {path}")
+        objects.append(resolved)
     return tuple(objects)
 
 
@@ -555,11 +646,11 @@ def link_objects(
     """Link object files with the host compiler driver into an executable."""
     timeout = _check_timeout(timeout)
     flags = validate_link_flags(link_flags)
-    object_paths = _validate_extra_objects(objects)
-    if not object_paths:
-        raise NovaError("Native linker requires at least one object file.")
     cc = _compiler_driver(compiler)
     target = _check_output_target(output, force)
+    object_paths = _validate_extra_objects(objects, trusted_roots=(target.parent,))
+    if not object_paths:
+        raise NovaError("Native linker requires at least one object file.")
     with tempfile.TemporaryDirectory(prefix=".nova-native-", dir=str(target.parent)) as temporary:
         work = Path(temporary)
         binary_path = work / ("program.exe" if os.name == "nt" else "program")
@@ -587,9 +678,9 @@ def build_executable(
         raise NovaError("Native debug flag must be a boolean.")
     program = compile_graph(module, graph_name)
     flags = validate_link_flags(link_flags)
-    extra = _validate_extra_objects(extra_objects)
     cc = _compiler_driver(compiler)
     target = _check_output_target(output, force)
+    extra = _validate_extra_objects(extra_objects, trusted_roots=(target.parent,))
     compile_flags = ["-std=c11", "-O2"]
     if debug:
         compile_flags.append("-g")
@@ -707,7 +798,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--link-flag", action="append", default=[],
-        help="Allow-listed linker flag (-l<lib>, -L<dir>, -Wl,<opts>, -pthread); repeatable",
+        help="Allow-listed linker flag (-l<system-lib>, -Wl,<safe-opts>, -pthread); repeatable",
     )
     parser.add_argument(
         "--source-map", help="Write the generated-C to graph-node source map JSON here",

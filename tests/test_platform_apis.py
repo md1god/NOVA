@@ -16,6 +16,7 @@ from nova.platform_apis import (
     concurrent_map, db_roundtrip, fs_roundtrip, http_get_json, platform_info, run_async_map, tcp_echo_roundtrip,
 )
 from nova.pybackend import execute_module_compiled
+from nova.platform_ops import evaluate, _scoped_db_target, _parse_items
 from nova.text import parse_text
 
 
@@ -312,6 +313,140 @@ graph g {
         self.assertTrue(info["os"])
         self.assertTrue(info["python"])
         self.assertTrue(info["machine"])
+
+
+class PlatformBoundaryHardeningTests(unittest.TestCase):
+    def test_database_scope_rejects_symlinked_intermediate_and_root_components(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            real = base / "real"
+            real.mkdir()
+            outside = base / "outside"
+            outside.mkdir()
+            (real / "jump").symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(NovaError):
+                _scoped_db_target(str(real), "jump/escape.db", "test")
+            alias = base / "alias"
+            alias.symlink_to(real, target_is_directory=True)
+            with self.assertRaises(NovaError):
+                _scoped_db_target(str(alias), "safe.db", "test")
+
+    def test_database_scope_rejects_nul_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(NovaError):
+                _scoped_db_target(directory, "bad" + chr(0) + "name.db", "test")
+
+    def test_database_scope_rejects_hardlinks_and_sqlite_sidecars(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "root"
+            root.mkdir()
+            external = base / "external.db"
+            external.write_bytes(b"db")
+            os.link(external, root / "linked.db")
+            with self.assertRaisesRegex(NovaError, "single-link"):
+                _scoped_db_target(str(root), "linked.db", "test")
+            (root / "new.db-wal").symlink_to(external)
+            with self.assertRaises(NovaError):
+                _scoped_db_target(str(root), "new.db", "test")
+
+    def test_database_roundtrip_uses_pinned_descriptor_and_leaves_no_sidecars(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = """
+graph g {
+  capability db: Database.ReadWrite
+  path: str = const "state.db"
+  key: str = const "k"
+  value: str = const "v"
+  result: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = result
+}
+"""
+            module = parse_text(source)
+            out = execute_module(
+                module, None,
+                {"db": Capability("Database.ReadWrite", scope=tmp)},
+            )
+            self.assertEqual(out, {"value": "v"})
+            self.assertTrue((Path(tmp) / "state.db").is_file())
+            self.assertFalse((Path(tmp) / "state.db-wal").exists())
+            self.assertFalse((Path(tmp) / "state.db-shm").exists())
+            self.assertFalse((Path(tmp) / "state.db-journal").exists())
+
+    def test_platform_evaluate_rechecks_authority_for_every_operation(self):
+        wrong = Capability("Trace.Write")
+        calls = [
+            ("core.async.map", ['[1]', "double"], wrong),
+            ("core.concurrent.map", ['[1]', "double", 1], wrong),
+            ("core.platform.info", [], wrong),
+        ]
+        for op, args, grant in calls:
+            with self.subTest(op=op), self.assertRaisesRegex(NovaError, "requires an active"):
+                evaluate(op, args, grant, "test", 256)
+
+    def test_tcp_bytes_are_exact_unsigned_octets(self):
+        good = Capability("Network.Client", scope="loopback")
+        for bad in ([True], [-1], [256], ["1"], [1.0]):
+            with self.subTest(value=bad), self.assertRaisesRegex(NovaError, "elements"):
+                evaluate("core.net.tcp.echo", [bad], good, "test", 4096)
+
+    def test_items_parser_rejects_nan_infinity_and_long_json_strings(self):
+        for raw in ('[NaN]', '[Infinity]', '[-Infinity]'):
+            with self.subTest(raw=raw), self.assertRaisesRegex(NovaError, "finite JSON"):
+                _parse_items(raw, "test")
+        with self.assertRaisesRegex(NovaError, "16384"):
+            _parse_items(" " * 16385, "test")
+
+    def test_http_path_rejects_encoded_traversal_queries_and_fragments(self):
+        from unittest.mock import patch
+        import nova.platform_ops as platform_ops
+
+        grant = Capability("Network.Client", scope="loopback")
+        invalid = ("/../secret", "/%2e%2e/secret", "//evil", "/x?y=1", "/x#frag", "/x\\\\y", "/x\\ty")
+        with patch.object(platform_ops.platform_apis, "http_get_json",
+                          side_effect=AssertionError("HTTP handler must not run")):
+            for path in invalid:
+                with self.subTest(path=path), self.assertRaises(NovaError):
+                    evaluate("core.net.http.get", [path], grant, "test", 256)
+
+
+    def test_receipt_replay_simulates_platform_effects_without_host_io(self):
+        from contextlib import ExitStack
+        from unittest.mock import patch
+        import nova.platform_ops as platform_ops
+
+        network = Capability("Network.Client", scope="loopback")
+        network.receipt_replay = True
+        network.receipt_state = {}
+        database = Capability("Database.ReadWrite")
+        database.receipt_replay = True
+        database.receipt_state = {}
+
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "nova.platform_apis.tcp_echo_roundtrip",
+                side_effect=AssertionError("receipt replay opened a socket"),
+            ))
+            stack.enter_context(patch(
+                "nova.platform_apis.http_get_json",
+                side_effect=AssertionError("receipt replay opened HTTP"),
+            ))
+            stack.enter_context(patch(
+                "nova.platform_apis.db_put_get_fd",
+                side_effect=AssertionError("receipt replay opened SQLite"),
+            ))
+            self.assertEqual(
+                platform_ops.evaluate("core.net.tcp.echo", [[112, 105, 110, 103]], network, "test", 4096),
+                (112, 105, 110, 103),
+            )
+            self.assertEqual(
+                json.loads(platform_ops.evaluate("core.net.http.get", ["/ping"], network, "test", 4096)),
+                {"ok": True, "path": "/ping"},
+            )
+            self.assertEqual(
+                platform_ops.evaluate("core.db.sqlite.roundtrip", ["state.db", "k", "v"], database, "test", 4096),
+                "v",
+            )
 
 
 if __name__ == "__main__":

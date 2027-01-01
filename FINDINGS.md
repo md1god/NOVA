@@ -242,6 +242,13 @@ Results below are what the pipeline found; most re-derive known facts.
 |---|---|
 | Scalar `f64` cross-runtime portability evidence · أدلة نقل `f64` بين بيئات التشغيل | Finite differential evidence now covers `f64.sqrt` (140 Decimal-derived vectors) and scalar arithmetic/comparisons/negation/absolute value (169 exact-rational input pairs, 2,028 JavaScript checks), exercised on Ubuntu x64/ARM64 per commit and macOS ARM64 in a scheduled/manual workflow. This remains **finite evidence, not an exhaustive proof** over all binary64 inputs or platforms; composite `f64[]`/statistical oracles remain open. See [baseline audit §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and [the oracle findings](FINDINGS.md#independent-binary64-square-root-oracle--مرجع-مستقل-للجذر-التربيعي-binary64). · تغطي أدلة تفاضلية محدودة الآن `f64.sqrt` (140 متجهًا من مرجع `Decimal`) والحساب والمقارنات والنفي والقيمة المطلقة (169 زوج مدخلات كسريًا، 2028 فحصًا في JavaScript)، وتُجرَّب على Ubuntu x64/ARM64 لكل التزام وعلى macOS ARM64 في Workflow مجدول/يدوي. تبقى **أدلة محدودة لا برهانًا شاملًا** لكل مدخلات binary64 أو المنصات؛ وتبقى مراجع `f64[]` والإحصاء مفتوحة. راجع [التدقيق §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) و[نتائج المرجع](FINDINGS.md#independent-binary64-square-root-oracle--مرجع-مستقل-للجذر-التربيعي-binary64). |
 
+
+## SMT-LIB export, solver budgets, and DOM import schema
+
+- **Discovered:** SMT-LIB interpolation accepted arbitrary text, Z3 calls lacked a solver timeout, and DOM capability/result validation was too broad or incomplete.
+- **Implemented (verification pending):** PR #682 restricts export inputs to safe atoms, sets a 5-second solver timeout, constrains div/mod to non-zero divisors, validates solver executable provenance, and allow-lists DOM capabilities and both signature sides.
+- **Evidence status:** Exact-head CI remains pending; optional Z3 tests can be skipped when the dependency is unavailable.
+
 ## Validator scalability · قابلية توسع المدقق
 
 **Finding and correction:** effect-order validation previously retained a transitive-ancestor integer bitset for every node, even when a graph had no effectful operations. For a dependency chain of `V` nodes, the total retained ancestor bits grow as `V(V-1)/2`, giving quadratic memory growth. At the configured 100,000-node per-graph limit, the bit payload alone can approach 625,000,000 bytes (about 596 MiB), excluding Python object overhead.
@@ -269,6 +276,13 @@ The code and regression test passed the complete Python 3.10/3.12/3.13 workflow 
 **Finding and correction:** before the correction, a loop body executed without the caller's `Budget`, so `max_cells` did not constrain loop body iterations; body results could be counted repeatedly across iterations.
 
 Loop body execution now receives a body budget of the remaining cells (`Budget(max_cells=budget.max_cells - cells)`), and body results do not accumulate across iterations. Evidence: `tests/test_budget.py` (`LoopCellBudgetTests`): with `Budget(max_cells=6)` and a loop body whose results exceed the remaining budget the run fails with a memory-budget `NovaError`; with `Budget(max_cells=7)` the same loop returns the same result for `limit` in (0, 1, 99).
+
+
+## Python backend loop-body compilation cache
+
+- **Discovered:** The `core.loop.fold` compilation path called `compile_graph` without the parent `_orders` and `_cache`, unlike conditional regions.
+- **Implemented (verification pending):** PR #680 shares both structures and tests one validation per top-level compile.
+- **Evidence status:** Exact-head CI remains pending.
 
 ## Receipt top-level field strictness · صرامة حقول الإيصال العلوية
 
@@ -337,7 +351,7 @@ Local verification: `python -m unittest discover -s tests -p "test_dependabot_hy
 
 Added `benchmarks/limits_bench.py`, `benchmarks/LIMITS.md`, `benchmarks/results-limits-2026-12-23.json`, and `tests/test_limits_bench.py`. The harness measures wall-clock time and `tracemalloc` peak traced Python allocation for six workloads: NOVA Text parsing (100,000 nodes), validation of 250,000 total nodes, rejection of a 100,001-node graph, rejection of 250,001 total nodes, reference-interpreter execution of a 100,000-node graph under matching `Budget(100000,100000,100000)`, and `core.f64a.sum` over 1,000,000 `f64` elements. Each workload is result-checked before timing; `--smoke` uses tiny sizes and is exercised by `test_limits_bench.py`.
 
-Recorded local run (`--repeats 5 --warmup 1`) on CPython 3.13.7, Windows 10 x64 (10.0.19045), 4 logical CPUs: parsing median 443.310 ms with 95,677,228 traced peak bytes; validating 250,000 nodes 2394.871 ms with 75,577,353 bytes; rejecting the over-limit graph 0.014 ms (the per-graph count check runs before node validation); rejecting 250,001 total nodes 1925.240 ms with 75,577,353 bytes (the first two 100,000-node graphs are fully validated before the total check); interpreting 100,000 nodes 1286.222 ms with 62,544,140 bytes; summing 1,000,000 `f64` values 936.350 ms with 8,655,611 bytes (fixture uses repeated `1.25`, so shared float objects make this a lower bound for distinct elements). These are sampled single-machine measurements, not a universal performance claim, RSS measurement, native-code result, wall-clock guarantee, or sandbox boundary. Local smoke test passed (1 test, 0.502s; additionally `--repeats 2 --warmup 0` smoke run passed). CI verification is recorded after the commit is pushed.
+Recorded local run (`--repeats 5 --warmup 1`) on CPython 3.13.7, Windows 10 x64 (10.0.19045), 4 logical CPUs: parsing median 443.310 ms with 95,677,228 traced peak bytes; validating 250,000 nodes 2394.871 ms with 75,577,353 bytes; rejecting the over-limit graph 0.014 ms (the per-graph count check runs before node validation); rejecting 250,001 total nodes 1925.240 ms with 75,577,353 bytes (the first two 100,000-node graphs are fully validated before the total check); interpreting 100,000 nodes 1286.222 ms with 62,544,140 bytes; summing 1,000,000 `f64` values 936.350 ms with 8,655,611 bytes (fixture uses repeated `1.25`, so shared float objects make this a lower bound for distinct elements). These are sampled single-machine measurements, not a universal performance claim, RSS measurement, native-code result, wall-clock guarantee, or sandbox boundary. Local smoke test passed (1 test, 0.502s; additionally `--repeats 2 --warmup 0` smoke run passed). CI verification is recorded after the commit is pushed. **Loop compilation reuse (implemented, verification pending):** one top-level `compile_graph` call now threads the validated order map and compiled-graph cache into nested conditional branches and loop bodies. `tests/test_pybackend.py::CompileCacheTests` checks that module validation happens once and that a compiled loop returns the expected result. This proves reuse semantics, not a quantified runtime speedup.
 
 
 ## GitHub Actions checkout credential persistence · منع حفظ بيانات اعتماد checkout
@@ -529,6 +543,14 @@ A test-only expansion now adds direct graph-operation cases for checked i32 subt
 </div>
 
 
+
+## Platform operations: scoped SQLite and effect checks
+
+- **Discovered:** SQLite scope validation checked only the final component, had a check/open race, ignored SQLite sidecars and hard links, and some platform operations did not recheck grant authority. Several inputs lacked strict validation and network resources were not always closed on exceptions.
+- **Implemented (verification pending):** PR #684 uses descriptor-relative no-follow traversal for SQLite, requires a single-link regular database file, rejects existing `-wal`/`-shm`/`-journal` sidecars, switches SQLite to in-memory journaling, rechecks every operation authority, bounds JSON/path/byte inputs, and closes sockets/HTTP resources in `finally` blocks.
+- **Receipt isolation:** An internal replay marker selects deterministic in-memory substitutes for network, database, and concurrency effects, avoiding external host I/O during receipt creation/verification.
+- **Evidence status:** Exact-head CI remains pending; descriptor-backed SQLite intentionally fails closed on unsupported hosts.
+
 ## Unequal-sample mean-difference work-budget undercount · نقص حساب ميزانية عمل فرق المتوسط للعينات غير المتساوية
 
 **Finding:** `_work_units` used `len(args[0])` as the sample size for every resampling operation. However, `core.stats.permutation_test.mean_diff` shuffles the pooled samples, and `core.stats.bootstrap_ci.mean_diff` resamples each sample independently. Their work is proportional to `B * (len(x) + len(y))`, not `B * len(x)`. With unequal sample sizes, the interpreter therefore undercharged the optional `Budget.max_work` estimate and could accept work above the caller's stated budget.
@@ -554,6 +576,15 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 **Regression evidence added:** `tests/test_regions.py` verifies a nested conditional chain with 7 executed nodes (6 fails, 7 passes) and a loop body containing a selected conditional region with 19 executed nodes (18 fails, 19 passes), for both `max_steps` and `max_work`. CI is pending for this branch.
 
+
+
+## Runtime sandbox meter and nested capability validation
+
+- **Discovered:** Sandbox policy previously checked only top-level declarations, passed caller grants through unfiltered, and used static estimates instead of counters during execution. `allow_no_capabilities` was unused; negative meter charges could replenish budgets.
+- **Implemented (verification pending):** PR #683 checks reachable conditional/loop graphs, filters grants, enforces the empty-capability setting, and passes a live meter into the interpreter for CPU, retained-result memory estimates, effect counts, and nesting depth. Budget charges reject booleans, negative, and non-integer values.
+- **Boundary:** Metered memory is an estimate of retained runtime results; this is not OS-level process isolation or a hard cap on allocations made before a result is produced.
+- **Additional CI finding:** The first regression run exposed a sandbox graph-selection mismatch for multi-graph modules (`Unknown graph None`). PR #683 now uses `core.default_graph_name`, matching the interpreter's `main`/first-graph rule.
+- **Evidence status:** Exact-head CI remains pending.
 
 ## Receipt envelope accepted non-object forms · قبول أشكال غير كائنية داخل غلاف الإيصال
 
@@ -741,6 +772,8 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 **Additional bounds.** The independent verifier caps each receipt at 64 MiB and directory scans at 10,000 files. OBS retains its 64 MiB archive, 10,000-record, 1 MiB-per-record, and 24-level nesting limits, while its depth walk now uses temporary memory proportional to nesting depth. NOVA Text caps source input at 64 MiB and 250,000 physical lines, flat array literals at 1,000,000 elements, and node calls at 64 arguments before temporary splitting; nested array literals are rejected because Core v0.1 supports flat arrays only.
 
+The shared preflight now independently enforces `MAX_JSON_CHARS = 16 MiB` and `MAX_JSON_DEPTH = 128` before Python object construction. Closing `]`/`}` delimiters are recognized even immediately after primitive values, so sibling containers decrement depth correctly instead of being swallowed into the preceding token. Regression cases cover a balanced pair of nested arrays under a patched depth ceiling and a single overlong string rejected before `json.loads`.
+
 **Regression evidence.** The changes are covered by `tests/test_json_preflight.py`, `tests/test_obs_resource_limits.py`, `tests/test_text.py`, `tests/test_conformance_suite.py`, `tests/test_nova_orchestrator.py`, `tests/test_independent_verifier.py`, and `tests/test_browser_verifier.py`. The scanner tests include pretty-printed JSON and escaped quotes, separators, brackets, braces, backslashes, and whitespace inside strings.
 
 **Boundary.** A token ceiling is a structural resource bound, not a complete memory/RSS guarantee or a sandbox. Parsed objects, strings, and downstream validation still consume memory; authenticity and source trust are separate concerns.
@@ -751,11 +784,21 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 **حدود إضافية.** يحد المدقق المستقل كل إيصال إلى 64 MiB ومسح المجلدات إلى 10,000 ملف. ويحتفظ OBS بحدود 64 MiB للأرشيف و10,000 سجل و1 MiB للسجل و24 مستوى للتداخل، بينما يستخدم فحص العمق ذاكرة تتناسب مع عمق التداخل. ويحد NOVA Text المصدر إلى 64 MiB و250,000 سطر فعلي والمصفوفات المسطحة إلى مليون عنصر واستدعاءات العقدة إلى 64 وسيطاً قبل تقسيم النصوص المؤقتة؛ وتُرفض المصفوفات المتداخلة لأن Core v0.1 يدعم المصفوفات المسطحة فقط.
 
+يفرض الفحص المشترك أيضًا `MAX_JSON_CHARS = 16 MiB` و`MAX_JSON_DEPTH = 128` قبل إنشاء كائنات Python. ويتعرف الماسح إلى أقواس الإغلاق `]` و`}` حتى عند مجيئها مباشرة بعد قيمة بدائية، كي يُنقص العمق عند الانتقال بين الحاويات الشقيقة بدل ابتلاع القوس ضمن الرمز السابق. وتشمل اختبارات الانحدار مصفوفتين متوازنتين تحت حد عمق مختبر ونصًا منفردًا يتجاوز حد الحجم ويُرفض قبل `json.loads`.
+
 **دليل الانحدار.** تغطي التغييرات اختبارات `tests/test_json_preflight.py` و`tests/test_obs_resource_limits.py` و`tests/test_text.py` و`tests/test_conformance_suite.py` و`tests/test_nova_orchestrator.py` و`tests/test_independent_verifier.py` و`tests/test_browser_verifier.py`. وتشمل اختبارات الماسح JSON المنسقاً على أسطر متعددة والاقتباسات المهروبة والفواصل والأقواس والشرطات العكسية والمسافات البيضاء داخل النصوص.
 
 **الحدود.** سقف الرموز حد بنيوي للموارد، وليس ضماناً كاملاً لاستهلاك الذاكرة أو صندوق عزل. فالكائنات والنصوص والتحقق اللاحق تستهلك الذاكرة، كما أن إثبات الأصالة والثقة بالمصدر مسألتان منفصلتان.
 
 </div>
+
+
+## Shared JSON preflight: depth and total text size
+
+- **Discovered:** Token-count limiting alone did not bound deep nesting or very large single-string tokens before object construction.
+- **Implemented (verification pending):** PR #681 adds a maximum nesting depth of 128 and text length of 16 MiB while preserving the 500,000-token ceiling.
+- **Regression coverage:** Deep arrays and oversized single-string payloads are rejected during preflight.
+- **Evidence status:** Exact-head CI remains pending.
 
 ## Autopilot stall under CI isolation · توقف الـautopilot مع العزل
 
@@ -785,6 +828,20 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 
 </div>
 
+
+
+## CapabilityGrant expiry and attenuation
+
+- **Discovered:** An expiring grant previously allowed access when `now_ms` was omitted; attenuation could accept `True` as an expiry timestamp.
+- **Implemented (verification pending):** PR #679 fails closed without a valid integer clock and validates the attenuated result. Regression tests cover missing-clock and boolean/negative expiry cases.
+- **Evidence status:** Exact-head CI remains pending.
+
+## Scoped capability-grant expiry and attenuation · صلاحيات محددة النطاق وانتهاء المهلة
+
+- **Implemented:** `CapabilityGrant` validates non-empty identity/kind/scope and non-negative integer expiry. For expiring grants, `allows()` fails closed unless `now_ms` is an actual integer (not `bool`) and the current time is not later than the inclusive expiry boundary.
+- **Attenuation:** a derived grant may preserve or narrow the scope and preserve or shorten expiry; widening scope or extending expiry is rejected. The derived record is validated before it is returned, preventing Python's bool-is-int behavior from admitting a boolean expiry.
+- **Regression evidence:** `tests/test_capabilities.py` covers missing/boolean clock values, the inclusive expiry instant, attempted scope/deadline widening, and invalid boolean/negative derived expiry.
+- **Boundary:** this immutable grant helper is not by itself a complete runtime authorization system or a process sandbox. Exact-head CI evidence is tracked on PR #679.
 
 ## Engineering batches · دفعات الهندسة
 
@@ -1018,6 +1075,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - CI evidence is pending for the rebased PR head; do not treat this change as verified until required checks pass.
 
 
+
+## Native compiler, linker, and object-input restrictions
+
+- **Discovered:** `compiler_path()` accepted arbitrary executable names/paths; `-Wl,-rpath` and arbitrary `-L` directories could alter runtime library resolution; extra object files were accepted without trust-root, symlink, hard-link, or file-type checks.
+- **Implemented (verification pending):** PR #686 allow-lists compiler driver names (`cc`, `gcc`, `clang`), rejects `-rpath` and custom `-L`, and restricts extra objects to single-link regular `.o`/`.obj` files under private process-owned working/output directories that are not group/world-writable; symlink components and paths outside those roots are rejected.
+- **Regression coverage:** Non-allow-listed compilers, rpath/custom library paths, symlinks, and out-of-root object paths are rejected.
+- **Evidence status:** Exact-head CI is pending; the native backend remains an experimental host compiler integration, not an execution sandbox.
+
 ## U3-7 service providers — fixture validation hardening · 2026-12-30
 
 - Added a partial Python API for binding named providers to graph-declared `Trace.Write` and `File.Read` capabilities. It rejects missing, mismatched, and unused providers before execution and returns deterministic provider records plus a digest.
@@ -1033,6 +1098,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Fix:** fixture paths must now be canonical relative POSIX paths. Absolute paths, backslashes, drive/stream colons, empty/dot/dot-dot components, trailing/double separators, and non-UTF-8 strings are rejected. File/parent prefix collisions are rejected before any temporary directory is created; fixture writes are sorted and use validated path components.
 - **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
 - **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
+
+
+## File.Read scope ancestors and hard-link policy
+
+- **Discovered:** `_scope_root` rejected only a symlink at the final scope component; `resolve()` silently followed symlinked ancestors. The descriptor-open path did not reject hard-linked regular files.
+- **Implemented (verification pending):** PR #687 traverses the original scope path using `dir_fd` plus `O_NOFOLLOW` before resolving it, and rejects targets whose `st_nlink` is not exactly one.
+- **Regression coverage:** Symlinked scope ancestors and hard-linked targets are rejected.
+- **Evidence status:** Exact-head CI is pending. The file reader still fails closed when secure descriptor-relative open primitives are unavailable.
 
 ## Repository branch hygiene guard — 2026-12-30
 
@@ -1234,6 +1307,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_determinism_policy -v` → Ran 6 tests OK. Regression: `tests.test_numeric` → Ran 40 tests OK.
 - **Boundary:** policy over `nova.numeric` NUM_OPS/seeded primitives only; not a WASM/native FP claim beyond existing conformance/runtime contracts; not a statistical accuracy/power guarantee.
 
+## Restricted SMT expressions and exact DOM import allow-list · مجموعة SMT محدودة وقائمة استيراد DOM دقيقة
+
+- **SMT expression boundary:** `src/nova/smt.py` restricts the formula language to its declared scalar i32/boolean expression operators and caps variables/time (`MAX_SMT_VARS = 32`, solver timeout 5,000 ms). Division/modulo definedness requires a non-zero divisor; `overflow_div` rejects a statically zero divisor and records the non-zero condition for symbolic divisors. An implication passes the definedness conditions of its child expressions to the enclosing check.
+- **SMT-LIB output:** contract names/atoms remain validated and the exporter emits actual line breaks. Exact-output regression coverage prevents literal backslash-`n` text from being mistaken for a valid multi-line SMT-LIB script.
+- **DOM imports:** `src/nova/web_boundary.py` now requires an exact member of `ALLOWED_DOM_IMPORTS` (module, name, params, results, capability), not merely a capability string and a set of valid WASM value types. Current allow-list: `nova_dom.get_text` (`dom:read`), `nova_dom.set_text` (`dom:write`), and `nova_dom.dispatch_event` (`dom:events`). This is a contract validator, not a browser process sandbox.
+- **Regression/verification:** `tests/test_smt.py`, `tests/test_smt_export.py`, and `tests/test_web_boundary.py` cover non-zero divisor propagation, zero-divisor rejection, real SMT-LIB line endings, and invalid import names/signatures/capabilities. Exact-head CI for PR #682 is still required before these changes are marked verified.
 ## U12-5 — Formal semantics for a stable Core subset · 2026-12-31
 
 - **Change:** added `docs/formal/core-semantics.md` (`nova.core-semantics/0.1`) and `tests/test_formal_semantics.py` (7 tests). Change note: `docs/changes/U12-5.md`.

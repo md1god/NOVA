@@ -225,7 +225,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             contract(node_id, target)
             continue
         if op == loops.LOOP_OP:
-            folds[node_id] = (node["attributes"], compile_graph(module, node["attributes"]["body"], limits))
+            folds[node_id] = (node["attributes"], compile_graph(module, node["attributes"]["body"], limits, _orders=orders, _cache=cache))
             pairs = ", ".join(f"{key!r}: {ref(raw, node_id)}" for key, raw in node["inputs"].items())
             lines.append(f"    {target} = _fold({node_id!r}, {{{pairs}}}, cancelled, region_state)")
             contract(node_id, target)

@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import subprocess
 from dataclasses import dataclass
 from typing import Any, Callable
 
 from .errors import ErrorCategory, ErrorCode, NovaError
 
 MAX_SMT_VARS = 32
+MAX_SMT_TIMEOUT_MS = 5_000
 
 
 class SmtError(NovaError, ValueError):
@@ -60,6 +63,7 @@ def check_i32_add_no_overflow() -> SmtResult:
         import z3  # type: ignore
         a, b = z3.BitVecs('a b', 32)
         s = z3.Solver()
+        s.set(timeout=MAX_SMT_TIMEOUT_MS)
         # overflow for signed add when not in i32 range
         res = a + b
         # signed overflow condition
@@ -88,6 +92,7 @@ def check_bool_not_involution() -> SmtResult:
         import z3  # type: ignore
         x = z3.Bool('x')
         s = z3.Solver()
+        s.set(timeout=MAX_SMT_TIMEOUT_MS)
         s.add(z3.Not(z3.Not(z3.Not(x)) == x))  # look for counterexample to not(not(x)) == x
         r = s.check()
         if r == z3.sat:
@@ -133,7 +138,7 @@ def _bv_const(z3, name: str, ty: str):
     raise ValueError(f'unsupported type: {ty}')
 
 
-def _z3_expr(z3, expr: Any, env: dict[str, Any]):
+def _z3_expr(z3, expr: Any, env: dict[str, Any], defined: list[Any] | None = None):
     if isinstance(expr, dict) and 'var' in expr:
         name = expr['var']
         if name not in env:
@@ -153,17 +158,17 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any]):
         raise ValueError('invalid expr')
     op = expr['op']
     if op == 'not':
-        return z3.Not(_z3_expr(z3, expr['arg'], env))
+        return z3.Not(_z3_expr(z3, expr['arg'], env, defined))
     if op in ('and', 'or'):
-        vals = [_z3_expr(z3, a, env) for a in expr.get('args', [])]
+        vals = [_z3_expr(z3, a, env, defined) for a in expr.get('args', [])]
         if not vals:
             raise ValueError('empty bool op')
         return z3.And(*vals) if op == 'and' else z3.Or(*vals)
     if op == 'implies':
-        return z3.Implies(_z3_expr(z3, expr['left'], env), _z3_expr(z3, expr['right'], env))
+        return z3.Implies(_z3_expr(z3, expr['left'], env, defined), _z3_expr(z3, expr['right'], env, defined))
     if op in ('eq', 'ne', 'lt', 'le', 'gt', 'ge'):
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
+        l = _z3_expr(z3, expr['left'], env, defined)
+        r = _z3_expr(z3, expr['right'], env, defined)
         if op == 'eq':
             return l == r
         if op == 'ne':
@@ -177,33 +182,41 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any]):
         if op == 'ge':
             return l >= r
     if op in ('add', 'sub', 'mul'):
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
+        l = _z3_expr(z3, expr['left'], env, defined)
+        r = _z3_expr(z3, expr['right'], env, defined)
         if op == 'add':
             return l + r
         if op == 'sub':
             return l - r
         if op == 'mul':
             return l * r
-    if op == 'div':
-        return _z3_expr(z3, expr['left'], env) / _z3_expr(z3, expr['right'], env)
-    if op == 'mod':
-        return _z3_expr(z3, expr['left'], env) % _z3_expr(z3, expr['right'], env)
+    if op in ('div', 'mod'):
+        left = _z3_expr(z3, expr['left'], env, defined)
+        right = _z3_expr(z3, expr['right'], env, defined)
+        if z3.is_bv_value(right) and right.as_long() == 0:
+            raise ValueError(f'{op} divisor must not be zero')
+        if defined is not None:
+            defined.append(right != 0)
+        return left / right if op == 'div' else left % right
     if op == 'overflow_add':
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
+        l = _z3_expr(z3, expr['left'], env, defined)
+        r = _z3_expr(z3, expr['right'], env, defined)
         return z3.Or(z3.Not(z3.BVAddNoOverflow(l, r, True)), z3.Not(z3.BVAddNoUnderflow(l, r)))
     if op == 'overflow_sub':
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
+        l = _z3_expr(z3, expr['left'], env, defined)
+        r = _z3_expr(z3, expr['right'], env, defined)
         return z3.Or(z3.Not(z3.BVSubNoOverflow(l, r)), z3.Not(z3.BVSubNoUnderflow(l, r, True)))
     if op == 'overflow_mul':
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
+        l = _z3_expr(z3, expr['left'], env, defined)
+        r = _z3_expr(z3, expr['right'], env, defined)
         return z3.Or(z3.Not(z3.BVMulNoOverflow(l, r, True)), z3.Not(z3.BVMulNoUnderflow(l, r)))
     if op == 'overflow_div':
-        l = _z3_expr(z3, expr['left'], env)
-        r = _z3_expr(z3, expr['right'], env)
+        l = _z3_expr(z3, expr['left'], env, defined)
+        r = _z3_expr(z3, expr['right'], env, defined)
+        if z3.is_bv_value(r) and r.as_long() == 0:
+            raise ValueError('overflow_div divisor must not be zero')
+        if defined is not None:
+            defined.append(r != 0)
         return z3.Not(z3.BVSDivNoOverflow(l, r))
     raise ValueError(f'unsupported op: {op}')
 
@@ -276,9 +289,13 @@ def check_smt(spec: dict) -> dict:
             raise ValueError('invalid var spec')
         env[vname] = _bv_const(z3, vname, vspec.get('type'))
     prop = spec['property']
-    prop_z3 = _z3_expr(z3, prop, env)
+    defined: list[Any] = []
+    prop_z3 = _z3_expr(z3, prop, env, defined)
 
     s = z3.Solver()
+    s.set(timeout=MAX_SMT_TIMEOUT_MS)
+    if defined:
+        s.add(*defined)
     s.add(z3.Not(prop_z3))
     status = s.check()
     prov = _solver_provenance(z3)
@@ -308,11 +325,23 @@ def check_smt(spec: dict) -> dict:
 import shutil as _shutil
 
 
+def _smt_atom(value: Any, label: str) -> str:
+    """Accept only a single SMT-LIB atom; never interpolate commands or lists."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r"(?:[A-Za-z_][A-Za-z0-9_.$-]*|-?[0-9]+|true|false)", value
+    ):
+        raise ValueError(f"{label} must be a single safe SMT-LIB atom")
+    return value
+
+
 def contract_to_smt2_bool(name: str, left: str, op: str, right: str) -> str:
     ops = {"eq": "=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
     if op not in ops:
         raise ValueError("unsupported op")
-    return f"; contract {name}\n(assert (not ({ops[op]} {left} {right})))\n(check-sat)\n"
+    safe_name = _smt_atom(name, "name")
+    safe_left = _smt_atom(left, "left")
+    safe_right = _smt_atom(right, "right")
+    return f"; contract {safe_name}\n(assert (not ({ops[op]} {safe_left} {safe_right})))\n(check-sat)\n"
 
 
 def solver_provenance() -> dict[str, Any]:
@@ -322,7 +351,7 @@ def solver_provenance() -> dict[str, Any]:
         item: dict[str, Any] = {"name": name, "path": path}
         if path:
             try:
-                p = subprocess.run([name, "--version"], capture_output=True, text=True, timeout=2)
+                p = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=2)
                 item["version"] = (p.stdout or p.stderr).strip().splitlines()[:1]
             except Exception as e:
                 item["version_error"] = str(e)

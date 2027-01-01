@@ -16,6 +16,7 @@ from typing import Any, Callable, Mapping, Sequence
 from . import bytes as bytes_mod, files as files_mod, int64, loops, ngram, numeric, platform_ops, refinement, regions, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .json_limits import preflight_json_tokens
+from .limits import BudgetMeter
 
 
 @dataclass(frozen=True)
@@ -899,6 +900,17 @@ def default_graph_name(names: Sequence[str]) -> str:
     return "main" if "main" in names else next(iter(names))
 
 
+
+
+def _estimated_result_bytes(value: Any) -> int:
+    """Conservative retained-result estimate for the host sandbox memory meter."""
+    if isinstance(value, (bytes, bytearray, str)):
+        return max(1, len(value))
+    if isinstance(value, (tuple, list)):
+        return 16 + sum(_estimated_result_bytes(item) for item in value)
+    return 16
+
+
 def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    capabilities: Mapping[str, Capability] | None = None,
                    inputs: Mapping[str, Any] | None = None,
@@ -908,7 +920,8 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
                    _orders: dict[str, list[str]] | None = None,
                    _budget_state: _ExecutionBudgetState | None = None,
                    cancelled: Callable[[], bool] | None = None,
-                   auto_release_capabilities: bool = False) -> dict[str, Any]:
+                   auto_release_capabilities: bool = False,
+                   budget_meter: BudgetMeter | None = None) -> dict[str, Any]:
     """Validate and execute a graph using the small reference interpreter.
 
     ``capabilities`` maps names to handles the environment chooses to grant. Every
@@ -925,12 +938,20 @@ def execute_module(module: dict[str, Any], graph_name: str | None = None,
     state = _budget_state if _budget_state is not None else _ExecutionBudgetState()
 
     def run() -> dict[str, Any]:
+        if budget_meter is not None:
+            budget_meter.enter_recursion()
         try:
-            return _execute_module_impl(module, graph_name, capabilities, inputs, limits, node_trace,
-                                        budget, _orders, state, cancelled)
-        except BaseException as error:
-            _end_failed_run(error, state)
-            raise
+            try:
+                return _execute_module_impl(
+                    module, graph_name, capabilities, inputs, limits, node_trace,
+                    budget, _orders, state, cancelled, budget_meter,
+                )
+            except BaseException as error:
+                _end_failed_run(error, state)
+                raise
+        finally:
+            if budget_meter is not None:
+                budget_meter.exit_recursion()
 
     if not auto_release_capabilities:
         return run()
@@ -959,7 +980,8 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                    budget: Budget | None = None,
                    _orders: dict[str, list[str]] | None = None,
                    _budget_state: _ExecutionBudgetState | None = None,
-                   cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
+                   cancelled: Callable[[], bool] | None = None,
+                   budget_meter: BudgetMeter | None = None) -> dict[str, Any]:
     """Internal execute_module implementation (no auto-release wrapper)."""
     orders = _orders or validate_module(module, limits)
     graphs = {graph["name"]: graph for graph in module["graphs"]}
@@ -1019,6 +1041,14 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
         op = node["op"]
         attrs = node.get("attributes", {})
         check_cancel(f"Node {node_id}")
+        if budget_meter is not None:
+            budget_meter.charge_cpu()
+            if op in files_mod.FILE_OPS or op.startswith("core.db."):
+                budget_meter.charge_file()
+            elif op.startswith("core.net."):
+                budget_meter.charge_network()
+            elif op.startswith(("core.device.", "core.audio.")):
+                budget_meter.charge_device()
         budget_state.steps += 1
         if budget is not None:
             _require(
@@ -1081,6 +1111,7 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 state,
                 lambda st: execute_module(
                     module, attrs["body"], None, st, limits, None, body_budget, orders, budget_state, cancelled,
+                    budget_meter=budget_meter,
                 ),
                 charge,
                 f"Node {node_id}",
@@ -1103,7 +1134,8 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items() if key != "condition"
             }
             branch_result = execute_module(
-                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders, budget_state, cancelled
+                module, branch_name, grants, branch_inputs, limits, node_trace, branch_budget, orders, budget_state, cancelled,
+                budget_meter=budget_meter,
             )
             result = branch_result["value"]
         else:
@@ -1211,6 +1243,8 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                     payload={"where": f"Node {node_id}", "op": op},
                 )
 
+        if budget_meter is not None:
+            budget_meter.charge_memory(_estimated_result_bytes(result))
         values[(node_id, "value")] = result
         if budget is not None and budget.max_cells is not None:
             cells += len(result) if isinstance(result, (list, tuple)) else 1
