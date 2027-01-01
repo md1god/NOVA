@@ -53,13 +53,13 @@ class _Handler(BaseHTTPRequestHandler):
         return
 
 
-def http_get_json(host: str = "127.0.0.1") -> dict[str, Any]:
+def http_get_json(host: str = "127.0.0.1", path: str = "/ping") -> dict[str, Any]:
     server = ThreadingHTTPServer((host, 0), _Handler)
     port = server.server_port
     t = threading.Thread(target=server.handle_request, daemon=True)
     t.start()
     conn = HTTPConnection(host, port, timeout=2)
-    conn.request("GET", "/ping")
+    conn.request("GET", path)
     resp = conn.getresponse()
     data = json.loads(resp.read().decode())
     conn.close()
@@ -87,18 +87,23 @@ def concurrent_map(func: Callable[[Any], Any], items: list[Any], max_workers: in
 
 
 # --- database interface (sqlite3) ---
-def db_roundtrip(db_path: str) -> dict[str, Any]:
+def db_put_get(db_path: str, key: str, value: str) -> str | None:
     con = sqlite3.connect(db_path)
     try:
         cur = con.cursor()
         cur.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
-        cur.execute("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)", ("hello", "world"))
+        cur.execute("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)", (key, value))
         con.commit()
-        cur.execute("SELECT v FROM kv WHERE k=?", ("hello",))
+        cur.execute("SELECT v FROM kv WHERE k=?", (key,))
         row = cur.fetchone()
-        return {"ok": True, "value": row[0] if row else None}
+        return row[0] if row else None
     finally:
         con.close()
+
+
+def db_roundtrip(db_path: str) -> dict[str, Any]:
+    value = db_put_get(db_path, "hello", "world")
+    return {"ok": True, "value": value}
 
 
 # --- platform APIs ---

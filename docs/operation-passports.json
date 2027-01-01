@@ -1,10 +1,10 @@
 {
   "backend_operation_counts": {
     "browser": 95,
-    "interpreter": 114,
+    "interpreter": 120,
     "native_c11": 18,
-    "python": 114,
-    "validator": 114,
+    "python": 120,
+    "validator": 120,
     "wasm": 47
   },
   "format": "nova.operation-passports/0.1",
@@ -15,6 +15,107 @@
     "Control-flow constructs such as core.loop.fold and core.region.if are represented separately from the registered operation table."
   ],
   "operations": [
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "signature contains a value type outside this backend's declared subset",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "concurrency.spawn"
+      ],
+      "inputs": [
+        {
+          "name": "items",
+          "type": "str"
+        },
+        {
+          "name": "transform",
+          "type": "str"
+        }
+      ],
+      "name": "core.async.map",
+      "output": "str",
+      "purity": "effectful",
+      "required_authority": "Concurrency.Spawn",
+      "version": 1
+    },
     {
       "backends": {
         "browser": {
@@ -1091,6 +1192,216 @@
       "output": "u64",
       "purity": "effectful",
       "required_authority": "Clock.Read",
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "signature contains a value type outside this backend's declared subset",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "concurrency.spawn"
+      ],
+      "inputs": [
+        {
+          "name": "items",
+          "type": "str"
+        },
+        {
+          "name": "transform",
+          "type": "str"
+        },
+        {
+          "name": "workers",
+          "type": "i32"
+        }
+      ],
+      "name": "core.concurrent.map",
+      "output": "str",
+      "purity": "effectful",
+      "required_authority": "Concurrency.Spawn",
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "signature contains a value type outside this backend's declared subset",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "database.readwrite"
+      ],
+      "inputs": [
+        {
+          "name": "path",
+          "type": "str"
+        },
+        {
+          "name": "key",
+          "type": "str"
+        },
+        {
+          "name": "value",
+          "type": "str"
+        }
+      ],
+      "name": "core.db.sqlite.roundtrip",
+      "output": "str",
+      "purity": "effectful",
+      "required_authority": "Database.ReadWrite",
       "version": 1
     },
     {
@@ -6990,6 +7301,292 @@
           ]
         },
         "wasm": {
+          "reason": "signature contains a value type outside this backend's declared subset",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "network.client"
+      ],
+      "inputs": [
+        {
+          "name": "path",
+          "type": "str"
+        }
+      ],
+      "name": "core.net.http.get",
+      "output": "str",
+      "purity": "effectful",
+      "required_authority": "Network.Client",
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "signature contains a value type outside this backend's declared subset",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "network.client"
+      ],
+      "inputs": [
+        {
+          "name": "message",
+          "type": "bytes"
+        }
+      ],
+      "name": "core.net.tcp.echo",
+      "output": "bytes",
+      "purity": "effectful",
+      "required_authority": "Network.Client",
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "signature contains a value type outside this backend's declared subset",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "host-effect-dependent",
+      "domain": "core",
+      "effects": [
+        "platform.info"
+      ],
+      "inputs": [],
+      "name": "core.platform.info",
+      "output": "str",
+      "purity": "effectful",
+      "required_authority": "Platform.Info",
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
           "reason": null,
           "supported": true,
           "type_subset": [
@@ -11494,14 +12091,14 @@
     }
   ],
   "registry_fingerprint": {
-    "first_operation": "core.bool.and",
+    "first_operation": "core.async.map",
     "last_operation": "core.u64.to_i64.checked",
-    "operation_count": 114
+    "operation_count": 120
   },
   "source": {
     "browser_operation_count": 95,
-    "core_operation_count": 114,
+    "core_operation_count": 120,
     "native_c11_operation_count": 18,
-    "wasm_operation_count": 48
+    "wasm_operation_count": 54
   }
 }

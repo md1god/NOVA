@@ -9,9 +9,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from nova.core import Capability, execute_module
+from nova.errors import ErrorCode, NovaError
 from nova.platform_apis import (
     concurrent_map, db_roundtrip, fs_roundtrip, http_get_json, platform_info, run_async_map, tcp_echo_roundtrip,
 )
+from nova.pybackend import execute_module_compiled
+from nova.text import parse_text
 
 
 class PlatformApisTests(unittest.TestCase):
@@ -41,6 +45,116 @@ class PlatformApisTests(unittest.TestCase):
             out = fs_roundtrip(p, "hello")
             self.assertTrue(out["exists"])
             self.assertEqual(out["content"], "hello")
+
+    def test_nova_networking_ops_are_capability_gated_and_reachable(self):
+        tcp = parse_text("""
+graph g {
+  capability net: Network.Client
+  input message: bytes
+  echoed: bytes = core.net.tcp.echo(message: message) using net
+  out echo = echoed
+}
+""")
+        with self.assertRaises(NovaError) as missing:
+            execute_module(tcp, inputs={"message": [112, 105, 110, 103]})
+        self.assertEqual(missing.exception.code, ErrorCode.CAPABILITY_MISSING)
+        with self.assertRaises(NovaError) as bad_scope:
+            execute_module(tcp, None, {"net": Capability("Network.Client")}, {"message": [112, 105, 110, 103]})
+        self.assertEqual(bad_scope.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+        grants = {"net": Capability("Network.Client", scope="loopback")}
+        inputs = {"message": [112, 105, 110, 103]}
+        expected = {"echo": [112, 105, 110, 103]}
+        self.assertEqual(execute_module(tcp, None, grants, inputs), expected)
+        self.assertEqual(execute_module_compiled(tcp, None, grants, inputs), expected)
+
+        http = parse_text("""
+graph g {
+  capability net: Network.Client
+  path: str = const "/ping"
+  body: str = core.net.http.get(path: path) using net
+  out body = body
+}
+""")
+        got = execute_module(http, None, grants)
+        self.assertEqual(json.loads(got["body"]), {"ok": True, "path": "/ping"})
+        self.assertEqual(execute_module_compiled(http, None, grants), got)
+
+    def test_nova_async_and_concurrency_ops_are_capability_gated_and_reachable(self):
+        async_mod = parse_text("""
+graph g {
+  capability conc: Concurrency.Spawn
+  items: str = const "[1, 2, 3]"
+  transform: str = const "double"
+  mapped: str = core.async.map(items: items, transform: transform) using conc
+  out mapped = mapped
+}
+""")
+        with self.assertRaises(NovaError) as missing:
+            execute_module(async_mod)
+        self.assertEqual(missing.exception.code, ErrorCode.CAPABILITY_MISSING)
+        grants = {"conc": Capability("Concurrency.Spawn")}
+        self.assertEqual(json.loads(execute_module(async_mod, None, grants)["mapped"]), [2, 4, 6])
+        self.assertEqual(execute_module_compiled(async_mod, None, grants), execute_module(async_mod, None, grants))
+
+        concurrent = parse_text("""
+graph g {
+  capability conc: Concurrency.Spawn
+  items: str = const "[1, 2, 3]"
+  transform: str = const "increment"
+  workers: i32 = const 2
+  mapped: str = core.concurrent.map(items: items, transform: transform, workers: workers) using conc
+  out mapped = mapped
+}
+""")
+        self.assertEqual(json.loads(execute_module(concurrent, None, grants)["mapped"]), [2, 3, 4])
+        self.assertEqual(execute_module_compiled(concurrent, None, grants), execute_module(concurrent, None, grants))
+
+    def test_nova_database_op_uses_scoped_capability(self):
+        db_mod = parse_text("""
+graph g {
+  capability db: Database.ReadWrite
+  input path: str
+  key: str = const "hello"
+  value: str = const "world"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        with tempfile.TemporaryDirectory() as td:
+            grants = {"db": Capability("Database.ReadWrite", scope=td)}
+            self.assertEqual(execute_module(db_mod, None, grants, {"path": "t.db"}), {"value": "world"})
+            self.assertEqual(execute_module_compiled(db_mod, None, grants, {"path": "t.db"}), {"value": "world"})
+            self.assertTrue((Path(td) / "t.db").exists())
+            with self.assertRaises(NovaError) as escape:
+                execute_module(db_mod, None, grants, {"path": "../escape.db"})
+            self.assertEqual(escape.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+            self.assertFalse((Path(td).parent / "escape.db").exists())
+            with self.assertRaises(NovaError) as no_scope:
+                execute_module(db_mod, None, {"db": Capability("Database.ReadWrite")}, {"path": "t.db"})
+            self.assertEqual(no_scope.exception.code, ErrorCode.CAPABILITY_MISSING)
+
+    def test_nova_platform_info_op_is_capability_gated_and_reachable(self):
+        platform_mod = parse_text("""
+graph g {
+  capability info: Platform.Info
+  p: str = core.platform.info() using info
+  out info = p
+}
+""")
+        with self.assertRaises(NovaError) as missing:
+            execute_module(platform_mod)
+        self.assertEqual(missing.exception.code, ErrorCode.CAPABILITY_MISSING)
+        grants = {"info": Capability("Platform.Info")}
+        out = execute_module(platform_mod, None, grants)
+        info = json.loads(out["info"])
+        self.assertTrue(info["os"])
+        self.assertGreater(info["pid"], 0)
+        # wrong authority fails closed
+        with self.assertRaises(NovaError) as wrong:
+            execute_module(platform_mod, None, {"info": Capability("Trace.Write")})
+        self.assertEqual(wrong.exception.code, ErrorCode.CAPABILITY_AUTHORITY)
+        self.assertEqual(execute_module_compiled(platform_mod, None, grants), out)
+
 
     def test_cli_real_path_all(self):
         with tempfile.TemporaryDirectory() as td:

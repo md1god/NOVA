@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
-from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, regions, uint64, ngram
+from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, platform_ops, regions, uint64, ngram
 from .core import (
     SOURCE_OPS, read_source,
     ARABIC_NORMALIZATION_FORM, default_graph_name,
@@ -104,6 +104,8 @@ class CompiledGraph:
             "_source": read_source,
             "_file_read": lambda scope, path, max_bytes, where: files_mod.read_file_bytes(
                 scope, path, max_bytes, where, max_array_length=(self.limits or DEFAULT_LIMITS).max_array_length),
+            "_platform": lambda op, args, grant, where: platform_ops.evaluate(
+                op, list(args), grant, where, (self.limits or DEFAULT_LIMITS).max_array_length),
         }
         exec(compile(self.source, f"<nova:{self.name}>", "exec"), namespace)  # noqa: S102 - validated, literal-only source
         object.__setattr__(self, "_run", namespace["run"])
@@ -269,6 +271,11 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             authority = OP_EFFECTS[op]["requires"]
             lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
             lines.append(f"    {target} = _file_read(_g.scope, {args[0]}, {args[1]}, {where!r})")
+            lines.append(f"    region_state.effects.append(({node_id!r}, {op!r}))")
+        elif op in platform_ops.PLATFORM_OPS:
+            authority = OP_EFFECTS[op]["requires"]
+            lines.append(f"    _g = _grant(grants, {node['capability']!r}, {authority!r}, {where!r})")
+            lines.append(f"    {target} = _platform({op!r}, ({''.join(a + ', ' for a in args)}), _g, {where!r})")
             lines.append(f"    region_state.effects.append(({node_id!r}, {op!r}))")
         elif op == "core.str.eq":
             lines.append(f"    {target} = {args[0]} == {args[1]}")
