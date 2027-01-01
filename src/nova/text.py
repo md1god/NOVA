@@ -443,21 +443,6 @@ def _resolve_alias(ref: str, aliases: dict[str, str]) -> str:
 
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
-    if not isinstance(source, str):
-        raise NovaError("NOVA Text source must be a string.")
-    utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
-    if utf8_ok is None:
-        raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
-    if not utf8_ok:
-        raise NovaError(f"NOVA Text source exceeds {MAX_TEXT_SOURCE_BYTES} bytes.")
-    line_breaks = sum(
-        1 for _ in re.finditer(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]", source)
-    )
-    trailing_break = bool(source) and source[-1] in "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
-    physical_lines = line_breaks + (0 if trailing_break else 1 if source else 0)
-    if physical_lines > MAX_SOURCE_LINES:
-        raise NovaError(f"NOVA Text source exceeds {MAX_SOURCE_LINES} physical lines.")
-    # Enforce source resource limits before collect_tests()/splitlines() scans test blocks.
     source = strip_test_blocks(source)
     module: dict[str, Any] = {"format": "nova.graph/0.1", "graphs": []}
     seen_module = False
