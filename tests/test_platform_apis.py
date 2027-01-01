@@ -411,6 +411,7 @@ graph g {
 
 
     def test_receipt_replay_simulates_platform_effects_without_host_io(self):
+        from contextlib import ExitStack
         from unittest.mock import patch
         import nova.platform_ops as platform_ops
 
@@ -421,12 +422,19 @@ graph g {
         database.receipt_replay = True
         database.receipt_state = {}
 
-        with patch("nova.platform_apis.tcp_echo_roundtrip",
-                   side_effect=AssertionError("receipt replay opened a socket")), \\
-             patch("nova.platform_apis.http_get_json",
-                   side_effect=AssertionError("receipt replay opened HTTP")), \\
-             patch("nova.platform_apis.db_put_get_fd",
-                   side_effect=AssertionError("receipt replay opened SQLite")):
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "nova.platform_apis.tcp_echo_roundtrip",
+                side_effect=AssertionError("receipt replay opened a socket"),
+            ))
+            stack.enter_context(patch(
+                "nova.platform_apis.http_get_json",
+                side_effect=AssertionError("receipt replay opened HTTP"),
+            ))
+            stack.enter_context(patch(
+                "nova.platform_apis.db_put_get_fd",
+                side_effect=AssertionError("receipt replay opened SQLite"),
+            ))
             self.assertEqual(
                 platform_ops.evaluate("core.net.tcp.echo", [[112, 105, 110, 103]], network, "test", 4096),
                 (112, 105, 110, 103),
