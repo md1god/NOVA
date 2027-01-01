@@ -1,4 +1,4 @@
-import json, subprocess, sys, unittest
+import json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from nova.certify import certify
 
@@ -37,21 +37,40 @@ class CertifyTests(unittest.TestCase):
         self.assertEqual(r['format'], 'nova.certificate/0.1')
         self.assertEqual(r['checked'], 6)
 
-    def test_cli_path(self):
+    def test_empty_domain_rejected(self):
+        spec = {
+            'format':'nova.cert/0.1',
+            'vars': {},
+            'property': {'const': True}
+        }
+        with self.assertRaises(ValueError):
+            certify(spec)
+
+    def test_i32_overflow_rejected(self):
+        spec = {
+            'format':'nova.cert/0.1',
+            'vars': {'x':{'type':'i32_range','min':2147483647,'max':2147483647}},
+            'property': {'op':'gt','left':{'op':'add','left':{'var':'x'},'right':{'const':1}}, 'right':{'const':0}}
+        }
+        with self.assertRaises(OverflowError):
+            certify(spec)
+
+    def test_cli_path_no_pythonpath_needed(self):
         spec = {
             'format':'nova.cert/0.1',
             'vars': {'a':{'type':'bool'}},
             'property': {'op':'or','args':[{'var':'a'},{'op':'not','arg':{'var':'a'}}]}
         }
-        p = Path(' /tmp/cert.json'.strip())
-        p.write_text(json.dumps(spec))
-        env = dict(**__import__('os').environ)
         root = Path(__file__).resolve().parents[1]
-        env['PYTHONPATH'] = str(root / 'src')
-        proc = subprocess.run([sys.executable, str(root / 'tools' / 'nova_certify.py'), str(p)], capture_output=True, text=True, env=env)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        out = json.loads(proc.stdout)
-        self.assertEqual(out['result'], 'pass')
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / 'cert.json'
+            p.write_text(json.dumps(spec))
+            env = os.environ.copy()
+            env.pop('PYTHONPATH', None)
+            proc = subprocess.run([sys.executable, str(root / 'tools' / 'nova_certify.py'), str(p)], capture_output=True, text=True, env=env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            out = json.loads(proc.stdout)
+            self.assertEqual(out['result'], 'pass')
 
 if __name__ == '__main__':
     unittest.main()
