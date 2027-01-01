@@ -1,5 +1,5 @@
 import threading, time, unittest
-from nova.concurrency import AtomicInt, Channel, TaskGroup
+from nova.concurrency import AtomicInt, Channel, TaskGroup, run_async, gather_async
 
 class ConcurrencyTests(unittest.TestCase):
     def test_atomic_int(self):
@@ -63,6 +63,36 @@ class ConcurrencyTests(unittest.TestCase):
         for t in threads: t.join()
         tg.join(timeout=1)
         self.assertEqual(a.get(), 10)
+
+    def test_async_run_and_gather(self):
+        async def f(x):
+            return x + 1
+        self.assertEqual(run_async(f(1)), 2)
+        async def main():
+            return await gather_async(f(1), f(2), f(3))
+        self.assertEqual(run_async(main()), [2,3,4])
+
+    def test_async_failure_propagates(self):
+        async def boom():
+            raise ValueError('boom')
+        with self.assertRaises(ValueError):
+            run_async(boom())
+        async def main():
+            return await gather_async(boom())
+        with self.assertRaises(ValueError):
+            run_async(main())
+
+    def test_async_cancellation(self):
+        import asyncio
+        async def slow():
+            await asyncio.sleep(10)
+        async def main():
+            task = asyncio.create_task(slow())
+            await asyncio.sleep(0)
+            task.cancel()
+            await task
+        with self.assertRaises(asyncio.CancelledError):
+            run_async(main())
 
 if __name__ == '__main__':
     unittest.main()
