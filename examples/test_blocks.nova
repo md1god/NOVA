@@ -1,0 +1,12 @@
+module demo
+graph main {
+  x: i32 = const 2
+  y: i32 = const 3
+  s: i32 = core.i32.add.checked(left: x, right: y)
+  out result = s
+}
+
+test "adds" {
+  graph main
+  expect result = 5
+}
