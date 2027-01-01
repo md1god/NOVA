@@ -18,13 +18,17 @@ def main() -> int:
             print("usage: nova test FILE.nova", file=sys.stderr)
             return 2
         path = sys.argv[2]
-        src = _Path(path).read_text(encoding="utf-8")
-        tests = collect_tests(src)
-        if not tests:
-            print(f"no tests found in {path}")
-            return 0
-        module = parse_text(src)
-        validate_module(module)
+        try:
+            src = _Path(path).read_text(encoding="utf-8")
+            tests = collect_tests(src)
+            if not tests:
+                print(f"no tests found in {path}")
+                return 0
+            module = parse_text(src)
+            validate_module(module)
+        except (NovaError, OSError, UnicodeError) as exc:
+            print(f"NOVA error: {exc}", file=sys.stderr)
+            return 2
         failed = 0
         for t in tests:
             graph = t.get("graph") or "main"
