@@ -1,8 +1,8 @@
 {
   "format": "nova.autopilot-batch/0.1",
   "date": "2026-12-30",
-  "base_sha": "5d4060f54c65460889b65c00106418660f543223",
-  "note": "Full 128-task dispatch manifest for the current main base. The 75 records ending in STATUS: complete are synchronized as done; all 53 PARTIAL records remain eligible, and any task with no terminal record is also eligible. The scheduler starts up to six independent workers in parallel and enforces dependency readiness plus owned-path overlap exclusion; each worker refills as soon as a slot is free. The six explicitly restored tasks remain included.",
+  "base_sha": "ca089f01be40a42272fb0594c39eec81481b6025",
+  "note": "Full 128-task dispatch manifest based on main commit ca089f0. The 75 records ending in STATUS: complete are synchronized as done; all 53 PARTIAL records remain eligible, and any task with no terminal record is also eligible. The scheduler starts up to six independent workers in parallel and enforces dependency readiness plus owned-path overlap exclusion; each worker refills as soon as a slot is free. The six explicitly restored tasks remain included. Re-dispatch follows the isolated Rust toolchain permission fix; the preceding run 53168900780 stopped at preflight before model probes or worker creation.",
   "task_ids": [
     "S4-3",
     "S1-4",
@@ -149,5 +149,11 @@
     "dependency_gated": true,
     "owned_path_overlap_gated": true,
     "refill_free_workers": true
+  },
+  "last_preflight_attempt": {
+    "run_id": 53168900780,
+    "main_sha": "ca089f01be40a42272fb0594c39eec81481b6025",
+    "outcome": "failed_before_model_probes",
+    "reason": "Cargo was inaccessible to the separate task UID"
   }
 }
