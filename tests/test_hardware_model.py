@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,16 +30,16 @@ class HardwareModelTests(unittest.TestCase):
         self.assertGreater(r['area_units'], 0)
 
     def test_cli_json_input(self):
-        inp = ROOT / 'build' / 'hw_model_input.json'
-        inp.parent.mkdir(parents=True, exist_ok=True)
-        inp.write_text(json.dumps({'op_counts': {'core.i32.add.checked': 3}, 'node_count': 3}), encoding='utf-8')
-        # run via script using --op-counts-json
-        proc = subprocess.run([sys.executable, str(ROOT / 'tools/hardware_model.py'), '--op-counts-json', str(inp)],
-                              capture_output=True, text=True)
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        data = json.loads(proc.stdout)
-        self.assertEqual(data['total_nodes'], 3)
-        self.assertEqual(data['memory_bytes'], 96)
+        with tempfile.TemporaryDirectory() as td:
+            inp = Path(td) / 'hw_model_input.json'
+            inp.write_text(json.dumps({'op_counts': {'core.i32.add.checked': 3}, 'node_count': 3}), encoding='utf-8')
+            # run via script using --op-counts-json
+            proc = subprocess.run([sys.executable, str(ROOT / 'tools/hardware_model.py'), '--op-counts-json', str(inp)],
+                                  capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data['total_nodes'], 3)
+            self.assertEqual(data['memory_bytes'], 96)
 
 
 if __name__ == '__main__':

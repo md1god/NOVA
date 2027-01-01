@@ -12,4 +12,6 @@ The previous CI failure was `test_no_overclaims` expecting an obsolete sentence 
 ## العربية
 تمت مواءمة عقد S3-2 مع الحالة الفعلية: نوع bytes موجود، وعملية `core.file.read.bytes` مسجلة، وتوجد قراءة ملفات محدودة بصلاحية ونطاق صريحين. لا تزال Audio.Read وتنسيقات الصوت وعقود الانتهاء والتفويض والمقابض طويلة العمر غير منفذة. عُدّل اختبار الوثيقة ليتحقق من هذه الحالة بدل اشتراط عبارة قديمة تنفي وجود File.Read. لا يوجد ادعاء بعزل نظام التشغيل أو اكتمال العقد.
 
-STATUS: partial — File.Read slice implemented; Audio.Read and broader lifecycle contract remain blocked.
+Note: File.Read slice implemented; Audio.Read and broader lifecycle contract remain blocked.
+
+STATUS: partial

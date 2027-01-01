@@ -137,6 +137,22 @@ class RoadmapTaskGraphTests(unittest.TestCase):
                     f"missing intra-stage dependencies for {task_id}",
                 )
 
+    def test_change_records_end_with_exact_status_line(self):
+        records = sorted((ROOT / "docs/changes").glob("*.md"))
+        self.assertTrue(records)
+        allowed = {"STATUS: complete", "STATUS: partial"}
+        for path in records:
+            with self.subTest(record=path.name):
+                raw = path.read_bytes()
+                self.assertNotIn(b"\r", raw, f"{path.name} must use LF line endings")
+                text = raw.decode("utf-8")
+                lines = text.split("\n")
+                self.assertTrue(text.endswith("\n"), f"{path.name} must end with a newline")
+                self.assertIn(
+                    lines[-2], allowed,
+                    f"{path.name} last line must be exactly 'STATUS: complete' or 'STATUS: partial'",
+                )
+
     def test_task_registry_is_well_formed_and_acyclic(self):
         self.assertIs(pilot.validate_task_graph(TASKS), TASKS)
 

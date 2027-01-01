@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 *.egg-info/
 .nova-cache/
+build/
+.tmp/
+bootstrap/rust/target/
+bootstrap/rust/Cargo.lock
