@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOVA Package UI</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 20px; background:#111; color:#eee; }
+    .pkg { border:1px solid #444; padding:10px; margin:8px 0; border-radius:8px; background:#1a1a1a; }
+    .name { font-weight:700; }
+    pre { white-space: pre-wrap; }
+    input { width: 60%; }
+  </style>
+</head>
+<body>
+  <h1>NOVA Package UI</h1>
+  <p>Load a <code>nova.package-ui/0.1</code> index JSON (from <code>python3 tools/nova_project.py package-ui &lt;project&gt; --out index.json</code>).</p>
+  <input id="src" placeholder="index.json path or URL"> <button id="load">Load</button>
+  <div id="meta"></div>
+  <div id="list"></div>
+  <script>
+    function esc(s){return String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+    async function renderIndex(idx){
+      document.getElementById('meta').innerHTML = '<p><strong>Project:</strong> '+esc(idx.project||'')+' &nbsp; <strong>Packages:</strong> '+((idx.packages||[]).length)+'</p>';
+      const list = document.getElementById('list'); list.innerHTML='';
+      (idx.packages||[]).forEach(p=>{
+        const d=document.createElement('div'); d.className='pkg';
+        d.innerHTML = '<div class="name">'+esc(p.name||'(unknown)')+' '+esc(p.version||'')+'</div><pre>'+esc(JSON.stringify(p,null,2))+'</pre>';
+        list.appendChild(d);
+      });
+      if(!(idx.packages||[]).length) list.innerHTML='<em>No packages in local registry.</em>';
+    }
+    document.getElementById('load').onclick = async ()=>{
+      const src = document.getElementById('src').value.trim();
+      if(!src) return;
+      const res = await fetch(src); renderIndex(await res.json());
+    };
+    const params = new URLSearchParams(location.search);
+    if(params.get('src')) { document.getElementById('src').value = params.get('src'); document.getElementById('load').click(); }
+  </script>
+</body>
+</html>
