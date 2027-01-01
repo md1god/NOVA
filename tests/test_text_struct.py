@@ -126,6 +126,21 @@ graph main {
         with self.assertRaisesRegex(NovaError, "at least one field"):
             parse_text(empty)
 
+
+    def test_struct_rejects_unknown_and_non_scalar_field_types(self):
+        for field_type in ("MadeUp", "f64[]", "tensor"):
+            with self.subTest(field_type=field_type):
+                source = f"""struct Invalid {{
+  value: {field_type}
+}}
+graph main {{
+  item: i32 = const 1
+  out result = item
+}}
+"""
+                with self.assertRaisesRegex(NovaError, "not a supported scalar type"):
+                    parse_text(source)
+
     def test_unterminated_struct_is_rejected(self):
         source = """struct Point {
   x: i32
