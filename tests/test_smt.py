@@ -156,6 +156,26 @@ class SmtTests(unittest.TestCase):
         self.assertEqual(rd['status'], 'counterexample')
         self.assertEqual(rd['counterexample'], {'a': INT32_MIN, 'b': -1})
 
+    def test_division_and_modulo_require_nonzero_divisors(self):
+        base = {
+            "format": "nova.smt/0.1",
+            "name": "nonzero_divisor",
+            "vars": {"b": {"type": "i32"}},
+            "property": {
+                "op": "eq",
+                "left": {"op": "div", "left": {"const": 1}, "right": {"var": "b"}},
+                "right": {"const": 1},
+            },
+        }
+        result = check_smt(base)
+        self.assertEqual(result["status"], "counterexample")
+        self.assertNotEqual(result["counterexample"]["b"], 0)
+        base["property"]["left"] = {
+            "op": "mod", "left": {"const": 1}, "right": {"const": 0}
+        }
+        with self.assertRaisesRegex(ValueError, "divisor must not be zero"):
+            check_smt(base)
+
     def test_out_of_range_constants_are_rejected(self):
         def spec_with_const(value):
             return {
