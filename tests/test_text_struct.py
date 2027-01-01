@@ -227,6 +227,26 @@ graph main {
         self.assertEqual(module["graphs"][0]["outputs"], {"result": "source.value"})
         self.assertEqual(execute_module(module), {"result": 7})
 
+    def test_struct_aliases_resolve_in_inlined_function_arguments(self):
+        source = """fn add2(a: i32, b: i32) -> i32 {
+  sum: i32 = core.i32.add.checked(left: a, right: b)
+  return sum
+}
+struct Pair {
+  left: i32
+  right: i32
+}
+graph main {
+  first: i32 = const 2
+  second: i32 = const 3
+  pair: Pair = Pair(left: first, right: second)
+  total: i32 = add2(a: pair.left, b: pair.right)
+  out result = total
+}
+"""
+        module = parse_text(source)
+        self.assertEqual(execute_module(module), {"result": 5})
+
     def test_struct_declarations_do_not_add_core_nodes_or_change_plain_programs(self):
         with_struct = parse_text(STRUCT_SOURCE)
         without_struct = parse_text(PLAIN_SOURCE)

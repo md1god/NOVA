@@ -471,7 +471,10 @@ def parse_text(source: str) -> dict[str, Any]:
         fn = functions[op]
         if value_type != fn["return_type"]:
             raise _error(line_no, f"fn {op!r} returns {fn['return_type']}, not {value_type}.")
-        call_args = _arguments(args_raw, line_no)
+        call_args = {
+            name: _resolve_alias(ref, aliases)
+            for name, ref in _arguments(args_raw, line_no).items()
+        }
         expected = [p[0] for p in fn["params"]]
         if set(call_args.keys()) != set(expected):
             raise _error(line_no, f"fn {op!r} expects arguments {expected!r}.")
