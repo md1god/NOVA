@@ -19,7 +19,7 @@ class SmtExportTests(unittest.TestCase):
         self.assertEqual(names, ["z3","cvc5"])
 
     def test_provenance_uses_resolved_executable(self):
-        with patch.object(smt._shutil, "which", side_effect=lambda name: f"/opt/bin/{name}"), \\
+        with patch.object(smt._shutil, "which", side_effect=lambda name: f"/opt/bin/{name}"), \
              patch.object(smt.subprocess, "run", return_value=SimpleNamespace(
                  stdout="solver version 1", stderr="", returncode=0
              )) as run:
