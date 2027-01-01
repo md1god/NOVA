@@ -527,16 +527,14 @@ def stage_shared_rust_toolchain(runner_home, destination):
     shared_bin.mkdir(parents=True, exist_ok=True)
 
     source_bin = cargo_source.parent
-    if source_bin == cargo_home / "bin" or source_bin == runner_home / ".cargo" / "bin":
-        shutil.copytree(source_bin, shared_bin, symlinks=True, dirs_exist_ok=True)
-    else:
-        # Nonstandard runner installs may put Cargo outside CARGO_HOME/bin.
-        # Copy only known Rust commands, never the containing system directory.
-        for name in ("cargo", "rustc", "rustup", "rustdoc", "cargo-clippy",
-                     "cargo-fmt", "clippy-driver"):
-            source = source_bin / name
-            if source.is_file() and os.access(source, os.X_OK):
-                shutil.copy2(source, shared_bin / name, follow_symlinks=True)
+    # Copy only the Rust commands needed by Cargo/bootstrap. Follow shim symlinks
+    # into regular executable copies so no shared link can escape this tree into
+    # the runner's private HOME or an unrelated system directory.
+    for name in ("cargo", "rustc", "rustup", "rustdoc", "cargo-clippy",
+                 "cargo-fmt", "clippy-driver"):
+        source = source_bin / name
+        if source.is_file() and os.access(source, os.X_OK):
+            shutil.copy2(source, shared_bin / name, follow_symlinks=True)
 
     if not (shared_bin / "cargo").is_file():
         raise RuntimeError("Cargo shim was not copied to the shared Rust toolchain")
