@@ -1,8 +1,8 @@
 {
   "format": "nova.autopilot-batch/0.1",
   "date": "2026-12-30",
-  "base_sha": "95c270cfebf8ccdac53ccf18d59e51940d7df991",
-  "note": "Exact ordered copy of all task IDs from tools/autopilot_tasks.json at base_sha. Full 128-task batch, including S2-1, X-3, U2-7, U3-7, S3-1 and S3-2. Re-dispatch after the bounded provider-readiness fix; dependency readiness and overlapping ownership are enforced by tools/autopilot.py.",
+  "base_sha": "5d4060f54c65460889b65c00106418660f543223",
+  "note": "Full 128-task dispatch manifest for the current main base. The 75 records ending in STATUS: complete are synchronized as done; all 53 PARTIAL records remain eligible, and any task with no terminal record is also eligible. The scheduler starts up to six independent workers in parallel and enforces dependency readiness plus owned-path overlap exclusion; each worker refills as soon as a slot is free. The six explicitly restored tasks remain included.",
   "task_ids": [
     "S4-3",
     "S1-4",
@@ -142,5 +142,12 @@
     "S3-2"
   ],
   "task_registry_count": 128,
-  "dispatch_scope": "all"
+  "dispatch_scope": "all",
+  "parallel_execution": {
+    "workers": 6,
+    "independent_reviewers": 2,
+    "dependency_gated": true,
+    "owned_path_overlap_gated": true,
+    "refill_free_workers": true
+  }
 }
