@@ -1543,6 +1543,18 @@ def model_is_allowed_without_metered_api(name, codex_enabled=False):
     return name.endswith(":free") or (name.startswith("opencode/") and name.endswith("-free"))
 
 
+def filter_model_selection(names, codex_enabled=False):
+    """Separate allowed free/plan-auth models from unmarked or metered IDs."""
+    allowed, rejected = [], []
+    for name in names:
+        target = allowed if model_is_allowed_without_metered_api(
+            name, codex_enabled=codex_enabled
+        ) else rejected
+        if name not in target:
+            target.append(name)
+    return allowed, rejected
+
+
 def find_models(opencode, cwd, codex=None):
     """Discover only explicitly free OpenCode models and authenticated Codex CLI models."""
     names = []
@@ -1610,9 +1622,7 @@ def main(argv=None):
     chosen = args.models or os.environ.get("AUTOPILOT_MODELS")
     if chosen:
         requested = [item.strip() for item in chosen.split(",") if item.strip()]
-        names = [name for name in requested
-                 if model_is_allowed_without_metered_api(name, codex_enabled=codex_enabled)]
-        skipped = [name for name in requested if name not in names]
+        names, skipped = filter_model_selection(requested, codex_enabled=codex_enabled)
         if skipped:
             print(f"Skipping model IDs without an explicit free tier or Codex plan auth: {', '.join(skipped)}")
         names.extend(name for name in find_models([], repo, codex) if name not in names)
