@@ -399,3 +399,25 @@ Each block names a graph, optional `input name = <literal>`, and one or more `ex
 Malformed or unterminated test blocks are rejected during ordinary parsing as well as by `nova test`; they are never silently discarded. File, encoding, parse, and validation errors from `nova test` are reported as `NOVA error` with exit code 2. Each test assertion is evaluated against the named graph through the existing Core execution path.
 
 **بالعربية:** تُرفض كتل الاختبار المشوهة أو غير المكتملة أثناء التحليل العادي وكذلك عبر `nova test`؛ ولا يتم إسقاطها بصمت. وتُعرض أخطاء قراءة الملف والترميز والتحليل والتحقق في أمر `nova test` بصيغة `NOVA error` مع رمز خروج 2. ويُقيَّم كل تأكيد على الرسم المحدد باستخدام مسار تنفيذ Core الحالي.
+
+## 5.3 Structs (parse-time lowering)
+
+Top-level `struct` declarations are lowered at parse time into scalar node references (no Core/receipt format change).
+
+```nova
+struct Point {
+  x: i32
+  y: i32
+}
+graph main {
+  a: i32 = const 2
+  b: i32 = const 3
+  p: Point = Point(x: a, y: b)
+  sum: i32 = core.i32.add.checked(left: p.x, right: p.y)
+  out result = sum
+}
+```
+
+Rules: declared field names and types are mandatory; missing/extra/duplicate fields and unknown field names are rejected. Each constructor field must reference an earlier graph value of exactly the declared type. Field aliases such as `p.x` resolve in node inputs, graph outputs, and `require`/`ensure` contracts. Aliases are scoped to one graph; structs create no runtime object and do not change Core or receipt formats.
+
+**بالعربية:** تُلزم البنية أسماء الحقول وأنواعها المعلنة، وتُرفض الحقول الناقصة أو الزائدة أو المكررة أو غير المعروفة. يجب أن يشير كل حقل عند الإنشاء إلى قيمة سابقة في الرسم البياني من النوع المطابق تمامًا. تعمل مراجع الحقول مثل `p.x` في مدخلات العقد ومخرجات الرسم وعقود `require` و`ensure`. وتظل الأسماء المستعارة محصورة داخل الرسم الواحد؛ ولا تُنشئ البنية كائنًا وقت التشغيل أو تغيّر صيغة Core أو الإيصالات.

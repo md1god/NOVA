@@ -51,7 +51,7 @@ _QUALIFIED = rf"{_IDENT}(?:\.{_IDENT})*"
 _MODULE = re.compile(rf"^module\s+({_IDENT})$")
 _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
 _ADJUSTED = re.compile(r"^adjusted_only$")
-_CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT})$")
+_CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT}(?:\.{_IDENT})?)$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(.+)$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
@@ -64,6 +64,10 @@ _TEST = re.compile(r'^test\s+"([^"]+)"\s*\{$')
 _TEST_GRAPH = re.compile(rf"^graph\s+({_IDENT})$")
 _TEST_INPUT = re.compile(rf"^input\s+({_IDENT})\s*=\s*(.+)$")
 _TEST_EXPECT = re.compile(rf"^expect\s+({_IDENT})\s*=\s*(.+)$")
+
+_STRUCT = re.compile(rf"^struct\s+({_IDENT})\s*\{{\s*$")
+_FIELD = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})$")
+_STRUCT_CTOR = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_IDENT})\s*\(([^()]*)\)\s*$")
 
 _FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
 _RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
@@ -325,7 +329,6 @@ def _check_fn(fn: dict[str, Any]) -> None:
         local_types[name] = value_type
 
 
-
 def collect_tests(source: str) -> list[dict[str, Any]]:
     "Collect NOVA Text test blocks. Does not affect parse_text output."
     if not isinstance(source, str):
@@ -397,6 +400,10 @@ def strip_test_blocks(source: str) -> str:
             out.append('')
     return '\n'.join(out) + ('\n' if source.endswith('\n') else '')
 
+
+def _resolve_alias(ref: str, aliases: dict[str, str]) -> str:
+    return aliases.get(ref, ref)
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
@@ -422,6 +429,9 @@ def parse_text(source: str) -> dict[str, Any]:
     functions: dict[str, dict[str, Any]] = {}
     fn_current: dict[str, Any] | None = None
     inline_budget = [0]
+    structs: dict[str, dict[str, str]] = {}
+    struct_current: dict[str, Any] | None = None
+    aliases: dict[str, str] = {}  # name.field -> node_ref
 
     def _inline_fn(line_no: int, node_id: str, value_type: str, op: str, args_raw: str, using: str | None, depth: int):
         if using:
@@ -520,6 +530,23 @@ def parse_text(source: str) -> dict[str, Any]:
         return out_nodes, node_id + '.' + (final_ref.split('.',1)[1] if '.' in final_ref else 'value')
 
     for line_no, line in _expand(source):
+        if struct_current is not None:
+            if line == '}':
+                if not struct_current['fields']:
+                    raise _error(line_no, f"struct {struct_current['name']!r} must declare at least one field.")
+                structs[struct_current['name']] = dict(struct_current['fields'])
+                struct_current = None
+                continue
+            mfield = _FIELD.match(line)
+            if not mfield:
+                raise _error(line_no, f"invalid struct field {line!r}; expected name: type.")
+            fname, ftype = mfield.groups()
+            if fname in struct_current['fields']:
+                raise _error(line_no, f"duplicate field {fname!r} in struct {struct_current['name']!r}.")
+            if len(struct_current['fields']) >= 64:
+                raise _error(line_no, "struct has too many fields (max 64).")
+            struct_current['fields'][fname] = ftype
+            continue
         if fn_current is not None:
             if line == '}':
                 if fn_current.get('return_ref') is None:
@@ -551,6 +578,13 @@ def parse_text(source: str) -> dict[str, Any]:
                 module["module"] = match.group(1)
                 seen_module = True
                 continue
+            match = _STRUCT.match(line)
+            if match:
+                sname = match.group(1)
+                if sname in structs or sname in functions:
+                    raise _error(line_no, f"duplicate type/fn name {sname!r}.")
+                struct_current = {"name": sname, "fields": {}, "line_no": line_no}
+                continue
             match = _FN.match(line)
             if match:
                 fname, params_raw, ret_type = match.groups()
@@ -561,6 +595,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 continue
             match = _GRAPH.match(line)
             if match:
+                aliases.clear()  # Struct aliases are scoped to their graph.
                 graph = {"name": match.group(1), "nodes": [], "outputs": {}}
                 continue
             raise _error(line_no, f"expected 'module NAME', 'fn NAME(...) -> TYPE {{', or 'graph NAME {{', got {line!r}.")
@@ -592,7 +627,11 @@ def parse_text(source: str) -> dict[str, Any]:
             continue
         match = _CONTRACT.match(line)
         if match:
-            kind, node_id = match.groups()
+            kind, ref = match.groups()
+            resolved = _resolve_alias(ref, aliases)
+            node_id, separator, output_name = resolved.partition(".")
+            if separator and output_name != "value":
+                raise _error(line_no, f"{kind} requires a scalar value reference, got {resolved!r}.")
             key = "requires" if kind == "require" else "ensures"
             if node_id in graph.setdefault(key, []):
                 raise _error(line_no, f"duplicate {kind} {node_id!r}.")
@@ -603,7 +642,8 @@ def parse_text(source: str) -> dict[str, Any]:
             name, ref = match.groups()
             if name in graph["outputs"]:
                 raise _error(line_no, f"duplicate output {name!r}.")
-            graph["outputs"][name] = ref if "." in ref else ref + ".value"
+            resolved = _resolve_alias(ref, aliases)
+            graph["outputs"][name] = resolved if "." in resolved else resolved + ".value"
             continue
         match = _CONST.match(line)
         if match:
@@ -621,6 +661,34 @@ def parse_text(source: str) -> dict[str, Any]:
                 "outputs": {"value": value_type}, "attributes": attributes,
             })
             continue
+        match = _STRUCT_CTOR.match(line)
+        if match:
+            node_id, declared_type, ctor_name, args = match.groups()
+            if ctor_name in structs and declared_type == ctor_name:
+                sdef = structs[ctor_name]
+                ctor_args = _arguments(args, line_no)
+                if set(ctor_args.keys()) != set(sdef.keys()):
+                    raise _error(line_no, f"struct {ctor_name!r} expects fields {list(sdef.keys())!r}.")
+                if any(node.get("id") == node_id for node in graph["nodes"]) or any(
+                    key.startswith(node_id + ".") for key in aliases
+                ):
+                    raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                resolved_fields: dict[str, str] = {}
+                for fname, ftype in sdef.items():
+                    ref = _resolve_alias(ctor_args[fname], aliases)
+                    base, separator, port = ref.partition(".")
+                    port = port if separator else "value"
+                    producer = next((node for node in reversed(graph["nodes"]) if node["id"] == base), None)
+                    actual_type = producer.get("outputs", {}).get(port) if producer else None
+                    if actual_type is None:
+                        raise _error(line_no, f"struct field {fname!r} must reference an earlier graph value; got {ref!r}.")
+                    if actual_type != ftype:
+                        raise _error(line_no, f"struct field {fname!r} expects {ftype}, got {actual_type}.")
+                    resolved_fields[fname] = ref
+                for fname, ref in resolved_fields.items():
+                    aliases[f"{node_id}.{fname}"] = ref
+                aliases[f"{node_id}.__struct__"] = ctor_name
+                continue
         match = _NODE.match(line)
         if match:
             node_id, value_type, op, args, using = match.groups()
@@ -661,8 +729,9 @@ def parse_text(source: str) -> dict[str, Any]:
                 inlined, _ = _inline_fn(line_no, node_id, value_type, op, args, using, 0)
                 graph["nodes"].extend(inlined)
                 continue
+            resolved_inputs = {k: _resolve_alias(v, aliases) for k, v in _arguments(args, line_no).items()}
             node = {
-                "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
+                "id": node_id, "op": op, "version": 1, "inputs": resolved_inputs,
                 "outputs": {"value": value_type}, "attributes": attributes,
             }
             if using:
