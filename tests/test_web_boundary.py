@@ -21,6 +21,22 @@ class WebBoundaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "result type"):
             validate_import(JsImport("nova_dom", "x", ("i32",), ("externref",), "dom:read"))
 
+    def test_reject_unrecognized_module_name_and_signature(self):
+        invalid = (
+            JsImport("evil", "get_text", ("i32",), ("i32",), "dom:read"),
+            JsImport("nova_dom", "exec", ("i32",), ("i32",), "dom:read"),
+            JsImport("nova_dom", "get_text", ("i32", "i32"), ("i32",), "dom:read"),
+        )
+        for imp in invalid:
+            with self.subTest(imp=imp), self.assertRaisesRegex(
+                ValueError, "signature is not allow-listed"
+            ):
+                validate_import(imp)
+
+    def test_reject_wrong_capability_for_known_import(self):
+        with self.assertRaisesRegex(ValueError, "capability is not allow-listed"):
+            validate_import(JsImport("nova_dom", "get_text", ("i32",), ("i32",), "dom:admin"))
+
     def test_reject_non_tuple_signature_fields(self):
         with self.assertRaisesRegex(ValueError, "param type"):
             validate_import(JsImport("nova_dom", "x", ["i32"], (), "dom:read"))
