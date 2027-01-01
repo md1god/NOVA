@@ -364,6 +364,17 @@ class TrustedBaseReceiptTests(unittest.TestCase):
         self.assertEqual(verify_receipt(receipt), [])
         self.assertEqual(canonical(receipt["trustedBase"]), canonical(make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})["trustedBase"]))
 
+
+    def test_legacy_v03_effect_assumption_remains_verifiable(self):
+        receipt = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        legacy = copy.deepcopy(receipt)
+        legacy["assumptions"][0]["assumption"] = (
+            "host grants the declared capability and executes the effect; "
+            "external effect output is outside this receipt"
+        )
+        legacy["digests"]["assumptions"] = digest(legacy["assumptions"])
+        self.assertEqual(verify_receipt(legacy), [])
+
     def test_effectful_receipt_with_contracts(self):
         holding = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
         self.assertEqual(holding["format"], "nova.receipt/0.3")
@@ -443,11 +454,18 @@ class TrustedBaseReceiptTests(unittest.TestCase):
             self.skipTest("node is not installed")
         valid = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
         contract = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
+        legacy = copy.deepcopy(valid)
+        legacy["assumptions"][0]["assumption"] = (
+            "host grants the declared capability and executes the effect; "
+            "external effect output is outside this receipt"
+        )
+        legacy["digests"]["assumptions"] = digest(legacy["assumptions"])
         tampered = copy.deepcopy(valid)
         tampered["assumptions"][0]["node"] = "other"
         tampered["digests"]["assumptions"] = digest(tampered["assumptions"])
-        got = run_js({"valid": valid, "contract": contract, "tampered": tampered})
+        got = run_js({"valid": valid, "legacy": legacy, "contract": contract, "tampered": tampered})
         self.assertEqual(got["valid"]["status"], "verified")
+        self.assertEqual(got["legacy"]["status"], "verified")
         self.assertEqual(got["contract"]["status"], "verified")
         self.assertEqual(got["contract"]["contracts"], "holds")
         self.assertEqual(got["tampered"]["status"], "failed")
