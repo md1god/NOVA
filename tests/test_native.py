@@ -47,8 +47,18 @@ class NativeBuildArgumentTests(unittest.TestCase):
             if hasattr(Path, "symlink_to"):
                 link = root / "linked.o"
                 link.symlink_to(obj)
-                with self.assertRaisesRegex(NovaError, "must not be a symlink"):
+                with self.assertRaisesRegex(NovaError, "symlinks"):
                     native._validate_extra_objects([link], trusted_roots=(root,))
+                nested = root / "nested"
+                nested.mkdir()
+                nested_obj = nested / "inner.o"
+                nested_obj.write_bytes(b"inner")
+                parent_link = root / "linked-parent"
+                parent_link.symlink_to(nested, target_is_directory=True)
+                with self.assertRaisesRegex(NovaError, "symlinks"):
+                    native._validate_extra_objects(
+                        [parent_link / "inner.o"], trusted_roots=(root,)
+                    )
 
     def test_compiler_timeout_must_be_positive_integer(self):
         for timeout in (0, -1, 1.5, True, "1", None):
