@@ -108,14 +108,14 @@ class NovaSbomCliTests(unittest.TestCase):
             self.assertEqual(sig['format'], 'nova-sig/0.1')
             self.assertEqual(sig['key_id'], 'ci-key')
 
-            p = self._run('verify', str(sig_path), '--key', str(key_path), '--key-id', 'ci-key', cwd=td)
+            p = self._run('verify', str(sig_path), '--artifact', str(lock_path), '--key', str(key_path), '--key-id', 'ci-key', cwd=td)
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
             verdict = json.loads(p.stdout)
             self.assertTrue(verdict['ok'])
 
             wrong_key = tmp / 'wrong.bin'
             wrong_key.write_bytes(b'wrong-key')
-            p = self._run('verify', str(sig_path), '--key', str(wrong_key), '--key-id', 'ci-key', cwd=td)
+            p = self._run('verify', str(sig_path), '--artifact', str(lock_path), '--key', str(wrong_key), '--key-id', 'ci-key', cwd=td)
             self.assertNotEqual(p.returncode, 0)
             verdict = json.loads(p.stdout)
             self.assertFalse(verdict['ok'])
@@ -128,6 +128,38 @@ class NovaSbomCliTests(unittest.TestCase):
             self.assertTrue(repro['sbom_match'])
             self.assertEqual(repro['lock_sha256'], lock['lock_sha256'])
             self.assertEqual(repro['sbom_sha256'], sbom['sbom_sha256'])
+
+    def test_cli_rejects_tampered_documents(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            manifest = {'name': 'a', 'version': '1', 'deps': [{'name': 'lib', 'version': '1', 'sha256': 'a' * 64}]}
+            (tmp / 'm.json').write_text(json.dumps(manifest), encoding='utf-8')
+            (tmp / 'key').write_bytes(b'k')
+            lock = tmp / 'lock.json'
+            sbom = tmp / 'sbom.json'
+            sig = tmp / 'sig.json'
+            for args in (('lock', 'm.json', '--out', 'lock.json'), ('sbom', 'm.json', '--out', 'sbom.json'),
+                         ('sign', 'lock.json', '--key', 'key', '--out', 'sig.json')):
+                self.assertEqual(self._run(*args, cwd=td).returncode, 0, args)
+            ok = self._run('repro-check', 'm.json', '--expect-lock', 'lock.json', '--expect-sbom', 'sbom.json', cwd=td)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+            # a different but internally consistent document is not what was signed
+            other = tmp / 'other.json'
+            other.write_text(sbom.read_text(encoding='utf-8'), encoding='utf-8')
+            p = self._run('verify', str(sig), '--artifact', str(other), '--key', 'key', cwd=td)
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+
+            lock.write_text(lock.read_text(encoding='utf-8').replace('"lib"', '"evil"'), encoding='utf-8')
+            for args in (('sign', 'lock.json', '--key', 'key'),
+                         ('verify', 'sig.json', '--artifact', 'lock.json', '--key', 'key'),
+                         ('provenance', 'lock.json', '--builder', 'b', '--source', 's')):
+                p = self._run(*args, cwd=td)
+                self.assertEqual(p.returncode, 2, args)
+                self.assertIn('does not match', p.stderr)
+            p = self._run('repro-check', 'm.json', '--expect-lock', 'lock.json', cwd=td)
+            self.assertEqual(p.returncode, 1)
+            self.assertFalse(json.loads(p.stdout)['published_match'])
 
 
 if __name__ == '__main__':

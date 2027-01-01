@@ -58,6 +58,35 @@ def provenance(lock: dict, *, builder: str, source: str) -> dict:
     return prov
 
 
+_DIGEST_FIELDS = {
+    'nova-lock/0.1': 'lock_sha256',
+    'nova-sbom/0.1': 'sbom_sha256',
+    'nova-provenance/0.1': 'provenance_sha256',
+}
+
+
+def artifact_digest(artifact: dict) -> str:
+    """Recompute the digest of a lock/SBOM/provenance document from its content.
+
+    The stored digest field is never trusted on its own: any edit to the
+    document that it does not match is rejected.
+    """
+    if not isinstance(artifact, dict) or artifact.get('format') not in _DIGEST_FIELDS:
+        raise ValueError('unsupported artifact format')
+    name = _DIGEST_FIELDS[artifact['format']]
+    if artifact['format'] == 'nova-lock/0.1':
+        if set(artifact) != {'format', 'deps', name}:
+            raise ValueError('unexpected lock fields')
+        body = {'deps': artifact['deps']}
+    else:
+        body = {k: v for k, v in artifact.items() if k != name}
+    encoded = json.dumps(body, sort_keys=True, separators=(',', ':')).encode()
+    digest = hashlib.sha256(encoded).hexdigest()
+    if artifact.get(name) != digest:
+        raise ValueError(f'{name} does not match the document content')
+    return digest
+
+
 def sign_digest(digest_hex: str, key: bytes, *, key_id: str = 'default') -> dict:
     if not isinstance(key, (bytes, bytearray)) or not key:
         raise ValueError('key required')
