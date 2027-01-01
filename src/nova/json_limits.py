@@ -16,11 +16,15 @@ def preflight_json_tokens(text: str, where: str = "JSON document") -> None:
     index = 0
     length = len(text)
     whitespace = " \t\r\n"
-    delimiters = whitespace + ",:]}"
+    delimiters = whitespace + ",:"
 
     while index < length:
         char = text[index]
         if char in delimiters:
+            index += 1
+            continue
+        if char in "]}":
+            depth = max(0, depth - 1)
             index += 1
             continue
 
@@ -43,9 +47,6 @@ def preflight_json_tokens(text: str, where: str = "JSON document") -> None:
                 raise NovaError(
                     f"{where} exceeds maximum JSON nesting depth {MAX_JSON_DEPTH}."
                 )
-            index += 1
-        elif char in "]}":
-            depth = max(0, depth - 1)
             index += 1
         else:
             while index < length and text[index] not in delimiters:
