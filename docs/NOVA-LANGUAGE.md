@@ -401,4 +401,6 @@ graph main {
 }
 ```
 
-Rules: declared field names/types are required; missing/extra/duplicate/unknown fields rejected. Field access (`p.x`) resolves to the bound node ref; type mismatches are caught by normal Core validation/execution.
+Rules: declared field names and types are mandatory; missing/extra/duplicate fields and unknown field names are rejected. Each constructor field must reference an earlier graph value of exactly the declared type. Field aliases such as `p.x` resolve in node inputs, graph outputs, and `require`/`ensure` contracts. Aliases are scoped to one graph; structs create no runtime object and do not change Core or receipt formats.
+
+**بالعربية:** تُلزم البنية أسماء الحقول وأنواعها المعلنة، وتُرفض الحقول الناقصة أو الزائدة أو المكررة أو غير المعروفة. يجب أن يشير كل حقل عند الإنشاء إلى قيمة سابقة في الرسم البياني من النوع المطابق تمامًا. تعمل مراجع الحقول مثل `p.x` في مدخلات العقد ومخرجات الرسم وعقود `require` و`ensure`. وتظل الأسماء المستعارة محصورة داخل الرسم الواحد؛ ولا تُنشئ البنية كائنًا وقت التشغيل أو تغيّر صيغة Core أو الإيصالات.
