@@ -101,4 +101,22 @@ class PkgTests(unittest.TestCase):
             out2 = json.loads(r2.stdout)
             self.assertEqual(out2['manifest']['name'], 'hello')
 
+    def test_resolve_rejects_tampered_payload_name_version(self):
+        import hashlib, json, tempfile
+        from pathlib import Path
+        from nova.packages import LocalRegistry, PackageManifest
+        with tempfile.TemporaryDirectory() as d:
+            reg = LocalRegistry(Path(d))
+            m = PackageManifest("demo","1.0.0",[])
+            reg.publish(m)
+            meta = Path(d)/"manifests"/"demo"/"1.0.0.json"
+            info = json.loads(meta.read_text())
+            bad = json.dumps({"manifest":{"name":"evil","version":"9.9.9","deps":[]},"lock":{"bad":True}}, sort_keys=True, separators=(",",":")).encode()
+            bad_digest = hashlib.sha256(bad).hexdigest()
+            (Path(d)/"cache"/bad_digest).write_bytes(bad)
+            info["digest"] = bad_digest
+            meta.write_text(json.dumps(info))
+            with self.assertRaisesRegex(ValueError, "name/version mismatch"):
+                reg.resolve("demo","1.0.0")
+
 if __name__=='__main__': unittest.main()
