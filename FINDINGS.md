@@ -389,7 +389,7 @@ Post-merge verification on `main` commit `ff92ac8` ([run 51604581069](https://gi
 ## Receipt replay side-effect isolation and CLI/signature checks
 
 - **Discovered:** `_noop_grants` created real network/database capabilities; `verify_receipt` could start loopback services and shared a process-global SQLite directory. The CLI followed final symlinks and could block on special files. Signature verification canonicalized before validating the key and ignored unknown wrapper fields.
-- **Implemented (verification pending):** PR #685 replaces the shared temp directory with per-receipt inert replay state; platform effects use deterministic in-memory substitutes. The CLI opens regular files with `O_NOFOLLOW`/`O_NONBLOCK`; signature wrappers require the exact field set and validate key/receipt canonicalization safely.
+- **Implemented (verification pending):** PR #685 replaces the shared temp directory with per-receipt inert replay state; each verification backend receives an independent replay state, and platform effects use deterministic in-memory substitutes. The CLI opens regular files with `O_NOFOLLOW`/`O_NONBLOCK`; signature wrappers require the exact field set and validate key/receipt canonicalization safely.
 - **Regression coverage:** Host network/SQLite calls are patched to fail during effectful receipt creation and verification; tests cover separate per-receipt state, symlink/FIFO rejection, unknown fields, invalid keys and non-canonical payloads.
 - **Evidence status:** Exact-head CI is pending.
 
