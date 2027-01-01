@@ -1,0 +1,12 @@
+[package]
+name = "nova_ffi"
+version = "0.1.0"
+edition = "2021"
+description = "NOVA Rust FFI bindings with explicit ownership and error contracts"
+license = "MIT"
+
+[lib]
+name = "nova_ffi"
+path = "src/lib.rs"
+
+[workspace]
