@@ -1105,7 +1105,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Discovered:** `_scope_root` rejected only a symlink at the final scope component; `resolve()` silently followed symlinked ancestors. The descriptor-open path did not reject hard-linked regular files.
 - **Implemented (verification pending):** PR #687 traverses the original scope path using `dir_fd` plus `O_NOFOLLOW` before resolving it, and rejects targets whose `st_nlink` is not exactly one.
 - **Regression coverage:** Symlinked scope ancestors and hard-linked targets are rejected.
-- **Evidence status:** Exact-head CI is pending. The file reader still fails closed when secure descriptor-relative open primitives are unavailable.
+- **Evidence status:** Merged on main. The file reader still fails closed when secure descriptor-relative open primitives are unavailable.
 
 ## Repository branch hygiene guard — 2026-12-30
 
