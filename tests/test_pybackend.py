@@ -205,7 +205,7 @@ graph main {
         with patch.object(pybackend, "validate_module", wraps=pybackend.validate_module) as validate:
             compiled = pybackend.compile_graph(module)
         self.assertEqual(validate.call_count, 1)
-        self.assertEqual(compiled.run({"start": 7}), {"result": 7})
+        self.assertEqual(compiled.run(inputs={"start": 7}), {"result": 7})
 
 
 if __name__ == "__main__":
