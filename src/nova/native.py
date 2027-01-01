@@ -233,25 +233,35 @@ def _validate_extra_objects(
         if not isinstance(item, (str, Path)) or not str(item):
             raise NovaError("Native extra object path must be a non-empty path.")
         path = Path(item)
+        lexical = path if path.is_absolute() else Path.cwd() / path
         try:
-            if path.is_symlink():
-                raise NovaError(f"Native extra object must not be a symlink: {path}")
-            resolved = path.resolve(strict=True)
-            trusted = False
+            trusted_root = None
+            relative = None
             for root in roots:
                 try:
-                    resolved.relative_to(root)
-                    trusted = True
+                    relative = lexical.relative_to(root)
+                    trusted_root = root
                     break
                 except ValueError:
                     continue
-            if not trusted:
+            if trusted_root is None or relative is None:
                 raise NovaError(
                     f"Native extra object must be inside a private trusted directory: {path}"
                 )
+            if any(part in ("", ".", "..") for part in relative.parts):
+                raise NovaError(f"Native extra object path traversal is not allowed: {path}")
+            current = trusted_root
+            for component in relative.parts:
+                current = current / component
+                if current.is_symlink():
+                    raise NovaError(f"Native extra object path must not contain symlinks: {path}")
+            resolved = lexical.resolve(strict=True)
+            resolved.relative_to(trusted_root)
             info = resolved.stat()
         except NovaError:
             raise
+        except ValueError:
+            raise NovaError(f"Native extra object escapes its trusted directory: {path}") from None
         except FileNotFoundError:
             raise NovaError(f"Native extra object does not exist: {path}") from None
         except (OSError, RuntimeError):
