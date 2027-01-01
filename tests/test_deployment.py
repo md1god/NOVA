@@ -1,14 +1,16 @@
 import hashlib
 import json
 import os
+from io import BytesIO
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 from nova.deployment import (
-    DeployArtifact, create_package, sign_manifest,
+    MANIFEST_NAME, DeployArtifact, create_package, sign_manifest,
     verify_manifest_signature, verify_package,
 )
 
@@ -32,14 +34,37 @@ class DeployTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "traverse"):
             DeployArtifact("app", "../escape", "0" * 64).validate()
 
-    def test_hmac_signature_verification_and_tamper_rejection(self):
+    def test_hmac_signature_covers_permissions_and_rejects_unknown_fields(self):
         artifact = DeployArtifact("app", "app.bin", "a" * 64)
-        signed = sign_manifest([artifact], "release-ci", KEY, key_id="test")
+        signed = sign_manifest(
+            [artifact], "release-ci", KEY, key_id="test",
+            permissions=["network", "camera"],
+        )
         self.assertTrue(verify_manifest_signature(signed, KEY))
         self.assertFalse(verify_manifest_signature(signed, b"wrong-key"))
-        changed = json.loads(json.dumps(signed))
-        changed["artifacts"][0]["sha256"] = "b" * 64
-        self.assertFalse(verify_manifest_signature(changed, KEY))
+
+        changed_artifact = json.loads(json.dumps(signed))
+        changed_artifact["artifacts"][0]["sha256"] = "b" * 64
+        self.assertFalse(verify_manifest_signature(changed_artifact, KEY))
+
+        changed_permissions = json.loads(json.dumps(signed))
+        changed_permissions["permissions"] = ["camera", "network"]
+        self.assertFalse(verify_manifest_signature(changed_permissions, KEY))
+
+        unknown_manifest_field = json.loads(json.dumps(signed))
+        unknown_manifest_field["unsigned_extension"] = "not covered"
+        with self.assertRaisesRegex(ValueError, "unknown fields"):
+            verify_manifest_signature(unknown_manifest_field, KEY)
+
+        unknown_artifact_field = json.loads(json.dumps(signed))
+        unknown_artifact_field["artifacts"][0]["permissions"] = ["camera"]
+        with self.assertRaisesRegex(ValueError, "artifact has"):
+            verify_manifest_signature(unknown_artifact_field, KEY)
+
+        unknown_signature_field = json.loads(json.dumps(signed))
+        unknown_signature_field["signature"]["note"] = "untrusted"
+        with self.assertRaisesRegex(ValueError, "signature has"):
+            verify_manifest_signature(unknown_signature_field, KEY)
 
     def test_deterministic_package_and_payload_verification(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -56,6 +81,51 @@ class DeployTests(unittest.TestCase):
             tampered[-10] ^= 1
             with self.assertRaises(ValueError):
                 verify_package(bytes(tampered), KEY)
+
+    def test_package_rejects_permissions_added_after_signing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = b"permission-bound release"
+            (root / "app.bin").write_bytes(payload)
+            artifact = DeployArtifact("app", "app.bin", hashlib.sha256(payload).hexdigest())
+            package = create_package(
+                root, [artifact], "release-ci", KEY, permissions=["filesystem"]
+            )
+
+            with zipfile.ZipFile(BytesIO(package), "r") as archive:
+                entries = {name: archive.read(name) for name in archive.namelist()}
+            manifest = json.loads(entries[MANIFEST_NAME].decode("utf-8"))
+            manifest["permissions"] = ["camera", "network"]
+            entries[MANIFEST_NAME] = json.dumps(
+                manifest, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+
+            tampered_output = BytesIO()
+            with zipfile.ZipFile(tampered_output, "w", compression=zipfile.ZIP_STORED) as archive:
+                for name, data in entries.items():
+                    archive.writestr(name, data)
+
+            with self.assertRaisesRegex(ValueError, "signature verification failed"):
+                verify_package(tampered_output.getvalue(), KEY)
+
+    def test_package_rejects_unknown_manifest_fields(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = b"strict manifest"
+            (root / "app.bin").write_bytes(payload)
+            artifact = DeployArtifact("app", "app.bin", hashlib.sha256(payload).hexdigest())
+            package = create_package(root, [artifact], "release-ci", KEY)
+            with zipfile.ZipFile(BytesIO(package), "r") as archive:
+                entries = {name: archive.read(name) for name in archive.namelist()}
+            manifest = json.loads(entries[MANIFEST_NAME].decode("utf-8"))
+            manifest["untrusted"] = "must be rejected"
+            entries[MANIFEST_NAME] = json.dumps(manifest).encode("utf-8")
+            tampered_output = BytesIO()
+            with zipfile.ZipFile(tampered_output, "w", compression=zipfile.ZIP_STORED) as archive:
+                for name, data in entries.items():
+                    archive.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "unknown fields"):
+                verify_package(tampered_output.getvalue(), KEY)
 
     def test_package_rejects_symlink_escape_and_wrong_digest(self):
         with tempfile.TemporaryDirectory() as temp, tempfile.TemporaryDirectory() as outside:
