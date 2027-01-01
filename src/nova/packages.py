@@ -142,5 +142,16 @@ class LocalRegistry:
         if not meta.exists():
             raise KeyError(f'{name}@{version}')
         info = json.loads(meta.read_text(encoding='utf-8'))
-        payload = self.cache.get(info['digest'])
-        return json.loads(payload.decode('utf-8'))
+        if info.get('name') != name or info.get('version') != version:
+            raise ValueError('registry metadata name/version mismatch')
+        digest = info.get('digest')
+        if not isinstance(digest, str):
+            raise ValueError('registry metadata digest missing')
+        payload = self.cache.get(digest)
+        data = json.loads(payload.decode('utf-8'))
+        manifest = data.get('manifest')
+        if not isinstance(manifest, dict):
+            raise ValueError('package payload manifest missing')
+        if manifest.get('name') != name or manifest.get('version') != version:
+            raise ValueError('package payload name/version mismatch')
+        return data
