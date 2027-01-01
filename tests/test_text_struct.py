@@ -184,6 +184,21 @@ graph second {
         with self.assertRaises(NovaError):
             validate_module(module)
 
+
+    def test_struct_binding_name_cannot_be_reused_by_a_later_node(self):
+        source = """struct Point {
+  x: i32
+}
+graph main {
+  value: i32 = const 1
+  point: Point = Point(x: value)
+  point: i32 = const 2
+  out result = point.x
+}
+"""
+        with self.assertRaisesRegex(NovaError, "duplicate graph value name 'point'"):
+            parse_text(source)
+
     def test_struct_declarations_do_not_add_core_nodes_or_change_plain_programs(self):
         with_struct = parse_text(STRUCT_SOURCE)
         without_struct = parse_text(PLAIN_SOURCE)
