@@ -182,6 +182,7 @@ class NativeDebugSourceMapTests(unittest.TestCase):
             self.assertEqual(meta["kind"], "object")
             self.assertTrue(meta["debug"])
             self.assertTrue(obj.exists())
+            obj.chmod(0o600)
             self.assertTrue(map_path.exists())
             self.assertEqual(json.loads(map_path.read_text(encoding="utf-8")),
                              native.build_source_map(sample_module(), "main"))
@@ -214,6 +215,7 @@ class NativeLinkerIntegrationTests(unittest.TestCase):
             td = Path(directory)
             obj_path = td / "main.o"
             obj = native.compile_object(module, obj_path, debug=True)
+            obj_path.chmod(0o600)
             self.assertEqual(obj.path, obj_path)
             self.assertEqual(obj.graph, "main")
             self.assertTrue(obj.debug)
@@ -223,6 +225,7 @@ class NativeLinkerIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(NovaError, "pass --force"):
                 native.compile_object(module, obj_path)
             native.compile_object(module, obj_path, force=True)
+            obj_path.chmod(0o600)
 
             linked = native.link_objects([obj_path], td / "linked", link_flags=("-lm",))
             self.assertEqual(linked.executable, td / "linked")
@@ -251,6 +254,7 @@ class NativeLinkerIntegrationTests(unittest.TestCase):
                 capture_output=True, text=True, check=False, timeout=30,
             )
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            extra_o.chmod(0o600)
             exe = td / "with-extra"
             build = native.build_executable(
                 module, exe, link_flags=("-lm",), extra_objects=(extra_o,),
