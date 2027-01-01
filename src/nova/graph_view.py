@@ -62,6 +62,55 @@ def build_source_machine_inspection(graph: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def build_source_to_c_inspection(module: Mapping[str, Any], graph_name: str | None = None) -> dict[str, Any]:
+    """Map source graph nodes to generated C backend output (source-to-machine inspection)."""
+    from . import core
+    from .native import compile_graph
+
+    graphs = {g.get('name'): g for g in module.get('graphs', []) if isinstance(g, dict)}
+    selected = core.default_graph_name(list(graphs)) if graph_name is None else graph_name
+    if selected not in graphs:
+        raise ValueError(f"unknown graph: {selected}")
+    graph = graphs[selected]
+    prog = compile_graph(dict(module), graph_name=selected)
+    c_source = prog.source
+    c_lines = c_source.splitlines()
+
+    # Same mapping as native.compile_graph: ordered by validated schedule, local name n{index}.
+    orders = core.validate_module(dict(module))
+    nodes = {node['id']: node for node in graph.get('nodes', []) if isinstance(node, dict)}
+    ordered = [nodes[node_id] for node_id in orders[selected]]
+    local = {node['id']: f"n{index}" for index, node in enumerate(ordered)}
+
+    mappings = []
+    for index, node in enumerate(ordered):
+        nid = node['id']
+        symbol = local[nid]
+        # lines where the C symbol is assigned/declared/used or node id appears in diagnostics
+        line_refs = []
+        snippets = []
+        for ln, text in enumerate(c_lines, 1):
+            if symbol in text or f"Node {nid}:" in text or f"precondition failed: {nid}" in text or f"invalid bool input {nid}" in text or f"invalid i32 input {nid}" in text:
+                line_refs.append(ln)
+                if len(snippets) < 4:
+                    snippets.append(text.strip())
+        mappings.append({
+            'source_node': nid,
+            'op': node.get('op'),
+            'source': _node_source(node),
+            'c_symbol': symbol,
+            'c_line_numbers': line_refs,
+            'c_snippets': snippets,
+        })
+    return {
+        'format': 'nova.source-to-c-inspection/0.1',
+        'graph': selected,
+        'backend': 'c-reference',
+        'c_source': c_source,
+        'mappings': mappings,
+    }
+
+
 def build_graph_view(graph: Mapping[str, Any]) -> dict[str, Any]:
     name = graph.get('name') or '<graph>'
     nodes = graph.get('nodes', [])

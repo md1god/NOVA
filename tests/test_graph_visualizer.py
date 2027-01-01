@@ -6,9 +6,31 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from nova.graph_view import build_graph_view, build_module_view, build_source_machine_inspection
+from nova.graph_view import (
+    build_graph_view,
+    build_module_view,
+    build_source_machine_inspection,
+    build_source_to_c_inspection,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _sample_module():
+    return {
+        'format': 'nova.graph/0.1',
+        'module': 'demo',
+        'graphs': [{
+            'name': 'main',
+            'nodes': [
+                {'id': 'a', 'op': 'core.const', 'version': 1, 'inputs': {}, 'outputs': {'value': 'i32'}, 'attributes': {'value': 1}},
+                {'id': 'b', 'op': 'core.const', 'version': 1, 'inputs': {}, 'outputs': {'value': 'i32'}, 'attributes': {'value': 2}},
+                {'id': 'sum', 'op': 'core.i32.add.checked', 'version': 1,
+                 'inputs': {'left': 'a.value', 'right': 'b.value'}, 'outputs': {'value': 'i32'}, 'attributes': {}},
+            ],
+            'outputs': {'out': 'sum.value'},
+        }],
+    }
 
 
 class GraphVisualizerTests(unittest.TestCase):
@@ -41,7 +63,6 @@ class GraphVisualizerTests(unittest.TestCase):
             p = root / name
             self.assertTrue(p.exists(), name)
             self.assertIn('graph', p.read_text(encoding='utf-8').lower())
-        # source-to-machine inspection is surfaced in the viewer
         html = (root / 'web/graph-viewer.html').read_text(encoding='utf-8').lower()
         self.assertIn('source-to-machine inspection', html)
 
@@ -63,29 +84,16 @@ class GraphVisualizerTests(unittest.TestCase):
         steps = insp['steps']
         self.assertEqual([s['step'] for s in steps], [1, 2, 3])
         self.assertEqual([s['source_node'] for s in steps], ['a', 'b', 'sum'])
-        # machine step includes source location and read/write mapping
         by_node = {s['source_node']: s for s in steps}
         self.assertEqual(by_node['a']['source']['line'], 1)
         self.assertEqual(by_node['sum']['reads']['left'], 'a.value')
         self.assertEqual(by_node['sum']['writes']['value'], 'i32')
         self.assertEqual(by_node['sum']['wave'], 1)
-        # embedded in graph view too
         view = build_graph_view(graph)
         self.assertEqual(view['inspection']['steps'][-1]['source_node'], 'sum')
 
     def test_cli_real_path_emits_graph_view_and_inspection(self):
-        module = {
-            'format': 'nova.ir/0.1',
-            'module': 'demo',
-            'graphs': [{
-                'name': 'main',
-                'nodes': [
-                    {'id': 'a', 'op': 'core.const', 'args': {'value': 1}, 'outputs': {'value': 'i32'}},
-                    {'id': 'b', 'op': 'core.const', 'args': {'value': 2}, 'outputs': {'value': 'i32'}},
-                    {'id': 'sum', 'op': 'core.i32.add.checked', 'inputs': {'left': 'a.value', 'right': 'b.value'}, 'outputs': {'value': 'i32'}},
-                ],
-            }],
-        }
+        module = _sample_module()
         with tempfile.TemporaryDirectory() as td:
             mod = Path(td) / 'mod.json'
             mod.write_text(json.dumps(module), encoding='utf-8')
@@ -98,13 +106,50 @@ class GraphVisualizerTests(unittest.TestCase):
             self.assertEqual(view['format'], 'nova.graph-view/0.1')
             self.assertEqual(view['order'], ['a', 'b', 'sum'])
             self.assertIn('inspection', view)
-            # inspect mode
             proc2 = subprocess.run([sys.executable, str(ROOT / 'tools' / 'nova_graph.py'), str(mod), '--graph', 'main', '--inspect'],
                                    capture_output=True, text=True, env=env)
             self.assertEqual(proc2.returncode, 0, proc2.stderr)
             insp = json.loads(proc2.stdout)
             self.assertEqual(insp['format'], 'nova.source-machine-inspection/0.1')
             self.assertEqual(insp['steps'][2]['source_node'], 'sum')
+
+    def test_source_nodes_map_to_c_backend_output(self):
+        module = _sample_module()
+        insp = build_source_to_c_inspection(module, 'main')
+        self.assertEqual(insp['format'], 'nova.source-to-c-inspection/0.1')
+        self.assertEqual(insp['backend'], 'c-reference')
+        by_node = {m['source_node']: m for m in insp['mappings']}
+        self.assertEqual(set(by_node), {'a', 'b', 'sum'})
+        # each source node maps to a C symbol and concrete C lines in generated C
+        self.assertEqual(by_node['a']['c_symbol'], 'n0')
+        self.assertEqual(by_node['b']['c_symbol'], 'n1')
+        self.assertEqual(by_node['sum']['c_symbol'], 'n2')
+        c_lines = insp['c_source'].splitlines()
+        for nid, sym in [('a', 'n0'), ('b', 'n1'), ('sum', 'n2')]:
+            m = by_node[nid]
+            self.assertTrue(m['c_line_numbers'], nid)
+            # mapped line numbers actually contain the C symbol in C backend output
+            self.assertTrue(any(sym in c_lines[i - 1] for i in m['c_line_numbers']), (nid, m))
+        # the add node maps to actual C statements emitted by the C backend
+        sum_text = '\n'.join(c_lines[i - 1] for i in by_node['sum']['c_line_numbers'])
+        self.assertIn('n2', sum_text)
+        self.assertTrue(any('wide_n2' in c_lines[i - 1] or 'int32_t n2' in c_lines[i - 1] for i in by_node['sum']['c_line_numbers']))
+
+    def test_cli_c_inspect_real_path(self):
+        module = _sample_module()
+        with tempfile.TemporaryDirectory() as td:
+            mod = Path(td) / 'mod.json'
+            mod.write_text(json.dumps(module), encoding='utf-8')
+            env = os.environ.copy()
+            env.pop('PYTHONPATH', None)
+            proc = subprocess.run([sys.executable, str(ROOT / 'tools' / 'nova_graph.py'), str(mod), '--graph', 'main', '--c-inspect'],
+                                  capture_output=True, text=True, env=env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            insp = json.loads(proc.stdout)
+            self.assertEqual(insp['format'], 'nova.source-to-c-inspection/0.1')
+            self.assertEqual(insp['backend'], 'c-reference')
+            syms = {m['source_node']: m['c_symbol'] for m in insp['mappings']}
+            self.assertEqual(syms['sum'], 'n2')
 
 
 if __name__ == '__main__':
