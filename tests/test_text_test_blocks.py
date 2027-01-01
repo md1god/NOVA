@@ -14,6 +14,12 @@ class TextTestBlocksTests(unittest.TestCase):
         mod = parse_text(src)
         self.assertEqual(len(mod["graphs"]), 1)
 
+    def test_parse_rejects_unterminated_test_block(self):
+        src = (ROOT / "examples/test_blocks.nova").read_text(encoding="utf-8")
+        src = src.rsplit('test "adds" {', 1)[0] + 'test "unfinished" {\\n  graph main\\n  expect result = 5\\n'
+        with self.assertRaisesRegex(Exception, "unterminated test"):
+            parse_text(src)
+
     def test_graph_fingerprint_unchanged(self):
         src = (ROOT / "examples/test_blocks.nova").read_text()
         with_test = parse_text(src)
