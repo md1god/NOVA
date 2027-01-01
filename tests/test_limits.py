@@ -131,16 +131,16 @@ class BudgetMeterValidationTests(unittest.TestCase):
                         charge(invalid)
 
     def test_meter_counts_runtime_nodes_memory_and_recursion(self):
-        module = module([graph("g", [const("a")])])
+        mod = module([graph("g", [const("a")])])
         from nova.core import execute_module
         meter = BudgetMeter(Budgets(cpu_steps=2, memory_bytes=32, recursion_depth=1))
-        execute_module(module, budget_meter=meter)
+        execute_module(mod, budget_meter=meter)
         self.assertEqual(meter.cpu_steps, 1)
         self.assertGreater(meter.memory_bytes, 0)
         self.assertEqual(meter.recursion_depth, 0)
         tight = BudgetMeter(Budgets(cpu_steps=0))
         with self.assertRaisesRegex(RuntimeError, "cpu_steps budget exceeded"):
-            execute_module(module, budget_meter=tight)
+            execute_module(mod, budget_meter=tight)
 
 
 if __name__ == "__main__":
