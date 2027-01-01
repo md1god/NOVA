@@ -17,9 +17,13 @@ def _manifest_path(project_dir: Path) -> Path:
 def _resolve_within(project_dir: Path, rel: str, label: str) -> Path:
     if not isinstance(rel, str) or not rel.strip():
         raise ValueError(f"invalid project manifest: {label}")
+    if "\x00" in rel:
+        raise ValueError(f"invalid project manifest: {label}")
     candidate = Path(rel)
     if candidate.is_absolute():
         raise ValueError(f"invalid project manifest: {label} must be relative")
+    if any(part == ".." for part in rel.replace("\\", "/").split("/")):
+        raise ValueError(f"invalid project manifest: {label} must not contain '..'")
     root = project_dir.resolve()
     resolved = (root / candidate).resolve()
     try:
@@ -47,8 +51,8 @@ def load_project(path: str):
 def init_project(project_dir: Path, *, name: str, entry: str = "src/main.nova.json", force: bool = False) -> dict:
     if not isinstance(name, str) or not name.strip():
         raise ValueError("invalid project manifest: name")
-    project_dir.mkdir(parents=True, exist_ok=True)
     entry_path = _resolve_within(project_dir, entry, "entry")
+    project_dir.mkdir(parents=True, exist_ok=True)
     manifest = {
         "format": "nova.project/0.1",
         "name": name,
