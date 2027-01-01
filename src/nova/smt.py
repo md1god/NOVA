@@ -279,8 +279,8 @@ def check_smt(spec: dict) -> dict:
         raise ValueError('unsupported format')
     name = str(spec.get('name', 'property'))
     vars_spec = spec.get('vars')
-    if not isinstance(vars_spec, dict) or not vars_spec:
-        raise ValueError('vars must be a non-empty object')
+    if not isinstance(vars_spec, dict):
+        raise ValueError('vars must be an object')
     if len(vars_spec) > MAX_SMT_VARS:
         raise ValueError('too many vars')
     env: dict[str, Any] = {}

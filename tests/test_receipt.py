@@ -360,9 +360,20 @@ class TrustedBaseReceiptTests(unittest.TestCase):
         self.assertEqual(step["node"], "t")
         self.assertEqual(step["op"], "core.i32.trace")
         self.assertEqual(step["effects"], ["trace.write"])
-        self.assertIn("host grants", step["assumption"])
+        self.assertIn("deterministic in-memory replay stubs", step["assumption"])
         self.assertEqual(verify_receipt(receipt), [])
         self.assertEqual(canonical(receipt["trustedBase"]), canonical(make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})["trustedBase"]))
+
+
+    def test_legacy_v03_effect_assumption_remains_verifiable(self):
+        receipt = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
+        legacy = copy.deepcopy(receipt)
+        legacy["assumptions"][0]["assumption"] = (
+            "host grants the declared capability and executes the effect; "
+            "external effect output is outside this receipt"
+        )
+        legacy["digests"]["assumptions"] = digest(legacy["assumptions"])
+        self.assertEqual(verify_receipt(legacy), [])
 
     def test_effectful_receipt_with_contracts(self):
         holding = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
@@ -443,14 +454,156 @@ class TrustedBaseReceiptTests(unittest.TestCase):
             self.skipTest("node is not installed")
         valid = make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})
         contract = make_receipt(parse_text(TRACE_CONTRACT_SOURCE), inputs={"x": 2})
+        legacy = copy.deepcopy(valid)
+        legacy["assumptions"][0]["assumption"] = (
+            "host grants the declared capability and executes the effect; "
+            "external effect output is outside this receipt"
+        )
+        legacy["digests"]["assumptions"] = digest(legacy["assumptions"])
         tampered = copy.deepcopy(valid)
         tampered["assumptions"][0]["node"] = "other"
         tampered["digests"]["assumptions"] = digest(tampered["assumptions"])
-        got = run_js({"valid": valid, "contract": contract, "tampered": tampered})
+        got = run_js({"valid": valid, "legacy": legacy, "contract": contract, "tampered": tampered})
         self.assertEqual(got["valid"]["status"], "verified")
+        self.assertEqual(got["legacy"]["status"], "verified")
         self.assertEqual(got["contract"]["status"], "verified")
         self.assertEqual(got["contract"]["contracts"], "holds")
         self.assertEqual(got["tampered"]["status"], "failed")
+
+class ReceiptSideEffectIsolationTests(unittest.TestCase):
+    def test_effectful_receipts_do_not_open_network_or_database_resources(self):
+        from contextlib import ExitStack
+        from unittest.mock import patch
+        from nova import platform_apis
+
+        network = parse_text("""
+graph main {
+  capability net: Network.Client
+  input message: bytes
+  echoed: bytes = core.net.tcp.echo(message: message) using net
+  out value = echoed
+}
+""")
+        database = parse_text("""
+graph main {
+  capability db: Database.ReadWrite
+  path: str = const "receipt.db"
+  key: str = const "k"
+  value: str = const "v"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                platform_apis, "tcp_echo_roundtrip",
+                side_effect=AssertionError("receipt replay opened a TCP socket"),
+            ))
+            stack.enter_context(patch.object(
+                platform_apis, "db_put_get_fd",
+                side_effect=AssertionError("receipt replay opened SQLite"),
+            ))
+            net_receipt = make_receipt(network, inputs={"message": [112, 105, 110, 103]})
+            db_receipt = make_receipt(database)
+            self.assertEqual(verify_receipt(net_receipt), [])
+            self.assertEqual(verify_receipt(db_receipt), [])
+
+    def test_receipt_verifier_uses_independent_effect_state_per_backend(self):
+        from contextlib import ExitStack
+        from unittest.mock import patch
+
+        module = parse_text("""
+graph main {
+  capability db: Database.ReadWrite
+  path: str = const "state.db"
+  key: str = const "k"
+  value: str = const "v"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        receipt = make_receipt(module)
+        states = {}
+        original_interpreter = receipt_module.execute_module
+        original_python = receipt_module.execute_module_compiled
+
+        def capture(label, original):
+            def wrapped(program, graph, grants, inputs, *args, **kwargs):
+                states[label] = grants["db"].receipt_state
+                return original(program, graph, grants, inputs, *args, **kwargs)
+            return wrapped
+
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                receipt_module, "execute_module",
+                side_effect=capture("interpreter", original_interpreter),
+            ))
+            stack.enter_context(patch.object(
+                receipt_module, "execute_module_compiled",
+                side_effect=capture("python", original_python),
+            ))
+            self.assertEqual(verify_receipt(receipt), [])
+        self.assertIn("interpreter", states)
+        self.assertIn("python", states)
+        self.assertIsNot(states["interpreter"], states["python"])
+
+    def test_receipt_noop_grants_have_independent_state_per_receipt(self):
+        from nova.receipt import _noop_grants
+        module = parse_text("""
+graph main {
+  capability db: Database.ReadWrite
+  path: str = const "state.db"
+  key: str = const "k"
+  value: str = const "v"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        first = _noop_grants(module, "main")["db"]
+        second = _noop_grants(module, "main")["db"]
+        self.assertIsNot(first.receipt_state, second.receipt_state)
+        self.assertFalse(hasattr(receipt_module, "_RECEIPT_DB_SCOPE"))
+
+    def test_receipt_cli_rejects_symlink_and_fifo(self):
+        import os
+        import tempfile
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from pathlib import Path
+        from nova.receipt import main as receipt_main
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            regular = root / "receipt.json"
+            regular.write_text("{}", encoding="utf-8")
+            link = root / "receipt-link.json"
+            link.symlink_to(regular)
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                status = receipt_main(["verify", str(link)])
+            self.assertEqual(status, 2)
+            self.assertTrue(stderr.getvalue())
+            if hasattr(os, "mkfifo"):
+                fifo = root / "receipt.fifo"
+                os.mkfifo(fifo)
+                stderr = StringIO()
+                with redirect_stderr(stderr):
+                    status = receipt_main(["verify", str(fifo)])
+                self.assertEqual(status, 2)
+                self.assertIn("regular file", stderr.getvalue())
+
+    def test_signature_wrapper_rejects_unknown_fields_and_invalid_keys_safely(self):
+        base = make_receipt(parse_text(SRC), inputs={"x": 1, "y": 2})
+        signed = receipt_module.sign_receipt(base, key=b"secret", key_id="k1")
+        unknown = dict(signed, extra="ignored?")
+        self.assertTrue(receipt_module.verify_receipt_signature(unknown, key=b"secret"))
+        self.assertTrue(receipt_module.verify_receipt_signature(signed, key=b""))
+        malformed = dict(signed, receipt={"value": float("nan")})
+        self.assertIn(
+            "receipt is not canonically serialisable",
+            receipt_module.verify_receipt_signature(malformed, key=b"secret"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
