@@ -10,7 +10,14 @@ import zipfile
 
 
 MANIFEST_NAME = "nova-deployment.json"
+MANIFEST_FORMAT = "nova-deployment-manifest/1.0"
+SIGNATURE_FORMAT = "nova-deploy-signature/1.0"
 _SHA256 = set("0123456789abcdef")
+_MANIFEST_FIELDS = frozenset({
+    "format", "signer", "permissions", "artifacts", "manifest_sha256", "signature"
+})
+_ARTIFACT_FIELDS = frozenset({"name", "path", "sha256"})
+_SIGNATURE_FIELDS = frozenset({"format", "algorithm", "key_id", "value"})
 
 
 @dataclass(frozen=True)
@@ -43,8 +50,34 @@ class DeployArtifact:
 
 
 def _manifest_body(artifacts: list[DeployArtifact], signer: str) -> bytes:
+    """Preserve the original unsigned digest format for legacy callers."""
     items = [{"name": a.name, "path": a.path, "sha256": a.sha256} for a in artifacts]
     return json.dumps({"signer": signer, "artifacts": items}, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _canonical_json(value: dict) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def _signed_manifest_body(
+    signer: str,
+    permissions: list[str],
+    artifacts: list[dict],
+    key_id: str,
+) -> dict:
+    # The signature descriptor is included in the signed body; only the
+    # derived digest and signature value are excluded to avoid recursion.
+    return {
+        "format": MANIFEST_FORMAT,
+        "signer": signer,
+        "permissions": permissions,
+        "artifacts": artifacts,
+        "signature": {
+            "format": SIGNATURE_FORMAT,
+            "algorithm": "hmac-sha256",
+            "key_id": key_id,
+        },
+    }
 
 
 def sign_manifest(
@@ -53,8 +86,16 @@ def sign_manifest(
     signing_key: bytes | None = None,
     *,
     key_id: str = "default",
+    permissions=(),
 ) -> dict:
-    """Create the legacy-compatible manifest digest and optional HMAC signature."""
+    """Create a legacy digest or a versioned HMAC-signed complete manifest.
+
+    Signed manifests bind the format, signer, permissions, artifact declarations,
+    and signature metadata. Only the derived digest and signature value are
+    excluded from the canonical signed body.
+    """
+    from .app_policy import validate_permissions
+
     if not isinstance(signer, str) or not signer.strip():
         raise ValueError("signer required")
     if not isinstance(artifacts, list) or not artifacts:
@@ -62,47 +103,92 @@ def sign_manifest(
     paths = set()
     names = set()
     for artifact in artifacts:
+        if not isinstance(artifact, DeployArtifact):
+            raise ValueError("artifacts must contain DeployArtifact values")
         artifact.validate()
         if artifact.path in paths or artifact.name in names:
             raise ValueError("duplicate artifact name or path")
         paths.add(artifact.path)
         names.add(artifact.name)
     items = [{"name": a.name, "path": a.path, "sha256": a.sha256} for a in artifacts]
-    digest = hashlib.sha256(_manifest_body(artifacts, signer)).hexdigest()
-    manifest = {"signer": signer, "artifacts": items, "manifest_sha256": digest}
-    if signing_key is not None:
-        if not isinstance(signing_key, bytes) or not signing_key:
-            raise ValueError("signing_key must be non-empty bytes")
-        if not isinstance(key_id, str) or not key_id.strip():
-            raise ValueError("key_id required")
-        signature = hmac.new(signing_key, digest.encode("ascii"), hashlib.sha256).hexdigest()
-        manifest["signature"] = {
-            "format": "nova-deploy-signature/0.1",
-            "algorithm": "hmac-sha256",
-            "key_id": key_id,
-            "value": signature,
-        }
+    normalized_permissions = list(validate_permissions(permissions))
+
+    if signing_key is None:
+        if normalized_permissions:
+            raise ValueError("permissions require a signing key")
+        digest = hashlib.sha256(_manifest_body(artifacts, signer)).hexdigest()
+        return {"signer": signer, "artifacts": items, "manifest_sha256": digest}
+
+    if not isinstance(signing_key, bytes) or not signing_key:
+        raise ValueError("signing_key must be non-empty bytes")
+    if not isinstance(key_id, str) or not key_id.strip():
+        raise ValueError("key_id required")
+    body = _signed_manifest_body(signer, normalized_permissions, items, key_id)
+    digest = hashlib.sha256(_canonical_json(body)).hexdigest()
+    signature_value = hmac.new(signing_key, digest.encode("ascii"), hashlib.sha256).hexdigest()
+    manifest = dict(body)
+    manifest["manifest_sha256"] = digest
+    manifest["signature"] = {**body["signature"], "value": signature_value}
     return manifest
 
 
 def verify_manifest_signature(manifest: dict, signing_key: bytes) -> bool:
+    """Verify a strict v1.0 manifest; unknown fields and legacy signatures fail closed."""
+    from .app_policy import validate_permissions
+
     if not isinstance(signing_key, bytes) or not signing_key:
         raise ValueError("signing_key must be non-empty bytes")
-    try:
-        artifacts = [
-            DeployArtifact(name=item["name"], path=item["path"], sha256=item["sha256"])
-            for item in manifest["artifacts"]
-        ]
-        expected = sign_manifest(artifacts, manifest["signer"])
-        signature = manifest["signature"]
-    except (AttributeError, KeyError, TypeError) as exc:
-        raise ValueError("invalid deployment manifest or missing signature") from exc
-    if not hmac.compare_digest(expected["manifest_sha256"], str(manifest.get("manifest_sha256", ""))):
+    if not isinstance(manifest, dict) or set(manifest) != _MANIFEST_FIELDS:
+        raise ValueError("deployment manifest has missing or unknown fields")
+    if manifest["format"] != MANIFEST_FORMAT:
+        raise ValueError("unsupported deployment manifest format")
+    signer = manifest["signer"]
+    if not isinstance(signer, str) or not signer.strip():
+        raise ValueError("signer required")
+
+    raw_permissions = manifest["permissions"]
+    if not isinstance(raw_permissions, list):
+        raise ValueError("permissions must be a list")
+    permissions = list(validate_permissions(raw_permissions))
+    if permissions != raw_permissions:
+        raise ValueError("permissions must use canonical sorted order")
+
+    raw_artifacts = manifest["artifacts"]
+    if not isinstance(raw_artifacts, list) or not raw_artifacts:
+        raise ValueError("at least one artifact is required")
+    artifacts = []
+    for item in raw_artifacts:
+        if not isinstance(item, dict) or set(item) != _ARTIFACT_FIELDS:
+            raise ValueError("artifact has missing or unknown fields")
+        artifact = DeployArtifact(**item)
+        artifact.validate()
+        artifacts.append(item)
+    paths = [item["path"] for item in artifacts]
+    names = [item["name"] for item in artifacts]
+    if len(paths) != len(set(paths)) or len(names) != len(set(names)):
+        raise ValueError("duplicate artifact name or path")
+
+    signature = manifest["signature"]
+    if not isinstance(signature, dict) or set(signature) != _SIGNATURE_FIELDS:
+        raise ValueError("signature has missing or unknown fields")
+    if (
+        signature["format"] != SIGNATURE_FORMAT
+        or signature["algorithm"] != "hmac-sha256"
+        or not isinstance(signature["key_id"], str)
+        or not signature["key_id"].strip()
+        or not isinstance(signature["value"], str)
+    ):
+        raise ValueError("unsupported or malformed deployment signature")
+
+    body = _signed_manifest_body(signer, permissions, artifacts, signature["key_id"])
+    expected_digest = hashlib.sha256(_canonical_json(body)).hexdigest()
+    supplied_digest = manifest["manifest_sha256"]
+    if not isinstance(supplied_digest, str) or not hmac.compare_digest(expected_digest, supplied_digest):
         return False
-    if signature.get("format") != "nova-deploy-signature/0.1" or signature.get("algorithm") != "hmac-sha256":
-        raise ValueError("unsupported deployment signature")
-    actual = hmac.new(signing_key, expected["manifest_sha256"].encode("ascii"), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(actual, str(signature.get("value", "")))
+    expected_signature = hmac.new(
+        signing_key, expected_digest.encode("ascii"), hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected_signature, signature["value"])
 
 
 def _zip_write(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
@@ -120,6 +206,7 @@ def create_package(
     signing_key: bytes,
     *,
     key_id: str = "default",
+    permissions=(),
 ) -> bytes:
     """Build a deterministic ZIP package and sign its artifact manifest."""
     root_path = Path(root).resolve(strict=True)
@@ -135,7 +222,9 @@ def create_package(
             raise ValueError(f"artifact path conflicts with a parent file: {path}")
     for artifact in ordered:
         artifact.validate()
-    manifest = sign_manifest(ordered, signer, signing_key, key_id=key_id)
+    manifest = sign_manifest(
+        ordered, signer, signing_key, key_id=key_id, permissions=permissions
+    )
     payloads = []
     for artifact in ordered:
         source = (root_path / artifact.path).resolve(strict=True)
