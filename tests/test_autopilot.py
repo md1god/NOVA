@@ -202,13 +202,35 @@ class AutopilotTests(unittest.TestCase):
         self.assertTrue(pilot.permanent_failure("Function 'x': Not found for account"))
         self.assertFalse(pilot.permanent_failure("Free usage limit reached"))
 
-    def test_model_ids_with_two_slashes_are_found(self):
-        listed = ["groq/openai/gpt-oss-120b", "openrouter/cohere/north-mini-code:free",
-                  "opencode/big-pickle"]
+    def test_model_discovery_filters_to_explicit_free_tiers(self):
+        listed = [
+            "groq/openai/gpt-oss-120b",
+            "google/gemini-3.8-flash",
+            "openrouter/cohere/north-mini-code:free",
+            "openrouter/example/fast:free",
+            "opencode/big-pickle",
+            "opencode/beam-free",
+        ]
         script = self.root / "list.py"
         script.write_text("print(" + repr("\n".join(listed)) + ")\n")
-        self.assertEqual(sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
-                         sorted(listed))
+        self.assertEqual(
+            sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
+            sorted([
+                "openrouter/cohere/north-mini-code:free",
+                "openrouter/example/fast:free",
+                "opencode/beam-free",
+            ]),
+        )
+
+    def test_model_allowlist_rejects_unmarked_metered_models(self):
+        allowed = pilot.model_is_allowed_without_metered_api
+        self.assertTrue(allowed("openrouter/cohere/north-mini-code:free"))
+        self.assertTrue(allowed("opencode/beam-free"))
+        self.assertFalse(allowed("google/gemini-3.8-flash"))
+        self.assertFalse(allowed("groq/openai/gpt-oss-120b"))
+        self.assertFalse(allowed("opencode/big-pickle"))
+        self.assertFalse(allowed("codex/gpt-6.3-astra"))
+        self.assertTrue(allowed("codex/gpt-6.3-astra", codex_enabled=True))
 
     def test_codex_models_require_isolated_ci_and_chatgpt_auth_file(self):
         with mock.patch.dict(os.environ, {
