@@ -1226,6 +1226,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Evidence:** `PYTHONPATH=src python3 -m unittest tests.test_determinism_policy -v` → Ran 6 tests OK. Regression: `tests.test_numeric` → Ran 40 tests OK.
 - **Boundary:** policy over `nova.numeric` NUM_OPS/seeded primitives only; not a WASM/native FP claim beyond existing conformance/runtime contracts; not a statistical accuracy/power guarantee.
 
+## Restricted SMT expressions and exact DOM import allow-list · مجموعة SMT محدودة وقائمة استيراد DOM دقيقة
+
+- **SMT expression boundary:** `src/nova/smt.py` restricts the formula language to its declared scalar i32/boolean expression operators and caps variables/time (`MAX_SMT_VARS = 32`, solver timeout 5,000 ms). Division/modulo definedness requires a non-zero divisor; `overflow_div` rejects a statically zero divisor and records the non-zero condition for symbolic divisors. An implication passes the definedness conditions of its child expressions to the enclosing check.
+- **SMT-LIB output:** contract names/atoms remain validated and the exporter emits actual line breaks. Exact-output regression coverage prevents literal backslash-`n` text from being mistaken for a valid multi-line SMT-LIB script.
+- **DOM imports:** `src/nova/web_boundary.py` now requires an exact member of `ALLOWED_DOM_IMPORTS` (module, name, params, results, capability), not merely a capability string and a set of valid WASM value types. Current allow-list: `nova_dom.get_text` (`dom:read`), `nova_dom.set_text` (`dom:write`), and `nova_dom.dispatch_event` (`dom:events`). This is a contract validator, not a browser process sandbox.
+- **Regression/verification:** `tests/test_smt.py`, `tests/test_smt_export.py`, and `tests/test_web_boundary.py` cover non-zero divisor propagation, zero-divisor rejection, real SMT-LIB line endings, and invalid import names/signatures/capabilities. Exact-head CI for PR #682 is still required before these changes are marked verified.
 ## U12-5 — Formal semantics for a stable Core subset · 2026-12-31
 
 - **Change:** added `docs/formal/core-semantics.md` (`nova.core-semantics/0.1`) and `tests/test_formal_semantics.py` (7 tests). Change note: `docs/changes/U12-5.md`.
