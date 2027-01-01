@@ -12,7 +12,7 @@ SUPPORTED_PERMISSIONS = frozenset({
     "filesystem", "network", "camera", "microphone", "notifications"
 })
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
-_VERSION = re.compile(r"^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$")
+_VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 
 
 def validate_permissions(permissions) -> tuple[str, ...]:
@@ -72,6 +72,8 @@ class AccessibilityReport:
         keyboard_unreachable=(),
         minimum_contrast: float = 4.5,
     ) -> "AccessibilityReport":
+        if not isinstance(minimum_contrast, (int, float)) or not math.isfinite(float(minimum_contrast)) or minimum_contrast < 1:
+            raise ValueError("minimum_contrast must be a finite ratio of at least 1.0")
         issues = []
         unlabeled = tuple(unlabeled_controls)
         ratios = tuple(contrast_ratios)
@@ -80,22 +82,24 @@ class AccessibilityReport:
             issues.append("unlabeled controls: " + ", ".join(map(str, unlabeled)))
         if not ratios:
             issues.append("no contrast measurements supplied")
+        parsed_ratios = []
         for index, ratio in enumerate(ratios):
             try:
                 value = float(ratio)
             except (TypeError, ValueError):
                 issues.append(f"invalid contrast ratio at index {index}")
                 continue
+            parsed_ratios.append(value)
             if not math.isfinite(value) or value < minimum_contrast:
                 issues.append(f"contrast ratio below {minimum_contrast:g} at index {index}")
         if unreachable:
             issues.append("keyboard-unreachable controls: " + ", ".join(map(str, unreachable)))
+        contrast_ok = bool(ratios) and len(parsed_ratios) == len(ratios) and all(
+            math.isfinite(value) and value >= minimum_contrast for value in parsed_ratios
+        )
         return cls(
             labels_ok=not unlabeled,
-            contrast_ok=bool(ratios) and all(
-                isinstance(r, (int, float)) and math.isfinite(float(r)) and float(r) >= minimum_contrast
-                for r in ratios
-            ),
+            contrast_ok=contrast_ok,
             keyboard_ok=not unreachable,
             issues=tuple(issues),
         )
