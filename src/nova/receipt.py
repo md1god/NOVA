@@ -49,8 +49,8 @@ TRUSTED_BASE_FIELDS = ("validator", "numericKernel", "runtime")
 TRUSTED_BASE_ENTRY_FIELDS = ("name", "version")
 ASSUMPTION_FIELDS = ("node", "op", "effects", "assumption")
 EFFECT_ASSUMPTION = (
-    "host grants the declared capability and executes the effect; "
-    "external effect output is outside this receipt"
+    "the declared capability is validated; deterministic in-memory replay stubs "
+    "stand in for effects and perform no external host I/O"
 )
 MAX_RECEIPT_BYTES = 64 * 1024 * 1024
 SIGNED_FORMAT = "nova.signed-receipt/0.1"
