@@ -6,10 +6,11 @@ native executable, not a sandbox. Unsupported semantics are rejected before code
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -54,6 +55,7 @@ class NativeProgram:
     graph: str
     params: tuple[tuple[str, str], ...]
     outputs: tuple[tuple[str, str], ...]
+    source_map: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,26 @@ class NativeBuild:
     graph: str
     compiler: str
     source_bytes: int
+    debug: bool = False
+    link_flags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class NativeObject:
+    path: Path
+    graph: str
+    compiler: str
+    source_bytes: int
+    debug: bool
+    source_map: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class NativeLink:
+    executable: Path
+    compiler: str
+    objects: tuple[Path, ...]
+    link_flags: tuple[str, ...]
 
 
 def compiler_path(compiler: str | None = None) -> str | None:
@@ -80,6 +102,89 @@ def _c_string(value: str) -> str:
 
 def _value_type(node: dict[str, Any]) -> str:
     return node["outputs"]["value"]
+
+
+def _comment_safe(value: str) -> str:
+    """Keep generated C comment markers on one line and closed."""
+    return (
+        value.replace("*/", "* /")
+        .replace("\r", " ")
+        .replace("\n", " ")
+        .replace("\x00", " ")
+    )
+
+
+_WL_PLAIN = frozenset({
+    "--as-needed", "--no-as-needed", "--gc-sections", "--no-gc-sections",
+    "--whole-archive", "--no-whole-archive", "--export-dynamic", "--no-undefined",
+    "--build-id", "-Bstatic", "-Bdynamic", "-s", "-S", "--strip-all", "--strip-debug",
+})
+_WL_WITH_VALUE = {"-rpath": r"[A-Za-z0-9_./:+\\$-]+", "-z": r"[a-z][a-z0-9-]*(=[0-9]+)?"}
+
+
+def _linker_passthrough_ok(items: list[str]) -> bool:
+    """Strict allow-list for -Wl,: no long-option abbreviations, no file-writing options."""
+    index = 0
+    while index < len(items):
+        item = items[index]
+        if item in _WL_PLAIN:
+            index += 1
+        elif item in _WL_WITH_VALUE:
+            if index + 1 >= len(items):
+                return False
+            value = items[index + 1]
+            if value.startswith("-") or not re.fullmatch(_WL_WITH_VALUE[item], value):
+                return False
+            index += 2
+        else:
+            return False
+    return bool(items)
+
+
+def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
+    """Validate allow-listed linker driver flags (no option injection)."""
+    if isinstance(link_flags, (str, bytes)) or not isinstance(link_flags, (list, tuple)):
+        raise NovaError("Native link flags must be a sequence of strings.")
+    flags: list[str] = []
+    for flag in link_flags:
+        if not isinstance(flag, str) or not flag or any(ch in flag for ch in " \t\r\n\x00"):
+            raise NovaError(
+                f"Invalid native link flag {flag!r}: each flag must be one non-empty token."
+            )
+        if flag == "-pthread":
+            pass
+        elif flag.startswith("-l"):
+            if not re.fullmatch(r"[A-Za-z0-9_+.-]+", flag[2:]):
+                raise NovaError(f"Invalid native link library flag {flag!r}.")
+        elif flag.startswith("-L"):
+            if not flag[2:] or not re.fullmatch(r"[A-Za-z0-9_./\\:+-]+", flag[2:]):
+                raise NovaError(f"Invalid native link search path flag {flag!r}.")
+        elif flag.startswith("-Wl,"):
+            items = flag[4:].split(",")
+            if not _linker_passthrough_ok(items):
+                raise NovaError(f"Invalid native linker pass-through flag {flag!r}.")
+        else:
+            raise NovaError(
+                f"Unsupported native link flag {flag!r}; allowed: -l<lib>, -L<dir>, -Wl,<opts>, -pthread."
+            )
+        flags.append(flag)
+    return tuple(flags)
+
+
+def _validate_extra_objects(extra_objects: Any) -> tuple[Path, ...]:
+    if isinstance(extra_objects, (str, bytes, Path)) or not isinstance(
+        extra_objects, (list, tuple)
+    ):
+        raise NovaError("Native extra objects must be a sequence of object file paths.")
+    objects: list[Path] = []
+    for item in extra_objects:
+        if not isinstance(item, (str, Path)) or not str(item):
+            raise NovaError("Native extra object path must be a non-empty path.")
+        path = Path(item)
+        if not path.is_file():
+            raise NovaError(f"Native extra object does not exist: {path}")
+        objects.append(path)
+    return tuple(objects)
 
 
 def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> NativeProgram:
@@ -170,9 +275,14 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
             ])
         lines.append(f"  (void){variable};")
 
-    for node in ordered:
+    block_ranges: dict[int, tuple[int, int]] = {}
+    for index, node in enumerate(ordered):
         nid, op, typ = node["id"], node["op"], _value_type(node)
         dst = local[nid]
+        marker_line = len(lines) + 1
+        lines.append(
+            f"/* nova-node: {_comment_safe(nid)} op={_comment_safe(op)} symbol={dst} */"
+        )
         if op == "core.input":
             if nid in graph.get("requires", []):
                 lines.extend([
@@ -182,6 +292,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
                     "    return 2;",
                     "  }",
                 ])
+            block_ranges[index] = (marker_line, len(lines))
             continue
         if op == "core.const":
             value = node["attributes"]["value"]
@@ -196,6 +307,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
                     "    return 2;",
                     "  }",
                 ])
+            block_ranges[index] = (marker_line, len(lines))
             continue
 
         input_names = core.OPS[op][0]
@@ -267,6 +379,7 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
                 "    return 2;",
                 "  }",
             ])
+        block_ranges[index] = (marker_line, len(lines))
 
     for ensured in graph.get("ensures", []):
         lines.extend([
@@ -295,7 +408,165 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None) -> Nati
         raise NativeUnsupported(
             f"generated C source exceeds the {MAX_NATIVE_SOURCE_BYTES}-byte native backend limit"
         )
-    return NativeProgram(generated, selected, params, tuple(outputs))
+    mappings = []
+    for index, node in enumerate(ordered):
+        nid = node["id"]
+        start, end = block_ranges[index]
+        mappings.append({
+            "source_node": nid,
+            "op": node["op"],
+            "c_symbol": local[nid],
+            "c_start_line": start,
+            "c_end_line": end,
+            "c_line_numbers": list(range(start, end + 1)),
+            "inputs": dict(node.get("inputs", {})),
+            "outputs": dict(node.get("outputs", {})),
+            "attributes": dict(node.get("attributes", {})),
+        })
+    source_map = {
+        "format": "nova.native-source-map/0.1",
+        "graph": selected,
+        "backend": "c-reference",
+        "generated": "module.c",
+        "c_source_lines": len(generated.splitlines()),
+        "mappings": mappings,
+    }
+    return NativeProgram(generated, selected, params, tuple(outputs), source_map)
+
+
+def build_source_map(module: dict[str, Any], graph_name: str | None = None) -> dict[str, Any]:
+    """Return the generated-C to graph-node source map for a native program."""
+    return dict(compile_graph(module, graph_name).source_map)
+
+
+def write_source_map(path: str | Path, source_map: dict[str, Any]) -> Path:
+    """Write a native source map as UTF-8 JSON."""
+    target = Path(path)
+    target.write_text(
+        json.dumps(source_map, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return target
+
+
+def _compiler_driver(compiler: str | None) -> str:
+    cc = compiler_path(compiler)
+    if cc is None:
+        raise NovaError(
+            f"No host C compiler found for {compiler or 'cc'!r}; install GCC/Clang or pass --compiler."
+        )
+    return cc
+
+
+def _check_timeout(timeout: Any) -> int:
+    if type(timeout) is not int or timeout <= 0:
+        raise NovaError("Native compiler timeout must be a positive integer.")
+    return timeout
+
+
+def _run_tool(command: list[str], timeout: int, label: str) -> None:
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, timeout=timeout, check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise NovaError(f"Native {label} exceeded the {timeout}-second timeout.") from None
+    except OSError as exc:
+        raise NovaError(f"Could not start native compiler: {str(exc)[:300]}") from None
+    if result.returncode != 0:
+        detail = (
+            result.stderr or result.stdout or f"{label} returned a non-zero status"
+        ).strip()
+        raise NovaError(f"Native {label} failed (exit {result.returncode}): {detail[-4000:]}")
+
+
+def _publish_artifact(temp_path: Path, target: Path, force: bool, kind: str) -> None:
+    try:
+        if force:
+            os.replace(temp_path, target)
+        else:
+            try:
+                os.link(temp_path, target)
+            except FileExistsError:
+                raise NovaError(
+                    f"Output already exists: {target} (pass --force to replace it)."
+                ) from None
+    except OSError as exc:
+        raise NovaError(f"Could not publish native {kind}: {str(exc)[:300]}") from None
+
+
+def _check_output_target(output: str | Path, force: bool) -> Path:
+    target = Path(output)
+    parent = target.parent
+    if not parent.is_dir():
+        raise NovaError(f"Output directory does not exist: {parent}")
+    if os.path.lexists(target) and not force:
+        raise NovaError(f"Output already exists: {target} (pass --force to replace it).")
+    return target
+
+
+def compile_object(
+    module: dict[str, Any],
+    output: str | Path,
+    graph_name: str | None = None,
+    *,
+    compiler: str | None = None,
+    force: bool = False,
+    timeout: int = 120,
+    debug: bool = False,
+) -> NativeObject:
+    """Compile a graph to a relocatable object file (optionally with debug symbols)."""
+    timeout = _check_timeout(timeout)
+    if not isinstance(debug, bool):
+        raise NovaError("Native debug flag must be a boolean.")
+    program = compile_graph(module, graph_name)
+    cc = _compiler_driver(compiler)
+    target = _check_output_target(output, force)
+    compile_flags = ["-std=c11", "-O2"]
+    if debug:
+        compile_flags.append("-g")
+    compile_flags.extend(["-Wall", "-Wextra", "-Werror", "-pedantic", "-c"])
+    with tempfile.TemporaryDirectory(prefix=".nova-native-", dir=str(target.parent)) as temporary:
+        work = Path(temporary)
+        source_path = work / "module.c"
+        object_path = work / "module.o"
+        source_path.write_text(program.source, encoding="utf-8")
+        _run_tool(
+            [cc, *compile_flags, str(source_path), "-o", str(object_path)],
+            timeout,
+            "compiler",
+        )
+        _publish_artifact(object_path, target, force, "object")
+    return NativeObject(
+        target, program.graph, cc, len(program.source.encode("utf-8")), debug,
+        dict(program.source_map),
+    )
+
+
+def link_objects(
+    objects: list[str | Path] | tuple[str | Path, ...],
+    output: str | Path,
+    *,
+    compiler: str | None = None,
+    force: bool = False,
+    timeout: int = 120,
+    link_flags: tuple[str, ...] | list[str] = (),
+) -> NativeLink:
+    """Link object files with the host compiler driver into an executable."""
+    timeout = _check_timeout(timeout)
+    flags = validate_link_flags(link_flags)
+    object_paths = _validate_extra_objects(objects)
+    if not object_paths:
+        raise NovaError("Native linker requires at least one object file.")
+    cc = _compiler_driver(compiler)
+    target = _check_output_target(output, force)
+    with tempfile.TemporaryDirectory(prefix=".nova-native-", dir=str(target.parent)) as temporary:
+        work = Path(temporary)
+        binary_path = work / ("program.exe" if os.name == "nt" else "program")
+        command = [cc, *map(str, object_paths), "-o", str(binary_path), *flags]
+        _run_tool(command, timeout, "linker")
+        _publish_artifact(binary_path, target, force, "executable")
+    return NativeLink(target, cc, object_paths, flags)
 
 
 def build_executable(
@@ -305,56 +576,43 @@ def build_executable(
     compiler: str | None = None,
     force: bool = False,
     timeout: int = 120,
+    *,
+    debug: bool = False,
+    link_flags: tuple[str, ...] | list[str] = (),
+    extra_objects: tuple[str | Path, ...] | list[str | Path] = (),
 ) -> NativeBuild:
-    """Compile a graph to a host-native executable and publish it atomically."""
-    if type(timeout) is not int or timeout <= 0:
-        raise NovaError("Native compiler timeout must be a positive integer.")
+    """Compile and link a graph to a host-native executable and publish it atomically."""
+    timeout = _check_timeout(timeout)
+    if not isinstance(debug, bool):
+        raise NovaError("Native debug flag must be a boolean.")
     program = compile_graph(module, graph_name)
-    cc = compiler_path(compiler)
-    if cc is None:
-        raise NovaError(
-            f"No host C compiler found for {compiler or 'cc'!r}; install GCC/Clang or pass --compiler."
-        )
-    target = Path(output)
-    parent = target.parent
-    if not parent.is_dir():
-        raise NovaError(f"Output directory does not exist: {parent}")
-    if os.path.lexists(target) and not force:
-        raise NovaError(f"Output already exists: {target} (pass --force to replace it).")
-
-    with tempfile.TemporaryDirectory(prefix=".nova-native-", dir=str(parent)) as temporary:
+    flags = validate_link_flags(link_flags)
+    extra = _validate_extra_objects(extra_objects)
+    cc = _compiler_driver(compiler)
+    target = _check_output_target(output, force)
+    compile_flags = ["-std=c11", "-O2"]
+    if debug:
+        compile_flags.append("-g")
+    compile_flags.extend(["-Wall", "-Wextra", "-Werror", "-pedantic", "-c"])
+    with tempfile.TemporaryDirectory(prefix=".nova-native-", dir=str(target.parent)) as temporary:
         work = Path(temporary)
         source_path = work / "module.c"
+        object_path = work / "module.o"
         binary_path = work / ("program.exe" if os.name == "nt" else "program")
         source_path.write_text(program.source, encoding="utf-8")
-        try:
-            result = subprocess.run(
-                [cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic",
-                 str(source_path), "-o", str(binary_path)],
-                capture_output=True, text=True, timeout=timeout, check=False,
-            )
-        except subprocess.TimeoutExpired:
-            raise NovaError(f"Native compilation exceeded the {timeout}-second timeout.") from None
-        except OSError as exc:
-            raise NovaError(f"Could not start native compiler: {str(exc)[:300]}") from None
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout or "compiler returned a non-zero status").strip()
-            raise NovaError(f"Native compiler failed (exit {result.returncode}): {detail[-4000:]}")
-
-        try:
-            if force:
-                os.replace(binary_path, target)
-            else:
-                try:
-                    os.link(binary_path, target)
-                except FileExistsError:
-                    raise NovaError(
-                        f"Output already exists: {target} (pass --force to replace it)."
-                    ) from None
-        except OSError as exc:
-            raise NovaError(f"Could not publish native executable: {str(exc)[:300]}") from None
-
-    return NativeBuild(target, program.graph, cc, len(program.source.encode("utf-8")))
+        _run_tool(
+            [cc, *compile_flags, str(source_path), "-o", str(object_path)],
+            timeout,
+            "compiler",
+        )
+        command = [
+            cc, str(object_path), *map(str, extra), "-o", str(binary_path), *flags,
+        ]
+        _run_tool(command, timeout, "linker")
+        _publish_artifact(binary_path, target, force, "executable")
+    return NativeBuild(
+        target, program.graph, cc, len(program.source.encode("utf-8")), debug, flags
+    )
 
 
 def execute_module_native(
@@ -442,12 +700,39 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-o", "--output", required=True, help="Output executable path")
     parser.add_argument("--compiler", help="Host C compiler executable (default: cc)")
     parser.add_argument("--force", action="store_true", help="Atomically replace an existing output")
+    parser.add_argument("--debug", action="store_true", help="Emit debug symbols (-g)")
+    parser.add_argument(
+        "--emit-object", action="store_true",
+        help="Compile to a relocatable object file instead of linking an executable",
+    )
+    parser.add_argument(
+        "--link-flag", action="append", default=[],
+        help="Allow-listed linker flag (-l<lib>, -L<dir>, -Wl,<opts>, -pthread); repeatable",
+    )
+    parser.add_argument(
+        "--source-map", help="Write the generated-C to graph-node source map JSON here",
+    )
     args = parser.parse_args(argv)
     try:
         module = core.load_module(args.module)
+        if args.emit_object:
+            result = compile_object(
+                module, args.output, graph_name=args.graph, compiler=args.compiler,
+                force=args.force, debug=args.debug,
+            )
+            if args.source_map:
+                write_source_map(args.source_map, result.source_map)
+            print(
+                f"built native object for graph {result.graph!r} using {result.compiler} "
+                f"({result.source_bytes} bytes of generated C) -> {result.path}"
+            )
+            return 0
         result = build_executable(
-            module, args.output, graph_name=args.graph, compiler=args.compiler, force=args.force
+            module, args.output, graph_name=args.graph, compiler=args.compiler,
+            force=args.force, debug=args.debug, link_flags=tuple(args.link_flag),
         )
+        if args.source_map:
+            write_source_map(args.source_map, build_source_map(module, result.graph))
     except (NovaError, OSError) as exc:
         print(f"nova-native: error: {exc}", file=sys.stderr)
         return 2
