@@ -576,6 +576,7 @@ def prepare_task_rustup_home(home, rust_toolchain):
     (task_rustup / "toolchains").symlink_to(shared_toolchains, target_is_directory=True)
     return task_rustup
 
+
 def child_env(worktree, permission=None, home=None, codex=False, rust_toolchain=None):
     """Build a minimal child environment; Codex receives no provider credentials."""
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
