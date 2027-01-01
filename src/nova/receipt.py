@@ -52,6 +52,10 @@ EFFECT_ASSUMPTION = (
     "the declared capability is validated; deterministic in-memory replay stubs "
     "stand in for effects and perform no external host I/O"
 )
+LEGACY_EFFECT_ASSUMPTION = (
+    "host grants the declared capability and executes the effect; "
+    "external effect output is outside this receipt"
+)
 MAX_RECEIPT_BYTES = 64 * 1024 * 1024
 SIGNED_FORMAT = "nova.signed-receipt/0.1"
 SIGNATURE_SCHEME = "hmac-sha256"
@@ -273,9 +277,19 @@ def _assumption_problems(value: Any) -> list[str]:
         if (not isinstance(effects, list) or not all(isinstance(effect, str) for effect in effects)
                 or effects != list(OP_EFFECTS.get(item["op"], {}).get("effects", ()))):
             problems.append(f"{where}.effects must match the operation's declared effects.")
-        if item["assumption"] != EFFECT_ASSUMPTION:
-            problems.append(f"{where}.assumption must be the documented host-effect assumption.")
+        if item["assumption"] not in (EFFECT_ASSUMPTION, LEGACY_EFFECT_ASSUMPTION):
+            problems.append(f"{where}.assumption must be a recognized receipt effect assumption.")
     return problems
+
+
+def _normalize_legacy_assumptions(value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Normalize pre-isolation wording for semantic comparison without mutating the receipt."""
+    return [
+        ({**item, "assumption": EFFECT_ASSUMPTION}
+         if isinstance(item, dict) and item.get("assumption") == LEGACY_EFFECT_ASSUMPTION
+         else item)
+        for item in value
+    ]
 
 
 def verify_receipt(receipt: Any) -> list[str]:
@@ -356,7 +370,7 @@ def verify_receipt(receipt: Any) -> list[str]:
                 problems.append("A 0.3 receipt may carry contracts only for a graph with ensures.")
                 return problems
             expected_assumptions = _effect_nodes(module, graph)
-            if canonical(receipt["assumptions"]) != canonical(expected_assumptions):
+            if canonical(_normalize_legacy_assumptions(receipt["assumptions"])) != canonical(expected_assumptions):
                 problems.append("Trusted assumptions do not match the effectful steps of the graph.")
         for backend, run in (("interpreter", execute_module), ("python", execute_module_compiled)):
             # Each verifier backend receives a fresh, isolated in-memory capability state.
