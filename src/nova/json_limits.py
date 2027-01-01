@@ -4,6 +4,8 @@ from __future__ import annotations
 from .errors import NovaError
 
 MAX_JSON_TOKENS = 500_000
+MAX_JSON_DEPTH = 128
+MAX_JSON_CHARS = 16 * 1024 * 1024
 
 
 def preflight_json_tokens(text: str, where: str = "JSON document") -> None:
@@ -36,6 +38,14 @@ def preflight_json_tokens(text: str, where: str = "JSON document") -> None:
                 else:
                     index += 1
         elif char in "[{":
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                raise NovaError(
+                    f"{where} exceeds maximum JSON nesting depth {MAX_JSON_DEPTH}."
+                )
+            index += 1
+        elif char in "]}":
+            depth = max(0, depth - 1)
             index += 1
         else:
             while index < length and text[index] not in delimiters:
