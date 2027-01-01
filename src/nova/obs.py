@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import sys
+from pathlib import Path
 from typing import Any
 
 from .errors import NovaError
@@ -162,19 +163,76 @@ def read_archive(data: bytes) -> dict:
     return archive
 
 
+def serialize_archive(archive: dict, *, indent: int | None = 2) -> bytes:
+    """Validate and serialize one archive for deterministic round-trip conformance.
+
+    Values are preserved without normalization. Lossy Python-to-JSON conversions
+    (for example tuple-to-list, integer keys, or non-finite floats) fail closed so a
+    round-trip can never silently change an observation.
+    """
+    if not isinstance(archive, dict):
+        raise NovaError("Archive must be an object.")
+    if indent is not None and (type(indent) is not int or not 1 <= indent <= 8):
+        raise NovaError("Archive JSON indent must be an integer in 1..8.")
+    options: dict[str, Any] = {"ensure_ascii": False, "allow_nan": False}
+    if indent is None:
+        options["separators"] = (",", ":")
+    else:
+        options["indent"] = indent
+    try:
+        text = json.dumps(archive, **options)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise NovaError(f"Archive is not serializable finite JSON: {type(exc).__name__}.") from None
+    if indent is not None:
+        text += "\n"
+    data = text.encode("utf-8")
+    validated = read_archive(data)
+    if validated != archive:
+        raise NovaError("Archive round-trip changed values or types.")
+    return data
+
+
+def round_trip_archive(data: bytes, *, indent: int | None = 2) -> bytes:
+    """Read strict archive bytes, re-serialize them, and verify unchanged values."""
+    archive = read_archive(data)
+    encoded = serialize_archive(archive, indent=indent)
+    if read_archive(encoded) != archive:
+        raise NovaError("Archive round-trip changed values or types.")
+    return encoded
+
+
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nova-obs", description="Validate a NOVA-OBS archive.")
     parser.add_argument("path")
+    parser.add_argument(
+        "--round-trip", metavar="OUTPUT",
+        help="Write validated deterministic archive JSON to OUTPUT",
+    )
+    parser.add_argument(
+        "--compact", action="store_true",
+        help="Use compact JSON for --round-trip output instead of 2-space indentation",
+    )
     args = parser.parse_args(argv)
     try:
         with open(args.path, "rb") as handle:
             data = handle.read(MAX_ARCHIVE_BYTES + 1)
         archive = read_archive(data)
+        result: dict[str, Any] = {
+            "valid": True,
+            "records": archive["recordCount"],
+            "sha256": hashlib.sha256(data).hexdigest(),
+        }
+        if args.round_trip:
+            encoded = serialize_archive(archive, indent=None if args.compact else 2)
+            Path(args.round_trip).write_bytes(encoded)
+            result["roundTrip"] = {
+                "output": args.round_trip,
+                "sha256": hashlib.sha256(encoded).hexdigest(),
+            }
     except (OSError, NovaError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(json.dumps({"valid": True, "records": archive["recordCount"],
-                      "sha256": hashlib.sha256(data).hexdigest()}))
+    print(json.dumps(result))
     return 0
 
 

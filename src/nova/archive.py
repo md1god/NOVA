@@ -300,12 +300,7 @@ def receipt_to_archive(
     result["observations"].append(record)
     result["recordCount"] = len(result["observations"])
     result["exportedAt"] = exported_at
-    try:
-        encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    except (TypeError, ValueError):
-        raise NovaError("Resulting archive is not valid finite JSON.") from None
-    _read_archive(encoded)
-    return encoded
+    return obs.serialize_archive(result, indent=None)
 
 
 def replay_archive_execution(archive_bytes: bytes, execution_record_id: str) -> dict[str, Any]:
