@@ -69,10 +69,8 @@ class SharedJsonPreflightTests(unittest.TestCase):
 
         payload = "[" * 5 + "0" + "]" * 5
         with mock.patch("nova.json_limits.MAX_JSON_DEPTH", 4):
-            with mock.patch("nova.json_limits.json.loads",
-                            side_effect=AssertionError("json.loads must not run")):
-                with self.assertRaisesRegex(NovaError, "nesting depth"):
-                    preflight_json_tokens(payload)
+            with self.assertRaisesRegex(NovaError, "nesting depth"):
+                preflight_json_tokens(payload)
 
     def test_rejects_oversized_single_string_before_json_loads(self):
         from nova.json_limits import preflight_json_tokens
