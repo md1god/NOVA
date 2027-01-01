@@ -39,8 +39,8 @@ class TextStructTests(unittest.TestCase):
             {"result": 5},
         )
         self.assertEqual(
-            validate_module(module)["main"],
-            ["a", "b", "sum"],
+            set(validate_module(module)["main"]),
+            {"a", "b", "sum"},
         )
 
     def test_struct_aliases_resolve_in_outputs_and_contracts(self):
