@@ -17,7 +17,7 @@ class TextTestBlocksTests(unittest.TestCase):
         self.assertEqual(len(mod["graphs"]), 1)
 
     def test_source_unicode_preflight_precedes_test_block_scan(self):
-        with patch("nova.text.collect_tests", side_effect=AssertionError("test scan ran too early")):
+        with patch("nova.text._collect_tests", side_effect=AssertionError("test scan ran too early")):
             with self.assertRaisesRegex(Exception, "valid Unicode scalar"):
                 parse_text("\ud800")
 
@@ -80,7 +80,7 @@ test "same" {
         import io
         from contextlib import redirect_stderr
         from nova.cli import main
-        with patch("nova.text.collect_tests", side_effect=AssertionError("test collection ran before parsing")):
+        with patch("nova.cli.collect_tests", side_effect=AssertionError("test collection ran before parsing")):
             with patch.object(Path, "read_text", return_value="not a valid NOVA statement\n"):
                 with patch("sys.argv", ["nova", "test", "invalid.nova"]):
                     stderr = io.StringIO()
