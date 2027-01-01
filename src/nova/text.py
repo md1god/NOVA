@@ -67,6 +67,9 @@ _TEST_EXPECT = re.compile(rf"^expect\s+({_IDENT})\s*=\s*(.+)$")
 
 _STRUCT = re.compile(rf"^struct\s+({_IDENT})\s*\{{\s*$")
 _FIELD = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})$")
+# Struct aliases represent existing scalar values only; array/tensor and arbitrary
+# user-defined names are not first-class field types in this parser slice.
+_STRUCT_SCALAR_TYPES = {"bool", "i32", "i64", "u64", "f64", "str", "bytes"}
 _STRUCT_CTOR = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_IDENT})\s*\(([^()]*)\)\s*$")
 
 _FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
@@ -563,6 +566,8 @@ def parse_text(source: str) -> dict[str, Any]:
             if not mfield:
                 raise _error(line_no, f"invalid struct field {line!r}; expected name: type.")
             fname, ftype = mfield.groups()
+            if ftype not in _STRUCT_SCALAR_TYPES:
+                raise _error(line_no, f"struct field type {ftype!r} is not a supported scalar type.")
             if fname in struct_current['fields']:
                 raise _error(line_no, f"duplicate field {fname!r} in struct {struct_current['name']!r}.")
             if len(struct_current['fields']) >= 64:
