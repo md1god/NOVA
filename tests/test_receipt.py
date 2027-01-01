@@ -509,6 +509,7 @@ graph main {
             self.assertEqual(verify_receipt(db_receipt), [])
 
     def test_receipt_verifier_uses_independent_effect_state_per_backend(self):
+        from contextlib import ExitStack
         from unittest.mock import patch
 
         module = parse_text("""
@@ -532,10 +533,15 @@ graph main {
                 return original(program, graph, grants, inputs, *args, **kwargs)
             return wrapped
 
-        with patch.object(receipt_module, "execute_module",
-                          side_effect=capture("interpreter", original_interpreter)), \\
-             patch.object(receipt_module, "execute_module_compiled",
-                          side_effect=capture("python", original_python)):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                receipt_module, "execute_module",
+                side_effect=capture("interpreter", original_interpreter),
+            ))
+            stack.enter_context(patch.object(
+                receipt_module, "execute_module_compiled",
+                side_effect=capture("python", original_python),
+            ))
             self.assertEqual(verify_receipt(receipt), [])
         self.assertIn("interpreter", states)
         self.assertIn("python", states)
