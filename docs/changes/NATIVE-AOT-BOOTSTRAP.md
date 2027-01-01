@@ -22,4 +22,4 @@
 - Hosted PR CI run [52553473423](https://github.com/md1god/NOVA/actions/runs/52553473423) passed on code commit `c1acb2c6b7c83f2a4b5fdee564f54e6bc864d6ce`: 1,434 unit tests on each of Python 3.10/3.12/3.13 (five optional SciPy/NumPy reference checks skipped), interpreter and Python conformance 146/146 each, WASM 102/146 with 44 explicitly unsupported and 0 failed, and f64 oracle jobs on Ubuntu x64/ARM64. The f64 oracle jobs test shared numeric portability and do not imply native f64 lowering.
 - Repository maintenance/security audit [52553473931](https://github.com/md1god/NOVA/actions/runs/52553473931) passed `actionlint`, `zizmor`, and Trivy secret scanning with no secret findings. Trivy vulnerability/misconfiguration scanners found no supported files to scan; no complete vulnerability/dependency scan is claimed.
 
-STATUS: verified (partial)
+STATUS: partial

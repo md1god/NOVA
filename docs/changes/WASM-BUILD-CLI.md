@@ -15,4 +15,4 @@
 - Added `tests/test_build.py` for NOVA Text compilation, output safety, explicit replacement, missing directories, and unsupported-feature rejection.
 - PR CI evidence: pending.
 
-STATUS: in_progress
+STATUS: partial

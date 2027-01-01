@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-import json, os, subprocess, sys
+import argparse, json, os, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OUT = ROOT / 'benchmarks/NATIVE-RESULTS.md'
 
 def main(argv=None):
+    parser = argparse.ArgumentParser(description='Generate the native comparison report.')
+    parser.add_argument('--out', default=None, help='Output path (default: benchmarks/NATIVE-RESULTS.md)')
+    args = parser.parse_args(argv)
     p=subprocess.run([sys.executable, str(ROOT/'tools/compare_native.py'), '--json'], cwd=ROOT, capture_output=True, text=True)
     if p.returncode != 0:
         sys.stderr.write(p.stdout+p.stderr); return 1
@@ -29,7 +33,9 @@ def main(argv=None):
             lines.append('| ' + x['name'] + ' | ' + str(x['output_ok']).lower() + ' | ' + str(run.get('seconds','')) + ' | ' + str(size) + ' | ' + note + ' |')
         lines.append('')
     out='\n'.join(lines)+'\n'
-    Path(ROOT/'benchmarks/NATIVE-RESULTS.md').write_text(out, encoding='utf-8')
+    target = Path(args.out) if args.out else DEFAULT_OUT
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(out, encoding='utf-8')
     print(out)
     return 0
 if __name__=='__main__': raise SystemExit(main())

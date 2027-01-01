@@ -22,4 +22,6 @@ No implementation status is promoted by this scheduling change. S1-4 remains in 
 
 أزيلت فقط روابط ترتيب لا تمثل متطلبات فنية فعلية: U0-1 مدمج، وأدوات U2-5 وخفض U2-6 يعملان على محلل/Core الحاليين دون انتظار ميزات اللغة العامة المستقبلية. كما لا تحتاج مصفوفات S1-4 إلى بقية وحدات القياس في S1-3، ولا يحتاج File.Read في S3-2 إلى عمليات المصفوفات في S1-4. بقيت الأعمال غير المكتملة جزئية وبقيت شروط الأمان والرفض الصريح كما هي.
 
-STATUS: verified scheduling change (implementation tasks retain their existing statuses)
+Note: verified scheduling change (implementation tasks retain their existing statuses)
+
+STATUS: complete
