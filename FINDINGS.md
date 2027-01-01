@@ -242,6 +242,13 @@ Results below are what the pipeline found; most re-derive known facts.
 |---|---|
 | Scalar `f64` cross-runtime portability evidence · أدلة نقل `f64` بين بيئات التشغيل | Finite differential evidence now covers `f64.sqrt` (140 Decimal-derived vectors) and scalar arithmetic/comparisons/negation/absolute value (169 exact-rational input pairs, 2,028 JavaScript checks), exercised on Ubuntu x64/ARM64 per commit and macOS ARM64 in a scheduled/manual workflow. This remains **finite evidence, not an exhaustive proof** over all binary64 inputs or platforms; composite `f64[]`/statistical oracles remain open. See [baseline audit §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) and [the oracle findings](FINDINGS.md#independent-binary64-square-root-oracle--مرجع-مستقل-للجذر-التربيعي-binary64). · تغطي أدلة تفاضلية محدودة الآن `f64.sqrt` (140 متجهًا من مرجع `Decimal`) والحساب والمقارنات والنفي والقيمة المطلقة (169 زوج مدخلات كسريًا، 2028 فحصًا في JavaScript)، وتُجرَّب على Ubuntu x64/ARM64 لكل التزام وعلى macOS ARM64 في Workflow مجدول/يدوي. تبقى **أدلة محدودة لا برهانًا شاملًا** لكل مدخلات binary64 أو المنصات؛ وتبقى مراجع `f64[]` والإحصاء مفتوحة. راجع [التدقيق §13](docs/AUDIT-BASELINE.md#13-numeric-portability-review--square-root-evidence-gap) و[نتائج المرجع](FINDINGS.md#independent-binary64-square-root-oracle--مرجع-مستقل-للجذر-التربيعي-binary64). |
 
+
+## SMT-LIB export, solver budgets, and DOM import schema
+
+- **Discovered:** SMT-LIB interpolation accepted arbitrary text, Z3 calls lacked a solver timeout, and DOM capability/result validation was too broad or incomplete.
+- **Implemented (verification pending):** PR #682 restricts export inputs to safe atoms, sets a 5-second solver timeout, constrains div/mod to non-zero divisors, validates solver executable provenance, and allow-lists DOM capabilities and both signature sides.
+- **Evidence status:** Exact-head CI remains pending; optional Z3 tests can be skipped when the dependency is unavailable.
+
 ## Validator scalability · قابلية توسع المدقق
 
 **Finding and correction:** effect-order validation previously retained a transitive-ancestor integer bitset for every node, even when a graph had no effectful operations. For a dependency chain of `V` nodes, the total retained ancestor bits grow as `V(V-1)/2`, giving quadratic memory growth. At the configured 100,000-node per-graph limit, the bit payload alone can approach 625,000,000 bytes (about 596 MiB), excluding Python object overhead.
