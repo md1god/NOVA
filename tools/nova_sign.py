@@ -23,7 +23,26 @@ def _key_from_env(name: str) -> bytes:
 
 
 def _artifacts(document: dict) -> list[DeployArtifact]:
-    return [DeployArtifact(**item) for item in document.get("artifacts", [])]
+    if not isinstance(document, dict):
+        raise ValueError("deployment input must be a JSON object")
+    unknown = set(document) - {"artifacts", "permissions"}
+    if unknown:
+        raise ValueError(f"deployment input contains unknown fields: {sorted(unknown)}")
+    raw_artifacts = document.get("artifacts")
+    if not isinstance(raw_artifacts, list):
+        raise ValueError("artifacts must be a list")
+    result = []
+    for item in raw_artifacts:
+        if not isinstance(item, dict) or set(item) != {"name", "path", "sha256"}:
+            raise ValueError("artifact input has missing or unknown fields")
+        result.append(DeployArtifact(**item))
+    return result
+
+
+def _permissions(document: dict) -> list[str]:
+    if not isinstance(document, dict):
+        raise ValueError("deployment input must be a JSON object")
+    return list(validate_permissions(document.get("permissions", [])))
 
 
 def main(argv=None) -> int:
@@ -61,8 +80,11 @@ def main(argv=None) -> int:
     try:
         if args.command == "sign":
             document = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
-            validate_permissions(document.get("permissions", []))
-            result = sign_manifest(_artifacts(document), args.signer, _key_from_env(args.key_env))
+            permissions_value = _permissions(document)
+            result = sign_manifest(
+                _artifacts(document), args.signer, _key_from_env(args.key_env),
+                permissions=permissions_value,
+            )
             output = json.dumps(result, sort_keys=True, indent=2) + "\n"
             if args.output:
                 Path(args.output).write_text(output, encoding="utf-8")
@@ -72,9 +94,10 @@ def main(argv=None) -> int:
 
         if args.command == "package":
             document = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
-            validate_permissions(document.get("permissions", []))
+            permissions_value = _permissions(document)
             content = create_package(
-                args.root, _artifacts(document), args.signer, _key_from_env(args.key_env)
+                args.root, _artifacts(document), args.signer, _key_from_env(args.key_env),
+                permissions=permissions_value,
             )
             Path(args.output).write_bytes(content)
             print(json.dumps({"package": args.output, "bytes": len(content)}, sort_keys=True))
