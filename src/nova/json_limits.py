@@ -21,15 +21,15 @@ def preflight_json_tokens(text: str, where: str = "JSON document") -> None:
     depth = 0
     index = 0
     whitespace = " \t\r\n"
-    delimiters = whitespace + ",:"
+    delimiters = whitespace + ",:]}"
 
     while index < length:
         char = text[index]
-        if char in delimiters:
-            index += 1
-            continue
         if char in "]}":
             depth = max(0, depth - 1)
+            index += 1
+            continue
+        if char in delimiters:
             index += 1
             continue
 
