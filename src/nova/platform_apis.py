@@ -105,9 +105,14 @@ def concurrent_map(func: Callable[[Any], Any], items: list[Any], max_workers: in
 # --- database interface (sqlite3) ---
 def db_put_get_fd(db_fd: int, key: str, value: str) -> str | None:
     """Run a SQLite roundtrip against a pinned descriptor with no pathname sidecars."""
-    if not os.path.isdir("/proc/self/fd"):
+    descriptor_directory = next(
+        (candidate for candidate in ("/proc/self/fd", "/dev/fd")
+         if os.path.isdir(candidate)),
+        None,
+    )
+    if descriptor_directory is None:
         raise OSError("descriptor-backed SQLite is unavailable on this host")
-    connection = sqlite3.connect(f"/proc/self/fd/{db_fd}", timeout=2)
+    connection = sqlite3.connect(f"{descriptor_directory}/{db_fd}", timeout=2)
     try:
         # Memory journaling prevents SQLite from creating path-based -journal/-wal/-shm
         # files that would escape the descriptor-relative no-follow checks.
