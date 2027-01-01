@@ -66,7 +66,7 @@ This file is a record reconciliation from exact final STATUS lines, not fresh pr
 | U6-1 | C ABI and C interoperability. | COMPLETE | docs/changes/U6-1.md |
 | U6-2 | Rust and C++ bindings with explicit ownership and error contracts. | COMPLETE | docs/changes/U6-2.md |
 | U6-3 | Python bindings and scientific-library interoperability. | PARTIAL | docs/changes/U6-3.md |
-| U6-4 | JavaScript/TypeScript and WebAssembly bindings. | PARTIAL | docs/changes/U6-4.md |
+| U6-4 | JavaScript/TypeScript and WebAssembly bindings. | COMPLETE | docs/changes/U6-4.md |
 | U6-5 | Binding generator and ABI compatibility tests. | PARTIAL | docs/changes/U6-5.md |
 | U7-1 | WASM backend and independent runtime conformance. | PARTIAL | docs/changes/U7-1.md |
 | U7-2 | WASI and browser capability profiles. | NOT_STARTED | no docs/changes record |
