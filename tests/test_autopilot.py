@@ -202,13 +202,56 @@ class AutopilotTests(unittest.TestCase):
         self.assertTrue(pilot.permanent_failure("Function 'x': Not found for account"))
         self.assertFalse(pilot.permanent_failure("Free usage limit reached"))
 
-    def test_model_ids_with_two_slashes_are_found(self):
-        listed = ["groq/openai/gpt-oss-120b", "openrouter/cohere/north-mini-code:free",
-                  "opencode/big-pickle"]
+    def test_model_discovery_filters_to_explicit_free_tiers(self):
+        listed = [
+            "groq/openai/gpt-oss-120b",
+            "google/gemini-3.8-flash",
+            "openrouter/cohere/north-mini-code:free",
+            "openrouter/example/fast:free",
+            "opencode/big-pickle",
+            "opencode/beam-free",
+            "opencode/other:free",
+        ]
         script = self.root / "list.py"
         script.write_text("print(" + repr("\n".join(listed)) + ")\n")
-        self.assertEqual(sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
-                         sorted(listed))
+        self.assertEqual(
+            sorted(pilot.find_models([sys.executable, str(script)], self.repo)),
+            sorted([
+                "openrouter/cohere/north-mini-code:free",
+                "openrouter/example/fast:free",
+                "opencode/beam-free",
+                "opencode/other:free",
+            ]),
+        )
+
+    def test_model_allowlist_rejects_unmarked_metered_models(self):
+        allowed = pilot.model_is_allowed_without_metered_api
+        self.assertTrue(allowed("openrouter/cohere/north-mini-code:free"))
+        self.assertTrue(allowed("opencode/beam-free"))
+        self.assertFalse(allowed("google/gemini-3.8-flash"))
+        self.assertFalse(allowed("groq/openai/gpt-oss-120b"))
+        self.assertFalse(allowed("opencode/big-pickle"))
+        self.assertFalse(allowed("codex/gpt-6.3-astra"))
+        self.assertTrue(allowed("codex/gpt-6.3-astra", codex_enabled=True))
+
+    def test_explicit_model_overrides_are_filtered_before_use(self):
+        requested = [
+            "openrouter/cohere/north-mini-code:free",
+            "google/gemini-3.8-flash",
+            "opencode/beam-free",
+            "opencode/big-pickle",
+            "codex/gpt-6.3-astra",
+        ]
+        allowed, rejected = pilot.filter_model_selection(requested, codex_enabled=True)
+        self.assertEqual(allowed, [
+            "openrouter/cohere/north-mini-code:free",
+            "opencode/beam-free",
+            "codex/gpt-6.3-astra",
+        ])
+        self.assertEqual(rejected, [
+            "google/gemini-3.8-flash",
+            "opencode/big-pickle",
+        ])
 
     def test_codex_models_require_isolated_ci_and_chatgpt_auth_file(self):
         with mock.patch.dict(os.environ, {
@@ -592,34 +635,157 @@ class AutopilotTests(unittest.TestCase):
         self.assertNotIn("OPENCODE_CONFIG_CONTENT", checks)
         self.assertEqual(agent["HOME"], "/tmp/nova-home")
 
-    def test_ci_children_expose_rust_toolchain_without_host_cargo_home(self):
+    def test_ci_children_use_a_staged_readonly_rust_toolchain(self):
         with tempfile.TemporaryDirectory() as tmp:
-            runner_home = Path(tmp) / "runner"
+            root = Path(tmp)
+            runner_home = root / "runner"
             cargo_bin = runner_home / ".cargo" / "bin"
             rustup_home = runner_home / ".rustup"
             cargo_bin.mkdir(parents=True)
-            cargo = cargo_bin / "cargo"
-            cargo.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            cargo.chmod(0o755)
-            (rustup_home / "toolchains" / "stable").mkdir(parents=True)
-            task_home = Path(tmp) / "task-home"
+            (rustup_home / "toolchains" / "stable" / "bin").mkdir(parents=True)
+            private_toolchain_binary = root / "private-rustc"
+            private_toolchain_binary.write_text(
+                "#!/bin/sh\necho staged-rustc-ok\n", encoding="utf-8"
+            )
+            private_toolchain_binary.chmod(0o700)
+            (rustup_home / "toolchains" / "stable" / "bin" / "rustc").symlink_to(
+                private_toolchain_binary
+            )
+            (rustup_home / "settings.toml").write_text(
+                'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
+            )
+            rustup = cargo_bin / "rustup"
+            rustup.write_text("#!/bin/sh\necho cargo-shim-ok\n", encoding="utf-8")
+            rustup.chmod(0o700)
+            unrelated = cargo_bin / "credential-helper"
+            unrelated.write_text("#!/bin/sh\necho unrelated\n", encoding="utf-8")
+            unrelated.chmod(0o700)
+            (cargo_bin / "cargo").symlink_to("rustup")
+            # Simulate a private runner HOME: another task UID cannot traverse it.
+            runner_home.chmod(0o700)
+            (runner_home / ".cargo").chmod(0o700)
+            rustup_home.chmod(0o700)
+            shared = root / "shared-rust"
+            root.chmod(0o755)
 
+            with mock.patch.dict(os.environ, {
+                "CARGO_HOME": str(runner_home / ".cargo"),
+                "RUSTUP_HOME": str(rustup_home),
+            }, clear=True):
+                staged = pilot.stage_shared_rust_toolchain(runner_home, shared)
+
+            task_home = root / "task-home"
+            task_home.mkdir(mode=0o755)
             with mock.patch.dict(os.environ, {
                 "GITHUB_ACTIONS": "true",
                 "NOVA_AUTOPILOT_ISOLATION": "1",
                 "PATH": "/usr/bin:/bin",
                 "HOME": str(runner_home),
             }, clear=True):
-                child = pilot.child_env(self.repo, home=str(task_home))
+                child = pilot.child_env(
+                    self.repo, home=str(task_home), rust_toolchain=staged
+                )
 
-            # Keep the fixture alive while resolving the path; TemporaryDirectory
-            # removes it as soon as its context exits.
-            self.assertEqual(child["HOME"], str(task_home))
-            self.assertEqual(child["PATH"].split(os.pathsep)[0], str(cargo_bin))
-            self.assertEqual(shutil.which("cargo", path=child["PATH"]), str(cargo))
-            self.assertEqual(child["RUSTUP_HOME"], str(rustup_home))
+            self.assertEqual(child["PATH"].split(os.pathsep)[0], staged["bin"])
+            self.assertEqual(child["RUSTUP_HOME"], staged["rustup_home"])
             self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
             self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
+            self.assertTrue((Path(staged["rustup_home"]) / "settings.toml").is_file())
+            self.assertTrue(
+                (Path(staged["rustup_home"]) / "toolchains" / "stable").is_dir()
+            )
+            staged_rustc = Path(staged["rustup_home"]) / "toolchains" / "stable" / "bin" / "rustc"
+            self.assertTrue(staged_rustc.is_file())
+            self.assertFalse(staged_rustc.is_symlink())
+            self.assertIn("staged-rustc-ok", staged_rustc.read_text(encoding="utf-8"))
+            self.assertFalse((shared / ".cargo").exists())
+            self.assertFalse((Path(staged["rustup_home"]) / "downloads").exists())
+            self.assertFalse((Path(staged["bin"]) / "credential-helper").exists())
+            self.assertEqual(
+                subprocess.run(
+                    [str(Path(staged["bin"]) / "cargo"), "--version"],
+                    capture_output=True, text=True, check=True,
+                ).stdout.strip(),
+                "cargo-shim-ok",
+            )
+
+    @unittest.skipUnless(os.name == "posix" and os.environ.get("GITHUB_ACTIONS") == "true",
+                         "requires a GitHub-hosted Linux runner")
+    def test_staged_rust_toolchain_is_executable_by_an_isolated_uid(self):
+        sudo = pilot.shutil.which("sudo")
+        useradd = pilot.shutil.which("useradd")
+        if not sudo or not useradd:
+            self.skipTest("sudo/useradd is unavailable")
+        privilege = subprocess.run([sudo, "-n", "true"], capture_output=True, text=True)
+        if privilege.returncode:
+            self.skipTest("current process is already unprivileged")
+
+        username = f"nova-rust-probe-{os.getpid()}"
+        subprocess.run(
+            [sudo, "-n", useradd, "--system", "--no-create-home", "--user-group",
+             "--shell", "/usr/sbin/nologin", username],
+            check=True, capture_output=True, text=True,
+        )
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                root.chmod(0o755)
+                runner_home = root / "runner"
+                cargo_bin = runner_home / ".cargo" / "bin"
+                rustup_home = runner_home / ".rustup"
+                cargo_bin.mkdir(parents=True)
+                (rustup_home / "toolchains" / "stable" / "bin").mkdir(parents=True)
+                (rustup_home / "settings.toml").write_text(
+                    'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
+                )
+                rustup = cargo_bin / "rustup"
+                rustup.write_text("#!/bin/sh\necho isolated-cargo-ok\n", encoding="utf-8")
+                rustup.chmod(0o700)
+                (cargo_bin / "cargo").symlink_to("rustup")
+                runner_home.chmod(0o700)
+                (runner_home / ".cargo").chmod(0o700)
+                rustup_home.chmod(0o700)
+
+                with mock.patch.dict(os.environ, {
+                    "CARGO_HOME": str(runner_home / ".cargo"),
+                    "RUSTUP_HOME": str(rustup_home),
+                }, clear=True):
+                    staged = pilot.stage_shared_rust_toolchain(
+                        runner_home, root / "shared-rust"
+                    )
+                task_home = root / "task-home"
+                task_home.mkdir(mode=0o755)
+                with mock.patch.dict(os.environ, {
+                    "GITHUB_ACTIONS": "true",
+                    "NOVA_AUTOPILOT_ISOLATION": "1",
+                    "PATH": "/usr/bin:/bin",
+                    "HOME": str(runner_home),
+                }, clear=True):
+                    env = pilot.child_env(
+                        self.repo, home=str(task_home), rust_toolchain=staged
+                    )
+
+                program = (
+                    "import os, pathlib, shutil, subprocess\n"
+                    "cargo = shutil.which('cargo')\n"
+                    "assert cargo, 'cargo is not visible to the isolated UID'\n"
+                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\n"
+                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\n"
+                    "assert not os.access(pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml'), os.W_OK)\n"
+                    "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
+                    "assert result.returncode == 0, result.stderr\n"
+                    "print(result.stdout.strip())\n"
+                )
+                code, output = pilot.run_as_user(
+                    [sys.executable, "-c", program], root, env, username, timeout=30
+                )
+                self.assertEqual(code, 0, output)
+                self.assertIn("isolated-cargo-ok", output)
+        finally:
+            subprocess.run([sudo, "-n", "userdel", username], check=True,
+                           capture_output=True, text=True)
+            subprocess.run([sudo, "-n", "groupdel", username], check=False,
+                           capture_output=True, text=True)
 
     def test_procfs_isolation_probe_is_valid_python(self):
         source = pilot.procfs_isolation_probe()
