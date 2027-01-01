@@ -9,10 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class RepositoryCleanTests(unittest.TestCase):
     def _git_status(self):
+        # Autopilot runs the preflight suite as a dedicated UID against a
+        # runner-owned worktree. Trust only this exact worktree and keep the
+        # status inspection read-only (no optional index refresh/lock writes).
+        env = os.environ.copy()
+        env["GIT_OPTIONAL_LOCKS"] = "0"
         proc = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=ROOT, capture_output=True, text=True, check=True,
+            ["git", "-c", f"safe.directory={ROOT}", "--no-optional-locks",
+             "status", "--porcelain"],
+            cwd=ROOT, capture_output=True, text=True, env=env,
         )
+        self.assertEqual(proc.returncode, 0, f"git status failed: {proc.stderr}")
         return proc.stdout
 
     def test_subprocess_tests_leave_repository_status_unchanged(self):
