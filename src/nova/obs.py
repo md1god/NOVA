@@ -181,11 +181,11 @@ def serialize_archive(archive: dict, *, indent: int | None = 2) -> bytes:
         options["indent"] = indent
     try:
         text = json.dumps(archive, **options)
+        if indent is not None:
+            text += "\n"
+        data = text.encode("utf-8")
     except (TypeError, ValueError, RecursionError) as exc:
         raise NovaError(f"Archive is not serializable finite JSON: {type(exc).__name__}.") from None
-    if indent is not None:
-        text += "\n"
-    data = text.encode("utf-8")
     validated = read_archive(data)
     if validated != archive:
         raise NovaError("Archive round-trip changed values or types.")

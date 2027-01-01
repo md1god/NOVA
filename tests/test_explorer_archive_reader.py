@@ -173,6 +173,13 @@ graph main {
             self.assertFalse(rejected_out.exists())
             self.assertEqual(obs.main([str(FIXTURE)]), 0)
 
+    def test_unencodable_text_fails_closed_with_a_nova_error(self):
+        broken = copy.deepcopy(self.archive)
+        broken["observations"][0]["label"] = "\ud800"
+        for indent in (2, None):
+            with self.assertRaises(NovaError):
+                serialize_archive(broken, indent=indent)
+
 
 if __name__ == "__main__":
     unittest.main()
