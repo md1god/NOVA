@@ -55,6 +55,23 @@ def _manifest_body(artifacts: list[DeployArtifact], signer: str) -> bytes:
     return json.dumps({"signer": signer, "artifacts": items}, sort_keys=True, separators=(",", ":")).encode()
 
 
+def load_strict_json(text: str):
+    """Parse JSON, rejecting a repeated key at any depth.
+
+    Parsers disagree on which duplicate wins, so a signed document must not
+    have any.
+    """
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key: {key!r}")
+            result[key] = value
+        return result
+
+    return json.loads(text, object_pairs_hook=unique)
+
+
 def _canonical_json(value: dict) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -267,8 +284,8 @@ def verify_package(package: bytes, signing_key: bytes) -> dict:
         if MANIFEST_NAME not in names:
             raise ValueError("deployment manifest missing")
         try:
-            manifest = json.loads(archive.read(MANIFEST_NAME).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            manifest = load_strict_json(archive.read(MANIFEST_NAME).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
             raise ValueError("invalid deployment manifest") from exc
         if not verify_manifest_signature(manifest, signing_key):
             raise ValueError("deployment signature verification failed")
