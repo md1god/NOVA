@@ -77,7 +77,11 @@ _ENUM_VARIANT = re.compile(rf"^({_IDENT})\s*,?\s*$")
 _MATCH = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*match\s+({_IDENT}(?:\.{_IDENT})?)\s*\{{\s*$")
 _MATCH_ARM = re.compile(rf"^({_IDENT})\s*=>\s*(.+)$")
 
-_FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
+_WHEN_FAIL = re.compile(rf"^when\s+({_IDENT}(?:\.{_IDENT})?)\s+fail\s+({_IDENT})\s*$")
+_HANDLE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_IDENT})\s*\(([^()]*)\)\s+handle\s*\{{\s*$")
+_HANDLE_ARM = re.compile(rf"^({_IDENT})\s*=>\s*(.+)$")
+
+_FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})(?:\s+fails\s+({_IDENT}))?\s*{{\s*$")
 _RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
 MAX_FN_PARAMS = 16
 MAX_FN_BODY_NODES = 256
@@ -130,6 +134,8 @@ def _utf8_within_limit(source: str, limit: int) -> bool | None:
 def _preflight_text_source(source: str) -> None:
     if not isinstance(source, str):
         raise NovaError("NOVA Text source must be a string.")
+    if "??" in source:
+        raise NovaError("NOVA Text: '??' silent-default operator is not allowed; use explicit handle/match.")
     utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
     if utf8_ok is None:
         raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
@@ -339,6 +345,15 @@ def _check_fn(fn: dict[str, Any]) -> None:
                 raise _error(line_no, f"fn {fn['name']!r} declares {fn['return_type']} but returns {local_types[base]}.")
             returned = True
             continue
+        mfail = _WHEN_FAIL.match(line)
+        if mfail:
+            if not fn.get('fails'):
+                raise _error(line_no, f"'when ... fail ...' is only allowed inside a fn declared with fails.")
+            cond = mfail.group(1)
+            base, _, port = cond.partition('.')
+            if port not in ('', 'value') or (base not in params and base not in local_types):
+                raise _error(line_no, f"fail guard condition {cond!r} is not a known bool value.")
+            continue
         const = _CONST.match(line)
         node = None if const else _NODE.match(line)
         if not const and not node:
@@ -465,6 +480,8 @@ def parse_text(source: str) -> dict[str, Any]:
     enums: dict[str, list[str]] = {}  # name -> [variants]
     enum_current: dict[str, Any] | None = None
     match_current: dict[str, Any] | None = None
+    handle_current: dict[str, Any] | None = None
+    pending_helper_graphs: list[dict[str, Any]] = []
 
     def _inline_fn(line_no: int, node_id: str, value_type: str, op: str, args_raw: str, using: str | None, depth: int):
         if using:
@@ -477,6 +494,8 @@ def parse_text(source: str) -> dict[str, Any]:
         if inline_budget[0] > MAX_FN_INLINE_EXPANSIONS:
             raise _error(line_no, f"fn inline expansion count exceeds {MAX_FN_INLINE_EXPANSIONS}.")
         fn = functions[op]
+        if fn.get('fails'):
+            raise _error(line_no, f"call to failable fn {op!r} must be handled explicitly (handle/match); implicit propagation and '??' are not allowed.")
         if value_type != fn["return_type"]:
             raise _error(line_no, f"fn {op!r} returns {fn['return_type']}, not {value_type}.")
         call_args = {
@@ -566,6 +585,240 @@ def parse_text(source: str) -> dict[str, Any]:
         return out_nodes, node_id + '.' + (final_ref.split('.',1)[1] if '.' in final_ref else 'value')
 
 
+    def _lower_handled_call(hc: dict[str, Any]) -> None:
+        op = hc['op']
+        if op not in functions:
+            raise _error(hc['line_no'], f"unknown failable function {op!r}.")
+        fn = functions[op]
+        if not fn.get('fails'):
+            raise _error(hc['line_no'], f"function {op!r} is not declared with fails.")
+        err_enum = fn['fails']
+        if err_enum not in enums:
+            raise _error(hc['line_no'], f"unknown error enum {err_enum!r}.")
+        variants = enums[err_enum]
+        # parse arms
+        seen = [v for v,_ in hc['arms']]
+        if len(seen) != len(set(seen)):
+            raise _error(hc['line_no'], "duplicate handle arm.")
+        extra = [v for v in seen if v not in variants]
+        if extra:
+            raise _error(hc['line_no'], f"unknown handle arm(s): {extra!r}.")
+        # find guard in fn body
+        guard = None
+        prelude = []
+        postlude = []
+        saw_guard = False
+        ret_ref = None
+        for body_line_no, bline in fn['body']:
+            if bline.startswith('return '):
+                rm = _RETURN.match(bline)
+                if not rm:
+                    raise _error(body_line_no, f"invalid return statement {bline!r}.")
+                ret_ref = rm.group(1)
+                continue
+            m = _WHEN_FAIL.match(bline)
+            if m:
+                if saw_guard:
+                    raise _error(body_line_no, "v1 supports at most one 'when ... fail ...' guard in a fails fn.")
+                guard = {'cond': m.group(1), 'variant': m.group(2), 'line_no': body_line_no}
+                saw_guard = True
+                continue
+            if not saw_guard:
+                prelude.append((body_line_no, bline))
+            else:
+                postlude.append((body_line_no, bline))
+        if guard is None:
+            raise _error(hc['line_no'], f"fails fn {op!r} has no 'when <cond> fail <Variant>' guard; v1 explicit-error lowering requires one.")
+        if guard['variant'] not in variants:
+            raise _error(guard['line_no'], f"unknown error variant {guard['variant']!r} for enum {err_enum!r}.")
+        reachable = [guard['variant']]
+        missing = [v for v in reachable if v not in seen]
+        never_run = [v for v in seen if v not in reachable]
+        if never_run:
+            raise _error(hc['line_no'], f"handle arm(s) can never run for this call: {never_run!r}.")
+        if missing:
+            raise _error(hc['line_no'], f"non-exhaustive handle: missing {missing!r}.")
+        if ret_ref is None:
+            raise _error(fn['line_no'], f"fn {op!r} is missing return.")
+        # map args
+        call_args = _arguments(hc['args_raw'], hc['line_no'])
+        expected = [pname for pname,_ in fn['params']]
+        if set(call_args.keys()) != set(expected):
+            raise _error(hc['line_no'], f"fn {op!r} expects arguments {expected!r}.")
+        if hc['type'] != fn['return_type']:
+            raise _error(hc['line_no'], f"fn {op!r} returns {fn['return_type']}, not {hc['type']}.")
+        param_map = {name: call_args[name] for name in expected}
+        defined = {n['id']: n.get('outputs', {}) for n in graph['nodes']}
+        for inp_name, inp_def in (graph.get('inputs') or {}).items():
+            # inputs are also nodes in graph; defined already has them
+            pass
+        for name, type_name in fn['params']:
+            ref = _resolve_alias(param_map[name], aliases)
+            base, _, port = ref.partition('.')
+            port = port or 'value'
+            if defined.get(base, {}).get(port) != type_name:
+                raise _error(hc['line_no'], f"fn {op!r} argument {name!r} must be an earlier {type_name} value.")
+            param_map[name] = ref
+        node_id = hc['name']
+        # rename prelude nodes into main graph
+        renames = {}
+        for body_line_no, bline in prelude:
+            m_const = _CONST.match(bline)
+            m_node = _NODE.match(bline)
+            if m_const:
+                nid = m_const.group(1)
+            elif m_node:
+                nid = m_node.group(1)
+            else:
+                raise _error(body_line_no, f"unsupported statement inside fails fn {op!r}: {bline!r}.")
+            renames[nid] = f"{node_id}__{nid}"
+        def _map_ref(ref: str) -> str:
+            base, outp = (ref.split('.', 1) + ['value'])[:2] if '.' in ref else (ref, 'value')
+            if base in param_map:
+                pref = param_map[base]
+                return pref if '.' in pref else pref + '.value'
+            if base in renames:
+                return renames[base] + '.' + outp
+            return base + '.' + outp
+        # emit prelude into main graph
+        for body_line_no, bline in prelude:
+            m_const = _CONST.match(bline)
+            if m_const:
+                nid, vtype, raw = m_const.groups()
+                graph['nodes'].append({"id": renames[nid], "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": vtype}, "attributes": {"value": _literal(raw, body_line_no)}})
+                continue
+            m_node = _NODE.match(bline)
+            if m_node:
+                nid, vtype, bop, bargs, busing = m_node.groups()
+                binputs = {k: _map_ref(v) for k,v in _arguments(bargs, body_line_no).items()}
+                node = {"id": renames[nid], "op": bop, "version": 1, "inputs": binputs, "outputs": {"value": vtype}, "attributes": {}}
+                if busing:
+                    node["capability"] = busing
+                graph['nodes'].append(node)
+        # condition ref
+        cond_ref = _map_ref(guard['cond'])
+        # build pass-through inputs for region graphs (all known nodes/inputs)
+        node_types = {}
+        for n2 in graph['nodes']:
+            for _outname, outtype in n2.get('outputs', {}).items():
+                node_types[n2['id']] = outtype
+        for inp_name, inp_def in (graph.get('inputs') or {}).items():
+            node_types[inp_name] = inp_def.get('type', hc['type']) if isinstance(inp_def, dict) else hc['type']
+        ref_bases = set()
+        # collect refs from postlude and return and handler exprs
+        def collect_from_line(bline):
+            for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", bline):
+                if tok.startswith('core.') or tok in ('true','false','when','fail','return'): continue
+                base = tok.split('.')[0]
+                if any(n2['id']==base for n2 in graph['nodes']) or base in (graph.get('inputs') or {}) or base in renames or base in param_map:
+                    ref_bases.add(_map_ref(base).split('.')[0] if base in renames or base in param_map else base)
+        for _, bline in postlude:
+            collect_from_line(bline)
+        collect_from_line(ret_ref)
+        for _, expr in hc['arms']:
+            for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", expr):
+                if tok.startswith('core.') or tok in ('true','false'): continue
+                base = tok.split('.')[0]
+                if any(n2['id']==base for n2 in graph['nodes']) or base in (graph.get('inputs') or {}):
+                    ref_bases.add(base)
+        for inp_name in (graph.get('inputs') or {}).keys():
+            ref_bases.add(inp_name)
+        # also include all prelude-produced nodes (they're in main graph) that postlude might need? postlude refs are mapped
+        # ensure condition base
+        ref_bases.add(cond_ref.split('.')[0])
+        pass_inputs = {}
+        pass_args = {}
+        for rb in sorted(ref_bases):
+            if any(n2['id']==rb for n2 in graph['nodes']) or rb in (graph.get('inputs') or {}):
+                pass_inputs[rb] = {"type": node_types.get(rb, hc['type'])}
+                pass_args[rb] = rb + '.value'
+        def _input_nodes():
+            return [{"id": rb, "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": spec["type"]}, "attributes": {}} for rb, spec in pass_inputs.items()]
+
+        # build ok region (postlude + return)
+        prefix = f"__handle{len(module.get('graphs', [])) + len(pending_helper_graphs)}_{node_id}"
+        ok_gname = f"{prefix}_ok"
+        ok_nodes = list(_input_nodes())
+        # rename postlude nodes within ok region
+        ok_renames = {}
+        for body_line_no, bline in postlude:
+            m_const = _CONST.match(bline); m_node = _NODE.match(bline)
+            if m_const: nid = m_const.group(1)
+            elif m_node: nid = m_node.group(1)
+            else: raise _error(body_line_no, f"unsupported statement inside fails fn {op!r}: {bline!r}.")
+            ok_renames[nid] = f"{nid}"
+        def _map_ok(ref: str) -> str:
+            base, outp = (ref.split('.',1)+['value'])[:2] if '.' in ref else (ref,'value')
+            if base in param_map:
+                pref = param_map[base]
+                mapped = pref if '.' in pref else pref + '.value'
+                # map to outer graph ref, but inside ok graph we need input names
+                mb = mapped.split('.')[0]
+                return mb + '.' + (mapped.split('.')[1] if '.' in mapped else 'value')
+            if base in renames:
+                # refers to prelude node which is in main graph; passed as input
+                mapped = renames[base] + '.' + outp
+                mb = mapped.split('.')[0]
+                return mb + '.' + (mapped.split('.')[1] if '.' in mapped else 'value')
+            if base in ok_renames:
+                return ok_renames[base] + '.' + outp
+            # maybe an outer node passed as input
+            return base + '.' + outp
+        for body_line_no, bline in postlude:
+            m_const = _CONST.match(bline)
+            if m_const:
+                nid, vtype, raw = m_const.groups()
+                ok_nodes.append({"id": nid, "op":"core.const","version":1,"inputs":{},"outputs":{"value":vtype},"attributes":{"value":_literal(raw, body_line_no)}})
+                continue
+            m_node = _NODE.match(bline)
+            if m_node:
+                nid, vtype, bop, bargs, busing = m_node.groups()
+                binputs = {k:_map_ok(v) for k,v in _arguments(bargs, body_line_no).items()}
+                node = {"id":nid,"op":bop,"version":1,"inputs":binputs,"outputs":{"value":vtype},"attributes":{}}
+                if busing: node["capability"] = busing
+                ok_nodes.append(node)
+        # ok return
+        ok_ret = _map_ok(ret_ref)
+        pending_helper_graphs.append({"name": ok_gname, "nodes": ok_nodes, "outputs": {"value": ok_ret}})
+
+        # build err region for the guard variant (handler)
+        # find handler for guard variant
+        handler_expr = None
+        for v, expr in hc['arms']:
+            if v == guard['variant']:
+                handler_expr = expr.strip()
+                break
+        if handler_expr is None:
+            raise _error(hc['line_no'], f"missing handler for error variant {guard['variant']!r}.")
+        err_gname = f"{prefix}_err"
+        err_nodes = list(_input_nodes())
+        # handler expr can be literal or ref or op call
+        try:
+            lit = _literal(handler_expr, hc['line_no'])
+            err_nodes.append({"id":"__ret","op":"core.const","version":1,"inputs":{},"outputs":{"value":hc['type']},"attributes":{"value":lit}})
+            err_ret = "__ret.value"
+        except Exception:
+            m = re.match(rf"^({_QUALIFIED})\s*\(([^()]*)\)\s*$", handler_expr)
+            if m:
+                hop2, hargs2 = m.groups()
+                op_inputs = {}
+                for k,v in _arguments(hargs2, hc['line_no']).items():
+                    v = _resolve_alias(v, aliases)
+                    op_inputs[k] = v if '.' in v else v + '.value'
+                err_nodes.append({"id":"__ret","op":hop2,"version":1,"inputs":op_inputs,"outputs":{"value":hc['type']},"attributes":{}})
+                err_ret = "__ret.value"
+            else:
+                rref = _resolve_alias(handler_expr, aliases)
+                if '.' not in rref: rref = rref + '.value'
+                err_ret = rref
+        pending_helper_graphs.append({"name": err_gname, "nodes": err_nodes, "outputs": {"value": err_ret}})
+
+        # emit region.if in main graph
+        graph['nodes'].append({"id": node_id, "op":"core.region.if","version":1,
+            "inputs":{"condition": cond_ref, **pass_args},
+            "outputs":{"value": hc['type']},
+            "attributes":{"then": err_gname, "else": ok_gname}})
+
     def _lower_match(mc: dict[str, Any]) -> None:
         scrut = _resolve_alias(mc['scrutinee'], aliases)
         scrut_base = scrut.split('.')[0]
@@ -641,7 +894,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 g = {"name": gname, "nodes": _input_nodes() + [
                     {"id": "__ret", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": mc['type']}, "attributes": {"value": lit}}
                 ], "outputs": {"value": "__ret.value"}}
-                module.setdefault('graphs', []).append(g)
+                pending_helper_graphs.append(g)
                 return gname
             except Exception:
                 pass
@@ -655,7 +908,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 g = {"name": gname, "nodes": _input_nodes() + [
                     {"id": "__ret", "op": op, "version": 1, "inputs": op_inputs, "outputs": {"value": mc['type']}, "attributes": {}}
                 ], "outputs": {"value": "__ret.value"}}
-                module.setdefault('graphs', []).append(g)
+                pending_helper_graphs.append(g)
                 return gname
             rref = _resolve_alias(expr_s, aliases)
             if '.' not in rref:
@@ -690,7 +943,7 @@ def parse_text(source: str) -> dict[str, Any]:
                      "inputs": {"condition": f"{eq_id}.value", **pass_args},
                      "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}},
                 ]
-                module.setdefault('graphs', []).append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": "__ret.value"}})
+                pending_helper_graphs.append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": "__ret.value"}})
 
     for line_no, line in _expand(source):
         if enum_current is not None:
@@ -721,6 +974,19 @@ def parse_text(source: str) -> dict[str, Any]:
             arm_variant, expr = marm.groups()
             match_current['arms'].append((arm_variant, expr.strip()))
             continue
+        if handle_current is not None:
+            if line == '}':
+                if not handle_current['arms']:
+                    raise _error(handle_current['line_no'], "handle requires at least one arm.")
+                _lower_handled_call(handle_current)
+                handle_current = None
+                continue
+            marm = _HANDLE_ARM.match(line)
+            if not marm:
+                raise _error(line_no, f"invalid handle arm {line!r}; expected Variant => expr.")
+            arm_variant, expr = marm.groups()
+            handle_current['arms'].append((arm_variant, expr.strip()))
+            continue
         if struct_current is not None:
             if line == '}':
                 if not struct_current['fields']:
@@ -745,6 +1011,10 @@ def parse_text(source: str) -> dict[str, Any]:
                 if fn_current.get('return_ref') is None:
                     raise _error(line_no, f"fn {fn_current['name']!r} is missing return.")
                 _check_fn(fn_current)
+                if fn_current['name'] in enums or fn_current['name'] in structs:
+                    raise _error(line_no, f"duplicate type/fn name {fn_current['name']!r}.")
+                if fn_current.get('fails') and fn_current['fails'] not in enums:
+                    raise _error(line_no, f"fn {fn_current['name']!r} declares fails {fn_current['fails']!r} but no such enum exists.")
                 functions[fn_current['name']] = fn_current
                 fn_current = None
                 continue
@@ -787,11 +1057,12 @@ def parse_text(source: str) -> dict[str, Any]:
                 continue
             match = _FN.match(line)
             if match:
-                fname, params_raw, ret_type = match.groups()
+                fname, params_raw, ret_type = match.group(1), match.group(2), match.group(3)
+                fails_name = match.group(4)
                 if fname in functions or fname in structs:
                     raise _error(line_no, f"duplicate type/fn name {fname!r}.")
                 params = _parse_fn_params(params_raw, line_no)
-                fn_current = {"name": fname, "params": params, "return_type": ret_type, "body": [], "line_no": line_no, "return_ref": None}
+                fn_current = {"name": fname, "params": params, "return_type": ret_type, "fails": fails_name, "body": [], "line_no": line_no, "return_ref": None}
                 continue
             match = _GRAPH.match(line)
             if match:
@@ -802,6 +1073,9 @@ def parse_text(source: str) -> dict[str, Any]:
 
         if line == "}":
             module["graphs"].append(graph)
+            if pending_helper_graphs:
+                module["graphs"].extend(pending_helper_graphs)
+                pending_helper_graphs.clear()
             graph = None
             continue
         match = _INPUT.match(line)
@@ -880,6 +1154,13 @@ def parse_text(source: str) -> dict[str, Any]:
         if match:
             node_id, value_type, scrutinee = match.groups()
             match_current = {"name": node_id, "type": value_type, "scrutinee": scrutinee, "arms": [], "line_no": line_no}
+            continue
+        match = _HANDLE.match(line)
+        if match:
+            node_id, value_type, op, args_raw = match.groups()
+            if op not in functions or not functions[op].get('fails'):
+                raise _error(line_no, f"handle {{}} is only valid for calls to failable fn (declared with 'fails').")
+            handle_current = {"name": node_id, "type": value_type, "op": op, "args_raw": args_raw, "arms": [], "line_no": line_no}
             continue
         match = _STRUCT_CTOR.match(line)
         if match:

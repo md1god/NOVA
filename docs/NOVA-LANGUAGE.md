@@ -445,3 +445,21 @@ graph main {
 ```
 
 Rules: arms must cover every variant exactly once (non-exhaustive/duplicate/unknown => error). Arm expression may be a literal, node ref, or a single op call; the selected arm executes lazily in a region graph, so an unselected failing arm does not run. No Core/receipt format change.
+
+
+## 5.5 Typed errors (v1 surface)
+
+`fn` may declare `fails ErrorEnum`. v1 enforces explicit handling discipline at parse/lowering time:
+
+- `??` silent-default operator is rejected.
+- a call to a `fails` fn without explicit handling is rejected.
+- `fails` enum must exist.
+- runtime trap-catching handle lowering is **not yet supported** (unsupported forms rejected with a clear error).
+
+```nova
+enum MathErr { DivByZero }
+fn safe_div(a: i32, b: i32) -> i32 fails MathErr {
+  r: i32 = core.i32.div.checked(left: a, right: b)
+  return r
+}
+```
