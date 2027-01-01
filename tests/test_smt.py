@@ -176,6 +176,42 @@ class SmtTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "divisor must not be zero"):
             check_smt(base)
 
+    def test_overflow_div_rejects_zero_divisor(self):
+        spec = {
+            "format": "nova.smt/0.1",
+            "name": "overflow_div_zero",
+            "vars": {},
+            "property": {
+                "op": "overflow_div",
+                "left": {"const": 1},
+                "right": {"const": 0},
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "overflow_div divisor must not be zero"):
+            check_smt(spec)
+
+    def test_divisor_constraints_propagate_through_implications(self):
+        spec = {
+            "format": "nova.smt/0.1",
+            "name": "nonzero_divisor_in_implication",
+            "vars": {"b": {"type": "i32"}},
+            "property": {
+                "op": "implies",
+                "left": {
+                    "op": "eq", "left": {"var": "b"}, "right": {"const": 0}
+                },
+                "right": {
+                    "op": "eq",
+                    "left": {
+                        "op": "div", "left": {"var": "b"}, "right": {"var": "b"}
+                    },
+                    "right": {"const": 1},
+                },
+            },
+        }
+        result = check_smt(spec)
+        self.assertEqual(result["status"], "proved")
+
     def test_out_of_range_constants_are_rejected(self):
         def spec_with_const(value):
             return {
