@@ -1247,3 +1247,23 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Hot ops ranked by workload prevalence then static count; `euler_primes.nova` dominates raw node count and is reported transparently.
 - Evidence: `PYTHONPATH=src python3 -m unittest tests.test_hardware_workloads -v` (3 tests) and regenerated `report.json`/`REPORT.md`.
 - Limit: static analysis only; no runtime hardware profiling / fabricated wall-clock numbers.
+
+
+## NOVA Text test blocks and typed struct aliases · 2027-01-01
+
+**Finding and correction (PR #671).** The new `nova test` branch imported `execute_module` inside `cli.main()`. That made the name local throughout the function and broke every ordinary CLI execution path with `UnboundLocalError`. The exact-head Actions logs for the first PR revision showed the regression on Python 3.10, 3.12 and 3.13. The local import was removed; the existing module-level import remains the single binding.
+
+**Finding and correction (PR #672).** Struct field declarations stored field types but the constructor did not enforce them. A mismatched field could therefore be accepted until some later Core operation happened to use it. Struct construction now requires every field reference to resolve to an earlier graph value of exactly the declared type. Struct aliases are graph-scoped and resolve consistently when used as node inputs, graph outputs, and `require`/`ensure` contracts. The struct regression tests now cover missing/duplicate fields, mismatched types, output/contract aliases, and a fixed golden Core graph for an unchanged old program (replacing a self-comparison that could never detect a change).
+
+**Verification boundary.** These corrections and regression tests are committed to the open PR branches. The exact-head Python matrix and required audits are still pending; this entry does not claim CI verification or merge completion.
+
+<div dir="rtl" lang="ar">
+
+**الخلل والإصلاح (PR #671).** استورد مسار `nova test` الدالة `execute_module` داخل `cli.main()`، فاعتبرها Python متغيرًا محليًا في الدالة كلها، وتعطلت أوامر CLI العادية بخطأ `UnboundLocalError`. أظهرت سجلات Actions للرأس الأول الفشل على Python 3.10 و3.12 و3.13. أزلنا الاستيراد المحلي وأبقينا الاستيراد الموجود على مستوى الوحدة.
+
+**الخلل والإصلاح (PR #672).** كانت تعريفات حقول `struct` تخزن الأنواع دون أن يتحقق المُنشئ من مطابقة أنواع القيم. أصبح الإنشاء يتطلب أن يشير كل حقل إلى قيمة سابقة في الرسم من النوع المعلن تمامًا. كما أصبحت الأسماء المستعارة محصورة في الرسم الواحد وتُحل في مدخلات العقد ومخرجات الرسم وعقود `require` و`ensure`. وتغطي الاختبارات الحقول الناقصة والمكررة وعدم تطابق الأنواع واستخدام الأسماء المستعارة في المخرجات والعقود، إضافة إلى رسم Core متوقع ثابت للتحقق من عدم تغيير البرامج القديمة.
+
+**حدود التحقق.** أُضيفت الإصلاحات واختبارات الانحدار إلى فرعي PR المفتوحين، لكن مصفوفة Python والتدقيقات المطلوبة للرأسين الحاليين لم تنتهِ بعد؛ لذلك لا نسجل تحقق CI أو اكتمال الدمج.
+
+</div>
+
