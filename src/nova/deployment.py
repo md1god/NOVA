@@ -22,19 +22,28 @@ class DeployArtifact:
     def validate(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("artifact name required")
-        if not isinstance(self.path, str) or not self.path or "\\\\" in self.path or "\\x00" in self.path:
+        if (
+            not isinstance(self.path, str)
+            or not self.path
+            or "\\" in self.path
+            or "\x00" in self.path
+        ):
             raise ValueError("artifact path must be a safe relative POSIX path")
         path = PurePosixPath(self.path)
         if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
             raise ValueError("artifact path must not be absolute or traverse directories")
         if path.as_posix() != self.path:
             raise ValueError("artifact path must be normalized")
-        if not isinstance(self.sha256, str) or len(self.sha256) != 64 or any(c.lower() not in _SHA256 for c in self.sha256):
+        if (
+            not isinstance(self.sha256, str)
+            or len(self.sha256) != 64
+            or any(c.lower() not in _SHA256 for c in self.sha256)
+        ):
             raise ValueError("artifact sha256 must be 64 hexadecimal characters")
 
 
 def _manifest_body(artifacts: list[DeployArtifact], signer: str) -> bytes:
-    items = [{"name": a.name, "path": a.path, "sha256": a.sha256.lower()} for a in artifacts]
+    items = [{"name": a.name, "path": a.path, "sha256": a.sha256} for a in artifacts]
     return json.dumps({"signer": signer, "artifacts": items}, sort_keys=True, separators=(",", ":")).encode()
 
 
@@ -58,7 +67,7 @@ def sign_manifest(
             raise ValueError("duplicate artifact name or path")
         paths.add(artifact.path)
         names.add(artifact.name)
-    items = [{"name": a.name, "path": a.path, "sha256": a.sha256.lower()} for a in artifacts]
+    items = [{"name": a.name, "path": a.path, "sha256": a.sha256} for a in artifacts]
     digest = hashlib.sha256(_manifest_body(artifacts, signer)).hexdigest()
     manifest = {"signer": signer, "artifacts": items, "manifest_sha256": digest}
     if signing_key is not None:
@@ -86,7 +95,7 @@ def verify_manifest_signature(manifest: dict, signing_key: bytes) -> bool:
         ]
         expected = sign_manifest(artifacts, manifest["signer"])
         signature = manifest["signature"]
-    except (KeyError, TypeError) as exc:
+    except (AttributeError, KeyError, TypeError) as exc:
         raise ValueError("invalid deployment manifest or missing signature") from exc
     if not hmac.compare_digest(expected["manifest_sha256"], str(manifest.get("manifest_sha256", ""))):
         return False
@@ -157,7 +166,7 @@ def verify_package(package: bytes, signing_key: bytes) -> dict:
             raise ValueError("duplicate package entries")
         for name in names:
             path = PurePosixPath(name)
-            if path.is_absolute() or "\\\\" in name or any(part in ("", ".", "..") for part in path.parts):
+            if path.is_absolute() or "\\" in name or "\x00" in name or any(part in ("", ".", "..") for part in path.parts):
                 raise ValueError(f"unsafe package entry: {name}")
         if MANIFEST_NAME not in names:
             raise ValueError("deployment manifest missing")
