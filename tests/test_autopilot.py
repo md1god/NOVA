@@ -676,6 +676,7 @@ class AutopilotTests(unittest.TestCase):
 
             task_home = root / "task-home"
             task_home.mkdir(mode=0o755)
+            task_rustup_home = pilot.prepare_task_rustup_home(task_home, staged)
             with mock.patch.dict(os.environ, {
                 "GITHUB_ACTIONS": "true",
                 "NOVA_AUTOPILOT_ISOLATION": "1",
@@ -687,14 +688,21 @@ class AutopilotTests(unittest.TestCase):
                 )
 
             self.assertEqual(child["PATH"].split(os.pathsep)[0], staged["bin"])
-            self.assertEqual(child["RUSTUP_HOME"], staged["rustup_home"])
+            self.assertEqual(child["RUSTUP_HOME"], task_rustup_home)
+            self.assertNotEqual(child["RUSTUP_HOME"], staged["rustup_home"])
             self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
             self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
-            self.assertTrue((Path(staged["rustup_home"]) / "settings.toml").is_file())
-            self.assertTrue(
-                (Path(staged["rustup_home"]) / "toolchains" / "stable").is_dir()
+            local_rustup = Path(child["RUSTUP_HOME"])
+            self.assertTrue((local_rustup / "settings.toml").is_file())
+            self.assertTrue((local_rustup / "update-hashes").is_dir())
+            self.assertTrue((local_rustup / "downloads").is_dir())
+            self.assertTrue((local_rustup / "tmp").is_dir())
+            self.assertTrue((local_rustup / "toolchains").is_symlink())
+            self.assertEqual(
+                (local_rustup / "toolchains").resolve(),
+                Path(staged["rustup_home"]) / "toolchains",
             )
-            staged_rustc = Path(staged["rustup_home"]) / "toolchains" / "stable" / "bin" / "rustc"
+            staged_rustc = local_rustup / "toolchains" / "stable" / "bin" / "rustc"
             self.assertTrue(staged_rustc.is_file())
             self.assertFalse(staged_rustc.is_symlink())
             self.assertIn("staged-rustc-ok", staged_rustc.read_text(encoding="utf-8"))
