@@ -28,24 +28,27 @@ class NativeBuildArgumentTests(unittest.TestCase):
             with self.subTest(flag=flag), self.assertRaises(NovaError):
                 native.validate_link_flags([flag])
 
-    def test_extra_objects_must_be_trusted_single_link_object_files(self):
+    def test_extra_objects_must_be_inside_private_roots_and_single_linked(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             obj = root / "trusted.o"
             obj.write_bytes(b"not actually linked by this validation test")
+            self.assertEqual(
+                native._validate_extra_objects([obj], trusted_roots=(root,)),
+                (obj.resolve(),),
+            )
             outside = Path(directory).parent / "outside.o"
             outside.write_bytes(b"untrusted")
             try:
-                # Current working directory is the trust root; object paths outside it fail.
-                with self.assertRaisesRegex(NovaError, "inside trusted working directory"):
-                    native._validate_extra_objects([outside])
+                with self.assertRaisesRegex(NovaError, "private trusted directory"):
+                    native._validate_extra_objects([outside], trusted_roots=(root,))
             finally:
                 outside.unlink(missing_ok=True)
             if hasattr(Path, "symlink_to"):
                 link = root / "linked.o"
                 link.symlink_to(obj)
                 with self.assertRaisesRegex(NovaError, "must not be a symlink"):
-                    native._validate_extra_objects([link])
+                    native._validate_extra_objects([link], trusted_roots=(root,))
 
     def test_compiler_timeout_must_be_positive_integer(self):
         for timeout in (0, -1, 1.5, True, "1", None):
@@ -235,7 +238,7 @@ graph main {
     def test_compiler_failure_does_not_publish_partial_output(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "program"
-            with self.assertRaisesRegex(NovaError, "No host C compiler found"):
+            with self.assertRaisesRegex(NovaError, "Native compiler must be one of"):
                 native.build_executable(
                     load_module(ROOT / "examples" / "add.nova"), output,
                     compiler="nova-no-such-compiler-should-exist",
