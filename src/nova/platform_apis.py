@@ -117,6 +117,15 @@ def platform_info() -> dict[str, Any]:
     }
 
 
+def stable_platform_info() -> dict[str, Any]:
+    """Deterministic platform identity safe for Core ops and receipt replay."""
+    return {
+        "os": platform.system(),
+        "python": platform.python_version(),
+        "machine": platform.machine(),
+    }
+
+
 def fs_roundtrip(path: str, content: str) -> dict[str, Any]:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

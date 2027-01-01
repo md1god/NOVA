@@ -193,7 +193,7 @@ def evaluate(op: str, args: list[Any], grant: Any, where: str, max_array_length:
                   category=ErrorCategory.EXECUTION)
         return stored
     if op == "core.platform.info":
-        info = platform_apis.platform_info()
+        info = platform_apis.stable_platform_info()
         return json.dumps(info, sort_keys=True, separators=(",", ":"))
     _fail(f"{where}: unsupported platform operation {op!r}.", code=ErrorCode.UNSUPPORTED_OPERATION,
           category=ErrorCategory.UNSUPPORTED)

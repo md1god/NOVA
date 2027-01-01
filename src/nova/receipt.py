@@ -15,11 +15,13 @@ stated hypothesis, host honesty, or correctness of external effect outcomes. v0.
 receipts remain valid for graphs that need no capabilities.
 """
 import argparse
+import atexit
 import copy
 import hashlib
 import json
 import platform
 import sys
+import tempfile
 from typing import Any
 
 from .errors import ErrorCategory, ErrorCode
@@ -34,6 +36,7 @@ from .core import (
     load_module,
     validate_module,
 )
+from .platform_ops import DATABASE_AUTHORITY, NETWORK_AUTHORITY
 from .pybackend import execute_module_compiled
 from .json_limits import preflight_json_tokens
 
@@ -81,13 +84,29 @@ def _effect_nodes(module: dict, graph: str) -> list[dict[str, Any]]:
     return steps
 
 
+_RECEIPT_DB_SCOPE: tempfile.TemporaryDirectory[str] | None = None
+
+
+def _receipt_db_scope() -> str:
+    global _RECEIPT_DB_SCOPE
+    if _RECEIPT_DB_SCOPE is None:
+        _RECEIPT_DB_SCOPE = tempfile.TemporaryDirectory(prefix="nova-receipt-db-")
+        atexit.register(_RECEIPT_DB_SCOPE.cleanup)
+    return _RECEIPT_DB_SCOPE.name
+
+
 def _noop_grants(module: dict, graph: str) -> dict[str, Capability]:
     """Authorities declared by the graph, never actually handed to a host effect handler."""
     g = next(item for item in module["graphs"] if item["name"] == graph)
-    return {
-        name: Capability(authority)
-        for name, authority in g.get("capabilities", {}).items()
-    }
+    grants: dict[str, Capability] = {}
+    for name, authority in g.get("capabilities", {}).items():
+        scope = None
+        if authority == NETWORK_AUTHORITY:
+            scope = "loopback"
+        elif authority == DATABASE_AUTHORITY:
+            scope = _receipt_db_scope()
+        grants[name] = Capability(authority, scope=scope)
+    return grants
 
 
 def canonical(value: Any) -> str:
