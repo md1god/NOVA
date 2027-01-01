@@ -46,12 +46,16 @@ def make_sbom(deps: list[Dependency], *, name: str, version: str, license: str =
 def provenance(lock: dict, *, builder: str, source: str) -> dict:
     if lock.get('format') != 'nova-lock/0.1':
         raise ValueError('unsupported lock format')
+    lock_sha256 = artifact_digest(lock)
+    deps = lock.get('deps')
+    if not isinstance(deps, list):
+        raise ValueError('lock deps must be a list')
     prov = {
         'format': 'nova-provenance/0.1',
         'builder': builder,
         'source': source,
-        'lock_sha256': lock['lock_sha256'],
-        'deps': lock['deps'],
+        'lock_sha256': lock_sha256,
+        'deps': deps,
     }
     body = json.dumps(prov, sort_keys=True, separators=(',',':')).encode()
     prov['provenance_sha256'] = hashlib.sha256(body).hexdigest()

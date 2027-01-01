@@ -53,6 +53,13 @@ class SupplyChainTests(unittest.TestCase):
         with self.assertRaises(ValueError): sign_digest('short', b'k')
         with self.assertRaises(ValueError): verify_signature({'format':'x','alg':'y'}, b'k')
 
+    def test_provenance_rejects_tampered_lock_digest(self):
+        from nova.supply_chain import provenance, make_lock, Dependency
+        lock = make_lock([Dependency("a","1.0.0","0"*64)])
+        lock["lock_sha256"] = "0"*64
+        with self.assertRaisesRegex(ValueError, "does not match|digest"):
+            provenance(lock, builder="ci", source="repo")
+
 
 class NovaSbomCliTests(unittest.TestCase):
     def _run(self, *args, cwd=None):
