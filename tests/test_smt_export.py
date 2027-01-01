@@ -8,8 +8,10 @@ from nova.smt import contract_to_smt2_bool, solver_provenance
 class SmtExportTests(unittest.TestCase):
     def test_export(self):
         s = contract_to_smt2_bool("c1", "x", "lt", "10")
-        self.assertIn("(assert (not (< x 10)))", s)
-        self.assertIn("(check-sat)", s)
+        self.assertEqual(
+            s,
+            "; contract c1\n(assert (not (< x 10)))\n(check-sat)\n",
+        )
     def test_provenance_shape(self):
         p = solver_provenance()
         self.assertIn("solvers", p)
