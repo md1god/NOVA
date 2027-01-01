@@ -113,6 +113,13 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("UNIQUE-DIAGNOSTIC", failures[0])
         self.assertGreater(len(failures[0]), 12000)
 
+    def test_dispatch_preflight_runs_verbose_unittest_tests(self):
+        command = pilot.default_checks("dispatch")[0]
+        self.assertEqual(
+            command,
+            [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+        )
+
     def test_good_change_is_merged_without_a_human(self):
         state = self.autopilot().run_all()
         self.assertEqual(state["T1"]["status"], "done")
