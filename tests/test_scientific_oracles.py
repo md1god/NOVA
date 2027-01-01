@@ -60,15 +60,42 @@ class ScientificOracleTests(unittest.TestCase):
             self.assertEqual(execute_module(m)['out'], (not a), ('not', a))
 
     def test_cross_language_node_oracle(self):
-        # independent cross-language oracle: Node.js computes same expression
-        node = subprocess.run(['node','-e','const a=7,b=6; console.log((a+b)*3)'], capture_output=True, text=True)
+        # independent cross-language oracle: Node.js computes same expressions
+        cases = [
+            ('const a=7,b=6; console.log((a+b)*3)',  # add+mul
+             mod([const('a','i32',7), const('b','i32',6), const('three','i32',3),
+                  {'id':'sum','op':'core.i32.add.checked','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}},
+                  {'id':'prod','op':'core.i32.mul.checked','version':1,'inputs':{'left':'sum.value','right':'three.value'},'outputs':{'value':'i32'}}],
+                 {'result':'prod.value'}), 'result'),
+            ('const a=20,b=3; console.log(a-b)',  # sub
+             mod([const('a','i32',20), const('b','i32',3),
+                  {'id':'r','op':'core.i32.sub.checked','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}}],
+                 {'result':'r.value'}), 'result'),
+            ('const a=7,b=2; console.log(a/b)',  # division (f64)
+             mod([const('a','f64',7.0), const('b','f64',2.0),
+                  {'id':'r','op':'core.f64.div','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'f64'}}],
+                 {'result':'r.value'}), 'result'),
+        ]
+        for expr, module, outk in cases:
+            node = subprocess.run(['node','-e', expr], capture_output=True, text=True)
+            self.assertEqual(node.returncode, 0, node.stderr)
+            expected = float(node.stdout.strip()) if '.' in node.stdout.strip() else int(node.stdout.strip())
+            got = execute_module(module)[outk]
+            if isinstance(expected, float):
+                self.assertTrue(math.isclose(got, expected, rel_tol=0, abs_tol=1e-12), (expr, got, expected))
+            else:
+                self.assertEqual(got, expected, (expr, got, expected))
+
+        # overflow boundary: NOVA checked add rejects overflow (independent of Node's JS number semantics)
+        overflow = mod([const('a','i32',2147483647), const('b','i32',1),
+                        {'id':'r','op':'core.i32.add.checked','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}}],
+                       {'result':'r.value'})
+        with self.assertRaises(Exception):
+            execute_module(overflow)
+        # cross-language reference confirms the mathematical sum is outside i32 range
+        node = subprocess.run(['node','-e','console.log(2147483647+1)'], capture_output=True, text=True)
         self.assertEqual(node.returncode, 0, node.stderr)
-        expected = int(node.stdout.strip())
-        m=mod([const('a','i32',7), const('b','i32',6), const('three','i32',3),
-               {'id':'sum','op':'core.i32.add.checked','version':1,'inputs':{'left':'a.value','right':'b.value'},'outputs':{'value':'i32'}},
-               {'id':'prod','op':'core.i32.mul.checked','version':1,'inputs':{'left':'sum.value','right':'three.value'},'outputs':{'value':'i32'}}],
-              {'result':'prod.value'})
-        self.assertEqual(execute_module(m)['result'], expected)
+        self.assertEqual(int(node.stdout.strip()), 2147483648)
 
 if __name__ == '__main__':
     unittest.main()
