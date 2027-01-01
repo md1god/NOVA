@@ -443,6 +443,11 @@ python -m nova.contracts examples/inputs.nova
 
 </div>
 
+
+### SMT and DOM boundary validation
+
+PR #682 adds a finite 5-second Z3 timeout, constrains div/mod expressions to non-zero divisors, validates SMT-LIB export atoms, and allow-lists DOM capabilities plus import parameter/result types. Exact-head CI is pending. A timeout bounds solver work; it does not guarantee every query is decided.
+
 ## Untrusted-input fuzzing and repository hygiene
 
 `tests/test_fuzz_deterministic.py` turns the earlier ad-hoc hostile-input checks into fixed-seed, fixed-count mutation suites for NOVA Text parsing (350 mutations), JSON module loading (250), structural validation (220), receipt verification (180), and the observation archive reader (250). `tests/test_browser_verifier.py` adds 250 seeded receipt mutations for the JavaScript verifier. Every mutation must either return a valid value or raise `NovaError`; receipt verification must return a problem list rather than crash. The minimized regression cases from prior audits remain in `tests/test_core.py`, `tests/test_loops.py`, `tests/test_limits.py`, `tests/test_text.py`, `tests/test_obs.py`, `tests/test_receipt.py`, and `tests/test_browser_verifier.py`. These seeded runs are finite evidence, not exhaustive proof; any new host-language exception or acceptance disagreement found later should be minimized into a committed regression case.
