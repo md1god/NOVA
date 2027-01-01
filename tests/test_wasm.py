@@ -870,5 +870,18 @@ class NoNodeTest(unittest.TestCase):
         self.assertTrue(program.wasm.startswith(b"\x00asm\x01\x00\x00\x00"))
 
 
+    def test_uleb_rejects_negative_and_bool(self):
+        from nova.wasm import _uleb
+        with self.assertRaises(Exception):
+            _uleb(-1)
+        with self.assertRaises(Exception):
+            _uleb(True)
+        with self.assertRaises(Exception):
+            _uleb(False)
+        # valid
+        self.assertEqual(_uleb(0), b"\x00")
+        self.assertEqual(_uleb(127), b"\x7f")
+
+
 if __name__ == "__main__":
     unittest.main()
