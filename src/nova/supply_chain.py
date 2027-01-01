@@ -7,29 +7,35 @@ class Dependency:
     name: str
     version: str
     sha256: str
+    license: str = 'NOASSERTION'
 
     def validate(self):
         if not self.name: raise ValueError('name required')
         if not self.version: raise ValueError('version required')
         if len(self.sha256) != 64: raise ValueError('sha256 required')
+        if not isinstance(self.license, str) or not self.license:
+            raise ValueError('license required')
 
 
 def make_lock(deps: list[Dependency]) -> dict:
     items=[]
     for d in sorted(deps, key=lambda x:(x.name,x.version,x.sha256)):
-        d.validate(); items.append({'name':d.name,'version':d.version,'sha256':d.sha256})
+        d.validate(); items.append({'name':d.name,'version':d.version,'sha256':d.sha256,'license':d.license})
     body=json.dumps({'deps':items}, sort_keys=True, separators=(',',':')).encode()
     return {'format':'nova-lock/0.1','deps':items,'lock_sha256':hashlib.sha256(body).hexdigest()}
 
 
-def make_sbom(deps: list[Dependency], *, name: str, version: str) -> dict:
+def make_sbom(deps: list[Dependency], *, name: str, version: str, license: str = 'NOASSERTION', licenses: list[str] | None = None, vulnerability_advisories: list[dict] | None = None) -> dict:
     lock = make_lock(deps)
-    components = [{'name':d['name'],'version':d['version'],'sha256':d['sha256'],'type':'library'} for d in lock['deps']]
+    components = [{'name':d['name'],'version':d['version'],'sha256':d['sha256'],'license':d.get('license','NOASSERTION'),'type':'library'} for d in lock['deps']]
     sbom = {
         'format': 'nova-sbom/0.1',
         'name': name,
         'version': version,
+        'license': license,
+        'licenses': sorted(licenses or [license]),
         'components': components,
+        'vulnerability_advisories': vulnerability_advisories or [],
         'lock_sha256': lock['lock_sha256'],
     }
     body = json.dumps(sbom, sort_keys=True, separators=(',',':')).encode()

@@ -1,12 +1,12 @@
-# NOVA desktop app templates (U9-2 scaffold)
+# NOVA desktop app templates (U9-2)
 
-Templates are platform-agnostic scaffolds that bind NOVA modules to a host UI shell.
+Platform-specific desktop templates that bind NOVA modules to a host UI shell.
 No native toolkit is bundled.
 
 ## Targets
-- windows
-- linux
-- macos
+- Windows: 	emplates/desktop/windows/manifest.json
+- Linux: 	emplates/desktop/linux/manifest.json
+- macOS: 	emplates/desktop/macos/manifest.json
 
 ## Contract
 - UI events enter as explicit host inputs.

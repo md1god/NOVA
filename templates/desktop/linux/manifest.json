@@ -1,0 +1,8 @@
+{
+  "format": "nova.desktop-template/0.1",
+  "platform": "linux",
+  "entry_module": "../app.nova",
+  "entry_graph": "main",
+  "packaging": "appimage-or-tar",
+  "capabilities": ["platform.ui/window@0.1"]
+}
