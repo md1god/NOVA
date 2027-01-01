@@ -747,7 +747,10 @@ class AutopilotTests(unittest.TestCase):
                     'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
                 )
                 rustup = cargo_bin / "rustup"
-                rustup.write_text("#!/bin/sh\necho isolated-cargo-ok\n", encoding="utf-8")
+                rustup.write_text(
+                    '#!/bin/sh\nprintf "updated" > "$RUSTUP_HOME/update-hashes/cargo-probe"\necho isolated-cargo-ok\n',
+                    encoding="utf-8",
+                )
                 rustup.chmod(0o700)
                 (cargo_bin / "cargo").symlink_to("rustup")
                 runner_home.chmod(0o700)
@@ -762,7 +765,10 @@ class AutopilotTests(unittest.TestCase):
                         runner_home, root / "shared-rust"
                     )
                 task_home = root / "task-home"
-                task_home.mkdir(mode=0o755)
+                task_home.mkdir(mode=0o700)
+                pilot.prepare_task_rustup_home(task_home, staged)
+                sandbox = self.autopilot()
+                sandbox.change_owner(task_home, username)
                 with mock.patch.dict(os.environ, {
                     "GITHUB_ACTIONS": "true",
                     "NOVA_AUTOPILOT_ISOLATION": "1",
@@ -777,11 +783,16 @@ class AutopilotTests(unittest.TestCase):
                     "import os, pathlib, shutil, subprocess\n"
                     "cargo = shutil.which('cargo')\n"
                     "assert cargo, 'cargo is not visible to the isolated UID'\n"
-                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\n"
-                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\n"
-                    "assert not os.access(pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml'), os.W_OK)\n"
+                    "rustup = pathlib.Path(os.environ['RUSTUP_HOME'])\n"
+                    "assert (rustup / 'settings.toml').is_file()\n"
+                    "assert (rustup / 'toolchains' / 'stable').is_dir()\n"
+                    "assert (rustup / 'toolchains').is_symlink()\n"
+                    "assert (rustup / 'update-hashes').is_dir()\n"
+                    "assert os.access(rustup / 'update-hashes', os.W_OK)\n"
+                    "assert not os.access(rustup / 'toolchains' / 'stable' / 'bin', os.W_OK)\n"
                     "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
                     "assert result.returncode == 0, result.stderr\n"
+                    "assert (rustup / 'update-hashes' / 'cargo-probe').read_text() == 'updated'\n"
                     "print(result.stdout.strip())\n"
                 )
                 code, output = pilot.run_as_user(
