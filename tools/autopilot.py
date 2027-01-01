@@ -55,6 +55,17 @@ MODEL_API_KEYS = (
 QUOTA = re.compile(r"rate.?limit|quota|\b429\b|too many requests|usage limit|"
                    r"insufficient (balance|credit)|resource.?exhausted", re.I)
 STATUS = re.compile(r"^STATUS:\s*(complete|partial)\s*$", re.M)
+
+
+def final_status(text):
+    """Return the record status only when the final line is exactly a status line."""
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines = lines[:-1]
+    if not lines:
+        return None
+    match = re.fullmatch(r"STATUS: (complete|partial)", lines[-1])
+    return match.group(1) if match else None
 VERDICT = re.compile(r"^\W*VERDICT:\s*(APPROVE|REJECT)\b(.*)$", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 PROVIDER_ERROR = re.compile(r'\berror\.error="([^"\n]{1,200})')
@@ -429,8 +440,8 @@ def gate_changes(worktree, task):
     problems = [p for p in (violation(status, path, task) for status, path in rows) if p]
     note_file = worktree / note
     text = note_file.read_text("utf-8", errors="replace") if note_file.is_file() else ""
-    if not STATUS.search(text):
-        problems.append(f"{note} must exist and have a line 'STATUS: complete' or 'STATUS: partial'")
+    if final_status(text) is None:
+        problems.append(f"{note} must end with final line 'STATUS: complete' or 'STATUS: partial'")
     before, after = count_lines(worktree, TEST_LINE, base), count_lines(worktree, TEST_LINE)
     if after < before:
         problems.append("the number of tests went down")
@@ -909,7 +920,7 @@ class Autopilot:
         for task in self.tasks:
             note = f"origin/main:docs/changes/{task['id']}.md"
             code, text = git(self.repo, "show", note, check=False)
-            if code == 0 and STATUS.findall(text)[-1:] == ["complete"]:
+            if code == 0 and final_status(text) == "complete":
                 self.state[task["id"]] = {"status": "done", "rounds": 0}
 
     def new_worktree(self, task):
@@ -1302,7 +1313,7 @@ Rules:
                 problems = self.ship(task, worktree)
                 if not problems:
                     self.merged += 1
-                    result = "done" if STATUS.findall(note)[-1] == "complete" else "partial"
+                    result = "done" if final_status(note) == "complete" else "partial"
                     self.say(task, f"merged ({result})")
                     return result
             failures += 1

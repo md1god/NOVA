@@ -1,6 +1,5 @@
 # Codex CLI backend for the NOVA autopilot
 
-STATUS: partial
 
 - Added the official OpenAI Codex CLI alongside the existing OpenCode CLI in the manual GitHub Actions workflow. Codex CLI is pinned to `@openai/codex@0.180.0`; OpenCode remains pinned to `opencode-ai@1.19.6`.
 - Added Codex model IDs under the `codex/` namespace. The default candidates are `gpt-6.3-astra`, `gpt-6.2-sol`, and `gpt-6.1-terra`; configure `CODEX_AUTOPILOT_MODELS` as a repository variable to select a different list. Each candidate must pass the existing real-file edit probe before it can author or review.
@@ -11,3 +10,5 @@ STATUS: partial
 - Merge remains gated by main checks, the real edit probe, two distinct model reviewers, task-scope checks, and the existing CI commit identity check. The reviewer quorum has not been relaxed.
 
 Validation pending: GitHub Actions CI for this PR. A ChatGPT Codex CLI credential must be configured in GitHub repository secrets as `CODEX_AUTH_JSON` before Codex candidates can pass preflight. API-key-only Codex authentication is intentionally not enabled. This repository change does not inspect or alter repository secrets.
+
+STATUS: partial

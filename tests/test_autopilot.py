@@ -748,6 +748,17 @@ class AutopilotTests(unittest.TestCase):
                    "def test_two():\n    pass\n")
         self.assertEqual(pilot.gate_changes(self.repo, TASK), ["new skipped tests"])
 
+    def test_malformed_final_status_line_is_refused(self):
+        self.assertEqual(pilot.final_status("notes\nSTATUS: complete\n"), "complete")
+        self.assertEqual(pilot.final_status("notes\nSTATUS: partial\n"), "partial")
+        self.assertIsNone(pilot.final_status("STATUS: complete\n\n"))
+        self.assertIsNone(pilot.final_status("STATUS: complete extra\n"))
+        self.assertIsNone(pilot.final_status("STATUS: complete\ntrailing notes\n"))
+        self.assertIsNone(pilot.final_status("STATUS: complete\r\n"))
+        self.write("docs/changes/T1.md", "STATUS: complete\ntrailing notes\n")
+        self.assertTrue(any("final line" in problem
+                            for problem in pilot.gate_changes(self.repo, TASK)))
+
     def test_tasks_sharing_a_file_do_not_run_together(self):
         tasks = json.loads((ROOT / "tools" / "autopilot_tasks.json").read_text("utf-8"))["tasks"]
         chosen = pilot.ready_tasks(tasks, {}, {})
