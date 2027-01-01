@@ -73,8 +73,15 @@ def _require_authority(grant: Any, authority: str, where: str) -> None:
         )
 
 def _parse_items(raw: Any, where: str) -> list[int]:
-    if not isinstance(raw, str) or len(raw.encode("utf-8")) > 16_384:
-        _fail(f"{where}: items must be a JSON string of at most 16384 UTF-8 bytes.",
+    if not isinstance(raw, str) or len(raw) > 16_384:
+        _fail(f"{where}: items must be a JSON string of at most 16384 characters.",
+              code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE)
+    try:
+        raw_size = len(raw.encode("utf-8"))
+    except UnicodeEncodeError:
+        _fail(f"{where}: items contains invalid Unicode.")
+    if raw_size > 16_384:
+        _fail(f"{where}: items exceeds 16384 UTF-8 bytes.",
               code=ErrorCode.LIMIT_EXCEEDED, category=ErrorCategory.RESOURCE)
     try:
         value = json.loads(raw, parse_constant=lambda token: (_ for _ in ()).throw(ValueError(token)))
@@ -190,12 +197,59 @@ def _short_text(value: Any, label: str, where: str, limit: int = 1024) -> str:
     return value
 
 
+
+def _receipt_replay_result(op: str, args: list[Any], grant: Any, where: str) -> Any:
+    """Deterministic in-memory substitutes used only by receipt creation/replay."""
+    if op == "core.net.tcp.echo":
+        message = args[0]
+        if not isinstance(message, (tuple, list)) or any(
+            type(item) is not int or not 0 <= item <= 255 for item in message
+        ):
+            _fail(f"{where}: message must contain byte values in [0, 255].")
+        return tuple(message)
+    if op == "core.net.http.get":
+        path = args[0]
+        if not isinstance(path, str) or not path.startswith("/") or len(path) > 256:
+            _fail(f"{where}: invalid loopback HTTP path.")
+        return json.dumps({"ok": True, "path": path}, sort_keys=True, separators=(",", ":"))
+    if op in ("core.async.map", "core.concurrent.map"):
+        items = _parse_items(args[0], where)
+        transform = _transform(args[1], where)
+        if op == "core.concurrent.map":
+            workers = args[2]
+            if type(workers) is not int or not 1 <= workers <= 8:
+                _fail(f"{where}: workers must be an integer in [1, 8].")
+        results = [transform(item) for item in items]
+        if any(type(value) is not int or not INT32_MIN <= value <= INT32_MAX for value in results):
+            _fail(f"{where}: simulated result is not an i32.")
+        return json.dumps(results, separators=(",", ":"))
+    if op == "core.db.sqlite.roundtrip":
+        path = args[0]
+        if (not isinstance(path, str) or not path or path.startswith("/")
+                or "\\" in path or ":" in path or "\\x00" in path
+                or any(part in ("", ".", "..") for part in path.split("/"))):
+            _fail(f"{where}: invalid relative database path for receipt replay.")
+        key = _short_text(args[1], "key", where)
+        value = _short_text(args[2], "value", where)
+        state = getattr(grant, "receipt_state", None)
+        if not isinstance(state, dict):
+            _fail(f"{where}: receipt replay state is not available.")
+        database = state.setdefault(path, {})
+        database[key] = value
+        return database[key]
+    if op == "core.platform.info":
+        return json.dumps(platform_apis.stable_platform_info(), sort_keys=True, separators=(",", ":"))
+    _fail(f"{where}: unsupported receipt replay operation {op!r}.",
+          code=ErrorCode.UNSUPPORTED_OPERATION, category=ErrorCategory.UNSUPPORTED)
+
 def evaluate(op: str, args: list[Any], grant: Any, where: str, max_array_length: int) -> Any:
     effect = PLATFORM_EFFECTS.get(op)
     if effect is None:
         _fail(f"{where}: unsupported platform operation {op!r}.",
               code=ErrorCode.UNSUPPORTED_OPERATION, category=ErrorCategory.UNSUPPORTED)
     _require_authority(grant, effect["requires"], where)
+    if getattr(grant, "receipt_replay", False):
+        return _receipt_replay_result(op, args, grant, where)
     if op == "core.net.tcp.echo":
         _require_loopback_scope(grant, where)
         message = args[0]
