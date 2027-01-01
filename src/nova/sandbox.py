@@ -4,7 +4,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from .core import Capability, execute_module, load_module, validate_module
+from .core import Capability, default_graph_name, execute_module, load_module, validate_module
 from .errors import NovaError, ErrorCode, ErrorCategory
 from .limits import Budgets, BudgetMeter
 
@@ -40,9 +40,7 @@ class SandboxPolicy:
         self, module: dict[str, Any], graph_name: str | None = None
     ) -> str:
         graphs = {g["name"]: g for g in module.get("graphs", [])}
-        name = graph_name or module.get("graph") or (
-            next(iter(graphs)) if len(graphs) == 1 else None
-        )
+        name = graph_name or module.get("graph") or default_graph_name(tuple(graphs))
         if name not in graphs:
             raise NovaError(f"Unknown graph {name!r}.")
         required: dict[str, str] = {}
