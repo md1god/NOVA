@@ -641,6 +641,14 @@ class AutopilotTests(unittest.TestCase):
             rustup_home = runner_home / ".rustup"
             cargo_bin.mkdir(parents=True)
             (rustup_home / "toolchains" / "stable" / "bin").mkdir(parents=True)
+            private_toolchain_binary = root / "private-rustc"
+            private_toolchain_binary.write_text(
+                "#!/bin/sh\necho staged-rustc-ok\n", encoding="utf-8"
+            )
+            private_toolchain_binary.chmod(0o700)
+            (rustup_home / "toolchains" / "stable" / "bin" / "rustc").symlink_to(
+                private_toolchain_binary
+            )
             (rustup_home / "settings.toml").write_text(
                 'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
             )
@@ -684,6 +692,10 @@ class AutopilotTests(unittest.TestCase):
             self.assertTrue(
                 (Path(staged["rustup_home"]) / "toolchains" / "stable").is_dir()
             )
+            staged_rustc = Path(staged["rustup_home"]) / "toolchains" / "stable" / "bin" / "rustc"
+            self.assertTrue(staged_rustc.is_file())
+            self.assertFalse(staged_rustc.is_symlink())
+            self.assertIn("staged-rustc-ok", staged_rustc.read_text(encoding="utf-8"))
             self.assertFalse((shared / ".cargo").exists())
             self.assertFalse((Path(staged["rustup_home"]) / "downloads").exists())
             self.assertFalse((Path(staged["bin"]) / "credential-helper").exists())
