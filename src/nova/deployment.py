@@ -265,16 +265,34 @@ def create_package(
     return output.getvalue()
 
 
+MAX_PACKAGE_ENTRIES = 1024
+MAX_PACKAGE_ENTRY_BYTES = 64 * 1024 * 1024
+MAX_PACKAGE_TOTAL_BYTES = 128 * 1024 * 1024
+
+
 def verify_package(package: bytes, signing_key: bytes) -> dict:
     """Verify package paths, artifact hashes, manifest digest, and HMAC signature."""
     if not isinstance(package, bytes):
         raise ValueError("package must be bytes")
+    if len(package) > MAX_PACKAGE_TOTAL_BYTES:
+        raise ValueError("package archive exceeds size limit")
     try:
         archive = zipfile.ZipFile(BytesIO(package), "r")
     except (zipfile.BadZipFile, OSError) as exc:
         raise ValueError("invalid package archive") from exc
     with archive:
         names = archive.namelist()
+        if len(names) > MAX_PACKAGE_ENTRIES:
+            raise ValueError("package has too many entries")
+        total_uncompressed = 0
+        for info in archive.infolist():
+            if info.file_size < 0 or info.compress_size < 0:
+                raise ValueError("invalid package entry size")
+            if info.file_size > MAX_PACKAGE_ENTRY_BYTES:
+                raise ValueError(f"package entry too large: {info.filename}")
+            total_uncompressed += info.file_size
+            if total_uncompressed > MAX_PACKAGE_TOTAL_BYTES:
+                raise ValueError("package uncompressed size exceeds limit")
         if len(names) != len(set(names)):
             raise ValueError("duplicate package entries")
         for name in names:
@@ -283,8 +301,17 @@ def verify_package(package: bytes, signing_key: bytes) -> dict:
                 raise ValueError(f"unsafe package entry: {name}")
         if MANIFEST_NAME not in names:
             raise ValueError("deployment manifest missing")
+        def _read_limited(name: str) -> bytes:
+            info = archive.getinfo(name)
+            if info.file_size > MAX_PACKAGE_ENTRY_BYTES:
+                raise ValueError(f"package entry too large: {name}")
+            with archive.open(name) as fh:
+                data = fh.read(MAX_PACKAGE_ENTRY_BYTES + 1)
+            if len(data) > MAX_PACKAGE_ENTRY_BYTES:
+                raise ValueError(f"package entry too large: {name}")
+            return data
         try:
-            manifest = load_strict_json(archive.read(MANIFEST_NAME).decode("utf-8"))
+            manifest = load_strict_json(_read_limited(MANIFEST_NAME).decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as exc:
             raise ValueError("invalid deployment manifest") from exc
         if not verify_manifest_signature(manifest, signing_key):
@@ -297,7 +324,7 @@ def verify_package(package: bytes, signing_key: bytes) -> dict:
         for item in manifest["artifacts"]:
             artifact = DeployArtifact(**item)
             artifact.validate()
-            actual = hashlib.sha256(archive.read(artifact.path)).hexdigest()
+            actual = hashlib.sha256(_read_limited(artifact.path)).hexdigest()
             if not hmac.compare_digest(actual, artifact.sha256.lower()):
                 raise ValueError(f"packaged artifact digest mismatch: {artifact.path}")
         return manifest
