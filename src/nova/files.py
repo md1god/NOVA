@@ -73,6 +73,13 @@ def _scope_root(scope: Any, where: str) -> Path:
     except NovaError:
         raise
     except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+            _fail(
+                f"{where}: File.Read scope root must contain only real directories; symlinks and non-directory components are not allowed.",
+                code=ErrorCode.CAPABILITY_AUTHORITY,
+                category=ErrorCategory.CAPABILITY,
+                payload={"where": where, "authority": FILE_READ_AUTHORITY},
+            )
         _fail(
             f"{where}: File.Read scope root is not accessible.",
             code=ErrorCode.EXECUTION_ERROR,
