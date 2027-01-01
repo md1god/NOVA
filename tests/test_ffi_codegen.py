@@ -1,6 +1,6 @@
 import json
-import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -69,6 +69,48 @@ class FfiCodegenTests(unittest.TestCase):
         self.assertEqual(ctypes.sizeof(Pair), 16)
         self.assertEqual(Pair.value.offset, 4)
         self.assertEqual(Pair.weight.offset, 8)
+
+    def test_c_compiler_layout_matches_manifest(self):
+        compiler = shutil.which("cc") or shutil.which("clang")
+        self.assertIsNotNone(compiler, "CI runner must provide a C11 compiler for ABI verification")
+        with tempfile.TemporaryDirectory() as temp:
+            output_dir = Path(temp)
+            (output_dir / "nova_ffi.h").write_text(
+                generate_bindings(SPEC)["nova_ffi.h"], encoding="utf-8"
+            )
+            source = output_dir / "probe.c"
+            source.write_text(
+                '#include "nova_ffi.h"\n'
+                '#include <stdio.h>\n'
+                'int main(void) {\n'
+                '  printf("{\\\"size\\\":%zu,\\\"alignment\\\":%zu,'
+                '\\\"tag\\\":%zu,\\\"value\\\":%zu,\\\"weight\\\":%zu}",\n'
+                '    sizeof(Pair), _Alignof(Pair), offsetof(Pair, tag), '
+                'offsetof(Pair, value), offsetof(Pair, weight));\n'
+                '  return 0;\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            binary = output_dir / "abi-probe"
+            built = subprocess.run(
+                [compiler, "-std=c11", "-Wall", "-Werror", "-I", str(output_dir),
+                 str(source), "-o", str(binary)],
+                text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            ran = subprocess.run(
+                [str(binary)], text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+            observed = json.loads(ran.stdout)
+            expected = abi_layout(SPEC)["structs"]["Pair"]
+            self.assertEqual(observed, {
+                "size": expected["size"],
+                "alignment": expected["alignment"],
+                "tag": expected["fields"][0]["offset"],
+                "value": expected["fields"][1]["offset"],
+                "weight": expected["fields"][2]["offset"],
+            })
 
     def test_rejects_unknown_and_duplicate_abi_fields(self):
         invalid = json.loads(json.dumps(SPEC))
