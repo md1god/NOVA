@@ -51,7 +51,7 @@ _QUALIFIED = rf"{_IDENT}(?:\.{_IDENT})*"
 _MODULE = re.compile(rf"^module\s+({_IDENT})$")
 _GRAPH = re.compile(rf"^graph\s+({_IDENT})\s*\{{$")
 _ADJUSTED = re.compile(r"^adjusted_only$")
-_CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT})$")
+_CONTRACT = re.compile(rf"^(require|ensure)\s+({_IDENT}(?:\.{_IDENT})?)$")
 _OUT = re.compile(rf"^out\s+({_IDENT})\s*=\s*({_IDENT}(?:\.{_IDENT})?)$")
 _CONST = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*const\s+(.+)$")
 _NODE = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_QUALIFIED})\s*\(([^()]*)\)(?:\s+using\s+({_IDENT}))?$")
@@ -517,6 +517,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 continue
             match = _GRAPH.match(line)
             if match:
+                aliases.clear()  # Struct aliases are scoped to their graph.
                 graph = {"name": match.group(1), "nodes": [], "outputs": {}}
                 continue
             raise _error(line_no, f"expected 'module NAME', 'fn NAME(...) -> TYPE {{', or 'graph NAME {{', got {line!r}.")
@@ -548,7 +549,11 @@ def parse_text(source: str) -> dict[str, Any]:
             continue
         match = _CONTRACT.match(line)
         if match:
-            kind, node_id = match.groups()
+            kind, ref = match.groups()
+            resolved = _resolve_alias(ref, aliases)
+            node_id, separator, output_name = resolved.partition(".")
+            if separator and output_name != "value":
+                raise _error(line_no, f"{kind} requires a scalar value reference, got {resolved!r}.")
             key = "requires" if kind == "require" else "ensures"
             if node_id in graph.setdefault(key, []):
                 raise _error(line_no, f"duplicate {kind} {node_id!r}.")
@@ -559,7 +564,8 @@ def parse_text(source: str) -> dict[str, Any]:
             name, ref = match.groups()
             if name in graph["outputs"]:
                 raise _error(line_no, f"duplicate output {name!r}.")
-            graph["outputs"][name] = ref if "." in ref else ref + ".value"
+            resolved = _resolve_alias(ref, aliases)
+            graph["outputs"][name] = resolved if "." in resolved else resolved + ".value"
             continue
         match = _CONST.match(line)
         if match:
@@ -585,8 +591,24 @@ def parse_text(source: str) -> dict[str, Any]:
                 ctor_args = _arguments(args, line_no)
                 if set(ctor_args.keys()) != set(sdef.keys()):
                     raise _error(line_no, f"struct {ctor_name!r} expects fields {list(sdef.keys())!r}.")
+                if any(node.get("id") == node_id for node in graph["nodes"]) or any(
+                    key.startswith(node_id + ".") for key in aliases
+                ):
+                    raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                resolved_fields: dict[str, str] = {}
                 for fname, ftype in sdef.items():
-                    aliases[f"{node_id}.{fname}"] = _resolve_alias(ctor_args[fname], aliases)
+                    ref = _resolve_alias(ctor_args[fname], aliases)
+                    base, separator, port = ref.partition(".")
+                    port = port if separator else "value"
+                    producer = next((node for node in reversed(graph["nodes"]) if node["id"] == base), None)
+                    actual_type = producer.get("outputs", {}).get(port) if producer else None
+                    if actual_type is None:
+                        raise _error(line_no, f"struct field {fname!r} must reference an earlier graph value; got {ref!r}.")
+                    if actual_type != ftype:
+                        raise _error(line_no, f"struct field {fname!r} expects {ftype}, got {actual_type}.")
+                    resolved_fields[fname] = ref
+                for fname, ref in resolved_fields.items():
+                    aliases[f"{node_id}.{fname}"] = ref
                 aliases[f"{node_id}.__struct__"] = ctor_name
                 continue
         match = _NODE.match(line)
