@@ -232,6 +232,25 @@ class AutopilotTests(unittest.TestCase):
         self.assertFalse(allowed("codex/gpt-6.3-astra"))
         self.assertTrue(allowed("codex/gpt-6.3-astra", codex_enabled=True))
 
+    def test_explicit_model_overrides_are_filtered_before_use(self):
+        requested = [
+            "openrouter/cohere/north-mini-code:free",
+            "google/gemini-3.8-flash",
+            "opencode/beam-free",
+            "opencode/big-pickle",
+            "codex/gpt-6.3-astra",
+        ]
+        allowed, rejected = pilot.filter_model_selection(requested, codex_enabled=True)
+        self.assertEqual(allowed, [
+            "openrouter/cohere/north-mini-code:free",
+            "opencode/beam-free",
+            "codex/gpt-6.3-astra",
+        ])
+        self.assertEqual(rejected, [
+            "google/gemini-3.8-flash",
+            "opencode/big-pickle",
+        ])
+
     def test_codex_models_require_isolated_ci_and_chatgpt_auth_file(self):
         with mock.patch.dict(os.environ, {
             "GITHUB_ACTIONS": "true",
