@@ -211,7 +211,7 @@ def _receipt_replay_result(op: str, args: list[Any], grant: Any, where: str) -> 
         decoded_path = unquote(path) if isinstance(path, str) else ""
         if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
                 or len(path) > 256 or any(ch in path + decoded_path for ch in
-                    ("\\r", "\\n", "\\t", " ", "\\x00", "#", "?", "\\\\"))
+                    (chr(13), chr(10), chr(9), " ", chr(0), "#", "?", chr(92)))
                 or any(part in (".", "..") for part in decoded_path.split("/"))):
             _fail(f"{where}: invalid safe loopback HTTP path.")
         return json.dumps({"ok": True, "path": path}, sort_keys=True, separators=(",", ":"))
