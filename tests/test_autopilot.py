@@ -558,8 +558,12 @@ class AutopilotTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {
             "GITHUB_ACTIONS": "true",
             "NOVA_AUTOPILOT_ISOLATION": "1",
-        }, clear=True):
+        }, clear=True), mock.patch.object(
+            pilot, "stage_shared_rust_toolchain",
+            return_value={"bin": "/fake/rust/bin", "rustup_home": "/fake/rustup"},
+        ) as stage_toolchain:
             self.assertEqual(self.autopilot().ci_sandbox, os.name != "nt")
+            stage_toolchain.assert_called_once()
 
     def test_codex_auth_file_is_selected_without_exporting_credentials_or_provider_keys(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
