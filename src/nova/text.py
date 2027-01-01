@@ -373,7 +373,8 @@ def collect_tests(source: str) -> list[dict[str, Any]]:
 
 
 def strip_test_blocks(source: str) -> str:
-    "Remove test blocks so parse_text/graph fingerprint is unchanged."
+    "Remove valid test blocks so parse_text/graph fingerprint is unchanged."
+    collect_tests(source)  # Reject malformed or unterminated blocks even for ordinary parse/run.
     out = []
     in_test = False
     depth = 0
