@@ -213,6 +213,10 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any], defined: list[Any] | None = Non
     if op == 'overflow_div':
         l = _z3_expr(z3, expr['left'], env, defined)
         r = _z3_expr(z3, expr['right'], env, defined)
+        if z3.is_bv_value(r) and r.as_long() == 0:
+            raise ValueError('overflow_div divisor must not be zero')
+        if defined is not None:
+            defined.append(r != 0)
         return z3.Not(z3.BVSDivNoOverflow(l, r))
     raise ValueError(f'unsupported op: {op}')
 
@@ -337,7 +341,7 @@ def contract_to_smt2_bool(name: str, left: str, op: str, right: str) -> str:
     safe_name = _smt_atom(name, "name")
     safe_left = _smt_atom(left, "left")
     safe_right = _smt_atom(right, "right")
-    return f"; contract {safe_name}\\n(assert (not ({ops[op]} {safe_left} {safe_right})))\\n(check-sat)\\n"
+    return f"; contract {safe_name}\n(assert (not ({ops[op]} {safe_left} {safe_right})))\n(check-sat)\n"
 
 
 def solver_provenance() -> dict[str, Any]:
