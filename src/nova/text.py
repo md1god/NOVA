@@ -401,7 +401,6 @@ def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
         raise NovaError("NOVA Text source must be a string.")
-    source = strip_test_blocks(source)
     utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
     if utf8_ok is None:
         raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
@@ -414,6 +413,8 @@ def parse_text(source: str) -> dict[str, Any]:
     physical_lines = line_breaks + (0 if trailing_break else 1 if source else 0)
     if physical_lines > MAX_SOURCE_LINES:
         raise NovaError(f"NOVA Text source exceeds {MAX_SOURCE_LINES} physical lines.")
+    # Enforce source resource limits before collect_tests()/splitlines() scans test blocks.
+    source = strip_test_blocks(source)
     module: dict[str, Any] = {"format": "nova.graph/0.1", "graphs": []}
     seen_module = False
     graph: dict[str, Any] | None = None
