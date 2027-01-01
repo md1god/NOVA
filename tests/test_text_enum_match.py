@@ -145,6 +145,84 @@ graph main {
         with self.assertRaises(Exception):
             parse_text(src)
 
+    def test_match_scrutinee_non_i32_rejected(self):
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: bool = const true
+  r: i32 = match pick {
+    A => 10
+    B => 20
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception) as ctx:
+            parse_text(src)
+        self.assertIn("i32", str(ctx.exception))
+
+    def test_match_unknown_scrutinee_rejected(self):
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  r: i32 = match missing {
+    A => 10
+    B => 20
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception):
+            parse_text(src)
+
+    def test_arm_type_conflict_rejected_at_validation(self):
+        # bool ref used in i32 arm -> core validation rejects (type mismatch)
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: i32 = const 0
+  t: bool = const true
+  r: i32 = match pick {
+    A => t
+    B => 2
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception):
+            execute_module(parse_text(src), "main", {}, {})
+
+    def test_invalid_ref_inside_arm_rejected_at_validation(self):
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: i32 = const 0
+  r: i32 = match pick {
+    A => no_such_thing
+    B => 2
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception):
+            execute_module(parse_text(src), "main", {}, {})
+
     def test_match_inside_fn_rejected(self):
         src = """
 module m

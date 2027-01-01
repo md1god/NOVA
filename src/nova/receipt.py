@@ -15,7 +15,8 @@ stated hypothesis, host honesty, or correctness of external effect outcomes. v0.
 receipts remain valid for graphs that need no capabilities.
 """
 import argparse
-import atexit
+import os
+import stat
 import copy
 import hashlib
 import json
@@ -48,6 +49,10 @@ TRUSTED_BASE_FIELDS = ("validator", "numericKernel", "runtime")
 TRUSTED_BASE_ENTRY_FIELDS = ("name", "version")
 ASSUMPTION_FIELDS = ("node", "op", "effects", "assumption")
 EFFECT_ASSUMPTION = (
+    "the declared capability is validated; deterministic in-memory replay stubs "
+    "stand in for effects and perform no external host I/O"
+)
+LEGACY_EFFECT_ASSUMPTION = (
     "host grants the declared capability and executes the effect; "
     "external effect output is outside this receipt"
 )
@@ -84,28 +89,17 @@ def _effect_nodes(module: dict, graph: str) -> list[dict[str, Any]]:
     return steps
 
 
-_RECEIPT_DB_SCOPE: tempfile.TemporaryDirectory[str] | None = None
-
-
-def _receipt_db_scope() -> str:
-    global _RECEIPT_DB_SCOPE
-    if _RECEIPT_DB_SCOPE is None:
-        _RECEIPT_DB_SCOPE = tempfile.TemporaryDirectory(prefix="nova-receipt-db-")
-        atexit.register(_RECEIPT_DB_SCOPE.cleanup)
-    return _RECEIPT_DB_SCOPE.name
-
-
 def _noop_grants(module: dict, graph: str) -> dict[str, Capability]:
-    """Authorities declared by the graph, never actually handed to a host effect handler."""
+    """Create per-receipt inert handles; external effects are simulated, never executed."""
     g = next(item for item in module["graphs"] if item["name"] == graph)
     grants: dict[str, Capability] = {}
     for name, authority in g.get("capabilities", {}).items():
-        scope = None
-        if authority == NETWORK_AUTHORITY:
-            scope = "loopback"
-        elif authority == DATABASE_AUTHORITY:
-            scope = _receipt_db_scope()
-        grants[name] = Capability(authority, scope=scope)
+        grant = Capability(authority)
+        # platform_ops recognizes this private host-only marker and uses a
+        # deterministic in-memory implementation for receipt replay.
+        grant.receipt_replay = True
+        grant.receipt_state = {}
+        grants[name] = grant
     return grants
 
 
@@ -283,9 +277,19 @@ def _assumption_problems(value: Any) -> list[str]:
         if (not isinstance(effects, list) or not all(isinstance(effect, str) for effect in effects)
                 or effects != list(OP_EFFECTS.get(item["op"], {}).get("effects", ()))):
             problems.append(f"{where}.effects must match the operation's declared effects.")
-        if item["assumption"] != EFFECT_ASSUMPTION:
-            problems.append(f"{where}.assumption must be the documented host-effect assumption.")
+        if item["assumption"] not in (EFFECT_ASSUMPTION, LEGACY_EFFECT_ASSUMPTION):
+            problems.append(f"{where}.assumption must be a recognized receipt effect assumption.")
     return problems
+
+
+def _normalize_legacy_assumptions(value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Normalize pre-isolation wording for semantic comparison without mutating the receipt."""
+    return [
+        ({**item, "assumption": EFFECT_ASSUMPTION}
+         if isinstance(item, dict) and item.get("assumption") == LEGACY_EFFECT_ASSUMPTION
+         else item)
+        for item in value
+    ]
 
 
 def verify_receipt(receipt: Any) -> list[str]:
@@ -366,10 +370,11 @@ def verify_receipt(receipt: Any) -> list[str]:
                 problems.append("A 0.3 receipt may carry contracts only for a graph with ensures.")
                 return problems
             expected_assumptions = _effect_nodes(module, graph)
-            if canonical(receipt["assumptions"]) != canonical(expected_assumptions):
+            if canonical(_normalize_legacy_assumptions(receipt["assumptions"])) != canonical(expected_assumptions):
                 problems.append("Trusted assumptions do not match the effectful steps of the graph.")
-        grants = _noop_grants(module, graph) if v3 else None
         for backend, run in (("interpreter", execute_module), ("python", execute_module_compiled)):
+            # Each verifier backend receives a fresh, isolated in-memory capability state.
+            grants = _noop_grants(module, graph) if v3 else None
             if v3:
                 if "contracts" in receipt:
                     got, verdicts = _verdict_run(module, graph, receipt["inputs"], run, grants)
@@ -429,8 +434,20 @@ def main(argv=None) -> int:
             receipt = make_receipt(args.module, args.graph, _parse_inputs(args.input))
             print(json.dumps(receipt, indent=2, sort_keys=True))
             return 0
-        with open(args.receipt, "rb") as handle:
-            raw = handle.read(MAX_RECEIPT_BYTES + 1)
+        if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_NONBLOCK"):
+            raise NovaError("This host cannot safely open receipt files; refusing verification.")
+        descriptor = os.open(
+            args.receipt,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+        )
+        try:
+            file_info = os.fstat(descriptor)
+            if not stat.S_ISREG(file_info.st_mode):
+                raise NovaError("Receipt input must be a regular file; symlinks and special files are rejected.")
+            with os.fdopen(descriptor, "rb", closefd=False) as handle:
+                raw = handle.read(MAX_RECEIPT_BYTES + 1)
+        finally:
+            os.close(descriptor)
         if len(raw) > MAX_RECEIPT_BYTES:
             raise NovaError(f"Receipt file exceeds {MAX_RECEIPT_BYTES} bytes.")
         try:
@@ -497,21 +514,31 @@ def verify_receipt_signature(signed: Any, *, key: bytes) -> list[str]:
         return ["signed receipt must be an object"]
     if signed.get("format") != SIGNED_FORMAT:
         return ["receipt is not signed"]
+    allowed_fields = {"format", "scheme", "key_id", "receipt_digest", "signature", "receipt"}
+    unknown_fields = sorted(set(signed) - allowed_fields)
+    if unknown_fields:
+        return [f"Unknown signed receipt field {field!r}." for field in unknown_fields]
+    missing_fields = sorted(allowed_fields - set(signed))
+    if missing_fields:
+        return [f"Missing signed receipt field {field!r}." for field in missing_fields]
     if signed.get("scheme") != SIGNATURE_SCHEME:
         problems.append("unsupported signature scheme")
     if not isinstance(signed.get("key_id"), str) or not signed["key_id"].strip():
         problems.append("key_id must be a non-empty string")
+    if not isinstance(key, (bytes, bytearray)) or not key:
+        problems.append("signature key must be non-empty bytes")
+        return problems
     receipt = signed.get("receipt")
     if not isinstance(receipt, dict):
         problems.append("receipt must be an object")
         return problems
-    msg = canonical(receipt).encode("ascii")
+    try:
+        msg = canonical(receipt).encode("ascii")
+    except (NovaError, TypeError, ValueError):
+        return ["receipt is not canonically serialisable"]
     expected_digest = hashlib.sha256(msg).hexdigest()
     if signed.get("receipt_digest") != expected_digest:
         problems.append("receipt_digest mismatch")
-    if not isinstance(key, (bytes, bytearray)) or not key:
-        problems.append("signature key must be non-empty bytes")
-        return problems
     expected = _hmac_hex(bytes(key), msg)
     got = signed.get("signature")
     if not isinstance(got, str) or not hmac_compare(got, expected):

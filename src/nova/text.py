@@ -802,19 +802,32 @@ def parse_text(source: str) -> dict[str, Any]:
 
     def _lower_match(mc: dict[str, Any]) -> None:
         scrut = _resolve_alias(mc['scrutinee'], aliases)
+        scrut_base = scrut.split('.')[0]
+        # scrutinee must be a known i32-typed value (graph input or declared node)
+        node_types_known: dict[str, str] = {}
+        for n2 in graph['nodes']:
+            for _outname, outtype in n2.get('outputs', {}).items():
+                node_types_known[n2['id']] = outtype
+        for inp_name, inp_def in (graph.get('inputs') or {}).items():
+            node_types_known[inp_name] = inp_def.get('type') if isinstance(inp_def, dict) else inp_def
+        scrut_type = node_types_known.get(scrut_base)
+        if scrut_type is None:
+            raise _error(mc['line_no'], f"unknown match scrutinee {mc['scrutinee']!r}.")
+        if scrut_type != 'i32':
+            raise _error(mc['line_no'], f"match scrutinee must be an i32 enum tag, got {scrut_type!r}.")
         scrut_ref = scrut if '.' in scrut else scrut + '.value'
-        enum_name = None
-        for arm_variant, _expr in mc['arms']:
-            for en, variants in enums.items():
-                if arm_variant in variants:
-                    if enum_name is None:
-                        enum_name = en
-                    elif enum_name != en:
-                        raise _error(mc['line_no'], "match arms mix variants from different enums.")
-                    break
-            else:
-                raise _error(mc['line_no'], f"unknown enum variant {arm_variant!r} in match.")
-        assert enum_name is not None
+        arm_names = {variant for variant, _expr in mc['arms']}
+        for variant, _expr in mc['arms']:
+            if not any(variant in variants for variants in enums.values()):
+                raise _error(mc['line_no'], f"unknown enum variant {variant!r} in match.")
+        # Variant names may be shared between enums: prefer the enum covered exactly.
+        candidates = [en for en, variants in enums.items() if arm_names <= set(variants)]
+        exact = [en for en in candidates if arm_names == set(enums[en])]
+        if not candidates:
+            raise _error(mc['line_no'], "match arms mix variants from different enums.")
+        if len(exact) > 1 or (not exact and len(candidates) > 1):
+            raise _error(mc['line_no'], f"ambiguous match: arms fit several enums {exact or candidates!r}.")
+        enum_name = (exact or candidates)[0]
         variants = enums[enum_name]
         seen = [v for v, _ in mc['arms']]
         if len(seen) != len(set(seen)):
@@ -852,8 +865,10 @@ def parse_text(source: str) -> dict[str, Any]:
         def _input_nodes():
             return [{"id": rb, "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": spec["type"]}, "attributes": {}} for rb, spec in pass_inputs.items()]
 
+        prefix = f"__match{len(module.get('graphs', []))}_{mc['name']}"
+
         def make_arm_graph(arm_name: str, expr: str, line_no: int) -> str:
-            gname = f"__match_{mc['name']}_{arm_name}"
+            gname = f"{prefix}_{arm_name}"
             expr_s = expr.strip()
             try:
                 lit = _literal(expr_s, line_no)
@@ -889,7 +904,7 @@ def parse_text(source: str) -> dict[str, Any]:
             v, _expr = ordered[i]
             tag = variants.index(v)
             then_g = arm_graphs[v]
-            else_g = arm_graphs[ordered[n - 1][0]] if i == n - 1 else f"__match_{mc['name']}_decide_{i+1}_{ordered[i+1][0]}"
+            else_g = arm_graphs[ordered[n - 1][0]] if i == n - 1 else f"{prefix}_decide_{i+1}_{ordered[i+1][0]}"
             tag_id = f"__match_{mc['name']}_tag_{v}"
             eq_id = f"__match_{mc['name']}_eq_{v}"
             if i == 0:
@@ -900,7 +915,7 @@ def parse_text(source: str) -> dict[str, Any]:
                     "inputs": {"condition": f"{eq_id}.value", **pass_args},
                     "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}})
             else:
-                gname = f"__match_{mc['name']}_decide_{i}_{v}"
+                gname = f"{prefix}_decide_{i}_{v}"
                 nodes = [
                     {"id": tag_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": tag}},
                     {"id": eq_id, "op": "core.i32.eq", "version": 1,
@@ -1211,4 +1226,7 @@ def parse_text(source: str) -> dict[str, Any]:
         raise NovaError("NOVA Text: unterminated graph block; missing '}'.")
     if not module["graphs"]:
         raise NovaError("NOVA Text: at least one graph is required.")
+    # Generated match arms go last so the default graph stays a user graph.
+    if module.get("graphs"):
+        module["graphs"].sort(key=lambda item: item["name"].startswith("__match"))
     return module
