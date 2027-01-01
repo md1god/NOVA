@@ -5,7 +5,25 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from .errors import ErrorCategory, ErrorCode, NovaError
+
 MAX_SMT_VARS = 32
+
+
+class SmtError(NovaError, ValueError):
+    """Typed SMT error that remains catchable as ValueError."""
+
+
+class SmtConstantOutOfRangeError(SmtError):
+    """Raised when an i32 contract constant is outside the signed 32-bit range."""
+
+    def __init__(self, value: int) -> None:
+        super().__init__(
+            f'i32 constant out of range: {value}',
+            code=ErrorCode.INVALID_INPUT,
+            category=ErrorCategory.VALIDATION,
+            payload={'value': value, 'min': -(2**31), 'max': 2**31 - 1},
+        )
 
 
 @dataclass(frozen=True)
@@ -92,7 +110,7 @@ def _require_z3():
         import z3  # type: ignore
     except Exception as e:
         raise RuntimeError(
-            "z3-solver is required for SMT integration (install package 'z3-solver')"
+            "z3-solver is required for SMT integration (optional extra 'smt')"
         ) from e
     return z3
 
@@ -128,7 +146,7 @@ def _z3_expr(z3, expr: Any, env: dict[str, Any]):
         if isinstance(v, int):
             # reject out-of-range i32 constants instead of silently wrapping
             if v < -(2**31) or v > 2**31 - 1:
-                raise ValueError(f'i32 constant out of range: {v}')
+                raise SmtConstantOutOfRangeError(v)
             return z3.BitVecVal(v, 32)
         raise ValueError('unsupported const')
     if not isinstance(expr, dict) or 'op' not in expr:

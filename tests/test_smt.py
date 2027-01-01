@@ -14,7 +14,12 @@ try:
 except Exception:
     HAVE_Z3 = False
 
-from nova.smt import check_smt, selected_contracts  # noqa: E402
+from nova.errors import ErrorCode  # noqa: E402
+from nova.smt import (  # noqa: E402
+    SmtConstantOutOfRangeError,
+    check_smt,
+    selected_contracts,
+)
 
 INT32_MIN = -(2 ** 31)
 INT32_MAX = 2 ** 31 - 1
@@ -24,7 +29,26 @@ def _overflow_abs(v: int) -> bool:
     return v < INT32_MIN or v > INT32_MAX
 
 
-@unittest.skipUnless(HAVE_Z3, "z3-solver not installed; install optional extra .[smt]")
+def _forced_overflow_spec(name: str, op: str, a_value: int, b_value: int) -> dict:
+    return {
+        'format': 'nova.smt/0.1',
+        'name': name,
+        'vars': {'a': {'type': 'i32'}, 'b': {'type': 'i32'}},
+        'property': {
+            'op': 'implies',
+            'left': {
+                'op': 'and',
+                'args': [
+                    {'op': 'eq', 'left': {'var': 'a'}, 'right': {'const': a_value}},
+                    {'op': 'eq', 'left': {'var': 'b'}, 'right': {'const': b_value}},
+                ],
+            },
+            'right': {'op': 'not', 'arg': {'op': op, 'left': {'var': 'a'}, 'right': {'var': 'b'}}},
+        },
+    }
+
+
+@unittest.skipUnless(HAVE_Z3, "z3-solver not available in this environment (optional extra 'smt')")
 class SmtTests(unittest.TestCase):
     def test_selected_contracts_have_solver_provenance_and_expected_statuses(self):
         results = [check_smt(spec) for spec in selected_contracts()]
@@ -77,6 +101,25 @@ class SmtTests(unittest.TestCase):
         self.assertLess(b, 0)
         self.assertTrue(_overflow_abs(a + b))
 
+    def test_signed_overflow_edge_counterexamples(self):
+        # Each forced edge pair must produce a counterexample; if underflow were
+        # omitted from add/sub/mul (or the INT_MIN / -1 division overflow check
+        # were absent), the corresponding property would be proved instead.
+        cases = [
+            ('forced_add_overflow', 'overflow_add', INT32_MAX, 1),
+            ('forced_add_underflow', 'overflow_add', INT32_MIN, -1),
+            ('forced_sub_overflow', 'overflow_sub', INT32_MAX, -1),
+            ('forced_sub_underflow', 'overflow_sub', INT32_MIN, 1),
+            ('forced_mul_overflow', 'overflow_mul', INT32_MIN, -1),
+            ('forced_mul_underflow', 'overflow_mul', INT32_MIN, 2),
+            ('forced_div_overflow', 'overflow_div', INT32_MIN, -1),
+        ]
+        for name, op, a_value, b_value in cases:
+            with self.subTest(name=name):
+                r = check_smt(_forced_overflow_spec(name, op, a_value, b_value))
+                self.assertEqual(r['status'], 'counterexample')
+                self.assertEqual(r['counterexample'], {'a': a_value, 'b': b_value})
+
     def test_signed_sub_overflow_checks_both_directions(self):
         spec = {
             'format': 'nova.smt/0.1',
@@ -121,12 +164,15 @@ class SmtTests(unittest.TestCase):
                 'vars': {'a': {'type': 'i32'}},
                 'property': {'op': 'eq', 'left': {'op': 'add', 'left': {'var': 'a'}, 'right': {'const': value}}, 'right': {'var': 'a'}},
             }
-        with self.assertRaises(ValueError):
-            check_smt(spec_with_const(INT32_MAX + 1))
-        with self.assertRaises(ValueError):
-            check_smt(spec_with_const(INT32_MIN - 1))
-        with self.assertRaises(ValueError):
-            check_smt(spec_with_const(2 ** 40))
+        self.assertTrue(issubclass(SmtConstantOutOfRangeError, ValueError))
+        for value in (INT32_MAX + 1, INT32_MIN - 1, 2 ** 40):
+            with self.subTest(value=value):
+                with self.assertRaises(SmtConstantOutOfRangeError) as ctx:
+                    check_smt(spec_with_const(value))
+                err = ctx.exception
+                self.assertEqual(err.code, ErrorCode.INVALID_INPUT)
+                self.assertEqual(err.payload, {'value': value, 'min': INT32_MIN, 'max': INT32_MAX})
+                self.assertIn('out of range', str(err))
         # boundary values are accepted
         spec = {
             'format': 'nova.smt/0.1',
