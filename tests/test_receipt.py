@@ -461,7 +461,7 @@ class ReceiptSideEffectIsolationTests(unittest.TestCase):
         network = parse_text("""
 graph main {
   capability net: Network.Client
-  message: bytes = const [112, 105, 110, 103]
+  input message: bytes
   echoed: bytes = core.net.tcp.echo(message: message) using net
   out value = echoed
 }
@@ -480,10 +480,44 @@ graph main {
                           side_effect=AssertionError("receipt replay opened a TCP socket")), \\
              patch.object(platform_apis, "db_put_get_fd",
                           side_effect=AssertionError("receipt replay opened SQLite")):
-            net_receipt = make_receipt(network)
+            net_receipt = make_receipt(network, inputs={"message": [112, 105, 110, 103]})
             db_receipt = make_receipt(database)
             self.assertEqual(verify_receipt(net_receipt), [])
             self.assertEqual(verify_receipt(db_receipt), [])
+
+
+    def test_receipt_verifier_uses_independent_effect_state_per_backend(self):
+        from unittest.mock import patch
+
+        module = parse_text("""
+graph main {
+  capability db: Database.ReadWrite
+  path: str = const "state.db"
+  key: str = const "k"
+  value: str = const "v"
+  got: str = core.db.sqlite.roundtrip(path: path, key: key, value: value) using db
+  out value = got
+}
+""")
+        receipt = make_receipt(module)
+        states = {}
+        original_interpreter = receipt_module.execute_module
+        original_python = receipt_module.execute_module_compiled
+
+        def capture(label, original):
+            def wrapped(program, graph, grants, inputs, *args, **kwargs):
+                states[label] = grants["db"].receipt_state
+                return original(program, graph, grants, inputs, *args, **kwargs)
+            return wrapped
+
+        with patch.object(receipt_module, "execute_module",
+                          side_effect=capture("interpreter", original_interpreter)), \\
+             patch.object(receipt_module, "execute_module_compiled",
+                          side_effect=capture("python", original_python)):
+            self.assertEqual(verify_receipt(receipt), [])
+        self.assertIn("interpreter", states)
+        self.assertIn("python", states)
+        self.assertIsNot(states["interpreter"], states["python"])
 
     def test_receipt_noop_grants_have_independent_state_per_receipt(self):
         from nova.receipt import _noop_grants
