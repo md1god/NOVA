@@ -4,6 +4,7 @@ Pure data transformation: no execution, no filesystem side effects.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 from .scheduler import schedule_graph
@@ -90,7 +91,11 @@ def build_source_to_c_inspection(module: Mapping[str, Any], graph_name: str | No
         line_refs = []
         snippets = []
         for ln, text in enumerate(c_lines, 1):
-            if symbol in text or f"Node {nid}:" in text or f"precondition failed: {nid}" in text or f"invalid bool input {nid}" in text or f"invalid i32 input {nid}" in text:
+            if re.search(rf"\b{symbol}\b", text) or any(
+                re.search(re.escape(marker) + r"(?![\w-])", text)
+                for marker in (f"Node {nid}", f"precondition failed: {nid}",
+                               f"invalid bool input {nid}", f"invalid i32 input {nid}")
+            ):
                 line_refs.append(ln)
                 if len(snippets) < 4:
                     snippets.append(text.strip())

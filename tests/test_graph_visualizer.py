@@ -152,5 +152,18 @@ class GraphVisualizerTests(unittest.TestCase):
             self.assertEqual(syms['sum'], 'n2')
 
 
+class SourceToCSymbolTests(unittest.TestCase):
+    def test_symbol_n1_does_not_claim_lines_of_n10_and_n11(self):
+        nodes = [{'id': f'c{i:02d}', 'op': 'core.const', 'version': 1, 'inputs': {},
+                  'outputs': {'value': 'i32'}, 'attributes': {'value': i}} for i in range(12)]
+        module = {'format': 'nova.graph/0.1', 'module': 'm',
+                  'graphs': [{'name': 'main', 'nodes': nodes, 'outputs': {'o': 'c11.value'}}]}
+        result = build_source_to_c_inspection(module, 'main')
+        lines = result['c_source'].splitlines()
+        second = result['mappings'][1]
+        self.assertTrue(second['c_line_numbers'])
+        for number in second['c_line_numbers']:
+            self.assertRegex(lines[number - 1], r'\bn1\b|\bc01\b')
+
 if __name__ == '__main__':
     unittest.main()
