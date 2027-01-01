@@ -104,6 +104,22 @@ class AutopilotTests(unittest.TestCase):
     def remote_file(self, name):
         return self.git(self.root, "--git-dir", str(self.origin), "show", f"main:{name}")
 
+    def test_failed_check_keeps_a_useful_diagnostic_tail(self):
+        auto = self.autopilot()
+        output = "prefix\n" + ("x" * 17000) + "\nUNIQUE-DIAGNOSTIC"
+        with mock.patch.object(auto, "run_untrusted", return_value=(1, output)):
+            failures = auto.run_checks(self.repo)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("UNIQUE-DIAGNOSTIC", failures[0])
+        self.assertGreater(len(failures[0]), 12000)
+
+    def test_dispatch_preflight_runs_verbose_unittest_tests(self):
+        command = pilot.default_checks("dispatch")[0]
+        self.assertEqual(
+            command,
+            [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+        )
+
     def test_good_change_is_merged_without_a_human(self):
         state = self.autopilot().run_all()
         self.assertEqual(state["T1"]["status"], "done")
@@ -676,6 +692,7 @@ class AutopilotTests(unittest.TestCase):
 
             task_home = root / "task-home"
             task_home.mkdir(mode=0o755)
+            task_rustup_home = pilot.prepare_task_rustup_home(task_home, staged)
             with mock.patch.dict(os.environ, {
                 "GITHUB_ACTIONS": "true",
                 "NOVA_AUTOPILOT_ISOLATION": "1",
@@ -687,14 +704,21 @@ class AutopilotTests(unittest.TestCase):
                 )
 
             self.assertEqual(child["PATH"].split(os.pathsep)[0], staged["bin"])
-            self.assertEqual(child["RUSTUP_HOME"], staged["rustup_home"])
+            self.assertEqual(child["RUSTUP_HOME"], task_rustup_home)
+            self.assertNotEqual(child["RUSTUP_HOME"], staged["rustup_home"])
             self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
             self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
-            self.assertTrue((Path(staged["rustup_home"]) / "settings.toml").is_file())
-            self.assertTrue(
-                (Path(staged["rustup_home"]) / "toolchains" / "stable").is_dir()
+            local_rustup = Path(child["RUSTUP_HOME"])
+            self.assertTrue((local_rustup / "settings.toml").is_file())
+            self.assertTrue((local_rustup / "update-hashes").is_dir())
+            self.assertTrue((local_rustup / "downloads").is_dir())
+            self.assertTrue((local_rustup / "tmp").is_dir())
+            self.assertTrue((local_rustup / "toolchains").is_symlink())
+            self.assertEqual(
+                (local_rustup / "toolchains").resolve(),
+                Path(staged["rustup_home"]) / "toolchains",
             )
-            staged_rustc = Path(staged["rustup_home"]) / "toolchains" / "stable" / "bin" / "rustc"
+            staged_rustc = local_rustup / "toolchains" / "stable" / "bin" / "rustc"
             self.assertTrue(staged_rustc.is_file())
             self.assertFalse(staged_rustc.is_symlink())
             self.assertIn("staged-rustc-ok", staged_rustc.read_text(encoding="utf-8"))
@@ -739,7 +763,10 @@ class AutopilotTests(unittest.TestCase):
                     'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
                 )
                 rustup = cargo_bin / "rustup"
-                rustup.write_text("#!/bin/sh\necho isolated-cargo-ok\n", encoding="utf-8")
+                rustup.write_text(
+                    '#!/bin/sh\nprintf "updated" > "$RUSTUP_HOME/update-hashes/cargo-probe"\necho isolated-cargo-ok\n',
+                    encoding="utf-8",
+                )
                 rustup.chmod(0o700)
                 (cargo_bin / "cargo").symlink_to("rustup")
                 runner_home.chmod(0o700)
@@ -754,33 +781,47 @@ class AutopilotTests(unittest.TestCase):
                         runner_home, root / "shared-rust"
                     )
                 task_home = root / "task-home"
-                task_home.mkdir(mode=0o755)
-                with mock.patch.dict(os.environ, {
-                    "GITHUB_ACTIONS": "true",
-                    "NOVA_AUTOPILOT_ISOLATION": "1",
-                    "PATH": "/usr/bin:/bin",
-                    "HOME": str(runner_home),
-                }, clear=True):
-                    env = pilot.child_env(
-                        self.repo, home=str(task_home), rust_toolchain=staged
-                    )
+                task_home.mkdir(mode=0o700)
+                pilot.prepare_task_rustup_home(task_home, staged)
+                sandbox = self.autopilot()
+                sandbox.ci_sandbox = True
+                sandbox.change_owner(task_home, username)
+                try:
+                    with mock.patch.dict(os.environ, {
+                        "GITHUB_ACTIONS": "true",
+                        "NOVA_AUTOPILOT_ISOLATION": "1",
+                        "PATH": "/usr/bin:/bin",
+                        "HOME": str(runner_home),
+                    }, clear=True):
+                        env = pilot.child_env(
+                            self.repo, home=str(task_home), rust_toolchain=staged
+                        )
 
-                program = (
-                    "import os, pathlib, shutil, subprocess\n"
-                    "cargo = shutil.which('cargo')\n"
-                    "assert cargo, 'cargo is not visible to the isolated UID'\n"
-                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\n"
-                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\n"
-                    "assert not os.access(pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml'), os.W_OK)\n"
-                    "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
-                    "assert result.returncode == 0, result.stderr\n"
-                    "print(result.stdout.strip())\n"
-                )
-                code, output = pilot.run_as_user(
-                    [sys.executable, "-c", program], root, env, username, timeout=30
-                )
-                self.assertEqual(code, 0, output)
-                self.assertIn("isolated-cargo-ok", output)
+                    program = (
+                        "import os, pathlib, shutil, subprocess\n"
+                        "cargo = shutil.which('cargo')\n"
+                        "assert cargo, 'cargo is not visible to the isolated UID'\n"
+                        "rustup = pathlib.Path(os.environ['RUSTUP_HOME'])\n"
+                        "assert (rustup / 'settings.toml').is_file()\n"
+                        "assert (rustup / 'toolchains' / 'stable').is_dir()\n"
+                        "assert (rustup / 'toolchains').is_symlink()\n"
+                        "assert (rustup / 'update-hashes').is_dir()\n"
+                        "assert os.access(rustup / 'update-hashes', os.W_OK)\n"
+                        "assert not os.access(rustup / 'toolchains' / 'stable' / 'bin', os.W_OK)\n"
+                        "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
+                        "assert result.returncode == 0, result.stderr\n"
+                        "assert (rustup / 'update-hashes' / 'cargo-probe').read_text() == 'updated'\n"
+                        "print(result.stdout.strip())\n"
+                    )
+                    code, output = pilot.run_as_user(
+                        [sys.executable, "-c", program], root, env, username, timeout=30
+                    )
+                    self.assertEqual(code, 0, output)
+                    self.assertIn("isolated-cargo-ok", output)
+                finally:
+                    # Restore runner ownership before TemporaryDirectory cleanup;
+                    # otherwise the runner cannot remove the mode-0700 task home.
+                    sandbox.change_owner(task_home, f"{os.getuid()}:{os.getgid()}")
         finally:
             subprocess.run([sudo, "-n", "userdel", username], check=True,
                            capture_output=True, text=True)

@@ -464,7 +464,7 @@ def default_checks(ci="checks"):
     gate only has to catch most mistakes cheaply: six workers share two CPU cores."""
     python = sys.executable
     conformance = [python, "-m", "nova.conformance", "conformance"]
-    local = [[python, "-m", "unittest", "discover", "-s", "tests"], conformance]
+    local = [[python, "-m", "unittest", "discover", "-s", "tests", "-v"], conformance]
     if ci == "dispatch":
         return local
     return [*local, [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
@@ -545,6 +545,46 @@ def stage_shared_rust_toolchain(runner_home, destination):
     return {"bin": str(shared_bin), "rustup_home": str(shared_rustup)}
 
 
+def prepare_task_rustup_home(task_home, rust_toolchain):
+    """Give one isolated task writable rustup state and read-only shared toolchains."""
+    task_home = Path(task_home)
+    rustup_home = task_home / ".rustup"
+    if rustup_home.is_symlink():
+        raise RuntimeError("refusing a symlinked task RUSTUP_HOME")
+    rustup_home.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    shared_home = Path(rust_toolchain["rustup_home"])
+    shared_toolchains = shared_home / "toolchains"
+    shared_settings = shared_home / "settings.toml"
+    if not shared_toolchains.is_dir() or not shared_settings.is_file():
+        raise RuntimeError("shared read-only rustup toolchains/settings are unavailable")
+
+    settings = rustup_home / "settings.toml"
+    if settings.is_symlink():
+        raise RuntimeError("refusing a symlinked task rustup settings file")
+    if settings.exists():
+        settings.chmod(0o600)
+    shutil.copyfile(shared_settings, settings)
+    settings.chmod(0o600)
+
+    toolchains = rustup_home / "toolchains"
+    if toolchains.is_symlink():
+        toolchains.unlink()
+    elif toolchains.exists():
+        shutil.rmtree(toolchains)
+    toolchains.symlink_to(shared_toolchains, target_is_directory=True)
+
+    # rustup writes update-hashes even for read-only version/compiler probes.
+    # Keep that mutable state private to this task; binaries and toolchains remain shared.
+    for name in ("update-hashes", "downloads", "tmp"):
+        directory = rustup_home / name
+        if directory.is_symlink():
+            raise RuntimeError(f"refusing a symlinked task rustup {name} directory")
+        directory.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(rustup_home, 0o700)
+    return str(rustup_home)
+
+
 def child_env(worktree, permission=None, home=None, codex=False, rust_toolchain=None):
     """Build a minimal child environment; Codex receives no provider credentials."""
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
@@ -556,11 +596,11 @@ def child_env(worktree, permission=None, home=None, codex=False, rust_toolchain=
             "PYTHONUTF8": "1",
             "PWD": str(worktree),
         }
-        # Shared Rust binaries/toolchains are read-only; only Cargo's home/config
-        # and any build outputs stay inside this task's private HOME.
+        # Rust binaries and installed toolchains are shared read-only. rustup's
+        # update hashes/download/tmp state and Cargo home are private per task.
         if rust_toolchain:
             env["PATH"] = os.pathsep.join((rust_toolchain["bin"], env["PATH"]))
-            env["RUSTUP_HOME"] = rust_toolchain["rustup_home"]
+            env["RUSTUP_HOME"] = str(Path(env["HOME"]) / ".rustup")
             env["RUSTUP_AUTO_UPDATE"] = "0"
             env["CARGO_HOME"] = str(Path(env["HOME"]) / ".cargo")
         if permission and codex:
@@ -952,6 +992,8 @@ class Autopilot:
         codex_auth = os.environ.get("CODEX_AUTH_JSON")
         if self.codex and codex_auth:
             write_codex_home(home, self.workdir / "wt" / task_id, codex_auth)
+        if self.rust_toolchain:
+            prepare_task_rustup_home(home, self.rust_toolchain)
         self.change_owner(home, username)
         self.sandbox_users[task_id] = username
         self.sandbox_homes[task_id] = str(home)
@@ -1051,7 +1093,7 @@ class Autopilot:
             except RuntimeError as error:
                 return [f"could not isolate checks: {error}"]
             if code:
-                return [f"{' '.join(command[1:])} failed:\n{out[-4000:]}"]
+                return [f"{' '.join(command[1:])} failed:\n{out[-16000:]}"]
         return []
 
     @staticmethod
