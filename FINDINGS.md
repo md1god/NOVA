@@ -1026,6 +1026,14 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **Regression coverage:** alias spellings, Windows-style paths, and file/parent collisions must fail with structured `NovaError(INVALID_INPUT)`.
 - **Verification:** implementation and regression are present on the follow-up branch; CI is pending. Do not count this follow-up as verified until the current PR head passes the Python matrix and required audits.
 
+
+## File.Read scope ancestors and hard-link policy
+
+- **Discovered:** `_scope_root` rejected only a symlink at the final scope component; `resolve()` silently followed symlinked ancestors. The descriptor-open path did not reject hard-linked regular files.
+- **Implemented (verification pending):** PR #687 traverses the original scope path using `dir_fd` plus `O_NOFOLLOW` before resolving it, and rejects targets whose `st_nlink` is not exactly one.
+- **Regression coverage:** Symlinked scope ancestors and hard-linked targets are rejected.
+- **Evidence status:** Exact-head CI is pending. The file reader still fails closed when secure descriptor-relative open primitives are unavailable.
+
 ## Repository branch hygiene guard — 2026-12-30
 
 | Repository branch hygiene (implemented, CI pending): the merged-branch workflow also prunes stale task branches only when their tree exactly matches the default branch or their commit tip is already contained in it; it rechecks open PR usage, branch SHA and protection immediately before deletion. Branches with unique changes are preserved; `feat/nova-orchestrator-2026-12-25` is explicitly excluded. | `.github/workflows/prune-merged-branches.yml`, `tests/test_branch_prune_workflow.py` |
