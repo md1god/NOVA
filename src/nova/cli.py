@@ -12,7 +12,7 @@ from .json_limits import preflight_json_tokens
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "test":
         from .text import collect_tests, parse_text
-        from .core import execute_module, validate_module
+        from .core import validate_module
         from pathlib import Path as _Path
         if len(sys.argv) < 3:
             print("usage: nova test FILE.nova", file=sys.stderr)
