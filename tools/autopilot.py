@@ -1562,7 +1562,8 @@ def find_models(opencode, cwd, codex=None):
         listed = [line.strip() for line in ANSI.sub("", out).splitlines()
                   if re.fullmatch(r"[\w.-]+(/[\w.:-]+)+", line.strip())]
         names.extend(m for m in PREFERRED if m in listed)
-        names.extend(m for m in listed if m.startswith("opencode/") and m.endswith("-free"))
+        names.extend(m for m in listed if m.startswith("opencode/")
+                     and model_is_allowed_without_metered_api(m))
     if (codex and os.environ.get("GITHUB_ACTIONS") == "true"
             and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1"
             and os.environ.get("CODEX_AUTH_JSON")):
