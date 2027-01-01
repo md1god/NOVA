@@ -538,7 +538,8 @@ def stage_shared_rust_toolchain(runner_home, destination):
 
     if not (shared_bin / "cargo").is_file():
         raise RuntimeError("Cargo shim was not copied to the shared Rust toolchain")
-    shutil.copytree(toolchains, shared_rustup / "toolchains", symlinks=True)
+    # Dereference any installed-toolchain symlinks into the shared tree; never leave a link back into runner HOME.
+    shutil.copytree(toolchains, shared_rustup / "toolchains", symlinks=False)
     shutil.copy2(settings, shared_rustup / "settings.toml")
     _make_shared_tree_read_only(destination)
     return {"bin": str(shared_bin), "rustup_home": str(shared_rustup)}
