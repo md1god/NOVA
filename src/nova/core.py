@@ -1134,7 +1134,7 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 key: values[_split_ref(ref, node_id)] for key, ref in node["inputs"].items() if key != "condition"
             }
             branch_result = execute_module(
-                module, branch_name, None, branch_inputs, limits, node_trace, branch_budget, orders, budget_state, cancelled,
+                module, branch_name, grants, branch_inputs, limits, node_trace, branch_budget, orders, budget_state, cancelled,
                 budget_meter=budget_meter,
             )
             result = branch_result["value"]
