@@ -43,6 +43,8 @@ class FfiCodegenTests(unittest.TestCase):
             c_header(FnSig("add", "i32", (("a", "i32"), ("b", "i32")))),
             "int32_t add(int32_t a, int32_t b);",
         )
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            c_header(FnSig("int", "i32", ()))
 
     def test_layout_padding_and_abi_compatibility(self):
         layout = abi_layout(SPEC)
