@@ -464,7 +464,7 @@ def default_checks(ci="checks"):
     gate only has to catch most mistakes cheaply: six workers share two CPU cores."""
     python = sys.executable
     conformance = [python, "-m", "nova.conformance", "conformance"]
-    local = [[python, "-m", "unittest", "discover", "-s", "tests"], conformance]
+    local = [[python, "-m", "unittest", "discover", "-s", "tests", "-v"], conformance]
     if ci == "dispatch":
         return local
     return [*local, [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
