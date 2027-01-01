@@ -265,5 +265,29 @@ graph main {
         with self.assertRaises(Exception):
             parse_text(src)
 
+    def test_ref_arm_helpers_follow_user_graph(self):
+        # ref-return arm must use pending_helper_graphs like other arms
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: i32 = const 0
+  x: i32 = const 10
+  y: i32 = const 20
+  r: i32 = match pick {
+    A => x
+    B => y
+  }
+  out result = r
+}
+"""
+        mod = parse_text(src)
+        self.assertEqual(mod["graphs"][0]["name"], "main")
+        self.assertEqual(execute_module(mod, "main", {}, {}), {"result": 10})
+
+
 if __name__ == "__main__":
     unittest.main()
