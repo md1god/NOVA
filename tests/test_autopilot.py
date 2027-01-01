@@ -655,7 +655,10 @@ class AutopilotTests(unittest.TestCase):
                 'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
             )
             rustup = cargo_bin / "rustup"
-            rustup.write_text("#!/bin/sh\necho cargo-shim-ok\n", encoding="utf-8")
+            rustup.write_text(
+                "#!/bin/sh\nmkdir -p \"$RUSTUP_HOME/update-hashes\" || exit\necho cargo-shim-ok\n",
+                encoding="utf-8",
+            )
             rustup.chmod(0o700)
             unrelated = cargo_bin / "credential-helper"
             unrelated.write_text("#!/bin/sh\necho unrelated\n", encoding="utf-8")
@@ -676,6 +679,7 @@ class AutopilotTests(unittest.TestCase):
 
             task_home = root / "task-home"
             task_home.mkdir(mode=0o755)
+            pilot.prepare_task_rustup_home(task_home, staged)
             with mock.patch.dict(os.environ, {
                 "GITHUB_ACTIONS": "true",
                 "NOVA_AUTOPILOT_ISOLATION": "1",
@@ -687,7 +691,12 @@ class AutopilotTests(unittest.TestCase):
                 )
 
             self.assertEqual(child["PATH"].split(os.pathsep)[0], staged["bin"])
-            self.assertEqual(child["RUSTUP_HOME"], staged["rustup_home"])
+            self.assertEqual(child["RUSTUP_HOME"], str(task_home / ".rustup"))
+            self.assertTrue((task_home / ".rustup" / "toolchains").is_symlink())
+            self.assertEqual(
+                (task_home / ".rustup" / "toolchains").resolve(),
+                (Path(staged["rustup_home"]) / "toolchains").resolve(),
+            )
             self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
             self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
             self.assertTrue((Path(staged["rustup_home"]) / "settings.toml").is_file())
@@ -704,10 +713,33 @@ class AutopilotTests(unittest.TestCase):
             self.assertEqual(
                 subprocess.run(
                     [str(Path(staged["bin"]) / "cargo"), "--version"],
-                    capture_output=True, text=True, check=True,
+                    capture_output=True, text=True, check=True, env=child,
                 ).stdout.strip(),
                 "cargo-shim-ok",
             )
+            self.assertTrue((task_home / ".rustup" / "update-hashes").is_dir())
+            self.assertFalse((Path(staged["rustup_home"]) / "update-hashes").exists())
+
+    def test_prepare_task_rustup_home_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shared = root / "shared"
+            (shared / "toolchains" / "stable").mkdir(parents=True)
+            (shared / "settings.toml").write_text(
+                'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
+            )
+            home = root / "home"
+            home.mkdir()
+            outside = root / "outside"
+            outside.mkdir()
+            (home / ".rustup").symlink_to(outside, target_is_directory=True)
+
+            with self.assertRaisesRegex(RuntimeError, "symlinked task Rustup home"):
+                pilot.prepare_task_rustup_home(
+                    home, {"rustup_home": str(shared)}
+                )
+            self.assertTrue(outside.is_dir())
+            self.assertEqual(list(outside.iterdir()), [])
 
     @unittest.skipUnless(os.name == "posix" and os.environ.get("GITHUB_ACTIONS") == "true",
                          "requires a GitHub-hosted Linux runner")
@@ -739,7 +771,10 @@ class AutopilotTests(unittest.TestCase):
                     'version = "12"\ndefault_toolchain = "stable"\n', encoding="utf-8"
                 )
                 rustup = cargo_bin / "rustup"
-                rustup.write_text("#!/bin/sh\necho isolated-cargo-ok\n", encoding="utf-8")
+                rustup.write_text(
+                    "#!/bin/sh\nmkdir -p \"$RUSTUP_HOME/update-hashes\" || exit\necho isolated-cargo-ok\n",
+                    encoding="utf-8",
+                )
                 rustup.chmod(0o700)
                 (cargo_bin / "cargo").symlink_to("rustup")
                 runner_home.chmod(0o700)
@@ -755,6 +790,13 @@ class AutopilotTests(unittest.TestCase):
                     )
                 task_home = root / "task-home"
                 task_home.mkdir(mode=0o755)
+                pilot.prepare_task_rustup_home(task_home, staged)
+                chown = pilot.shutil.which("chown")
+                subprocess.run(
+                    [sudo, "-n", chown, "-R", "-P", "--no-dereference",
+                     f"{username}:{username}", str(task_home)],
+                    check=True, capture_output=True, text=True,
+                )
                 with mock.patch.dict(os.environ, {
                     "GITHUB_ACTIONS": "true",
                     "NOVA_AUTOPILOT_ISOLATION": "1",
@@ -771,6 +813,8 @@ class AutopilotTests(unittest.TestCase):
                     "assert cargo, 'cargo is not visible to the isolated UID'\n"
                     "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\n"
                     "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\n"
+                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains').is_symlink()\n"
+                    "assert os.access(os.environ['RUSTUP_HOME'], os.W_OK)\n"
                     "assert not os.access(pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml'), os.W_OK)\n"
                     "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
                     "assert result.returncode == 0, result.stderr\n"
@@ -781,6 +825,10 @@ class AutopilotTests(unittest.TestCase):
                 )
                 self.assertEqual(code, 0, output)
                 self.assertIn("isolated-cargo-ok", output)
+                self.assertTrue((Path(env["RUSTUP_HOME"]) / "update-hashes").is_dir())
+                self.assertFalse(
+                    (Path(staged["rustup_home"]) / "update-hashes").exists()
+                )
         finally:
             subprocess.run([sudo, "-n", "userdel", username], check=True,
                            capture_output=True, text=True)
