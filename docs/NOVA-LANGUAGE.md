@@ -396,7 +396,7 @@ test "adds" {
 Run: `python -m nova.cli test examples/test_blocks.nova` (or `nova test ...`).
 Each block names a graph, optional `input name = <literal>`, and one or more `expect name = <literal>` checks. Tests execute through the normal Core path; they do not add runtime ops or change receipts.
 
-Malformed or unterminated test blocks are rejected during ordinary parsing as well as by `nova test`; they are never silently discarded. File, encoding, parse, and validation errors from `nova test` are reported as `NOVA error` with exit code 2. Each test assertion is evaluated against the named graph through the existing Core execution path.
+Test blocks must appear at module scope and have unique names. Malformed, misplaced, duplicate-name, or unterminated blocks are rejected during ordinary parsing as well as by `nova test`; they are never silently discarded. The source UTF-8, byte-size, and physical-line preflight runs before test-block scanning. File, encoding, parse, and validation errors from `nova test` are reported as `NOVA error` with exit code 2. Each test assertion is evaluated against the named graph through the existing Core execution path.
 
 **بالعربية:** تُرفض كتل الاختبار المشوهة أو غير المكتملة أثناء التحليل العادي وكذلك عبر `nova test`؛ ولا يتم إسقاطها بصمت. وتُعرض أخطاء قراءة الملف والترميز والتحليل والتحقق في أمر `nova test` بصيغة `NOVA error` مع رمز خروج 2. ويُقيَّم كل تأكيد على الرسم المحدد باستخدام مسار تنفيذ Core الحالي.
 
