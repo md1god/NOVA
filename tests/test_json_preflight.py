@@ -72,6 +72,12 @@ class SharedJsonPreflightTests(unittest.TestCase):
             with self.assertRaisesRegex(NovaError, "nesting depth"):
                 preflight_json_tokens(payload)
 
+    def test_depth_decreases_after_closed_containers(self):
+        from nova.json_limits import preflight_json_tokens
+
+        with mock.patch("nova.json_limits.MAX_JSON_DEPTH", 2):
+            preflight_json_tokens("[[0],[1]]")
+
     def test_rejects_oversized_single_string_before_json_loads(self):
         from nova.json_limits import preflight_json_tokens
 
