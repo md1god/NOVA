@@ -38,7 +38,7 @@ class DeployTests(unittest.TestCase):
         artifact = DeployArtifact("app", "app.bin", "a" * 64)
         signed = sign_manifest(
             [artifact], "release-ci", KEY, key_id="test",
-            permissions=["network", "camera"],
+            permissions=["filesystem"],
         )
         self.assertTrue(verify_manifest_signature(signed, KEY))
         self.assertFalse(verify_manifest_signature(signed, b"wrong-key"))
