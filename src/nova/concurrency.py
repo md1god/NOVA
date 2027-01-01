@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
+import asyncio
 import queue
 import threading
 import time
@@ -78,3 +79,12 @@ class TaskGroup:
             raise TimeoutError(f'task group join timed out with {len(alive)} running task(s)')
         if self._errors:
             raise RuntimeError(f'task group errors: {self._errors!r}')
+
+
+def run_async(coro):
+    """Run an async coroutine to completion (minimal async runtime hook)."""
+    return asyncio.run(coro)
+
+
+async def gather_async(*coros):
+    return await asyncio.gather(*coros)
