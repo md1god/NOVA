@@ -634,6 +634,8 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _INPUT.match(line)
         if match:
             node_id, value_type, low, high, refined_name = match.groups()
+            if any(key.startswith(node_id + ".") for key in aliases):
+                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
             attributes = {} if refined_name is None else {
                 "refinement": {"name": refined_name, "min": int(low), "max": int(high)}}
             graph["nodes"].append({"id": node_id, "op": "core.input", "version": 1, "inputs": {},
@@ -716,7 +718,6 @@ def parse_text(source: str) -> dict[str, Any]:
                     resolved_fields[fname] = ref
                 for fname, ref in resolved_fields.items():
                     aliases[f"{node_id}.{fname}"] = ref
-                aliases[f"{node_id}.__struct__"] = ctor_name
                 continue
         match = _NODE.match(line)
         if match:

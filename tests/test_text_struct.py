@@ -199,6 +199,34 @@ graph main {
         with self.assertRaisesRegex(NovaError, "duplicate graph value name 'point'"):
             parse_text(source)
 
+    def test_struct_binding_name_cannot_be_reused_by_a_later_input(self):
+        source = """struct Point {
+  x: i32
+}
+graph main {
+  value: i32 = const 1
+  point: Point = Point(x: value)
+  input point: i32
+  out result = point.x
+}
+"""
+        with self.assertRaisesRegex(NovaError, "duplicate graph value name 'point'"):
+            parse_text(source)
+
+    def test_struct_field_named_internal_marker_is_not_reserved(self):
+        source = """struct Marker {
+  __struct__: i32
+}
+graph main {
+  source: i32 = const 7
+  marker: Marker = Marker(__struct__: source)
+  out result = marker.__struct__
+}
+"""
+        module = parse_text(source)
+        self.assertEqual(module["graphs"][0]["outputs"], {"result": "source.value"})
+        self.assertEqual(execute_module(module), {"result": 7})
+
     def test_struct_declarations_do_not_add_core_nodes_or_change_plain_programs(self):
         with_struct = parse_text(STRUCT_SOURCE)
         without_struct = parse_text(PLAIN_SOURCE)
