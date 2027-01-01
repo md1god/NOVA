@@ -28,14 +28,19 @@ ALLOWED_DOM_IMPORTS = (
 
 
 def validate_import(imp: JsImport) -> None:
-    if not imp.module or not imp.name:
-        raise ValueError("module/name required")
+    if (
+        not isinstance(imp.module, str) or not imp.module
+        or not isinstance(imp.name, str) or not imp.name
+    ):
+        raise ValueError("module/name must be non-empty strings")
     if not isinstance(imp.capability, str) or imp.capability not in ALLOWED_DOM_CAPABILITIES:
         raise ValueError("DOM import capability is not allow-listed")
     if not isinstance(imp.params, tuple) or any(p not in _WASM_VALUE_TYPES for p in imp.params):
         raise ValueError("unsupported param type")
     if not isinstance(imp.results, tuple) or any(r not in _WASM_VALUE_TYPES for r in imp.results):
         raise ValueError("unsupported result type")
+    if imp not in ALLOWED_DOM_IMPORTS:
+        raise ValueError("DOM import signature is not allow-listed")
 
 
 def allowed_imports() -> tuple[JsImport, ...]:
