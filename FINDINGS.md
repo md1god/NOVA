@@ -561,6 +561,15 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 **Regression evidence added:** `tests/test_regions.py` verifies a nested conditional chain with 7 executed nodes (6 fails, 7 passes) and a loop body containing a selected conditional region with 19 executed nodes (18 fails, 19 passes), for both `max_steps` and `max_work`. CI is pending for this branch.
 
 
+
+## Runtime sandbox meter and nested capability validation
+
+- **Discovered:** Sandbox policy previously checked only top-level declarations, passed caller grants through unfiltered, and used static estimates instead of counters during execution. `allow_no_capabilities` was unused; negative meter charges could replenish budgets.
+- **Implemented (verification pending):** PR #683 checks reachable conditional/loop graphs, filters grants, enforces the empty-capability setting, and passes a live meter into the interpreter for CPU, retained-result memory estimates, effect counts, and nesting depth. Budget charges reject booleans, negative, and non-integer values.
+- **Boundary:** Metered memory is an estimate of retained runtime results; this is not OS-level process isolation or a hard cap on allocations made before a result is produced.
+- **Additional CI finding:** The first regression run exposed a sandbox graph-selection mismatch for multi-graph modules (`Unknown graph None`). PR #683 now uses `core.default_graph_name`, matching the interpreter's `main`/first-graph rule.
+- **Evidence status:** Exact-head CI remains pending.
+
 ## Receipt envelope accepted non-object forms · قبول أشكال غير كائنية داخل غلاف الإيصال
 
 **Finding:** `verify_receipt` previously delegated the embedded `module` value to `load_module`, which intentionally accepts either a dict or JSON text. It also passed `inputs` through `dict(...)`, so a JSON array of key/value pairs could be coerced into an input mapping. A null `graph` selected the default graph, although receipts produced by `make_receipt` always store the resolved graph name. Finally, the verifier checked required digest values but ignored unknown digest keys. These paths allowed non-canonical receipt shapes to be reported as valid after their supplied digests were recomputed.

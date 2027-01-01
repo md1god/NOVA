@@ -896,6 +896,11 @@ The validator now has a scale regression test for a 25,000-node ordered effect c
 
 </div>
 
+
+### Sandbox enforcement boundary
+
+PR #683 adds nested-graph capability checks and a live interpreter `BudgetMeter` for per-node CPU steps, retained-result memory estimates, effect counts, and nested execution depth. Supplied grants are filtered against declared allow-listed authorities, and sandbox graph selection follows NOVA's `main`/first-graph default. Exact-head CI is pending. The meter is host accounting, not an OS-level memory or process sandbox.
+
 ## Documentation consistency follow-up
 
 The language-influence notes now distinguish implemented graph-level runtime contracts and the existing narrow `trace.write` capability effect from future function proofs and file/network integrations. See [design influences](docs/design-influences.md).
