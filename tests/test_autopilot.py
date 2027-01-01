@@ -104,6 +104,15 @@ class AutopilotTests(unittest.TestCase):
     def remote_file(self, name):
         return self.git(self.root, "--git-dir", str(self.origin), "show", f"main:{name}")
 
+    def test_failed_check_keeps_a_useful_diagnostic_tail(self):
+        auto = self.autopilot()
+        output = "prefix\n" + ("x" * 17000) + "\nUNIQUE-DIAGNOSTIC"
+        with mock.patch.object(auto, "run_untrusted", return_value=(1, output)):
+            failures = auto.run_checks(self.repo)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("UNIQUE-DIAGNOSTIC", failures[0])
+        self.assertGreater(len(failures[0]), 12000)
+
     def test_good_change_is_merged_without_a_human(self):
         state = self.autopilot().run_all()
         self.assertEqual(state["T1"]["status"], "done")
