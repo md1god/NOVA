@@ -545,6 +545,37 @@ def stage_shared_rust_toolchain(runner_home, destination):
     return {"bin": str(shared_bin), "rustup_home": str(shared_rustup)}
 
 
+def prepare_task_rustup_home(home, rust_toolchain):
+    """Give one task writable Rustup state while sharing only immutable toolchains."""
+    home = Path(home)
+    if home.is_symlink() or not home.is_dir():
+        raise RuntimeError("refusing an unsafe task home for Rustup")
+
+    shared_home = Path(rust_toolchain["rustup_home"])
+    shared_toolchains = shared_home / "toolchains"
+    shared_settings = shared_home / "settings.toml"
+    if (shared_home.is_symlink() or shared_toolchains.is_symlink()
+            or shared_settings.is_symlink()
+            or not shared_toolchains.is_dir() or not shared_settings.is_file()):
+        raise RuntimeError("staged shared Rustup toolchains/settings are unavailable or unsafe")
+    shared_toolchains = shared_toolchains.resolve(strict=True)
+    shared_settings = shared_settings.resolve(strict=True)
+
+    task_rustup = home / ".rustup"
+    if task_rustup.is_symlink():
+        raise RuntimeError("refusing a symlinked task Rustup home")
+    if task_rustup.exists():
+        if not task_rustup.is_dir():
+            raise RuntimeError("task Rustup home is not a directory")
+        # Re-create task state on retries; this never follows the toolchains link.
+        shutil.rmtree(task_rustup)
+    task_rustup.mkdir(mode=0o700)
+    settings_copy = task_rustup / "settings.toml"
+    shutil.copyfile(shared_settings, settings_copy)
+    settings_copy.chmod(0o444)
+    (task_rustup / "toolchains").symlink_to(shared_toolchains, target_is_directory=True)
+    return task_rustup
+
 def child_env(worktree, permission=None, home=None, codex=False, rust_toolchain=None):
     """Build a minimal child environment; Codex receives no provider credentials."""
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
@@ -556,11 +587,14 @@ def child_env(worktree, permission=None, home=None, codex=False, rust_toolchain=
             "PYTHONUTF8": "1",
             "PWD": str(worktree),
         }
-        # Shared Rust binaries/toolchains are read-only; only Cargo's home/config
-        # and any build outputs stay inside this task's private HOME.
+        # Rustup metadata is private and writable per task; its installed toolchains
+        # are linked to the shared, read-only copy. Cargo state is private as well.
         if rust_toolchain:
             env["PATH"] = os.pathsep.join((rust_toolchain["bin"], env["PATH"]))
-            env["RUSTUP_HOME"] = rust_toolchain["rustup_home"]
+            task_rustup = Path(env["HOME"]) / ".rustup"
+            if not task_rustup.is_dir() or not (task_rustup / "toolchains").is_symlink():
+                raise RuntimeError("task-private Rustup home was not prepared")
+            env["RUSTUP_HOME"] = str(task_rustup)
             env["RUSTUP_AUTO_UPDATE"] = "0"
             env["CARGO_HOME"] = str(Path(env["HOME"]) / ".cargo")
         if permission and codex:
@@ -949,6 +983,8 @@ class Autopilot:
         # left owned by its sandbox UID. Reclaim it before chmod/config writes.
         self.change_owner(home, f"{os.getuid()}:{os.getgid()}")
         os.chmod(home, 0o700)
+        if self.rust_toolchain:
+            prepare_task_rustup_home(home, self.rust_toolchain)
         codex_auth = os.environ.get("CODEX_AUTH_JSON")
         if self.codex and codex_auth:
             write_codex_home(home, self.workdir / "wt" / task_id, codex_auth)
