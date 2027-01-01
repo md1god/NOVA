@@ -1,0 +1,12 @@
+module typed_error_decl
+enum MathErr {
+  DivByZero
+}
+fn safe_div(a: i32, b: i32) -> i32 fails MathErr {
+  r: i32 = core.i32.div.checked(left: a, right: b)
+  return r
+}
+graph main {
+  x: i32 = const 1
+  out result = x
+}

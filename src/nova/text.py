@@ -77,7 +77,7 @@ _ENUM_VARIANT = re.compile(rf"^({_IDENT})\s*,?\s*$")
 _MATCH = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*match\s+({_IDENT}(?:\.{_IDENT})?)\s*\{{\s*$")
 _MATCH_ARM = re.compile(rf"^({_IDENT})\s*=>\s*(.+)$")
 
-_FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
+_FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})(?:\s+fails\s+({_IDENT}))?\s*{{\s*$")
 _RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
 MAX_FN_PARAMS = 16
 MAX_FN_BODY_NODES = 256
@@ -130,6 +130,8 @@ def _utf8_within_limit(source: str, limit: int) -> bool | None:
 def _preflight_text_source(source: str) -> None:
     if not isinstance(source, str):
         raise NovaError("NOVA Text source must be a string.")
+    if "??" in source:
+        raise NovaError("NOVA Text: '??' silent-default operator is not allowed; use explicit handle/match.")
     utf8_ok = _utf8_within_limit(source, MAX_TEXT_SOURCE_BYTES)
     if utf8_ok is None:
         raise NovaError("NOVA Text source must contain valid Unicode scalar values.")
@@ -477,6 +479,8 @@ def parse_text(source: str) -> dict[str, Any]:
         if inline_budget[0] > MAX_FN_INLINE_EXPANSIONS:
             raise _error(line_no, f"fn inline expansion count exceeds {MAX_FN_INLINE_EXPANSIONS}.")
         fn = functions[op]
+        if fn.get('fails'):
+            raise _error(line_no, f"call to failable fn {op!r} must be handled explicitly (handle/match); implicit propagation and '??' are not allowed.")
         if value_type != fn["return_type"]:
             raise _error(line_no, f"fn {op!r} returns {fn['return_type']}, not {value_type}.")
         call_args = {
@@ -730,6 +734,8 @@ def parse_text(source: str) -> dict[str, Any]:
                 if fn_current.get('return_ref') is None:
                     raise _error(line_no, f"fn {fn_current['name']!r} is missing return.")
                 _check_fn(fn_current)
+                if fn_current.get('fails') and fn_current['fails'] not in enums:
+                    raise _error(line_no, f"fn {fn_current['name']!r} declares fails {fn_current['fails']!r} but no such enum exists.")
                 functions[fn_current['name']] = fn_current
                 fn_current = None
                 continue
@@ -772,11 +778,12 @@ def parse_text(source: str) -> dict[str, Any]:
                 continue
             match = _FN.match(line)
             if match:
-                fname, params_raw, ret_type = match.groups()
+                fname, params_raw, ret_type = match.group(1), match.group(2), match.group(3)
+                fails_name = match.group(4)
                 if fname in functions or fname in structs:
                     raise _error(line_no, f"duplicate type/fn name {fname!r}.")
                 params = _parse_fn_params(params_raw, line_no)
-                fn_current = {"name": fname, "params": params, "return_type": ret_type, "body": [], "line_no": line_no, "return_ref": None}
+                fn_current = {"name": fname, "params": params, "return_type": ret_type, "fails": fails_name, "body": [], "line_no": line_no, "return_ref": None}
                 continue
             match = _GRAPH.match(line)
             if match:
