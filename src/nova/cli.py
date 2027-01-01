@@ -20,11 +20,11 @@ def main() -> int:
         path = sys.argv[2]
         try:
             src = _Path(path).read_text(encoding="utf-8")
+            module = parse_text(src)  # Includes UTF-8, size, line-count, and test-block preflight.
             tests = collect_tests(src)
             if not tests:
                 print(f"no tests found in {path}")
                 return 0
-            module = parse_text(src)
             validate_module(module)
         except (NovaError, OSError, UnicodeError) as exc:
             print(f"NOVA error: {exc}", file=sys.stderr)
