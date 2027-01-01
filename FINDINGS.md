@@ -1249,10 +1249,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Limit: static analysis only; no runtime hardware profiling / fabricated wall-clock numbers.
 
 
-## NOVA Text source-level test blocks and `nova test` (2027-01-01)
+## NOVA Text structs and test-block hardening (2027-01-01)
 
-- **Implemented:** module-level test blocks are collected separately from graph lowering. `nova test FILE.nova` evaluates declared inputs and expected outputs through the existing Core interpreter; test blocks do not alter the Core graph/receipt fingerprint.
-- **Hardening:** source UTF-8, 64 MiB byte, and 250,000 physical-line checks execute before test-block scanning, including direct `collect_tests` calls and the CLI path. Test blocks inside graphs/functions and duplicate test names are rejected; malformed and unterminated blocks remain errors rather than silently disappearing.
-- **Regression coverage added:** source preflight ordering, module-scope enforcement, duplicate-name rejection, CLI parse-before-collection ordering, graph fingerprint stability, and the existing test command path.
-- **Verification status:** implementation and regression tests are on `agent/text-test-blocks`; the amended-head GitHub Actions matrix/security checks are pending. The earlier green run covered the pre-hardening head only and is not evidence for this amended head.
-- **Boundary:** test execution uses the existing interpreter/Core validation path; this does not add Core operations, a new execution backend, or a new receipt format.
+- **Implemented:** top-level `struct Name { field: type ... }` declarations and `p: Name = Name(...)` constructors lower at parse time to aliases of earlier typed graph values; structs create no Core node or runtime object and do not change Core/receipt formats.
+- **Resolution:** aliases are graph-scoped and resolve in ordinary node inputs, inlined function-call arguments, graph outputs, and `require`/`ensure` contracts. Constructor fields must match the declared field set and exact producer types; only supported scalar field types are accepted (arrays, tensors, and unknown type names fail early); duplicate/empty fields, duplicate type/function names, and unterminated struct declarations are rejected.
+- **Review hardening:** struct field labels remain ordinary identifiers (including `__struct__`); no internal alias marker reserves a user field. A later graph `input` cannot reuse a struct binding name.
+- **Test blocks:** integrated the current `agent/text-test-blocks` hardening: source preflight before collection, module-scope-only blocks, unique test names, and parser-before-collector CLI order.
+- **Regression coverage:** `tests/test_text_struct.py` exercises byte-identical lowering versus the equivalent non-struct program, execution, exact typed fields, missing/extra/duplicate/empty fields, alias resolution in inputs/outputs/contracts, graph scoping, type/function-name collisions, unterminated declarations, later-input name collisions, the `__struct__` field name, and struct aliases passed to inlined function calls. Example: `examples/struct_point.nova`.
+- **Verification status:** the prior head `88cd90a1ffb631f2fee3a5ae81462d895342010d` passed Python 3.10/3.12/3.13, f64 x64/ARM64, GitGuardian, and the read-only PR audit; deploy and the optional full audit were skipped by workflow configuration. The review-hardening additions recorded above are on a newer head and remain pending exact-head CI; do not count the feature complete until those checks pass.
+- **Boundary:** parser-only lowering; no Core operation, runtime struct layout, generic/payload enum, or receipt-format change.

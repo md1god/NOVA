@@ -17,7 +17,7 @@ class TextTestBlocksTests(unittest.TestCase):
         self.assertEqual(len(mod["graphs"]), 1)
 
     def test_source_unicode_preflight_precedes_test_block_scan(self):
-        with patch("nova.text.collect_tests", side_effect=AssertionError("test scan ran too early")):
+        with patch("nova.text._collect_tests", side_effect=AssertionError("test scan ran too early")):
             with self.assertRaisesRegex(Exception, "valid Unicode scalar"):
                 parse_text("\ud800")
 

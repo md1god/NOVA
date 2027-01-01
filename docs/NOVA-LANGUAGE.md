@@ -399,3 +399,25 @@ Each block names a graph, optional `input name = <literal>`, and one or more `ex
 Test blocks must appear at module scope and have unique names. Malformed, misplaced, duplicate-name, or unterminated blocks are rejected during ordinary parsing as well as by `nova test`; they are never silently discarded. The source UTF-8, byte-size, and physical-line preflight runs before test-block scanning. File, encoding, parse, and validation errors from `nova test` are reported as `NOVA error` with exit code 2. Each test assertion is evaluated against the named graph through the existing Core execution path.
 
 **بالعربية:** تُرفض كتل الاختبار المشوهة أو غير المكتملة أثناء التحليل العادي وكذلك عبر `nova test`؛ ولا يتم إسقاطها بصمت. وتُعرض أخطاء قراءة الملف والترميز والتحليل والتحقق في أمر `nova test` بصيغة `NOVA error` مع رمز خروج 2. ويُقيَّم كل تأكيد على الرسم المحدد باستخدام مسار تنفيذ Core الحالي.
+
+## 5.3 Structs (parse-time lowering)
+
+Top-level `struct` declarations are lowered at parse time into scalar node references (no Core/receipt format change).
+
+```nova
+struct Point {
+  x: i32
+  y: i32
+}
+graph main {
+  a: i32 = const 2
+  b: i32 = const 3
+  p: Point = Point(x: a, y: b)
+  sum: i32 = core.i32.add.checked(left: p.x, right: p.y)
+  out result = sum
+}
+```
+
+Rules: declared field names and types are mandatory; field types must be supported scalar types (`bool`, `i32`, `i64`, `u64`, `f64`, `str`, or `bytes`); arrays, tensors, and unknown types are rejected. Missing/extra/duplicate fields and unknown field names are rejected. Each constructor field must reference an earlier graph value of exactly the declared type. Field aliases such as `p.x` resolve in node inputs (including inlined function-call arguments), graph outputs, and `require`/`ensure` contracts. Aliases are scoped to one graph; the struct binding name must remain unique among graph values and cannot be reused by a later input or node declaration. Structs create no runtime object and do not change Core or receipt formats.
+
+**بالعربية:** تُلزم البنية أسماء الحقول وأنواعها المعلنة، ويقتصر نوع الحقل على الأنواع القياسية المدعومة (`bool` و`i32` و`i64` و`u64` و`f64` و`str` و`bytes`)؛ وتُرفض المصفوفات والموترات والأنواع غير المعروفة. كما تُرفض الحقول الناقصة أو الزائدة أو المكررة أو غير المعروفة. يجب أن يشير كل حقل عند الإنشاء إلى قيمة سابقة في الرسم البياني من النوع المطابق تمامًا. تعمل مراجع الحقول مثل `p.x` في مدخلات العقد (بما في ذلك معاملات الدوال المضمنة) ومخرجات الرسم وعقود `require` و`ensure`. وتظل الأسماء المستعارة محصورة داخل الرسم الواحد، ويجب أن يظل اسم ربط البنية فريدًا وألا يُعاد استخدامه لتعريف قيمة لاحقة؛ ولا تُنشئ البنية كائنًا وقت التشغيل أو تغيّر صيغة Core أو الإيصالات.
