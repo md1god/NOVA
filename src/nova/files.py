@@ -44,13 +44,31 @@ def _scope_root(scope: Any, where: str) -> Path:
             payload={"where": where, "authority": FILE_READ_AUTHORITY},
         )
     try:
-        if root.is_symlink():
+        if (
+            os.open not in getattr(os, "supports_dir_fd", set())
+            or not hasattr(os, "O_NOFOLLOW")
+            or not hasattr(os, "O_DIRECTORY")
+        ):
             _fail(
-                f"{where}: File.Read scope root must not be a symlink.",
-                code=ErrorCode.CAPABILITY_AUTHORITY,
-                category=ErrorCategory.CAPABILITY,
-                payload={"where": where, "authority": FILE_READ_AUTHORITY},
+                f"{where}: this host cannot safely inspect File.Read scope ancestors.",
+                code=ErrorCode.EXECUTION_ERROR,
+                category=ErrorCategory.EXECUTION,
+                payload={"where": where, "authority": FILE_READ_AUTHORITY,
+                         "detail": "secure_descriptor_open_unavailable"},
             )
+        # Inspect the original, unresolved scope path component-by-component.
+        # resolve() alone is not a security check: it silently follows symlinked parents.
+        parent_fd = os.open(os.sep, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            for component in root.parts[1:]:
+                child_fd = os.open(
+                    component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    dir_fd=parent_fd,
+                )
+                os.close(parent_fd)
+                parent_fd = child_fd
+        finally:
+            os.close(parent_fd)
         resolved = root.resolve(strict=True)
     except NovaError:
         raise
@@ -174,9 +192,9 @@ def _open_scoped_file(root: Path, requested: str, where: str) -> tuple[int, int]
 
         file_fd = os.open(parts[-1], file_flags, dir_fd=parent_fd)
         file_stat = os.fstat(file_fd)
-        if not stat.S_ISREG(file_stat.st_mode):
+        if not stat.S_ISREG(file_stat.st_mode) or file_stat.st_nlink != 1:
             _fail(
-                f"{where}: File.Read target must be a regular file.",
+                f"{where}: File.Read target must be a single-link regular file.",
                 code=ErrorCode.EXECUTION_ERROR,
                 category=ErrorCategory.EXECUTION,
                 payload={"where": where},
