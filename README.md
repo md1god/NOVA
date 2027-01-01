@@ -483,6 +483,11 @@ python -m nova.contracts examples/inputs.nova
 
 </div>
 
+
+### Shared JSON preflight limits
+
+PR #681 extends the shared JSON preflight with a 128-level nesting ceiling and a 16 MiB text-size ceiling, alongside the existing token ceiling. The checks run before `json.loads`; exact-head CI is pending.
+
 ## Experimental Python backend
 
 `nova examples/add.nova --backend python` runs the same graph through generated Python; `--emit-python` prints the generated source. It exists to prove that a second implementation can pass the conformance suite and agree with the reference interpreter on 400 seeded random graphs (including overflow errors). It is **not** a native backend, makes no performance claim, and is not a sandbox: the generated code is built only from validated graphs and executed without builtins, but that is defence in depth, not a security boundary. The backend currently supports the graph, capability, input, and validation-limit arguments; optional interpreter node tracing and execution `Budget` controls are not implemented. A regression test also checks that `require` predicates depending on effectful trace results are enforced by both implementations.
