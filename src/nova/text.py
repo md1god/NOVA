@@ -481,6 +481,7 @@ def parse_text(source: str) -> dict[str, Any]:
     enum_current: dict[str, Any] | None = None
     match_current: dict[str, Any] | None = None
     handle_current: dict[str, Any] | None = None
+    pending_helper_graphs: list[dict[str, Any]] = []
 
     def _inline_fn(line_no: int, node_id: str, value_type: str, op: str, args_raw: str, using: str | None, depth: int):
         if using:
@@ -599,12 +600,9 @@ def parse_text(source: str) -> dict[str, Any]:
         seen = [v for v,_ in hc['arms']]
         if len(seen) != len(set(seen)):
             raise _error(hc['line_no'], "duplicate handle arm.")
-        missing = [v for v in variants if v not in seen]
         extra = [v for v in seen if v not in variants]
         if extra:
             raise _error(hc['line_no'], f"unknown handle arm(s): {extra!r}.")
-        if missing:
-            raise _error(hc['line_no'], f"non-exhaustive handle: missing {missing!r}.")
         # find guard in fn body
         guard = None
         prelude = []
@@ -633,6 +631,13 @@ def parse_text(source: str) -> dict[str, Any]:
             raise _error(hc['line_no'], f"fails fn {op!r} has no 'when <cond> fail <Variant>' guard; v1 explicit-error lowering requires one.")
         if guard['variant'] not in variants:
             raise _error(guard['line_no'], f"unknown error variant {guard['variant']!r} for enum {err_enum!r}.")
+        reachable = [guard['variant']]
+        missing = [v for v in reachable if v not in seen]
+        never_run = [v for v in seen if v not in reachable]
+        if never_run:
+            raise _error(hc['line_no'], f"handle arm(s) can never run for this call: {never_run!r}.")
+        if missing:
+            raise _error(hc['line_no'], f"non-exhaustive handle: missing {missing!r}.")
         if ret_ref is None:
             raise _error(fn['line_no'], f"fn {op!r} is missing return.")
         # map args
@@ -640,7 +645,20 @@ def parse_text(source: str) -> dict[str, Any]:
         expected = [pname for pname,_ in fn['params']]
         if set(call_args.keys()) != set(expected):
             raise _error(hc['line_no'], f"fn {op!r} expects arguments {expected!r}.")
+        if hc['type'] != fn['return_type']:
+            raise _error(hc['line_no'], f"fn {op!r} returns {fn['return_type']}, not {hc['type']}.")
         param_map = {name: call_args[name] for name in expected}
+        defined = {n['id']: n.get('outputs', {}) for n in graph['nodes']}
+        for inp_name, inp_def in (graph.get('inputs') or {}).items():
+            # inputs are also nodes in graph; defined already has them
+            pass
+        for name, type_name in fn['params']:
+            ref = _resolve_alias(param_map[name], aliases)
+            base, _, port = ref.partition('.')
+            port = port or 'value'
+            if defined.get(base, {}).get(port) != type_name:
+                raise _error(hc['line_no'], f"fn {op!r} argument {name!r} must be an earlier {type_name} value.")
+            param_map[name] = ref
         node_id = hc['name']
         # rename prelude nodes into main graph
         renames = {}
@@ -718,7 +736,8 @@ def parse_text(source: str) -> dict[str, Any]:
             return [{"id": rb, "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": spec["type"]}, "attributes": {}} for rb, spec in pass_inputs.items()]
 
         # build ok region (postlude + return)
-        ok_gname = f"__handle_{node_id}_ok"
+        prefix = f"__handle{len(module.get('graphs', [])) + len(pending_helper_graphs)}_{node_id}"
+        ok_gname = f"{prefix}_ok"
         ok_nodes = list(_input_nodes())
         # rename postlude nodes within ok region
         ok_renames = {}
@@ -760,7 +779,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 ok_nodes.append(node)
         # ok return
         ok_ret = _map_ok(ret_ref)
-        module.setdefault('graphs',[]).append({"name": ok_gname, "nodes": ok_nodes, "outputs": {"value": ok_ret}})
+        pending_helper_graphs.append({"name": ok_gname, "nodes": ok_nodes, "outputs": {"value": ok_ret}})
 
         # build err region for the guard variant (handler)
         # find handler for guard variant
@@ -771,7 +790,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 break
         if handler_expr is None:
             raise _error(hc['line_no'], f"missing handler for error variant {guard['variant']!r}.")
-        err_gname = f"__handle_{node_id}_err"
+        err_gname = f"{prefix}_err"
         err_nodes = list(_input_nodes())
         # handler expr can be literal or ref or op call
         try:
@@ -792,7 +811,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 rref = _resolve_alias(handler_expr, aliases)
                 if '.' not in rref: rref = rref + '.value'
                 err_ret = rref
-        module.setdefault('graphs',[]).append({"name": err_gname, "nodes": err_nodes, "outputs": {"value": err_ret}})
+        pending_helper_graphs.append({"name": err_gname, "nodes": err_nodes, "outputs": {"value": err_ret}})
 
         # emit region.if in main graph
         graph['nodes'].append({"id": node_id, "op":"core.region.if","version":1,
@@ -875,7 +894,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 g = {"name": gname, "nodes": _input_nodes() + [
                     {"id": "__ret", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": mc['type']}, "attributes": {"value": lit}}
                 ], "outputs": {"value": "__ret.value"}}
-                module.setdefault('graphs', []).append(g)
+                pending_helper_graphs.append(g)
                 return gname
             except Exception:
                 pass
@@ -889,7 +908,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 g = {"name": gname, "nodes": _input_nodes() + [
                     {"id": "__ret", "op": op, "version": 1, "inputs": op_inputs, "outputs": {"value": mc['type']}, "attributes": {}}
                 ], "outputs": {"value": "__ret.value"}}
-                module.setdefault('graphs', []).append(g)
+                pending_helper_graphs.append(g)
                 return gname
             rref = _resolve_alias(expr_s, aliases)
             if '.' not in rref:
@@ -924,7 +943,7 @@ def parse_text(source: str) -> dict[str, Any]:
                      "inputs": {"condition": f"{eq_id}.value", **pass_args},
                      "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}},
                 ]
-                module.setdefault('graphs', []).append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": "__ret.value"}})
+                pending_helper_graphs.append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": "__ret.value"}})
 
     for line_no, line in _expand(source):
         if enum_current is not None:
@@ -1054,6 +1073,9 @@ def parse_text(source: str) -> dict[str, Any]:
 
         if line == "}":
             module["graphs"].append(graph)
+            if pending_helper_graphs:
+                module["graphs"].extend(pending_helper_graphs)
+                pending_helper_graphs.clear()
             graph = None
             continue
         match = _INPUT.match(line)
