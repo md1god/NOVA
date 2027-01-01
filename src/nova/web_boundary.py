@@ -17,6 +17,9 @@ class JsImport:
     capability: str
 
 
+ALLOWED_DOM_CAPABILITIES = frozenset({"dom:read", "dom:write", "dom:events"})
+_WASM_VALUE_TYPES = frozenset({"i32", "i64", "f32", "f64"})
+
 ALLOWED_DOM_IMPORTS = (
     JsImport("nova_dom", "get_text", ("i32",), ("i32",), "dom:read"),
     JsImport("nova_dom", "set_text", ("i32", "i32"), (), "dom:write"),
@@ -27,10 +30,12 @@ ALLOWED_DOM_IMPORTS = (
 def validate_import(imp: JsImport) -> None:
     if not imp.module or not imp.name:
         raise ValueError("module/name required")
-    if not imp.capability.startswith("dom:"):
-        raise ValueError("DOM imports require dom:* capability")
-    if any(p not in {"i32", "i64", "f32", "f64"} for p in imp.params):
+    if not isinstance(imp.capability, str) or imp.capability not in ALLOWED_DOM_CAPABILITIES:
+        raise ValueError("DOM import capability is not allow-listed")
+    if not isinstance(imp.params, tuple) or any(p not in _WASM_VALUE_TYPES for p in imp.params):
         raise ValueError("unsupported param type")
+    if not isinstance(imp.results, tuple) or any(r not in _WASM_VALUE_TYPES for r in imp.results):
+        raise ValueError("unsupported result type")
 
 
 def allowed_imports() -> tuple[JsImport, ...]:
