@@ -599,7 +599,7 @@ class AutopilotTests(unittest.TestCase):
             rustup_home = runner_home / ".rustup"
             cargo_bin.mkdir(parents=True)
             cargo = cargo_bin / "cargo"
-            cargo.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            cargo.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             cargo.chmod(0o755)
             (rustup_home / "toolchains" / "stable").mkdir(parents=True)
             task_home = Path(tmp) / "task-home"
@@ -612,12 +612,14 @@ class AutopilotTests(unittest.TestCase):
             }, clear=True):
                 child = pilot.child_env(self.repo, home=str(task_home))
 
-        self.assertEqual(child["HOME"], str(task_home))
-        self.assertEqual(child["PATH"].split(os.pathsep)[0], str(cargo_bin))
-        self.assertEqual(shutil.which("cargo", path=child["PATH"]), str(cargo))
-        self.assertEqual(child["RUSTUP_HOME"], str(rustup_home))
-        self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
-        self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
+            # Keep the fixture alive while resolving the path; TemporaryDirectory
+            # removes it as soon as its context exits.
+            self.assertEqual(child["HOME"], str(task_home))
+            self.assertEqual(child["PATH"].split(os.pathsep)[0], str(cargo_bin))
+            self.assertEqual(shutil.which("cargo", path=child["PATH"]), str(cargo))
+            self.assertEqual(child["RUSTUP_HOME"], str(rustup_home))
+            self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
+            self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
 
     def test_procfs_isolation_probe_is_valid_python(self):
         source = pilot.procfs_isolation_probe()
