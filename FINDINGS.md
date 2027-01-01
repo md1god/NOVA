@@ -1247,3 +1247,12 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - Hot ops ranked by workload prevalence then static count; `euler_primes.nova` dominates raw node count and is reported transparently.
 - Evidence: `PYTHONPATH=src python3 -m unittest tests.test_hardware_workloads -v` (3 tests) and regenerated `report.json`/`REPORT.md`.
 - Limit: static analysis only; no runtime hardware profiling / fabricated wall-clock numbers.
+
+
+## NOVA Text structs and test-block hardening (2027-01-01)
+
+- **Implemented:** top-level `struct Name { field: type ... }` declarations and `p: Name = Name(...)` constructors lower at parse time to aliases of earlier typed graph values; structs create no Core node or runtime object and do not change Core/receipt formats.
+- **Resolution:** aliases are graph-scoped and resolve in node inputs, graph outputs, and `require`/`ensure` contracts. Constructor fields must match the declared field set and exact producer types; duplicate/empty fields, duplicate type/function names, and unterminated struct declarations are rejected.
+- **Test blocks:** integrated the current `agent/text-test-blocks` hardening: source preflight before collection, module-scope-only blocks, unique test names, and parser-before-collector CLI order.
+- **Verification status:** new struct regression coverage is being added; exact-head GitHub Actions have not yet verified this combined tree. Do not count the feature complete until all required tests and CI checks pass.
+- **Boundary:** parser-only lowering; no Core operation, runtime struct layout, generic/payload enum, or receipt-format change.
