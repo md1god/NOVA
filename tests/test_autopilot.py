@@ -647,6 +647,9 @@ class AutopilotTests(unittest.TestCase):
             rustup = cargo_bin / "rustup"
             rustup.write_text("#!/bin/sh\necho cargo-shim-ok\n", encoding="utf-8")
             rustup.chmod(0o700)
+            unrelated = cargo_bin / "credential-helper"
+            unrelated.write_text("#!/bin/sh\necho unrelated\n", encoding="utf-8")
+            unrelated.chmod(0o700)
             (cargo_bin / "cargo").symlink_to("rustup")
             # Simulate a private runner HOME: another task UID cannot traverse it.
             runner_home.chmod(0o700)
@@ -683,6 +686,7 @@ class AutopilotTests(unittest.TestCase):
             )
             self.assertFalse((shared / ".cargo").exists())
             self.assertFalse((Path(staged["rustup_home"]) / "downloads").exists())
+            self.assertFalse((Path(staged["bin"]) / "credential-helper").exists())
             self.assertEqual(
                 subprocess.run(
                     [str(Path(staged["bin"]) / "cargo"), "--version"],
