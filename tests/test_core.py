@@ -148,6 +148,17 @@ class NovaCoreTests(unittest.TestCase):
                 with self.assertRaisesRegex(NovaError, "Duplicate JSON object key"):
                     load_module(source)
 
+    def test_load_module_rejects_oversized_inline_string_early(self):
+        # char-count guard rejects before encoding (UTF-8 bytes >= codepoint count)
+        import nova.core as core
+        old = core.MAX_MODULE_BYTES
+        try:
+            core.MAX_MODULE_BYTES = 8
+            with self.assertRaisesRegex(NovaError, "exceeds"):
+                core.load_module("x" * 9)
+        finally:
+            core.MAX_MODULE_BYTES = old
+
     def test_load_module_rejects_non_object_json(self):
         with self.assertRaises(NovaError):
             load_module("[]")

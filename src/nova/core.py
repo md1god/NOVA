@@ -296,6 +296,9 @@ def load_module(source: str | Path | dict[str, Any]) -> dict[str, Any]:
             # Path.exists() can raise ValueError for strings containing NUL bytes.
             pass
         raw = source
+        # Cheap guard before encoding: UTF-8 byte length is >= codepoint count.
+        if len(raw) > MAX_MODULE_BYTES:
+            raise NovaError(f"Inline NOVA module exceeds {MAX_MODULE_BYTES} bytes.")
         try:
             raw_size = len(raw.encode("utf-8"))
         except UnicodeEncodeError:
