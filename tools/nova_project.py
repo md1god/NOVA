@@ -14,20 +14,41 @@ def _manifest_path(project_dir: Path) -> Path:
     return project_dir / "nova.project.json"
 
 
+def _resolve_within(project_dir: Path, rel: str, label: str) -> Path:
+    if not isinstance(rel, str) or not rel.strip():
+        raise ValueError(f"invalid project manifest: {label}")
+    candidate = Path(rel)
+    if candidate.is_absolute():
+        raise ValueError(f"invalid project manifest: {label} must be relative")
+    root = project_dir.resolve()
+    resolved = (root / candidate).resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"invalid project manifest: {label} escapes project directory") from exc
+    return resolved
+
+
 def load_project(path: str):
     p = Path(path)
     m = json.loads(_manifest_path(p).read_text(encoding="utf-8"))
     if not isinstance(m.get("name"), str) or not m["name"].strip():
         raise ValueError("invalid project manifest: name")
-    if not isinstance(m.get("entry"), str) or not m["entry"].strip():
-        raise ValueError("invalid project manifest: entry")
-    if not (p / m["entry"]).exists():
+    entry = _resolve_within(p, m.get("entry"), "entry")
+    if not entry.is_file():
         raise ValueError(f"missing entry: {m['entry']}")
+    build = m.get("build", {})
+    if not isinstance(build, dict):
+        raise ValueError("invalid project manifest: build")
+    _resolve_within(p, build.get("out_dir", "build"), "build.out_dir")
     return m
 
 
 def init_project(project_dir: Path, *, name: str, entry: str = "src/main.nova.json", force: bool = False) -> dict:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("invalid project manifest: name")
     project_dir.mkdir(parents=True, exist_ok=True)
+    entry_path = _resolve_within(project_dir, entry, "entry")
     manifest = {
         "format": "nova.project/0.1",
         "name": name,
@@ -39,7 +60,6 @@ def init_project(project_dir: Path, *, name: str, entry: str = "src/main.nova.js
     mpath = _manifest_path(project_dir)
     if mpath.exists() and not force:
         raise FileExistsError(f"project already exists: {mpath}")
-    entry_path = project_dir / entry
     entry_path.parent.mkdir(parents=True, exist_ok=True)
     if not entry_path.exists():
         sample = {
@@ -62,9 +82,9 @@ def init_project(project_dir: Path, *, name: str, entry: str = "src/main.nova.js
 
 def build_project(project_dir: Path) -> dict:
     m = load_project(str(project_dir))
-    out_dir = project_dir / m.get("build", {}).get("out_dir", "build")
+    out_dir = _resolve_within(project_dir, m.get("build", {}).get("out_dir", "build"), "build.out_dir")
     out_dir.mkdir(parents=True, exist_ok=True)
-    entry = project_dir / m["entry"]
+    entry = _resolve_within(project_dir, m["entry"], "entry")
     # validate/load via nova core
     from nova.core import validate_module
     doc = json.loads(entry.read_text(encoding="utf-8"))
@@ -85,7 +105,7 @@ def build_project(project_dir: Path) -> dict:
 def run_project(project_dir: Path) -> dict:
     build = build_project(project_dir)
     m = load_project(str(project_dir))
-    entry = project_dir / m["entry"]
+    entry = _resolve_within(project_dir, m["entry"], "entry")
     doc = json.loads(entry.read_text(encoding="utf-8"))
     from nova.core import execute_module
     graphs = {g["name"]: g for g in doc.get("graphs", [])}
@@ -105,7 +125,7 @@ def run_project(project_dir: Path) -> dict:
 def debug_project(project_dir: Path) -> dict:
     m = load_project(str(project_dir))
     build = build_project(project_dir)
-    entry = project_dir / m["entry"]
+    entry = _resolve_within(project_dir, m["entry"], "entry")
     doc = json.loads(entry.read_text(encoding="utf-8"))
     from nova.graph_view import build_source_machine_inspection
     graphs = doc.get("graphs", [])
@@ -129,14 +149,26 @@ def debug_project(project_dir: Path) -> dict:
 
 def package_ui_index(project_dir: Path) -> dict:
     # package UI data model (used by web/package-ui.html)
+    from nova.packages import LocalRegistry
     reg_dir = project_dir / ".nova" / "registry"
     index = {"format": "nova.package-ui/0.1", "project": load_project(str(project_dir))["name"], "packages": []}
     if reg_dir.exists():
-        for meta in sorted(reg_dir.glob("*.json")):
+        registry = LocalRegistry(str(reg_dir))
+        for meta in sorted(registry.manifests.rglob("*.json")):
             try:
-                index["packages"].append(json.loads(meta.read_text(encoding="utf-8")))
+                info = json.loads(meta.read_text(encoding="utf-8"))
+                name = info["name"]
+                version = info["version"]
+                payload = registry.resolve(name, version)
+                manifest = payload["manifest"]
+                index["packages"].append({
+                    "name": name,
+                    "version": version,
+                    "deps": list(manifest.get("deps", [])),
+                    "digest": info["digest"],
+                })
             except Exception:
-                pass
+                continue
     return index
 
 

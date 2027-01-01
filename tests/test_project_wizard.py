@@ -65,22 +65,57 @@ class ProjectWorkflowTests(unittest.TestCase):
             proj = Path(td) / 'demo'
             r = run_cli('init', str(proj), '--name', 'demo')
             self.assertEqual(r.returncode, 0, r.stderr)
-            # create a fake local registry entry to show package UI lists packages
+            # publish through the real LocalRegistry layout used by packages.py
             reg = proj / '.nova' / 'registry'
-            reg.mkdir(parents=True)
-            (reg / 'hello-1.0.0.json').write_text(json.dumps({
-                'name': 'hello', 'version': '1.0.0', 'digest': 'abc123'
-            }), encoding='utf-8')
+            code = (
+                "import sys; sys.path.insert(0, 'src'); "
+                "from nova.packages import LocalRegistry, PackageManifest; "
+                f"print(LocalRegistry({str(reg)!r}).publish(PackageManifest('hello', '1.0.0', ('dep@2.0.0',)))['digest'])"
+            )
+            pub = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(pub.returncode, 0, pub.stderr)
+            digest = pub.stdout.strip()
             p = run_cli('package-ui', str(proj))
             self.assertEqual(p.returncode, 0, p.stderr)
             idx = json.loads(p.stdout)
             self.assertEqual(idx['format'], 'nova.package-ui/0.1')
-            self.assertEqual(len(idx['packages']), 1)
-            self.assertEqual(idx['packages'][0]['name'], 'hello')
+            self.assertEqual(idx['packages'], [{
+                'name': 'hello', 'version': '1.0.0', 'deps': ['dep@2.0.0'], 'digest': digest,
+            }])
             # static package UI page exists
             page = (ROOT / 'web' / 'package-ui.html').read_text(encoding='utf-8')
             self.assertIn('NOVA Package UI', page)
             self.assertIn('nova.package-ui/0.1', page)
+
+    def test_manifest_entry_and_out_dir_cannot_escape_project(self):
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td) / 'demo'
+            r = run_cli('init', str(proj), '--name', 'demo')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            manifest_path = proj / 'nova.project.json'
+            base = json.loads(manifest_path.read_text(encoding='utf-8'))
+
+            outside = Path(td) / 'outside.nova.json'
+            outside.write_text(json.dumps({'format': 'nova.graph/0.1', 'module': 'x', 'graphs': []}), encoding='utf-8')
+            for bad_entry in ('../outside.nova.json', str(outside)):
+                m = dict(base)
+                m['entry'] = bad_entry
+                manifest_path.write_text(json.dumps(m), encoding='utf-8')
+                b = run_cli('build', str(proj))
+                self.assertNotEqual(b.returncode, 0)
+                self.assertIn('entry', b.stderr)
+
+            m = dict(base)
+            m['build'] = {'out_dir': '../escaped'}
+            manifest_path.write_text(json.dumps(m), encoding='utf-8')
+            b = run_cli('build', str(proj))
+            self.assertNotEqual(b.returncode, 0)
+            self.assertIn('build.out_dir', b.stderr)
+            self.assertFalse((Path(td) / 'escaped').exists())
+
+            bad_init = run_cli('init', str(Path(td) / 'bad'), '--name', 'bad', '--entry', '../escaped.json')
+            self.assertNotEqual(bad_init.returncode, 0)
+            self.assertFalse((Path(td) / 'escaped.json').exists())
 
 
 if __name__ == '__main__':
