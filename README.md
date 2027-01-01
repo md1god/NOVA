@@ -32,6 +32,11 @@ It is not simply another general-purpose language with different syntax. NOVA in
 
 **العربية (مطابقة السجلات، تمريرة finish-all 2027-01-01).** عدد السجلات هو **75 مكتملاً / 53 جزئياً / 0 غير مبتدأ من أصل 128 مهمة** في [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md)، ويُعاد توليده من سطر `STATUS` الأخير الدقيق لكل سجل. التدقيق السابق (PR #661) أعاد 5 سجلات مُبالغًا فيها إلى جزئي؛ ثم اكتملت U4-5/U5-4 (#663/#664) وU6-2/U6-4/U11-4 (#667). عالجت تمريرة finish-all المهام الـ54 المتبقية واحدةً تلو الأخرى (commit لكل مهمة) مع كود/اختبارات حقيقية حيث أمكن، وسجلات جزئية صادقة حيث وُجد عائق spec-contract أو تكافؤ تنفيذ مستقل/bootstrap أو عتاد/سلسلة أدوات هاتف أو مراجعة/نشر خارجي أو دليل غير متاح. ما يعمل اليوم يبقى نطاق v0.1 التجريبي مع الشرائح المختبرة المضافة ضمن حدودها المسجلة. ما لا يعمل/لا يُدّعى: لغة/مترجم إنتاجي كامل، اكتمال stdlib/المنصات/الرسوميات/الruntime، خلفيات LLVM/MLIR/Cranelift كاملة، تسليم هاتف/نظام تشغيل/عتاد/FPGA كامل، تكافؤ bootstrap مستقل، تنفيذان مستقلان، أو مراجعة أمنية/معمارية خارجية مستقلة. NOVA لا تحل محل Python أو Rust.
 
+
+### Platform capability boundary hardening
+
+PR #684 pins scoped SQLite targets with descriptor-relative no-follow traversal, rejects symlink/hard-link and SQLite sidecar hazards, rechecks each operation's authority, bounds platform JSON inputs, and closes loopback network resources in `finally` paths. Receipt replay has an in-memory effect simulator to avoid opening host services. Exact-head CI is pending; descriptor-backed SQLite fails closed on hosts without `/proc/self/fd` or `/dev/fd` support.
+
 ## Verified status snapshot · ملخص الحالة المثبتة (2026-12-31)
 
 **English.** Current `main` is `5ff48aaa949fcb3a73abe2b70c705247f1e81a88` (2026-12-31). Merged since prior snapshot include PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 (merged after required CI checks). Stale/conflicting PRs (#486/#509/#513/#516/#521/#522) were closed with evidence; obsolete branches deleted.
