@@ -471,7 +471,83 @@ def default_checks(ci="checks"):
     return [*local, [*conformance, "--backend", "python"], [*conformance, "--backend", "wasm"]]
 
 
-def child_env(worktree, permission=None, home=None, codex=False):
+def _make_shared_tree_read_only(root):
+    """Make a staged toolchain traversable/readable, executable where required, and immutable."""
+    root = Path(root)
+    for current, directories, files in os.walk(root, topdown=False, followlinks=False):
+        current_path = Path(current)
+        for name in files:
+            path = current_path / name
+            if path.is_symlink():
+                continue
+            mode = stat.S_IMODE(path.stat().st_mode)
+            path.chmod(0o555 if mode & 0o111 else 0o444)
+        for name in directories:
+            path = current_path / name
+            if not path.is_symlink():
+                path.chmod(0o755)
+        current_path.chmod(0o755)
+
+
+def stage_shared_rust_toolchain(runner_home, destination):
+    """Copy only Rust executables and installed toolchains to a task-user-readable tree.
+
+    The runner's HOME/.cargo and HOME/.rustup may be inaccessible to the dedicated
+    task UIDs. Copying the executable shims and installed toolchains to a shared,
+    read-only directory makes them usable without granting access to the host home.
+    Cargo configuration, registry caches, credentials, downloads, and temporary
+    rustup state are deliberately not copied.
+    """
+    runner_home = Path(runner_home).expanduser()
+    cargo_home = Path(os.environ.get("CARGO_HOME") or runner_home / ".cargo").expanduser()
+    cargo_candidates = [cargo_home / "bin" / "cargo", runner_home / ".cargo" / "bin" / "cargo"]
+    discovered = shutil.which("cargo")
+    if discovered:
+        cargo_candidates.append(Path(discovered))
+    cargo_source = next(
+        (candidate for candidate in cargo_candidates
+         if candidate.is_file() and os.access(candidate, os.X_OK)),
+        None,
+    )
+    if cargo_source is None:
+        raise RuntimeError("Cargo executable was not found in runner CARGO_HOME or PATH")
+
+    rustup_home = Path(os.environ.get("RUSTUP_HOME") or runner_home / ".rustup").expanduser()
+    toolchains = rustup_home / "toolchains"
+    settings = rustup_home / "settings.toml"
+    if not toolchains.is_dir() or not settings.is_file():
+        raise RuntimeError(f"installed rustup toolchains/settings are unavailable under {rustup_home}")
+
+    destination = Path(destination)
+    if destination.is_symlink():
+        raise RuntimeError("refusing a symlinked shared Rust toolchain destination")
+    if destination.exists():
+        shutil.rmtree(destination)
+    shared_bin = destination / "bin"
+    shared_rustup = destination / "rustup-home"
+    shared_bin.mkdir(parents=True, exist_ok=True)
+
+    source_bin = cargo_source.parent
+    if source_bin == cargo_home / "bin" or source_bin == runner_home / ".cargo" / "bin":
+        shutil.copytree(source_bin, shared_bin, symlinks=True, dirs_exist_ok=True)
+    else:
+        # Nonstandard runner installs may put Cargo outside CARGO_HOME/bin.
+        # Copy only known Rust commands, never the containing system directory.
+        for name in ("cargo", "rustc", "rustup", "rustdoc", "cargo-clippy",
+                     "cargo-fmt", "clippy-driver"):
+            source = source_bin / name
+            if source.is_file() and os.access(source, os.X_OK):
+                shutil.copy2(source, shared_bin / name, follow_symlinks=True)
+
+    if not (shared_bin / "cargo").is_file():
+        raise RuntimeError("Cargo shim was not copied to the shared Rust toolchain")
+    shutil.copytree(toolchains, shared_rustup / "toolchains", symlinks=True)
+    shutil.copy2(settings, shared_rustup / "settings.toml")
+    _make_shared_tree_read_only(destination)
+    return {"bin": str(shared_bin), "rustup_home": str(shared_rustup)}
+
+
+def child_env(worktree, permission=None, home=None, codex=False, rust_toolchain=None):
     """Build a minimal child environment; Codex receives no provider credentials."""
     if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1":
         env = {
@@ -482,20 +558,13 @@ def child_env(worktree, permission=None, home=None, codex=False):
             "PYTHONUTF8": "1",
             "PWD": str(worktree),
         }
-        # Rust toolchains are installed for the trusted runner user. Expose only
-        # the executable shims and read-only rustup toolchains to isolated tasks;
-        # keep Cargo config, registry cache, and credentials in the task-local HOME.
-        runner_home = Path(os.environ.get("HOME") or Path.home())
-        cargo_bin = runner_home / ".cargo" / "bin"
-        rustup_home = runner_home / ".rustup"
-        cargo_executable = cargo_bin / "cargo"
-        if cargo_executable.is_file() and os.access(cargo_executable, os.X_OK):
-            path_entries = env["PATH"].split(os.pathsep)
-            if str(cargo_bin) not in path_entries:
-                env["PATH"] = os.pathsep.join([str(cargo_bin), *path_entries])
+        # Shared Rust binaries/toolchains are read-only; only Cargo's home/config
+        # and any build outputs stay inside this task's private HOME.
+        if rust_toolchain:
+            env["PATH"] = os.pathsep.join((rust_toolchain["bin"], env["PATH"]))
+            env["RUSTUP_HOME"] = rust_toolchain["rustup_home"]
+            env["RUSTUP_AUTO_UPDATE"] = "0"
             env["CARGO_HOME"] = str(Path(env["HOME"]) / ".cargo")
-            if rustup_home.is_dir():
-                env["RUSTUP_HOME"] = str(rustup_home)
         if permission and codex:
             codex_home = Path(home or "/tmp") / ".codex"
             if not (codex_home / "config.toml").is_file() or not (codex_home / "auth.json").is_file():
@@ -820,7 +889,18 @@ class Autopilot:
                            and os.environ.get("NOVA_AUTOPILOT_ISOLATION") == "1")
         self.sandbox_users, self.sandbox_homes = {}, {}
         self.git_lock, self.merge_lock = threading.Lock(), threading.Lock()
+        self.workdir.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.workdir, 0o755)
         (self.workdir / "logs").mkdir(parents=True, exist_ok=True)
+        self.rust_toolchain = None
+        if self.ci_sandbox:
+            self.rust_toolchain = stage_shared_rust_toolchain(
+                Path(os.environ.get("HOME") or Path.home()), self.workdir / "shared-rust"
+            )
+            self.log(
+                "staged Rust executables and installed toolchains in a shared read-only tree; "
+                "task Cargo homes remain private"
+            )
         self.state_file = self.workdir / "state.json"
         self.state = load_state(self.state_file)
         common = Path(git(self.repo, "rev-parse", "--git-common-dir"))
@@ -967,7 +1047,8 @@ class Autopilot:
             try:
                 code, out = self.run_untrusted(
                     task_id, command, worktree,
-                    child_env(worktree, home=self.sandbox_homes.get(task_id)),
+                    child_env(worktree, home=self.sandbox_homes.get(task_id),
+                              rust_toolchain=self.rust_toolchain),
                 )
             except RuntimeError as error:
                 return [f"could not isolate checks: {error}"]
@@ -1015,7 +1096,8 @@ class Autopilot:
             else:
                 code, out = self.run_untrusted(
                     task["id"], command, worktree,
-                    child_env(worktree, permission, self.sandbox_homes.get(task["id"]), codex=is_codex),
+                    child_env(worktree, permission, self.sandbox_homes.get(task["id"]),
+                              codex=is_codex, rust_toolchain=self.rust_toolchain),
                     timeout=timeout,
                 )
                 if is_codex:
