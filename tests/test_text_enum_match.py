@@ -59,5 +59,111 @@ graph main {
         src = "module m\ngraph main {\n  a: i32 = const 1\n  out result = a\n}\n"
         self.assertEqual(json.dumps(parse_text(src), sort_keys=True), json.dumps(parse_text(src), sort_keys=True))
 
+    def test_arms_with_different_types_rejected(self):
+        # one arm is bool literal, other i32 literal, declared as i32
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: i32 = const 0
+  r: i32 = match pick {
+    A => 1
+    B => true
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception):
+            execute_module(parse_text(src), "main", {}, {})
+
+    def test_wrong_declared_result_type_rejected(self):
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: i32 = const 0
+  r: bool = match pick {
+    A => 1
+    B => 2
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception):
+            execute_module(parse_text(src), "main", {}, {})
+
+    def test_unknown_name_inside_arm_rejected(self):
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  pick: i32 = const 0
+  r: i32 = match pick {
+    A => no_such_node
+    B => 2
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(Exception):
+            execute_module(parse_text(src), "main", {}, {})
+
+    def test_duplicate_enum_name_rejected(self):
+        src = """
+module m
+enum E { A B }
+enum E { C D }
+graph main {
+  x: i32 = const 1
+  out result = x
+}
+"""
+        with self.assertRaises(Exception):
+            parse_text(src)
+
+    def test_duplicate_variant_name_rejected(self):
+        src = """
+module m
+enum E {
+  A
+  A
+}
+graph main {
+  x: i32 = const 1
+  out result = x
+}
+"""
+        with self.assertRaises(Exception):
+            parse_text(src)
+
+    def test_match_inside_fn_rejected(self):
+        src = """
+module m
+enum E { A B }
+fn f(x: i32) -> i32 {
+  r: i32 = match x {
+    A => 1
+    B => 2
+  }
+  return r
+}
+graph main {
+  a: i32 = const 0
+  b: i32 = f(x: a)
+  out result = b
+}
+"""
+        with self.assertRaises(Exception):
+            parse_text(src)
+
 if __name__ == "__main__":
     unittest.main()
