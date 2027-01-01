@@ -8,6 +8,7 @@ from pathlib import Path
 
 from nova import DEFAULT_LIMITS, Limits, NovaError, execute_module, load_module, validate_module
 from nova.pybackend import compile_graph
+from nova.limits import BudgetMeter, Budgets
 from nova.text import parse_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -112,6 +113,34 @@ class HostileLiteralTests(unittest.TestCase):
                                  env={"PYTHONPATH": str(ROOT / "src")})
         self.assertEqual(out.returncode, 2)
         self.assertNotIn("Traceback", out.stderr)
+
+
+class BudgetMeterValidationTests(unittest.TestCase):
+    def test_all_budget_charges_reject_negative_bool_and_non_integer_values(self):
+        meter = BudgetMeter(Budgets(
+            cpu_steps=10, memory_bytes=100, file_ops=10, network_ops=10, device_ops=10
+        ))
+        methods = (
+            meter.charge_cpu, meter.charge_memory, meter.charge_file,
+            meter.charge_network, meter.charge_device,
+        )
+        for charge in methods:
+            for invalid in (-1, True, 1.5, "1"):
+                with self.subTest(method=charge.__name__, invalid=invalid):
+                    with self.assertRaises(ValueError):
+                        charge(invalid)
+
+    def test_meter_counts_runtime_nodes_memory_and_recursion(self):
+        module = module([graph("g", [const("a")])])
+        from nova.core import execute_module
+        meter = BudgetMeter(Budgets(cpu_steps=2, memory_bytes=32, recursion_depth=1))
+        execute_module(module, budget_meter=meter)
+        self.assertEqual(meter.cpu_steps, 1)
+        self.assertGreater(meter.memory_bytes, 0)
+        self.assertEqual(meter.recursion_depth, 0)
+        tight = BudgetMeter(Budgets(cpu_steps=0))
+        with self.assertRaisesRegex(RuntimeError, "cpu_steps budget exceeded"):
+            execute_module(module, budget_meter=tight)
 
 
 if __name__ == "__main__":
