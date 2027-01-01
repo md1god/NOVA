@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -191,12 +192,42 @@ def validate_link_flags(link_flags: Any) -> tuple[str, ...]:
     return tuple(flags)
 
 
-def _validate_extra_objects(extra_objects: Any) -> tuple[Path, ...]:
+def _trusted_object_roots(extra_roots: tuple[str | Path, ...] = ()) -> tuple[Path, ...]:
+    """Return private, process-owned directories permitted to supply link objects."""
+    roots: list[Path] = []
+    for candidate in (Path.cwd(), *extra_roots):
+        try:
+            path = Path(candidate)
+            if path.is_symlink():
+                continue
+            resolved = path.resolve(strict=True)
+            info = resolved.stat()
+        except (OSError, RuntimeError, TypeError):
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            continue
+        if hasattr(os, "geteuid") and info.st_uid != os.geteuid():
+            continue
+        # A group/world-writable directory is not a trusted object-input root.
+        if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            continue
+        if resolved not in roots:
+            roots.append(resolved)
+    return tuple(roots)
+
+
+def _validate_extra_objects(
+    extra_objects: Any, *, trusted_roots: tuple[str | Path, ...] = ()
+) -> tuple[Path, ...]:
     if isinstance(extra_objects, (str, bytes, Path)) or not isinstance(
         extra_objects, (list, tuple)
     ):
         raise NovaError("Native extra objects must be a sequence of object file paths.")
-    trusted_root = Path.cwd().resolve(strict=True)
+    if not extra_objects:
+        return ()
+    roots = _trusted_object_roots(trusted_roots)
+    if not roots:
+        raise NovaError("No private trusted directory is available for native object inputs.")
     objects: list[Path] = []
     for item in extra_objects:
         if not isinstance(item, (str, Path)) or not str(item):
@@ -206,16 +237,31 @@ def _validate_extra_objects(extra_objects: Any) -> tuple[Path, ...]:
             if path.is_symlink():
                 raise NovaError(f"Native extra object must not be a symlink: {path}")
             resolved = path.resolve(strict=True)
-            resolved.relative_to(trusted_root)
+            trusted = False
+            for root in roots:
+                try:
+                    resolved.relative_to(root)
+                    trusted = True
+                    break
+                except ValueError:
+                    continue
+            if not trusted:
+                raise NovaError(
+                    f"Native extra object must be inside a private trusted directory: {path}"
+                )
             info = resolved.stat()
-        except ValueError:
-            raise NovaError(f"Native extra object must be inside trusted working directory: {path}") from None
+        except NovaError:
+            raise
         except FileNotFoundError:
             raise NovaError(f"Native extra object does not exist: {path}") from None
-        except OSError:
+        except (OSError, RuntimeError):
             raise NovaError(f"Native extra object is not safely accessible: {path}") from None
-        if not resolved.is_file() or info.st_nlink != 1:
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise NovaError(f"Native extra object must be a single-link regular file: {path}")
+        if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise NovaError(f"Native extra object must not be group/world-writable: {path}")
+        if hasattr(os, "geteuid") and info.st_uid != os.geteuid():
+            raise NovaError(f"Native extra object must be owned by the current user: {path}")
         if resolved.suffix.lower() not in {".o", ".obj"}:
             raise NovaError(f"Native extra object must use .o or .obj extension: {path}")
         objects.append(resolved)
@@ -590,11 +636,11 @@ def link_objects(
     """Link object files with the host compiler driver into an executable."""
     timeout = _check_timeout(timeout)
     flags = validate_link_flags(link_flags)
-    object_paths = _validate_extra_objects(objects)
-    if not object_paths:
-        raise NovaError("Native linker requires at least one object file.")
     cc = _compiler_driver(compiler)
     target = _check_output_target(output, force)
+    object_paths = _validate_extra_objects(objects, trusted_roots=(target.parent,))
+    if not object_paths:
+        raise NovaError("Native linker requires at least one object file.")
     with tempfile.TemporaryDirectory(prefix=".nova-native-", dir=str(target.parent)) as temporary:
         work = Path(temporary)
         binary_path = work / ("program.exe" if os.name == "nt" else "program")
@@ -622,9 +668,9 @@ def build_executable(
         raise NovaError("Native debug flag must be a boolean.")
     program = compile_graph(module, graph_name)
     flags = validate_link_flags(link_flags)
-    extra = _validate_extra_objects(extra_objects)
     cc = _compiler_driver(compiler)
     target = _check_output_target(output, force)
+    extra = _validate_extra_objects(extra_objects, trusted_roots=(target.parent,))
     compile_flags = ["-std=c11", "-O2"]
     if debug:
         compile_flags.append("-g")
