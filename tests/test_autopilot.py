@@ -796,7 +796,7 @@ class AutopilotTests(unittest.TestCase):
                         env = pilot.child_env(
                             self.repo, home=str(task_home), rust_toolchain=staged
                         )
-    
+
                     program = (
                         "import os, pathlib, shutil, subprocess\n"
                         "cargo = shutil.which('cargo')\n"
