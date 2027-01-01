@@ -1,9 +1,10 @@
 (function () {
-  function esc(s) { return String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c])); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function render(view) {
     const meta = document.getElementById('meta');
     const graph = document.getElementById('graph');
     const edgesEl = document.getElementById('edges');
+    const inspEl = document.getElementById('inspection');
     if (!view || view.format !== 'nova.graph-view/0.1') {
       meta.textContent = 'Invalid view format';
       return;
@@ -20,12 +21,17 @@
         const n = byId[id] || {id:id, op:'?'};
         const d = document.createElement('div');
         d.className = 'node';
-        d.innerHTML = '<div class=\"id\">' + esc(n.id) + '</div><div class=\"op\">' + esc(n.op || '') + '</div>';
+        d.innerHTML = '<div class="id">' + esc(n.id) + '</div><div class="op">' + esc(n.op || '') + '</div>';
         w.appendChild(d);
       });
       graph.appendChild(w);
     });
     edgesEl.innerHTML = '<h3>Edges</h3>' + (view.edges||[]).map(e => '<div><code>' + esc(e.from + '.' + e.from_port) + '</code> → <code>' + esc(e.to + '.' + e.to_port) + '</code></div>').join('');
+    const insp = view.inspection || {};
+    const steps = insp.steps || [];
+    inspEl.innerHTML = steps.length ? ('<table><thead><tr><th>step</th><th>wave</th><th>source node</th><th>op</th><th>reads</th><th>writes</th></tr></thead><tbody>' +
+      steps.map(s => '<tr><td>' + s.step + '</td><td>' + esc(s.wave) + '</td><td><code>' + esc(s.source_node) + '</code></td><td>' + esc(s.op) + '</td><td>' + esc(JSON.stringify(s.reads||{})) + '</td><td>' + esc(JSON.stringify(s.writes||{})) + '</td></tr>').join('') +
+      '</tbody></table>') : '<em>No inspection data.</em>';
   }
   async function boot() {
     const params = new URLSearchParams(location.search);
