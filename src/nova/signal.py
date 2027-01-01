@@ -1,8 +1,9 @@
-"""Deterministic, bounded finite-impulse-response signal helpers.
+"""Deterministic, bounded finite-impulse-response and DFT signal helpers.
 
 This is a library-layer slice. It does not register Core operations and does not
-implement FFT/IFFT, IIR filters, a complex spectrum, audio decoding, or a device
-streaming API.
+implement a streaming audio/device API. DFT/IDFT are bounded O(n^2) reference
+transforms (complex spectrum as (real, imag) f64 pairs), not an FFT-optimized
+backend.
 """
 from __future__ import annotations
 
@@ -17,6 +18,8 @@ MAX_SIGNAL_SAMPLES = 100_000
 MAX_FIR_COEFFICIENTS = 65_536
 MAX_FIR_WORK = 2_000_000
 MAX_FIR_RESULT_SAMPLES = 165_536
+MAX_DFT_SAMPLES = 4096
+MAX_DFT_WORK = 16_777_216
 
 BoundaryMode = Literal["full", "same", "valid"]
 
@@ -135,3 +138,71 @@ def moving_average(
     if not math.isfinite(coefficient) or coefficient == 0.0:
         _fail("window", "cannot produce a finite, non-zero f64 coefficient.")
     return fir_filter(samples, (coefficient,) * window, mode=mode)
+
+def _complex_values(values: Any, where: str) -> tuple[tuple[Fraction, Fraction], ...]:
+    if not isinstance(values, (list, tuple)):
+        _fail(where, "must be a list or tuple; iterators are not accepted.")
+    if not values:
+        _fail(where, "must not be empty.")
+    if len(values) > MAX_DFT_SAMPLES:
+        _fail(where, f"length exceeds the limit of {MAX_DFT_SAMPLES}.", resource=True)
+    out: list[tuple[Fraction, Fraction]] = []
+    for index, item in enumerate(values):
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            _fail(f"{where}[{index}]", "must be a [real, imag] pair.")
+        out.append((
+            _as_f64_fraction(item[0], f"{where}[{index}].real"),
+            _as_f64_fraction(item[1], f"{where}[{index}].imag"),
+        ))
+    return tuple(out)
+
+
+def dft(samples: Sequence[int | float]) -> tuple[tuple[float, float], ...]:
+    """Bounded DFT producing complex spectrum as (real, imag) f64 pairs.
+
+    Deterministic reference transform: direct O(n^2) formula, f64-rounded inputs
+    and f64-rounded outputs. Not an FFT-optimized backend.
+    """
+    signal = _values(samples, "samples", maximum=MAX_DFT_SAMPLES)
+    n = len(signal)
+    work = n * n
+    if work > MAX_DFT_WORK:
+        _fail("dft", f"work estimate {work} exceeds the limit of {MAX_DFT_WORK}.", resource=True)
+    out: list[tuple[float, float]] = []
+    for k in range(n):
+        re = Fraction(0)
+        im = Fraction(0)
+        for t, x in enumerate(signal):
+            angle = -2.0 * math.pi * k * t / n
+            c = _as_f64_fraction(math.cos(angle), f"dft.cos[{k},{t}]")
+            s_ = _as_f64_fraction(math.sin(angle), f"dft.sin[{k},{t}]")
+            re += x * c
+            im += x * s_
+        out.append((_to_f64(re, f"dft[{k}].real"), _to_f64(im, f"dft[{k}].imag")))
+    return tuple(out)
+
+
+def idft(spectrum: Sequence[Sequence[int | float]]) -> tuple[tuple[float, float], ...]:
+    """Bounded inverse DFT from (real, imag) pairs.
+
+    Returns (real, imag) f64 pairs; callers expecting real signals should check
+    imag residuals. Not an FFT-optimized backend.
+    """
+    spec = _complex_values(spectrum, "spectrum")
+    n = len(spec)
+    work = n * n
+    if work > MAX_DFT_WORK:
+        _fail("idft", f"work estimate {work} exceeds the limit of {MAX_DFT_WORK}.", resource=True)
+    out: list[tuple[float, float]] = []
+    for t in range(n):
+        re = Fraction(0)
+        im = Fraction(0)
+        for k, (xr, xi) in enumerate(spec):
+            angle = 2.0 * math.pi * k * t / n
+            c = _as_f64_fraction(math.cos(angle), f"idft.cos[{t},{k}]")
+            s_ = _as_f64_fraction(math.sin(angle), f"idft.sin[{t},{k}]")
+            re += xr * c - xi * s_
+            im += xr * s_ + xi * c
+        inv = Fraction(1, n)
+        out.append((_to_f64(re * inv, f"idft[{t}].real"), _to_f64(im * inv, f"idft[{t}].imag")))
+    return tuple(out)
