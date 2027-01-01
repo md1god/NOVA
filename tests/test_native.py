@@ -20,8 +20,11 @@ class NativeBuildArgumentTests(unittest.TestCase):
             with self.subTest(compiler=compiler), self.assertRaisesRegex(NovaError, "one of"):
                 native.compiler_path(compiler)
 
-    def test_rpath_and_custom_library_search_paths_are_rejected(self):
-        for flag in ("-Wl,-rpath,$ORIGIN", "-Wl,-rpath,/tmp/lib", "-L/tmp/untrusted"):
+    def test_rpath_custom_search_paths_and_executable_stack_are_rejected(self):
+        for flag in (
+            "-Wl,-rpath,$ORIGIN", "-Wl,-rpath,/tmp/lib", "-L/tmp/untrusted",
+            "-Wl,-z,execstack",
+        ):
             with self.subTest(flag=flag), self.assertRaises(NovaError):
                 native.validate_link_flags([flag])
 
