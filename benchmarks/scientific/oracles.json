@@ -1,0 +1,17 @@
+{
+  "format": "nova-scientific-oracles/0.1",
+  "task": "U11-4",
+  "description": "Deterministic scientific oracle and cross-language comparison workloads.",
+  "harness": "tools/scientific_oracles.py",
+  "runner": "benchmarks/scientific/run_oracles.py",
+  "cases": [
+    {"name": "i32_add_checked", "kind": "scalar", "cross_language": true},
+    {"name": "i32_chain_mul", "kind": "scalar", "cross_language": true},
+    {"name": "f64_div", "kind": "scalar", "cross_language": true},
+    {"name": "f64_rational_sum", "kind": "scalar", "cross_language": true},
+    {"name": "f64a_dot", "kind": "array", "cross_language": false},
+    {"name": "f64a_mean_var", "kind": "array", "cross_language": false},
+    {"name": "f64m_matmul", "kind": "matrix", "cross_language": false},
+    {"name": "signal_fir_filter", "kind": "signal", "cross_language": false}
+  ]
+}

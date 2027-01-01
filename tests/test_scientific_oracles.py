@@ -1,14 +1,19 @@
 import json, math, subprocess, sys, unittest
 from pathlib import Path
+
 from nova.core import execute_module
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
 
 def mod(nodes, outputs, name='m'):
     return {'format':'nova.graph/0.1','module':name,'graphs':[{'name':'main','nodes':nodes,'outputs':outputs}]}
 
+
 def const(nid, typ, val):
     return {'id':nid,'op':'core.const','version':1,'inputs':{},'outputs':{'value':typ},'attributes':{'value':val}}
+
 
 class ScientificOracleTests(unittest.TestCase):
     def test_i32_arithmetic_matches_python_oracle(self):
@@ -96,6 +101,50 @@ class ScientificOracleTests(unittest.TestCase):
         node = subprocess.run(['node','-e','console.log(2147483647+1)'], capture_output=True, text=True)
         self.assertEqual(node.returncode, 0, node.stderr)
         self.assertEqual(int(node.stdout.strip()), 2147483648)
+
+
+class ScientificOracleHarnessTests(unittest.TestCase):
+    def test_tool_api_runs_nova_vs_independent_reference(self):
+        import scientific_oracles
+
+        report = scientific_oracles.run_all()
+        self.assertTrue(report['ok'], report)
+        self.assertGreaterEqual(report['count'], 8)
+        names = {r['name'] for r in report['results']}
+        self.assertIn('f64a_dot', names)
+        self.assertIn('f64m_matmul', names)
+        self.assertIn('signal_fir_filter', names)
+
+    def test_cross_language_node_reference_harness(self):
+        import scientific_oracles
+
+        report = scientific_oracles.run_cross_language()
+        self.assertTrue(report['ok'], report)
+        self.assertGreaterEqual(report['count'], 4)
+        self.assertTrue(any(r['name'] == 'i32_chain_mul' for r in report['results']))
+
+    def test_cli_and_benchmark_runner(self):
+        tool = subprocess.run(
+            [sys.executable, str(ROOT / 'tools/scientific_oracles.py'), '--check', '--cross-language', '--json'],
+            cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(tool.returncode, 0, tool.stdout + tool.stderr)
+        payload = json.loads(tool.stdout)
+        self.assertTrue(payload['ok'])
+        self.assertTrue(payload['nova_vs_reference']['ok'])
+        self.assertTrue(payload['node_vs_reference']['ok'])
+
+        bench = subprocess.run(
+            [sys.executable, str(ROOT / 'benchmarks/scientific/run_oracles.py'), '--json'],
+            cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(bench.returncode, 0, bench.stdout + bench.stderr)
+        bench_payload = json.loads(bench.stdout)
+        self.assertTrue(bench_payload['ok'])
+
+        manifest = json.loads((ROOT / 'benchmarks/scientific/oracles.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['format'], 'nova-scientific-oracles/0.1')
+        self.assertEqual(manifest['harness'], 'tools/scientific_oracles.py')
+        self.assertGreaterEqual(len(manifest['cases']), 8)
+
 
 if __name__ == '__main__':
     unittest.main()
