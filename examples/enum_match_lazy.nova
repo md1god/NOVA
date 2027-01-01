@@ -1,0 +1,15 @@
+module enum_match_demo
+enum Choice {
+  Safe
+  Boom
+}
+graph main {
+  pick: i32 = const 0
+  x: i32 = const 10
+  zero: i32 = const 0
+  r: i32 = match pick {
+    Safe => x
+    Boom => core.i32.div.checked(left: x, right: zero)
+  }
+  out result = r
+}

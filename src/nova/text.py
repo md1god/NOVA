@@ -72,6 +72,11 @@ _FIELD = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})$")
 _STRUCT_SCALAR_TYPES = {"bool", "i32", "i64", "u64", "f64", "str", "bytes"}
 _STRUCT_CTOR = re.compile(rf"^({_IDENT})\s*:\s*({_IDENT})\s*=\s*({_IDENT})\s*\(([^()]*)\)\s*$")
 
+_ENUM = re.compile(rf"^enum\s+({_IDENT})\s*\{{\s*$")
+_ENUM_VARIANT = re.compile(rf"^({_IDENT})\s*,?\s*$")
+_MATCH = re.compile(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*match\s+({_IDENT}(?:\.{_IDENT})?)\s*\{{\s*$")
+_MATCH_ARM = re.compile(rf"^({_IDENT})\s*=>\s*(.+)$")
+
 _FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
 _RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
 MAX_FN_PARAMS = 16
@@ -457,6 +462,9 @@ def parse_text(source: str) -> dict[str, Any]:
     structs: dict[str, dict[str, str]] = {}
     struct_current: dict[str, Any] | None = None
     aliases: dict[str, str] = {}  # name.field -> node_ref
+    enums: dict[str, list[str]] = {}  # name -> [variants]
+    enum_current: dict[str, Any] | None = None
+    match_current: dict[str, Any] | None = None
 
     def _inline_fn(line_no: int, node_id: str, value_type: str, op: str, args_raw: str, using: str | None, depth: int):
         if using:
@@ -557,7 +565,147 @@ def parse_text(source: str) -> dict[str, Any]:
                     n['inputs'][k] = node_id + '.' + v.split('.',1)[1]
         return out_nodes, node_id + '.' + (final_ref.split('.',1)[1] if '.' in final_ref else 'value')
 
+
+    def _lower_match(mc: dict[str, Any]) -> None:
+        scrut = _resolve_alias(mc['scrutinee'], aliases)
+        scrut_ref = scrut if '.' in scrut else scrut + '.value'
+        enum_name = None
+        for arm_variant, _expr in mc['arms']:
+            for en, variants in enums.items():
+                if arm_variant in variants:
+                    if enum_name is None:
+                        enum_name = en
+                    elif enum_name != en:
+                        raise _error(mc['line_no'], "match arms mix variants from different enums.")
+                    break
+            else:
+                raise _error(mc['line_no'], f"unknown enum variant {arm_variant!r} in match.")
+        assert enum_name is not None
+        variants = enums[enum_name]
+        seen = [v for v, _ in mc['arms']]
+        if len(seen) != len(set(seen)):
+            raise _error(mc['line_no'], "duplicate match arm.")
+        missing = [v for v in variants if v not in seen]
+        extra = [v for v in seen if v not in variants]
+        if extra:
+            raise _error(mc['line_no'], f"unknown match arm(s): {extra!r}.")
+        if missing:
+            raise _error(mc['line_no'], f"non-exhaustive match: missing {missing!r}.")
+        ordered = [(v, expr) for v in variants for (vv, expr) in mc['arms'] if vv == v]
+
+        node_types: dict[str, str] = {}
+        for n2 in graph['nodes']:
+            for _outname, outtype in n2.get('outputs', {}).items():
+                node_types[n2['id']] = outtype
+        for inp_name, inp_def in (graph.get('inputs') or {}).items():
+            node_types[inp_name] = inp_def.get('type', mc['type']) if isinstance(inp_def, dict) else mc['type']
+        ref_bases: set[str] = set()
+        scr_base = scrut_ref.split('.')[0]
+        if scr_base in node_types or any(n2['id'] == scr_base for n2 in graph['nodes']) or scr_base in (graph.get('inputs') or {}):
+            ref_bases.add(scr_base)
+        for _v, expr in ordered:
+            for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", expr):
+                if tok.startswith('core.') or tok in ('true', 'false'):
+                    continue
+                base = tok.split('.')[0]
+                if any(n2['id'] == base for n2 in graph['nodes']) or base in (graph.get('inputs') or {}):
+                    ref_bases.add(base)
+        for inp_name in (graph.get('inputs') or {}).keys():
+            ref_bases.add(inp_name)
+        pass_inputs = {rb: {"type": node_types.get(rb, mc['type'])} for rb in sorted(ref_bases)
+                       if (any(n2['id'] == rb for n2 in graph['nodes']) or rb in (graph.get('inputs') or {}))}
+        pass_args = {rb: rb + '.value' for rb in pass_inputs.keys()}
+        def _input_nodes():
+            return [{"id": rb, "op": "core.input", "version": 1, "inputs": {}, "outputs": {"value": spec["type"]}, "attributes": {}} for rb, spec in pass_inputs.items()]
+
+        def make_arm_graph(arm_name: str, expr: str, line_no: int) -> str:
+            gname = f"__match_{mc['name']}_{arm_name}"
+            expr_s = expr.strip()
+            try:
+                lit = _literal(expr_s, line_no)
+                g = {"name": gname, "nodes": _input_nodes() + [
+                    {"id": "__ret", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": mc['type']}, "attributes": {"value": lit}}
+                ], "outputs": {"value": "__ret.value"}}
+                module.setdefault('graphs', []).append(g)
+                return gname
+            except Exception:
+                pass
+            m = re.match(rf"^({_QUALIFIED})\s*\(([^()]*)\)\s*$", expr_s)
+            if m:
+                op, args_raw = m.groups()
+                op_inputs = {}
+                for k, v in _arguments(args_raw, line_no).items():
+                    v = _resolve_alias(v, aliases)
+                    op_inputs[k] = v if '.' in v else v + '.value'
+                g = {"name": gname, "nodes": _input_nodes() + [
+                    {"id": "__ret", "op": op, "version": 1, "inputs": op_inputs, "outputs": {"value": mc['type']}, "attributes": {}}
+                ], "outputs": {"value": "__ret.value"}}
+                module.setdefault('graphs', []).append(g)
+                return gname
+            rref = _resolve_alias(expr_s, aliases)
+            if '.' not in rref:
+                rref = rref + '.value'
+            g = {"name": gname, "nodes": _input_nodes(), "outputs": {"value": rref}}
+            module.setdefault('graphs', []).append(g)
+            return gname
+
+        arm_graphs = {v: make_arm_graph(v, expr, mc['line_no']) for v, expr in ordered}
+        n = len(ordered)
+        for i in range(n - 1, -1, -1):
+            v, _expr = ordered[i]
+            tag = variants.index(v)
+            then_g = arm_graphs[v]
+            else_g = arm_graphs[ordered[n - 1][0]] if i == n - 1 else f"__match_{mc['name']}_decide_{i+1}_{ordered[i+1][0]}"
+            tag_id = f"__match_{mc['name']}_tag_{v}"
+            eq_id = f"__match_{mc['name']}_eq_{v}"
+            if i == 0:
+                graph['nodes'].append({"id": tag_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": tag}})
+                graph['nodes'].append({"id": eq_id, "op": "core.i32.eq", "version": 1,
+                    "inputs": {"left": scrut_ref, "right": f"{tag_id}.value"}, "outputs": {"value": "bool"}, "attributes": {}})
+                graph['nodes'].append({"id": mc['name'], "op": "core.region.if", "version": 1,
+                    "inputs": {"condition": f"{eq_id}.value", **pass_args},
+                    "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}})
+            else:
+                gname = f"__match_{mc['name']}_decide_{i}_{v}"
+                nodes = [
+                    {"id": tag_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": tag}},
+                    {"id": eq_id, "op": "core.i32.eq", "version": 1,
+                     "inputs": {"left": scrut_ref, "right": f"{tag_id}.value"}, "outputs": {"value": "bool"}, "attributes": {}},
+                    {"id": "__ret", "op": "core.region.if", "version": 1,
+                     "inputs": {"condition": f"{eq_id}.value", **pass_args},
+                     "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}},
+                ]
+                module.setdefault('graphs', []).append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": "__ret.value"}})
+
     for line_no, line in _expand(source):
+        if enum_current is not None:
+            if line == '}':
+                if not enum_current['variants']:
+                    raise _error(line_no, f"enum {enum_current['name']!r} must declare at least one variant.")
+                enums[enum_current['name']] = list(enum_current['variants'])
+                enum_current = None
+                continue
+            mvar = _ENUM_VARIANT.match(line)
+            if not mvar:
+                raise _error(line_no, f"invalid enum variant {line!r}.")
+            vname = mvar.group(1)
+            if vname in enum_current['variants']:
+                raise _error(line_no, f"duplicate enum variant {vname!r}.")
+            enum_current['variants'].append(vname)
+            continue
+        if match_current is not None:
+            if line == '}':
+                if not match_current['arms']:
+                    raise _error(match_current['line_no'], "match requires at least one arm.")
+                _lower_match(match_current)
+                match_current = None
+                continue
+            marm = _MATCH_ARM.match(line)
+            if not marm:
+                raise _error(line_no, f"invalid match arm {line!r}; expected Variant => expr.")
+            arm_variant, expr = marm.groups()
+            match_current['arms'].append((arm_variant, expr.strip()))
+            continue
         if struct_current is not None:
             if line == '}':
                 if not struct_current['fields']:
@@ -608,10 +756,17 @@ def parse_text(source: str) -> dict[str, Any]:
                 module["module"] = match.group(1)
                 seen_module = True
                 continue
+            match = _ENUM.match(line)
+            if match:
+                ename = match.group(1)
+                if ename in enums or ename in structs or ename in functions:
+                    raise _error(line_no, f"duplicate type/fn name {ename!r}.")
+                enum_current = {"name": ename, "variants": []}
+                continue
             match = _STRUCT.match(line)
             if match:
                 sname = match.group(1)
-                if sname in structs or sname in functions:
+                if sname in structs or sname in functions or sname in enums:
                     raise _error(line_no, f"duplicate type/fn name {sname!r}.")
                 struct_current = {"name": sname, "fields": {}, "line_no": line_no}
                 continue
@@ -677,6 +832,17 @@ def parse_text(source: str) -> dict[str, Any]:
             resolved = _resolve_alias(ref, aliases)
             graph["outputs"][name] = resolved if "." in resolved else resolved + ".value"
             continue
+        m_ev = re.match(rf"^({_IDENT})\s*:\s*({_TYPE})\s*=\s*({_IDENT}\.{_IDENT})\s*$", line)
+        if m_ev:
+            nid, vtype, ref = m_ev.groups()
+            if '.' in ref:
+                ename, vname = ref.split('.', 1)
+                if ename in enums:
+                    if vname not in enums[ename]:
+                        raise _error(line_no, f"unknown variant {vname!r} in enum {ename!r}.")
+                    tag = enums[ename].index(vname)
+                    graph["nodes"].append({"id":nid,"op":"core.const","version":1,"inputs":{},"outputs":{"value":vtype},"attributes":{"value":tag}})
+                    continue
         match = _CONST.match(line)
         if match:
             node_id, value_type, raw = match.groups()
@@ -694,6 +860,11 @@ def parse_text(source: str) -> dict[str, Any]:
                 "id": node_id, "op": "core.const", "version": 1, "inputs": {},
                 "outputs": {"value": value_type}, "attributes": attributes,
             })
+            continue
+        match = _MATCH.match(line)
+        if match:
+            node_id, value_type, scrutinee = match.groups()
+            match_current = {"name": node_id, "type": value_type, "scrutinee": scrutinee, "arms": [], "line_no": line_no}
             continue
         match = _STRUCT_CTOR.match(line)
         if match:
