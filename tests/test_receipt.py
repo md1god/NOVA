@@ -472,9 +472,9 @@ class TrustedBaseReceiptTests(unittest.TestCase):
 
 class ReceiptSideEffectIsolationTests(unittest.TestCase):
     def test_effectful_receipts_do_not_open_network_or_database_resources(self):
+        from contextlib import ExitStack
         from unittest.mock import patch
         from nova import platform_apis
-        from nova.core import Capability
 
         network = parse_text("""
 graph main {
@@ -494,15 +494,19 @@ graph main {
   out value = got
 }
 """)
-        with patch.object(platform_apis, "tcp_echo_roundtrip",
-                          side_effect=AssertionError("receipt replay opened a TCP socket")), \\
-             patch.object(platform_apis, "db_put_get_fd",
-                          side_effect=AssertionError("receipt replay opened SQLite")):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                platform_apis, "tcp_echo_roundtrip",
+                side_effect=AssertionError("receipt replay opened a TCP socket"),
+            ))
+            stack.enter_context(patch.object(
+                platform_apis, "db_put_get_fd",
+                side_effect=AssertionError("receipt replay opened SQLite"),
+            ))
             net_receipt = make_receipt(network, inputs={"message": [112, 105, 110, 103]})
             db_receipt = make_receipt(database)
             self.assertEqual(verify_receipt(net_receipt), [])
             self.assertEqual(verify_receipt(db_receipt), [])
-
 
     def test_receipt_verifier_uses_independent_effect_state_per_backend(self):
         from unittest.mock import patch
