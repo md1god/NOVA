@@ -703,14 +703,14 @@ class AutopilotTests(unittest.TestCase):
                     )
 
                 program = (
-                    "import os, pathlib, shutil, subprocess\\n"
-                    "cargo = shutil.which('cargo')\\n"
-                    "assert cargo, 'cargo is not visible to the isolated UID'\\n"
-                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\\n"
-                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\\n"
-                    "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\\n"
-                    "assert result.returncode == 0, result.stderr\\n"
-                    "print(result.stdout.strip())\\n"
+                    "import os, pathlib, shutil, subprocess\n"
+                    "cargo = shutil.which('cargo')\n"
+                    "assert cargo, 'cargo is not visible to the isolated UID'\n"
+                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'settings.toml').is_file()\n"
+                    "assert pathlib.Path(os.environ['RUSTUP_HOME'], 'toolchains', 'stable').is_dir()\n"
+                    "result = subprocess.run([cargo, '--version'], capture_output=True, text=True)\n"
+                    "assert result.returncode == 0, result.stderr\n"
+                    "print(result.stdout.strip())\n"
                 )
                 code, output = pilot.run_as_user(
                     [sys.executable, "-c", program], root, env, username, timeout=30
