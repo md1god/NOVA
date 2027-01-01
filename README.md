@@ -1741,6 +1741,11 @@ Regression tests cover both receipt versions in Python and the browser verifier,
 </div>
 
 
+
+### Effect-free receipt replay and safe CLI inputs
+
+PR #685 gives each receipt a fresh inert capability state and routes effectful operations through deterministic in-memory replay substitutes. The receipt CLI now opens only regular non-symlink files with no-follow flags, and signed wrappers reject unknown/missing fields before canonicalization. Exact-head CI is pending. External effect outcomes remain assumptions, not independently verified facts.
+
 ## Prototype-safe browser receipt outputs / حماية مفاتيح مخرجات الإيصال في المتصفح
 
 The browser verifier now stores dynamically named graph outputs and contract verdicts in null-prototype objects. This preserves legal NOVA identifiers such as `__proto__` as ordinary own data keys instead of invoking JavaScript's inherited prototype setter. Regression tests cover both a V0.1 output named `__proto__` and a V0.2 `ensure` node with that identifier, including forged receipts whose digests are recomputed.
