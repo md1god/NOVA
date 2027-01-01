@@ -360,7 +360,7 @@ class TrustedBaseReceiptTests(unittest.TestCase):
         self.assertEqual(step["node"], "t")
         self.assertEqual(step["op"], "core.i32.trace")
         self.assertEqual(step["effects"], ["trace.write"])
-        self.assertIn("host grants", step["assumption"])
+        self.assertIn("deterministic in-memory replay stubs", step["assumption"])
         self.assertEqual(verify_receipt(receipt), [])
         self.assertEqual(canonical(receipt["trustedBase"]), canonical(make_receipt(parse_text(TRACE_SOURCE), inputs={"x": 7})["trustedBase"]))
 
