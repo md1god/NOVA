@@ -768,6 +768,7 @@ class AutopilotTests(unittest.TestCase):
                 task_home.mkdir(mode=0o700)
                 pilot.prepare_task_rustup_home(task_home, staged)
                 sandbox = self.autopilot()
+                sandbox.ci_sandbox = True
                 sandbox.change_owner(task_home, username)
                 with mock.patch.dict(os.environ, {
                     "GITHUB_ACTIONS": "true",
