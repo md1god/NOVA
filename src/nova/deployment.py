@@ -126,6 +126,13 @@ def create_package(
     if not root_path.is_dir():
         raise ValueError("package root must be a directory")
     ordered = sorted(artifacts, key=lambda item: item.path)
+    paths = {artifact.path for artifact in ordered}
+    if MANIFEST_NAME in paths:
+        raise ValueError(f"artifact path is reserved: {MANIFEST_NAME}")
+    for path in paths:
+        parts = PurePosixPath(path).parts
+        if any("/".join(parts[:index]) in paths for index in range(1, len(parts))):
+            raise ValueError(f"artifact path conflicts with a parent file: {path}")
     for artifact in ordered:
         artifact.validate()
     manifest = sign_manifest(ordered, signer, signing_key, key_id=key_id)
