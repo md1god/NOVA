@@ -190,6 +190,39 @@ class SmtTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overflow_div divisor must not be zero"):
             check_smt(spec)
 
+    def test_empty_vars_allowed_only_for_literal_only_properties(self):
+        literal_only = {
+            "format": "nova.smt/0.1",
+            "name": "literal_only",
+            "vars": {},
+            "property": {
+                "op": "overflow_div",
+                "left": {"const": 1},
+                "right": {"const": 0},
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "overflow_div divisor must not be zero"):
+            check_smt(literal_only)
+
+        undeclared_var = {
+            "format": "nova.smt/0.1",
+            "name": "undeclared",
+            "vars": {},
+            "property": {"op": "eq", "left": {"var": "b"}, "right": {"const": 0}},
+        }
+        with self.assertRaisesRegex(ValueError, "unknown var: b"):
+            check_smt(undeclared_var)
+
+    def test_non_object_vars_rejected(self):
+        spec = {
+            "format": "nova.smt/0.1",
+            "name": "bad_vars",
+            "vars": [],
+            "property": {"op": "eq", "left": {"const": 0}, "right": {"const": 0}},
+        }
+        with self.assertRaisesRegex(ValueError, "vars must be an object"):
+            check_smt(spec)
+
     def test_divisor_constraints_propagate_through_implications(self):
         spec = {
             "format": "nova.smt/0.1",
