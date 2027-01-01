@@ -103,7 +103,7 @@ def compiler_path(compiler: str | None = None) -> str | None:
         if not path.is_file() or not (info.st_mode & 0o111):
             raise NovaError("Resolved native compiler is not an executable regular file.")
         resolved_name = path.resolve(strict=True).name.lower()
-        if not re.fullmatch(r"(?:cc|gcc|clang)(?:-[0-9]+(?:\\.[0-9]+)*)?", resolved_name):
+        if not re.search(r"(?:^|[-_])(?:cc|gcc|clang)(?:-[0-9]+(?:[.][0-9]+)*)?(?:[.]exe)?$", resolved_name):
             raise NovaError("Resolved native compiler is not an allow-listed compiler driver.")
     except OSError:
         raise NovaError("Resolved native compiler is not safely accessible.") from None
