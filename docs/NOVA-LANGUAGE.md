@@ -368,3 +368,16 @@ graph main {
 
 ### 10.3 Contract and repeat
 See `examples/gauss_sum_identity.nova` and `examples/euler_primes.nova` for real contract/repeat usage.
+## 5.1 Functions (inline, non-recursive)
+
+Top-level `fn` declarations (before graphs) are inlined at parse time (no Core/receipt format change).
+
+```nova
+fn add2(a: i32, b: i32) -> i32 {
+  sum: i32 = core.i32.add.checked(left: a, right: b)
+  return sum
+}
+```
+
+Call form: `r: i32 = add2(a: x, b: y)` (lowers to normal Core nodes).
+Limits: non-recursive, bounded params/body/inline depth/expansions; duplicate fn/param or bad return/type/args rejected.

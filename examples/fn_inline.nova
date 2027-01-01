@@ -1,0 +1,11 @@
+module fn_demo
+fn add2(a: i32, b: i32) -> i32 {
+  sum: i32 = core.i32.add.checked(left: a, right: b)
+  return sum
+}
+graph main {
+  x: i32 = const 20
+  y: i32 = const 22
+  r: i32 = add2(a: x, b: y)
+  out result = r
+}

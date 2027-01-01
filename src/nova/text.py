@@ -59,11 +59,18 @@ _REFINE = rf"(?:\s+in\s+(-?[0-9]{{1,20}})\s*\.\.\s*(-?[0-9]{{1,20}})\s+as\s+({_I
 _INPUT = re.compile(rf"^input\s+({_IDENT})\s*:\s*({_TYPE}){_REFINE}$")
 _CONST_REFINE = re.compile(rf"^(.+?){_REFINE}$")
 _CAPABILITY = re.compile(rf"^capability\s+({_IDENT})\s*:\s*({_IDENT}\.{_IDENT})$")
+
+_FN = re.compile(rf"^fn\s+({_IDENT})\s*\(([^()]*)\)\s*->\s*({_TYPE})\s*{{\s*$")
+_RETURN = re.compile(rf"^return\s+({_IDENT}(?:\.{_IDENT})?)$")
+MAX_FN_PARAMS = 16
+MAX_FN_BODY_NODES = 256
+MAX_FN_INLINE_EXPANSIONS = 1024
+MAX_FN_INLINE_DEPTH = 8
 _INT = re.compile(r"^[+-]?(?:0|[1-9][0-9]*)$")
 _FLOAT = re.compile(r"^[+-]?(?:[0-9]+\.[0-9]+|[0-9]+(?:\.[0-9]+)?[eE][+-]?[0-9]+)$")
 
 
-_REPEAT = re.compile(r"^repeat\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(-?[0-9]{1,7})\s*\.\.\s*(-?[0-9]{1,7})\s*\{$")
+_REPEAT = re.compile(r"^repeat\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+(-?[0-9]{1,7})\s*\.\.\s*(-?[0-9]{1,7})\s*\{\s*$")
 _SUBST = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?:([+-])([0-9]{1,7}))?\}")
 MAX_EXPANDED_LINES = 250_000
 MAX_REPEAT_WORK_UNITS = 1_000_000
@@ -260,6 +267,59 @@ def _expand(source: str):
     yield from emit(0, len(lines), {}, 0)
 
 
+def _parse_fn_params(raw: str, line_no: int):
+    params = []
+    if not raw.strip():
+        return params
+    if raw.count(',') + 1 > MAX_FN_PARAMS:
+        raise _error(line_no, f"fn has more than {MAX_FN_PARAMS} parameters.")
+    for part in raw.split(','):
+        m = re.match(rf"^\s*({_IDENT})\s*:\s*({_TYPE})\s*$", part)
+        if not m:
+            raise _error(line_no, f"invalid fn parameter {part.strip()!r}; expected name: type.")
+        name, typ = m.groups()
+        if any(p[0] == name for p in params):
+            raise _error(line_no, f"duplicate fn parameter {name!r}.")
+        params.append((name, typ))
+    return params
+
+
+def _check_fn(fn: dict[str, Any]) -> None:
+    """Validate a ``fn`` body when it is declared, whether or not it is called.
+
+    A body sees only its parameters and its own earlier values, never the
+    caller's names, and the returned value has the declared type.
+    """
+    params = {name for name, _ in fn["params"]}
+    local_types: dict[str, str] = {}
+    returned = False
+    for line_no, line in fn["body"]:
+        if returned:
+            raise _error(line_no, "statement after return.")
+        if line.startswith("return "):
+            ref = _RETURN.match(line).group(1)
+            base, _, port = ref.partition(".")
+            if base not in local_types or port not in ("", "value"):
+                raise _error(line_no, f"fn {fn['name']!r} must return a value produced inside the fn body.")
+            if local_types[base] != fn["return_type"]:
+                raise _error(line_no, f"fn {fn['name']!r} declares {fn['return_type']} but returns {local_types[base]}.")
+            returned = True
+            continue
+        const = _CONST.match(line)
+        node = None if const else _NODE.match(line)
+        if not const and not node:
+            raise _error(line_no, f"unsupported statement inside fn {fn['name']!r}: {line!r}.")
+        name, value_type = (const or node).group(1), (const or node).group(2)
+        if name in params or name in local_types:
+            raise _error(line_no, f"duplicate name {name!r} inside fn {fn['name']!r}.")
+        if node:
+            for ref in _arguments(node.group(4), line_no).values():
+                base, _, port = ref.partition(".")
+                if port != "value" or (base not in params and base not in local_types):
+                    raise _error(line_no, f"fn {fn['name']!r} cannot use {ref!r}: it is not a parameter or local value.")
+        local_types[name] = value_type
+
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     if not isinstance(source, str):
@@ -280,22 +340,151 @@ def parse_text(source: str) -> dict[str, Any]:
     seen_module = False
     graph: dict[str, Any] | None = None
 
+    functions: dict[str, dict[str, Any]] = {}
+    fn_current: dict[str, Any] | None = None
+    inline_budget = [0]
+
+    def _inline_fn(line_no: int, node_id: str, value_type: str, op: str, args_raw: str, using: str | None, depth: int):
+        if using:
+            raise _error(line_no, f"function call {op!r} cannot use a capability binding.")
+        if op not in functions:
+            return None
+        if depth > MAX_FN_INLINE_DEPTH:
+            raise _error(line_no, f"fn inline depth exceeds {MAX_FN_INLINE_DEPTH}.")
+        inline_budget[0] += 1
+        if inline_budget[0] > MAX_FN_INLINE_EXPANSIONS:
+            raise _error(line_no, f"fn inline expansion count exceeds {MAX_FN_INLINE_EXPANSIONS}.")
+        fn = functions[op]
+        if value_type != fn["return_type"]:
+            raise _error(line_no, f"fn {op!r} returns {fn['return_type']}, not {value_type}.")
+        call_args = _arguments(args_raw, line_no)
+        expected = [p[0] for p in fn["params"]]
+        if set(call_args.keys()) != set(expected):
+            raise _error(line_no, f"fn {op!r} expects arguments {expected!r}.")
+        param_map = {name: call_args[name] for name in expected}
+        defined = {n["id"]: n["outputs"] for n in graph["nodes"]}
+        for name, type_name in fn["params"]:
+            base, _, port = param_map[name].partition(".")
+            if defined.get(base, {}).get(port) != type_name:
+                raise _error(line_no, f"fn {op!r} argument {name!r} must be an earlier {type_name} value.")
+        renames: dict[str, str] = {}
+        ret_ref = None
+        for body_line_no, bline in fn["body"]:
+            if bline.startswith('return '):
+                rm = _RETURN.match(bline)
+                if not rm:
+                    raise _error(body_line_no, f"invalid return statement {bline!r}.")
+                ret_ref = rm.group(1)
+                continue
+            m_const = _CONST.match(bline)
+            m_node = _NODE.match(bline)
+            if m_const:
+                nid = m_const.group(1)
+            elif m_node:
+                nid = m_node.group(1)
+            else:
+                raise _error(body_line_no, f"unsupported statement inside fn {op!r}: {bline!r}.")
+            renames[nid] = f"{node_id}__{nid}"
+        if ret_ref is None:
+            raise _error(fn["line_no"], f"fn {op!r} is missing return.")
+        def _map_ref(ref: str) -> str:
+            base, outp = (ref.split('.', 1) + ['value'])[:2] if '.' in ref else (ref, 'value')
+            if base in param_map:
+                pref = param_map[base]
+                return pref if '.' in pref else pref + '.value'
+            if base in renames:
+                return renames[base] + '.' + outp
+            return base + '.' + outp
+        out_nodes = []
+        for body_line_no, bline in fn["body"]:
+            if bline.startswith('return '):
+                continue
+            m_const = _CONST.match(bline)
+            if m_const:
+                nid, vtype, raw = m_const.groups()
+                out_nodes.append({
+                    "id": renames[nid], "op": "core.const", "version": 1, "inputs": {},
+                    "outputs": {"value": vtype}, "attributes": {"value": _literal(raw, body_line_no)},
+                })
+                continue
+            m_node = _NODE.match(bline)
+            if m_node:
+                nid, vtype, bop, bargs, busing = m_node.groups()
+                binputs = _arguments(bargs, body_line_no)
+                mapped = {k: _map_ref(v) for k, v in binputs.items()}
+                node = {"id": renames[nid], "op": bop, "version": 1, "inputs": mapped,
+                        "outputs": {"value": vtype}, "attributes": {}}
+                if busing:
+                    node["capability"] = busing
+                out_nodes.append(node)
+                continue
+        rbase, rout = (ret_ref.split('.',1) + ['value'])[:2] if '.' in ret_ref else (ret_ref, 'value')
+        if rbase in param_map:
+            final_ref = param_map[rbase] if '.' in param_map[rbase] else param_map[rbase] + '.value'
+        elif rbase in renames:
+            final_ref = renames[rbase] + '.' + rout
+        else:
+            final_ref = rbase + '.' + rout
+        final_base = final_ref.split('.')[0]
+        replaced = False
+        for n in out_nodes:
+            if n['id'] == final_base:
+                n['id'] = node_id
+                replaced = True
+                break
+        if not replaced:
+            raise _error(line_no, f"fn {op!r} must return a value produced inside the fn body (not a direct parameter).")
+        for n in out_nodes:
+            for k,v in list(n.get('inputs',{}).items()):
+                if v.startswith(final_base + '.'):
+                    n['inputs'][k] = node_id + '.' + v.split('.',1)[1]
+        return out_nodes, node_id + '.' + (final_ref.split('.',1)[1] if '.' in final_ref else 'value')
+
     for line_no, line in _expand(source):
+        if fn_current is not None:
+            if line == '}':
+                if fn_current.get('return_ref') is None:
+                    raise _error(line_no, f"fn {fn_current['name']!r} is missing return.")
+                _check_fn(fn_current)
+                functions[fn_current['name']] = fn_current
+                fn_current = None
+                continue
+            if line.startswith('return '):
+                if fn_current.get('return_ref') is not None:
+                    raise _error(line_no, 'duplicate return.')
+                mret = _RETURN.match(line)
+                if not mret:
+                    raise _error(line_no, f"invalid return statement {line!r}.")
+                fn_current['return_ref'] = mret.group(1)
+                fn_current['body'].append((line_no, line))
+                continue
+            if len(fn_current['body']) >= MAX_FN_BODY_NODES:
+                raise _error(line_no, f"fn body exceeds {MAX_FN_BODY_NODES} nodes.")
+            fn_current['body'].append((line_no, line))
+            continue
         if graph is None:
             if line == "}":
                 raise _error(line_no, "unexpected '}'.")
             match = _MODULE.match(line)
             if match:
-                if seen_module or module["graphs"]:
-                    raise _error(line_no, "'module' must appear once, before any graph.")
+                if seen_module or module["graphs"] or functions:
+                    raise _error(line_no, "'module' must appear once, before any graph or fn.")
                 module["module"] = match.group(1)
                 seen_module = True
+                continue
+            match = _FN.match(line)
+            if match:
+                fname, params_raw, ret_type = match.groups()
+                if fname in functions:
+                    raise _error(line_no, f"duplicate fn {fname!r}.")
+                params = _parse_fn_params(params_raw, line_no)
+                fn_current = {"name": fname, "params": params, "return_type": ret_type, "body": [], "line_no": line_no, "return_ref": None}
                 continue
             match = _GRAPH.match(line)
             if match:
                 graph = {"name": match.group(1), "nodes": [], "outputs": {}}
                 continue
-            raise _error(line_no, f"expected 'module NAME' or 'graph NAME {{', got {line!r}.")
+            raise _error(line_no, f"expected 'module NAME', 'fn NAME(...) -> TYPE {{', or 'graph NAME {{', got {line!r}.")
 
         if line == "}":
             module["graphs"].append(graph)
@@ -389,6 +578,10 @@ def parse_text(source: str) -> dict[str, Any]:
                     else:
                         kept.append(part)
                 args = ",".join(kept)
+            if op in functions:
+                inlined, _ = _inline_fn(line_no, node_id, value_type, op, args, using, 0)
+                graph["nodes"].extend(inlined)
+                continue
             node = {
                 "id": node_id, "op": op, "version": 1, "inputs": _arguments(args, line_no),
                 "outputs": {"value": value_type}, "attributes": attributes,
