@@ -592,6 +592,30 @@ class AutopilotTests(unittest.TestCase):
         self.assertNotIn("OPENCODE_CONFIG_CONTENT", checks)
         self.assertEqual(agent["HOME"], "/tmp/nova-home")
 
+    def test_ci_children_expose_rust_toolchain_without_host_cargo_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runner_home = Path(tmp) / "runner"
+            cargo_bin = runner_home / ".cargo" / "bin"
+            rustup_home = runner_home / ".rustup"
+            cargo_bin.mkdir(parents=True)
+            (cargo_bin / "cargo").write_text("trusted runner cargo shim", encoding="utf-8")
+            (rustup_home / "toolchains" / "stable").mkdir(parents=True)
+            task_home = Path(tmp) / "task-home"
+
+            with mock.patch.dict(os.environ, {
+                "GITHUB_ACTIONS": "true",
+                "NOVA_AUTOPILOT_ISOLATION": "1",
+                "PATH": "/usr/bin:/bin",
+                "HOME": str(runner_home),
+            }, clear=True):
+                child = self.autopilot().child_env(self.repo, home=str(task_home))
+
+        self.assertEqual(child["HOME"], str(task_home))
+        self.assertEqual(child["PATH"].split(os.pathsep)[0], str(cargo_bin))
+        self.assertEqual(child["RUSTUP_HOME"], str(rustup_home))
+        self.assertEqual(child["CARGO_HOME"], str(task_home / ".cargo"))
+        self.assertNotEqual(child["CARGO_HOME"], str(runner_home / ".cargo"))
+
     def test_procfs_isolation_probe_is_valid_python(self):
         source = pilot.procfs_isolation_probe()
         compile(source, "<procfs-isolation-probe>", "exec")

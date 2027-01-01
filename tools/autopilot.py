@@ -482,6 +482,19 @@ def child_env(worktree, permission=None, home=None, codex=False):
             "PYTHONUTF8": "1",
             "PWD": str(worktree),
         }
+        # Rust toolchains are installed for the trusted runner user. Expose only
+        # the executable shims and read-only rustup toolchains to isolated tasks;
+        # keep Cargo config, registry cache, and credentials in the task-local HOME.
+        runner_home = Path(os.environ.get("HOME") or Path.home())
+        cargo_bin = runner_home / ".cargo" / "bin"
+        rustup_home = runner_home / ".rustup"
+        if (cargo_bin / "cargo").is_file():
+            path_entries = env["PATH"].split(os.pathsep)
+            if str(cargo_bin) not in path_entries:
+                env["PATH"] = os.pathsep.join([str(cargo_bin), *path_entries])
+            env["CARGO_HOME"] = str(Path(env["HOME"]) / ".cargo")
+            if rustup_home.is_dir():
+                env["RUSTUP_HOME"] = str(rustup_home)
         if permission and codex:
             codex_home = Path(home or "/tmp") / ".codex"
             if not (codex_home / "config.toml").is_file() or not (codex_home / "auth.json").is_file():
