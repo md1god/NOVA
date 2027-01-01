@@ -12,9 +12,14 @@ def preflight_json_tokens(text: str, where: str = "JSON document") -> None:
     """Bound JSON value/token count before json.loads constructs Python objects."""
     if not isinstance(text, str):
         raise NovaError(f"{where} input must be text.")
-    tokens = 0
-    index = 0
     length = len(text)
+    if length > MAX_JSON_CHARS:
+        raise NovaError(
+            f"{where} exceeds maximum JSON text length {MAX_JSON_CHARS}."
+        )
+    tokens = 0
+    depth = 0
+    index = 0
     whitespace = " \t\r\n"
     delimiters = whitespace + ",:"
 
