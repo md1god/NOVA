@@ -108,6 +108,29 @@ class DeployTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "signature verification failed"):
                 verify_package(tampered_output.getvalue(), KEY)
 
+    def test_package_rejects_duplicate_keys_at_every_level(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a").write_bytes(b"x")
+            artifact = DeployArtifact("a", "a", hashlib.sha256(b"x").hexdigest())
+            package = create_package(root, [artifact], "me", b"k")
+            with zipfile.ZipFile(BytesIO(package)) as source:
+                manifest = source.read("nova-deployment.json").decode("utf-8")
+            forged = {
+                "manifest": '{"permissions":["camera"],' + manifest[1:],
+                "artifact": manifest.replace('[{', '[{"name":"other",', 1),
+                "signature": manifest.replace('"signature":{', '"signature":{"key_id":"other",', 1),
+            }
+            for level, text in forged.items():
+                with self.subTest(level=level):
+                    self.assertNotEqual(text, manifest)
+                    output = BytesIO()
+                    with zipfile.ZipFile(output, "w") as target:
+                        target.writestr("a", b"x")
+                        target.writestr("nova-deployment.json", text)
+                    with self.assertRaises(ValueError):
+                        verify_package(output.getvalue(), b"k")
+
     def test_package_rejects_unknown_manifest_fields(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

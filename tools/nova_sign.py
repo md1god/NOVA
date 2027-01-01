@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from nova.app_policy import AccessibilityReport, PermissionPolicy, UpdateManifest, validate_permissions
-from nova.deployment import DeployArtifact, create_package, sign_manifest, verify_manifest_signature, verify_package
+from nova.deployment import DeployArtifact, load_strict_json, create_package, sign_manifest, verify_manifest_signature, verify_package
 
 
 def _key_from_env(name: str) -> bytes:
@@ -79,7 +79,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "sign":
-            document = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+            document = load_strict_json(Path(args.manifest).read_text(encoding="utf-8"))
             permissions_value = _permissions(document)
             result = sign_manifest(
                 _artifacts(document), args.signer, _key_from_env(args.key_env),
@@ -93,7 +93,7 @@ def main(argv=None) -> int:
             return 0
 
         if args.command == "package":
-            document = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+            document = load_strict_json(Path(args.manifest).read_text(encoding="utf-8"))
             permissions_value = _permissions(document)
             content = create_package(
                 args.root, _artifacts(document), args.signer, _key_from_env(args.key_env),
@@ -115,14 +115,14 @@ def main(argv=None) -> int:
             return 0
 
         if args.command == "verify-update":
-            raw = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+            raw = load_strict_json(Path(args.manifest).read_text(encoding="utf-8"))
             manifest = UpdateManifest(**raw)
             manifest.verify_payload(Path(args.payload).read_bytes())
             print(json.dumps({"verified": True, "app": manifest.app, "version": manifest.version}, sort_keys=True))
             return 0
 
         if args.command == "permission-check":
-            raw = json.loads(Path(args.policy).read_text(encoding="utf-8"))
+            raw = load_strict_json(Path(args.policy).read_text(encoding="utf-8"))
             policy = PermissionPolicy(set(raw.get("granted", [])))
             required = validate_permissions(raw.get("required", []))
             for permission in required:
@@ -131,7 +131,7 @@ def main(argv=None) -> int:
             return 0
 
         if args.command == "accessibility":
-            raw = json.loads(Path(args.audit).read_text(encoding="utf-8"))
+            raw = load_strict_json(Path(args.audit).read_text(encoding="utf-8"))
             report = AccessibilityReport.from_audit(
                 unlabeled_controls=raw.get("unlabeled_controls", []),
                 contrast_ratios=raw.get("contrast_ratios", []),
