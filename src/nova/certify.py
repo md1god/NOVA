@@ -16,6 +16,21 @@ def _check_i32(v: int) -> int:
     return v
 
 
+def _bool(v: Any) -> bool:
+    if not isinstance(v, bool):
+        raise ValueError(f'expected bool, got {type(v).__name__}')
+    return v
+
+
+def _scalar(v: Any) -> Any:
+    """Only the declared value types: bool, checked i32, or str."""
+    if isinstance(v, (bool, str)):
+        return v
+    if isinstance(v, int):
+        return _check_i32(v)
+    raise ValueError(f'unsupported value type: {type(v).__name__}')
+
+
 def _domains(vars_spec: dict) -> list[tuple[str, list[Any]]]:
     out = []
     for name, spec in vars_spec.items():
@@ -29,7 +44,7 @@ def _domains(vars_spec: dict) -> list[tuple[str, list[Any]]]:
                 raise ValueError('range too large or invalid')
             vals = list(range(lo, hi + 1))
         elif t == 'enum':
-            vals = list(spec['values'])
+            vals = [_scalar(v) for v in spec['values']]
             if not vals:
                 raise ValueError('empty enum domain')
         else:
@@ -42,25 +57,29 @@ def _eval(expr: Any, env: dict[str, Any]) -> Any:
     if isinstance(expr, dict) and 'var' in expr:
         return env[expr['var']]
     if isinstance(expr, dict) and 'const' in expr:
-        v = expr['const']
-        if isinstance(v, int) and not isinstance(v, bool):
-            return _check_i32(v)
-        return v
+        return _scalar(expr['const'])
     if not isinstance(expr, dict) or 'op' not in expr:
         raise ValueError('invalid expr')
     op = expr['op']
     if op == 'not':
-        return not bool(_eval(expr['arg'], env))
+        return not _bool(_eval(expr['arg'], env))
     if op in ('and','or'):
-        vals = [bool(_eval(a, env)) for a in expr['args']]
+        vals = [_bool(_eval(a, env)) for a in expr['args']]
         return all(vals) if op == 'and' else any(vals)
     if op == 'implies':
-        return (not bool(_eval(expr['left'], env))) or bool(_eval(expr['right'], env))
+        l = _bool(_eval(expr['left'], env))
+        r = _bool(_eval(expr['right'], env))
+        return (not l) or r
     if op in ('eq','ne','lt','le','gt','ge'):
         l, r = _eval(expr['left'], env), _eval(expr['right'], env)
+        if type(l) is not type(r):
+            raise ValueError('comparison operands must have the same type')
+        if op not in ('eq','ne') and type(l) is not int:
+            raise ValueError('ordering needs i32 operands')
         return {'eq':l==r,'ne':l!=r,'lt':l<r,'le':l<=r,'gt':l>r,'ge':l>=r}[op]
     if op in ('add','sub','mul'):
-        l, r = int(_eval(expr['left'], env)), int(_eval(expr['right'], env))
+        l, r = _eval(expr['left'], env), _eval(expr['right'], env)
+        _check_i32(l); _check_i32(r)
         v = {'add':l+r,'sub':l-r,'mul':l*r}[op]
         return _check_i32(v)
     raise ValueError(f'unsupported op: {op}')
@@ -86,7 +105,7 @@ def certify(spec: dict) -> dict:
     for values in product(*lists):
         env = dict(zip(names, values))
         checked += 1
-        ok = bool(_eval(prop, env))
+        ok = _bool(_eval(prop, env))
         if not ok:
             # reuse existing certificate model
             FiniteCertificate(kind='counterexample', property_name=str(spec.get('name','property')), domain_size=total, witness=env).validate()
