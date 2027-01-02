@@ -21,12 +21,14 @@ Explicitly out of subset v0: enums/match/handle/fn/repeat/contracts/capabilities
 ## What NOVA Text lacks for writing this compiler in NOVA
 Audited against current `src/nova/text.py` + `src/nova/core.py` + `src/nova/loops.py`:
 Already available (no new feature needed): `str`/`bytes` scalar types and string literals, array literals (flat),
-`fn` helpers, `struct`/`enum`/`match`, imports, and bounded `core.loop.fold` runtime loops over i32 state.
+`fn` helpers, `struct`/`enum`/`match`, imports, bounded `core.loop.fold` runtime loops over scalar and `str`/`bytes` state (#723),
+bounded string/bytes ops (`core.str.len/concat/get/slice/from_i32/parse_i32/from_bytes`, `core.bytes.from_str`, #724),
+and capability-gated file input in text (`capability ...: File.Read` + `core.file.read.bytes(... ) using ...`).
 
 Still missing for a compiler-in-NOVA:
-1. **String/byte operations**: only `core.str.eq` and `core.str.normalize_arabic.arabic_1` exist; no concat, length, slice, char-code/classification, or integer parsing/formatting.
-2. **Collections/records with data-dependent mutation or indexing**: no runtime-indexed array/bytes reads/writes or payload-carrying variants; `core.loop.fold` state is scalar-only.
-3. **Text-level source input**: runtime has capability-gated file primitives, but NOVA Text has no explicit, safe source-read binding for compiler input.
+1. **Richer string parsing helpers** (optional convenience): starts_with/index_of/split helpers are not built-ins; can be composed from existing len/get/slice/eq/loop but verbose.
+2. **General mutable/growable collections**: no dynamic list/append/map type. Bounded bytes/str + explicit index state is enough for a narrow line scanner, but not ergonomic.
+3. **Payload-carrying variants / richer AST records**: current struct/enum/match are usable for small fixed ASTs but not a general tree builder.
 4. **Structured diagnostics**: compiler errors need stable structured line/col/message values without changing existing error semantics.
 
 ## Small PR plan (each PR: one feature/slice, tests, full suite, CI green)

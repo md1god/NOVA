@@ -22,7 +22,7 @@ Tasks not marked complete because they require an independent party, real hardwa
   - `tools/ci-bootstrap-compare.yml` -> `.github/workflows/bootstrap-compare.yml` (Linux/macOS/Windows bootstrap rebuild-compare + report artifacts). No cross-runner CI run yet.
 
 ## Large / partially closeable (keep PARTIAL)
-- U15-2..U15-5: compiler-in-NOVA needs additional NOVA Text ops (see `docs/U15-SELF-HOST-PROPOSAL.md`); no self-rebuild or cross-runner CI evidence yet.
+- U15-2..U15-5: #723 added bounded runtime loops over str/bytes state; #724 added bounded str/bytes ops; file input/records/variants already exist. Still missing: a real (non-hardcoded) NOVA-in-NOVA compiler subset program + tests + recorded build/rebuild/compare evidence (U15-3/4). U15-5 cross-runner compare also blocked by workflow move (`tools/ci-bootstrap-compare.yml`).
 - U16-1..U16-5: only the minimal AArch64 QEMU prototype + local execution evidence exist; kernel/scheduler/filesystem/userland and CI hardware evidence remain.
 - U6-5 binding generator / ABI compatibility matrix: generator+tests exist, but cross-language/platform ABI matrix is incomplete.
 - Most S*/U* partial roadmap items: require either platform toolchains, hardware, external datasets, or broad spec+impl work; only small evidenced slices should be PR'd.
