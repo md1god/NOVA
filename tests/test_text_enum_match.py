@@ -81,6 +81,26 @@ graph main {
                 with self.assertRaises(NovaError):
                     execute_module_compiled(module, inputs={"p": tag})
 
+    def test_enum_variant_declaration_requires_i32_type(self):
+        # Enum tags are i32 values (match scrutinees are validated as i32).
+        # Non-i32 declarations must be rejected by the parser, not slip through
+        # as a mismatched const node.
+        for typ in ("i64", "u64", "f64", "bool", "str", "bytes"):
+            with self.subTest(typ=typ):
+                src = f"""
+module m
+enum E {{
+  A
+}}
+graph main {{
+  x: {typ} = E.A
+  out result = x
+}}
+"""
+                with self.assertRaises(NovaError) as ctx:
+                    parse_text(src)
+                self.assertIn("must be assigned to i32", str(ctx.exception))
+
     def test_arms_with_different_types_rejected(self):
         # one arm is bool literal, other i32 literal, declared as i32
         src = """
