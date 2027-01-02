@@ -5,14 +5,14 @@ on:
   pull_request:
     paths:
       - "embedded/qemu-aarch64/**"
-      - ".github/workflows/qemu-aarch64-prototype.yml"
+      - ".github/workflows/ci-qemu.yml"
   workflow_dispatch:
 jobs:
   qemu:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu qemu-system-arm make
       - name: Build
