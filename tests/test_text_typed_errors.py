@@ -1,6 +1,7 @@
 import json, unittest
 from nova.text import parse_text
 from nova.core import execute_module
+from nova.errors import NovaError
 
 class TextTypedErrorsTests(unittest.TestCase):
     def test_double_question_mark_rejected(self):
@@ -196,6 +197,54 @@ graph main {
         mod = parse_text(src)
         self.assertEqual(execute_module(mod, "main", {}, {"__ret": True, "__ret_2": 5}), {"result": 99})
         self.assertEqual(execute_module(mod, "main", {}, {"__ret": False, "__ret_2": 5}), {"result": 10})
+
+    def test_fail_guard_condition_must_be_bool_at_parse(self):
+        src = """
+module m
+enum E {
+  Bad
+}
+fn f(v: i32) -> i32 fails E {
+  when v fail Bad
+  r: i32 = core.i32.add.checked(left: v, right: v)
+  return r
+}
+graph main {
+  x: i32 = const 1
+  r: i32 = f(v: x) handle {
+    Bad => 0
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(NovaError) as ctx:
+            parse_text(src)
+        self.assertIn("bool", str(ctx.exception))
+
+    def test_fails_fn_body_cannot_read_caller_nodes(self):
+        src = """
+module m
+enum E {
+  Bad
+}
+fn f(v: i32) -> i32 fails E {
+  c: i32 = core.i32.add.checked(left: v, right: secret)
+  ok: bool = core.i32.eq(left: v, right: v)
+  when ok fail Bad
+  return c
+}
+graph main {
+  secret: i32 = const 5
+  x: i32 = const 1
+  r: i32 = f(v: x) handle {
+    Bad => 0
+  }
+  out result = r
+}
+"""
+        with self.assertRaises(NovaError) as ctx:
+            parse_text(src)
+        self.assertIn("cannot use 'secret.value'", str(ctx.exception))
 
     def test_handle_prelude_does_not_collide_with_caller_suffix_name(self):
         # Prelude local `tmp` is lowered as `call__tmp` in the caller graph;
