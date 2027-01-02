@@ -23,6 +23,7 @@ Updated: 2026-04 (autonomous run)
 ## Roadmap
 - 53 partial tasks remain (tools/roadmap_progress.py at last check). No task marked complete without full evidence.
 - External/hardware/independent-party items listed in docs/BLOCKED.md.
+- GPU evidence notebook added: docs/colab/gpu_benchmarks.ipynb (needs human-run output; does not close GPU tasks).
 
 ## Resume
 1. Pick a small software-closeable partial roadmap slice with a concrete failing/negative test or verifiable artifact.
