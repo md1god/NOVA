@@ -1,0 +1,147 @@
+module nova_compiler_tokenizer
+
+graph main {
+  input source: str
+  zero: i32 = const 0
+  n: i32 = core.str.len(value: source)
+  acc0: str = const "["
+  t: bool = const true
+  f: bool = const false
+  m0: i32 = const 0
+  empty: str = const ""
+  out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, @body: step, @max_iters: 5000000, @result: acc)
+  rbrack: str = const "]"
+  final: str = core.str.concat(left: out_json, right: rbrack)
+  out json = final
+}
+
+graph step {
+  input i: i32
+  input src: str
+  input n: i32
+  input acc: str
+  input first: bool
+  input mode: i32
+  input name: str
+
+  zero: i32 = const 0
+  one: i32 = const 1
+  cont: bool = core.i32.lt(left: i, right: n)
+  safe: i32 = core.bool.select(condition: cont, if_true: i, if_false: zero)
+  ch: i32 = core.str.get(value: src, index: safe)
+  next_i: i32 = core.i32.add.checked(left: safe, right: one)
+  end_idx: i32 = core.bool.select(condition: cont, if_true: next_i, if_false: safe)
+  chs: str = core.str.slice(value: src, start: safe, end: end_idx)
+
+  nl: i32 = const 10
+  sp: i32 = const 32
+  tab: i32 = const 9
+  cr: i32 = const 13
+  rbracec: i32 = const 125
+  is_nl: bool = core.i32.eq(left: ch, right: nl)
+  is_sp: bool = core.i32.eq(left: ch, right: sp)
+  is_tab: bool = core.i32.eq(left: ch, right: tab)
+  is_cr: bool = core.i32.eq(left: ch, right: cr)
+  is_ws: bool = core.bool.or(left: is_sp, right: is_tab)
+  is_ws2: bool = core.bool.or(left: is_ws, right: is_cr)
+  is_rbrace: bool = core.i32.eq(left: ch, right: rbracec)
+  not_nl: bool = core.bool.not(value: is_nl)
+  not_ws: bool = core.bool.not(value: is_ws2)
+
+  # modes: 0=line_start,1=mod_name,2=graph_name,3=skip_to_nl
+  M_LINE: i32 = const 0
+  M_MOD: i32 = const 1
+  M_GRAPH: i32 = const 2
+  M_SKIP: i32 = const 3
+  is_line: bool = core.i32.eq(left: mode, right: M_LINE)
+  is_mod: bool = core.i32.eq(left: mode, right: M_MOD)
+  is_graph: bool = core.i32.eq(left: mode, right: M_GRAPH)
+  is_skip: bool = core.i32.eq(left: mode, right: M_SKIP)
+
+  empty: str = const ""
+  true_v: bool = const true
+  false_v: bool = const false
+  comma_s: str = const ","
+  qend: str = const "\"}"
+
+  # line mode
+  line_nl: bool = core.bool.and(left: is_line, right: is_nl)
+  line_rbrace: bool = core.bool.and(left: is_line, right: is_rbrace)
+  line_other: bool = core.bool.and(left: is_line, right: not_ws)
+  line_other2: bool = core.bool.and(left: line_other, right: not_nl)
+  not_rbrace: bool = core.bool.not(value: is_rbrace)
+  line_other3: bool = core.bool.and(left: line_other2, right: not_rbrace)
+  tok_plus: str = core.str.concat(left: name, right: chs)
+
+  kw_module: str = const "module"
+  kw_graph: str = const "graph"
+  is_tok_module: bool = core.str.eq(left: name, right: kw_module)
+  is_tok_graph: bool = core.str.eq(left: name, right: kw_graph)
+  line_sep: bool = core.bool.and(left: is_line, right: is_sp)
+  to_mod: bool = core.bool.and(left: line_sep, right: is_tok_module)
+  to_graph: bool = core.bool.and(left: line_sep, right: is_tok_graph)
+
+  sep_any: bool = core.bool.or(left: to_mod, right: to_graph)
+  line_accum: bool = core.bool.and(left: line_other3, right: not_ws)
+  name_l: str = core.bool.select(condition: line_accum, if_true: tok_plus, if_false: name)
+  name_l2: str = core.bool.select(condition: sep_any, if_true: empty, if_false: name_l)
+
+  mode_l: i32 = core.bool.select(condition: to_mod, if_true: M_MOD, if_false: M_LINE)
+  mode_l2: i32 = core.bool.select(condition: to_graph, if_true: M_GRAPH, if_false: mode_l)
+
+  # end brace
+  end_json: str = const "{\"kind\":\"end\"}"
+  acc_sep: str = core.str.concat(left: acc, right: comma_s)
+  acc_end0: str = core.bool.select(condition: first, if_true: acc, if_false: acc_sep)
+  acc_end: str = core.str.concat(left: acc_end0, right: end_json)
+  acc_l: str = core.bool.select(condition: line_rbrace, if_true: acc_end, if_false: acc)
+  first_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: first)
+  mode_l3: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l2)
+
+  # module name
+  mod_nl: bool = core.bool.and(left: is_mod, right: is_nl)
+  mod_char: bool = core.bool.and(left: is_mod, right: not_nl)
+  name_plus_m: str = core.str.concat(left: name_l2, right: chs)
+  name_m: str = core.bool.select(condition: mod_char, if_true: name_plus_m, if_false: name_l2)
+  mod_a: str = const "{\"kind\":\"module\",\"name\":\""
+  mod_b: str = core.str.concat(left: mod_a, right: name_m)
+  mod_json: str = core.str.concat(left: mod_b, right: qend)
+  acc_msep: str = core.str.concat(left: acc_l, right: comma_s)
+  acc_m0: str = core.bool.select(condition: first_l, if_true: acc_l, if_false: acc_msep)
+  acc_m1: str = core.str.concat(left: acc_m0, right: mod_json)
+  acc_m: str = core.bool.select(condition: mod_nl, if_true: acc_m1, if_false: acc_l)
+  first_m: bool = core.bool.select(condition: mod_nl, if_true: false_v, if_false: first_l)
+  mode_m: i32 = core.bool.select(condition: mod_nl, if_true: M_LINE, if_false: M_MOD)
+  mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l3)
+  name_m2: str = core.bool.select(condition: mod_nl, if_true: empty, if_false: name_m)
+
+  # graph name
+  graph_sp: bool = core.bool.and(left: is_graph, right: is_sp)
+  graph_char: bool = core.bool.and(left: is_graph, right: not_ws)
+  graph_char2: bool = core.bool.and(left: graph_char, right: not_nl)
+  name_plus_g: str = core.str.concat(left: name_m2, right: chs)
+  name_g: str = core.bool.select(condition: graph_char2, if_true: name_plus_g, if_false: name_m2)
+  g_a: str = const "{\"kind\":\"graph\",\"name\":\""
+  g_b: str = core.str.concat(left: g_a, right: name_g)
+  g_json: str = core.str.concat(left: g_b, right: qend)
+  acc_gsep: str = core.str.concat(left: acc_m, right: comma_s)
+  acc_g0: str = core.bool.select(condition: first_m, if_true: acc_m, if_false: acc_gsep)
+  acc_g1: str = core.str.concat(left: acc_g0, right: g_json)
+  acc_g: str = core.bool.select(condition: graph_sp, if_true: acc_g1, if_false: acc_m)
+  first_g: bool = core.bool.select(condition: graph_sp, if_true: false_v, if_false: first_m)
+  mode_g: i32 = core.bool.select(condition: graph_sp, if_true: M_SKIP, if_false: M_GRAPH)
+  mode_g2: i32 = core.bool.select(condition: is_graph, if_true: mode_g, if_false: mode_m2)
+  name_g2: str = core.bool.select(condition: graph_sp, if_true: empty, if_false: name_g)
+
+  # skip to nl
+  skip_nl: bool = core.bool.and(left: is_skip, right: is_nl)
+  mode_s: i32 = core.bool.select(condition: skip_nl, if_true: M_LINE, if_false: M_SKIP)
+  mode_s2: i32 = core.bool.select(condition: is_skip, if_true: mode_s, if_false: mode_g2)
+
+  out continue = cont
+  out next_i = next_i
+  out next_acc = acc_g
+  out next_first = first_g
+  out next_mode = mode_s2
+  out next_name = name_g2
+}
