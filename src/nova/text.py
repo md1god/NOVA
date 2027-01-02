@@ -500,6 +500,9 @@ def parse_text(source: str) -> dict[str, Any]:
     structs: dict[str, dict[str, str]] = {}
     struct_current: dict[str, Any] | None = None
     aliases: dict[str, str] = {}  # name.field -> node_ref
+    alias_bases: set[str] = set()
+    seen_ids: set[str] = set()
+    tracked_nodes = 0
     enums: dict[str, list[str]] = {}  # name -> [variants]
     enum_current: dict[str, Any] | None = None
     match_current: dict[str, Any] | None = None
@@ -992,7 +995,16 @@ def parse_text(source: str) -> dict[str, Any]:
                 ]
                 pending_helper_graphs.append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": ret_id + ".value"}})
 
+    def _duplicate_name(node_id: str) -> bool:
+        return node_id in seen_ids or node_id in alias_bases
+
     for line_no, line in _expand(source):
+        if graph is not None and len(graph["nodes"]) != tracked_nodes:
+            for node in graph["nodes"][tracked_nodes:]:
+                nid = node.get("id")
+                if type(nid) is str:
+                    seen_ids.add(nid)
+            tracked_nodes = len(graph["nodes"])
         if enum_current is not None:
             if line == '}':
                 if not enum_current['variants']:
@@ -1114,13 +1126,31 @@ def parse_text(source: str) -> dict[str, Any]:
             match = _GRAPH.match(line)
             if match:
                 aliases.clear()  # Struct aliases are scoped to their graph.
+                alias_bases.clear()
+                seen_ids.clear()
+                tracked_nodes = 0
                 graph = {"name": match.group(1), "nodes": [], "outputs": {}}
                 continue
             raise _error(line_no, f"expected 'module NAME', 'fn NAME(...) -> TYPE {{', or 'graph NAME {{', got {line!r}.")
 
         if line == "}":
+            post_ids: set[str] = set()
+            for node in graph["nodes"]:
+                nid = node.get("id")
+                if type(nid) is str:
+                    if nid in post_ids:
+                        raise _error(line_no, f"duplicate graph value name {nid!r} (duplicate node id).")
+                    post_ids.add(nid)
             module["graphs"].append(graph)
             if pending_helper_graphs:
+                for hg in pending_helper_graphs:
+                    seen_h: set[str] = set()
+                    for node in hg.get("nodes", []):
+                        nid = node.get("id")
+                        if type(nid) is str:
+                            if nid in seen_h:
+                                raise _error(line_no, f"duplicate graph value name {nid!r} (duplicate node id).")
+                            seen_h.add(nid)
                 module["graphs"].extend(pending_helper_graphs)
                 pending_helper_graphs.clear()
             graph = None
@@ -1128,8 +1158,8 @@ def parse_text(source: str) -> dict[str, Any]:
         match = _INPUT.match(line)
         if match:
             node_id, value_type, low, high, refined_name = match.groups()
-            if any(key.startswith(node_id + ".") for key in aliases):
-                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+            if _duplicate_name(node_id):
+                raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
             attributes = {} if refined_name is None else {
                 "refinement": {"name": refined_name, "min": int(low), "max": int(high)}}
             graph["nodes"].append({"id": node_id, "op": "core.input", "version": 1, "inputs": {},
@@ -1178,14 +1208,16 @@ def parse_text(source: str) -> dict[str, Any]:
                         raise _error(line_no, f"unknown variant {vname!r} in enum {ename!r}.")
                     if vtype != "i32":
                         raise _error(line_no, f"enum variant {ename}.{vname} must be assigned to i32, got {vtype!r}.")
+                    if _duplicate_name(nid):
+                        raise _error(line_no, f"duplicate graph value name {nid!r} (duplicate node id).")
                     tag = enums[ename].index(vname)
                     graph["nodes"].append({"id":nid,"op":"core.const","version":1,"inputs":{},"outputs":{"value":vtype},"attributes":{"value":tag}})
                     continue
         match = _CONST.match(line)
         if match:
             node_id, value_type, raw = match.groups()
-            if any(key.startswith(node_id + ".") for key in aliases):
-                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+            if _duplicate_name(node_id):
+                raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
             attributes = {}
             if value_type in ("i32", "i64", "u64"):  # `const 5 in 1..12 as Month` declares a refinement
                 split = _CONST_REFINE.match(raw)
@@ -1219,10 +1251,8 @@ def parse_text(source: str) -> dict[str, Any]:
                 ctor_args = _arguments(args, line_no)
                 if set(ctor_args.keys()) != set(sdef.keys()):
                     raise _error(line_no, f"struct {ctor_name!r} expects fields {list(sdef.keys())!r}.")
-                if any(node.get("id") == node_id for node in graph["nodes"]) or any(
-                    key.startswith(node_id + ".") for key in aliases
-                ):
-                    raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                if _duplicate_name(node_id):
+                    raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
                 resolved_fields: dict[str, str] = {}
                 for fname, ftype in sdef.items():
                     ref = _resolve_alias(ctor_args[fname], aliases)
@@ -1237,12 +1267,14 @@ def parse_text(source: str) -> dict[str, Any]:
                     resolved_fields[fname] = ref
                 for fname, ref in resolved_fields.items():
                     aliases[f"{node_id}.{fname}"] = ref
+                alias_bases.add(node_id)
+                seen_ids.add(node_id)
                 continue
         match = _NODE.match(line)
         if match:
             node_id, value_type, op, args, using = match.groups()
-            if any(key.startswith(node_id + ".") for key in aliases):
-                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+            if _duplicate_name(node_id):
+                raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
             attributes: dict[str, Any] = {}
             if op == "core.loop.fold":  # attributes are written @body: g, @max_iters: N, @result: s
                 kept = []

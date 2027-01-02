@@ -60,15 +60,14 @@ class LoadAndValidationRulesTests(unittest.TestCase):
             validate_module(module)
 
     def test_duplicate_node_ids_are_rejected(self):
-        module = parse_text("""module m
+        with self.assertRaisesRegex(NovaError, "duplicate node id"):
+            parse_text("""module m
 graph main {
   a: i32 = const 1
   a: i32 = const 2
   out a = a
 }
 """)
-        with self.assertRaisesRegex(NovaError, "duplicate node id"):
-            validate_module(module)
 
     def test_unknown_node_field_is_rejected(self):
         module = {"format": "nova.graph/0.1", "module": "m", "graphs": [
