@@ -3,7 +3,7 @@
 Tasks not marked complete because they require an independent party, real hardware, paid/cloud resources I cannot use, or a large scope that cannot be honestly closed by a small code slice. Evidence/what is needed is listed so work can resume.
 
 ## Needs real hardware / human-run evidence
-- GPU-bound tasks (CUDA/Metal/ROCm/WebGPU performance or device conformance): need a human-run result. Prepare/run Colab notebook where possible; attach output/logs.
+- GPU-bound tasks (CUDA/Metal/ROCm/WebGPU performance or device conformance): need a human-run result. Colab evidence notebook: `docs/colab/gpu_benchmarks.ipynb` (run on Colab GPU runtime and paste full output/logs). Tasks remain PARTIAL until real output is attached.
 - Android/iOS native packaging/signing/device runtime: needs real device/SDK signing; CI can build some artifacts but device acceptance is external.
 - Hardware-backed keystore / Secure Enclave / TPM claims: need real hardware.
 - Performance claims above CI runners (SIMD/AVX-512/GPU throughput, memory contention on target machines): need target hardware measurements.
