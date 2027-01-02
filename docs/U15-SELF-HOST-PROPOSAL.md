@@ -19,13 +19,15 @@ Subset v0 (proposed):
 Explicitly out of subset v0: enums/match/handle/fn/repeat/contracts/capabilities/arrays/strings/files.
 
 ## What NOVA Text lacks for writing this compiler in NOVA
-1. **Strings / bytes as first-class data**: no string type/literals/ops in NOVA Text; compiler needs token/text handling.
-2. **Collections**: no list/array/map value constructors or indexing in NOVA Text for token/AST storage.
-3. **Runtime loops / iteration**: `repeat` is compile-time unroll only; compiler needs runtime iteration over input length/tokens.
-4. **File input**: no text-level file read capability binding for source loading (runtime has file capabilities, but text surface is missing a safe, explicit path).
-5. **Structured records/variants for AST**: enums exist but are tag-only (i32); no payload-carrying variants/records.
-6. **Parsing helpers**: char classification, slicing, integer parsing/formatting as NOVA ops.
-7. **Deterministic error surface**: compiler needs structured, stable error values (line/col/message) without changing existing error behavior.
+Audited against current `src/nova/text.py` + `src/nova/core.py` + `src/nova/loops.py`:
+Already available (no new feature needed): `str`/`bytes` scalar types and string literals, array literals (flat),
+`fn` helpers, `struct`/`enum`/`match`, imports, and bounded `core.loop.fold` runtime loops over i32 state.
+
+Still missing for a compiler-in-NOVA:
+1. **String/byte operations**: only `core.str.eq` and `core.str.normalize_arabic.arabic_1` exist; no concat, length, slice, char-code/classification, or integer parsing/formatting.
+2. **Collections/records with data-dependent mutation or indexing**: no runtime-indexed array/bytes reads/writes or payload-carrying variants; `core.loop.fold` state is scalar-only.
+3. **Text-level source input**: runtime has capability-gated file primitives, but NOVA Text has no explicit, safe source-read binding for compiler input.
+4. **Structured diagnostics**: compiler errors need stable structured line/col/message values without changing existing error semantics.
 
 ## Small PR plan (each PR: one feature/slice, tests, full suite, CI green)
 1. **Docs/proposal** (this doc) + backlog entries.

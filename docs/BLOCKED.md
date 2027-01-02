@@ -15,7 +15,15 @@ Tasks not marked complete because they require an independent party, real hardwa
 ## Needs external services / credentials (not used)
 - Payments, cloud resources, app store publishing, signing keys not in repo: not performed.
 
+## Needs maintainer workflow-file permission
+- The API token cannot push `.github/workflows/*`. Templates are in-repo and must be copied by a maintainer:
+  - `mobile/android/ci-android-emulator.yml` -> `.github/workflows/android-emulator.yml` (APK artifact + Android emulator smoke test on GitHub Actions). A prebuilt debug APK is already shipped at `mobile/android/dist/nova-demo-debug.apk` and was installed/launched on a local emulator in the Codespace; Actions emulator evidence is still pending.
+  - `embedded/qemu-aarch64/ci-qemu.yml` -> `.github/workflows/qemu-aarch64-prototype.yml` (build + run bare-metal QEMU prototype in CI). Local Codespace build + QEMU 8.2.2 execution evidence exists (UART markers `NOVA_SVC_BEFORE`, `NOVA_SVC_OK`, `NOVA_QEMU_OK`); CI evidence is pending.
+  - `tools/ci-bootstrap-compare.yml` -> `.github/workflows/bootstrap-compare.yml` (Linux/macOS/Windows bootstrap rebuild-compare + report artifacts). No cross-runner CI run yet.
+
 ## Large / partially closeable (keep PARTIAL)
+- U15-2..U15-5: compiler-in-NOVA needs additional NOVA Text ops (see `docs/U15-SELF-HOST-PROPOSAL.md`); no self-rebuild or cross-runner CI evidence yet.
+- U16-1..U16-5: only the minimal AArch64 QEMU prototype + local execution evidence exist; kernel/scheduler/filesystem/userland and CI hardware evidence remain.
 - U6-5 binding generator / ABI compatibility matrix: generator+tests exist, but cross-language/platform ABI matrix is incomplete.
 - Most S*/U* partial roadmap items: require either platform toolchains, hardware, external datasets, or broad spec+impl work; only small evidenced slices should be PR'd.
 

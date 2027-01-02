@@ -1,32 +1,52 @@
 # PROGRESS (resumable)
 
-Updated: 2026-04 (autonomous run)
+Updated: 2026-01-02 (autonomous run)
 
 ## Main
-- main includes merged hardening PRs: #694 #695 #696 #697 #698 #699 #700 #701 #702.
+- Hardening merged: #694 #695 #696 #698 #699 #700 #702.
+- Self-hosting/emulator/mobile merged: #705 #706 #707 #708 #709 #710 #711 #712.
 
-## Merged (this run)
-- #694 fix(wasm): reject negative/bool uleb128 input — repro: _uleb(-1) hung (exit 124). Suite Ran 2307 EXIT:0. CI green.
-- #695 fix(deployment): enforce zip limits in verify_package — repro: no entry/count/size bounds. Suite Ran 2308 EXIT:0. CI green.
-- #696 fix(packages): validate resolved payload name/version — repro: tampered payload returned wrong name/version. Suite rerun Ran 2307 EXIT:0. CI green.
+## Merged hardening (this run)
+- #694 fix(wasm): reject negative/bool uleb128 input — repro: _uleb(-1) hung (exit 124). Suite Ran 2307 EXIT:0.
+- #695 fix(deployment): enforce zip limits in verify_package — repro: no entry/count/size bounds. Suite Ran 2308 EXIT:0.
+- #696 fix(packages): validate resolved payload name/version — repro: tampered payload returned wrong name/version. Suite rerun Ran 2307 EXIT:0.
 - #697 docs: PROGRESS/AUDIT-BACKLOG.
-- #698 fix(supply-chain): verify lock digest before provenance — repro: tampered lock_sha256 accepted. Suite Ran 2308 EXIT:0. CI green.
-- #699 fix(core): reject oversized inline module before UTF-8 encode — repro: size checked only after encode. Suite Ran 2310 EXIT:0. CI green.
-- #700 fix(text): route ref-arm match helper through pending_helper_graphs. Suite Ran 2310 EXIT:0. CI green.
+- #698 fix(supply-chain): verify lock digest before provenance — repro: tampered lock_sha256 accepted. Suite Ran 2308 EXIT:0.
+- #699 fix(core): reject oversized inline module before UTF-8 encode — repro: size checked only after encode. Suite Ran 2310 EXIT:0.
+- #700 fix(text): route ref-arm match helper through pending_helper_graphs. Suite Ran 2310 EXIT:0.
 - #701 docs: progress/backlog update.
-- #702 fix(text): avoid __ret node-id collision in match/handle helpers — repro: graph input named __ret collided with helper internal __ret. Suite Ran 2314 EXIT:0. CI green.
+- #702 fix(text): avoid __ret node-id collision in match/handle helpers — repro: graph input named __ret collided. Suite Ran 2314 EXIT:0.
+
+## Merged U15/U16/mobile slices (all CI green + full suite EXIT:0 before merge)
+- #705 docs: U15 self-hosting compiler-subset proposal.
+- #706 U15-1 slice: Rust compiler subset v0 (`bootstrap/compiler_rs/`) compiles `bootstrap/nova/core_subset.nova` to canonical graph JSON; test executes it via reference runtime. Suite Ran 2315.
+- #707 mobile: minimal Android demo project + phone install steps + emulator workflow template. Suite Ran 2314.
+- #708 U16 slice: minimal AArch64 QEMU bare-metal prototype printing `NOVA_QEMU_OK` over UART + workflow template. Suite Ran 2316.
+- #709 U15-1/3/5 slice: bootstrap stage3 compiles subset via Rust compiler, executes emitted graph, compares expected outputs. Suite Ran 2315.
+- #710 U15-5 slice: cross-runner bootstrap compare workflow template + evidence requirements doc. Suite Ran 2316.
+- #711 mobile: prebuilt debug APK `mobile/android/dist/nova-demo-debug.apk` (SHA-256 `5a0b078bfa3d40db4b9fa684259337710391f2525fa1366688a1dbb1ba344d71`) + README direct download/install steps + BUILD-EVIDENCE. Built in Codespace (JDK 17, Gradle 8.7, SDK 34); `aapt`/`apksigner` verified; installed and launched on a local Android 10 (API 29, x86_64) emulator (`MainActivity` resumed). Suite Ran 2316.
+- #712 U16-2 slice: AArch64 exception vector table + `SVC #0` handling (`VBAR_EL1`, Current EL SPx sync, `ERET`) in the QEMU prototype; serial output `NOVA_SVC_BEFORE`, `NOVA_SVC_OK`, `NOVA_QEMU_OK`. Built with aarch64-linux-gnu-gcc, ran under QEMU 8.2.2, test passed in Codespace. Suite Ran 2316.
+
+## Evidence / limits (do not mark complete without full evidence)
+- U15-1/2/3/4/5 remain PARTIAL: only Rust subset compiler v0 + bootstrap compare stages + cross-runner workflow template exist. No NOVA-in-NOVA compiler yet (missing language ops listed in `docs/U15-SELF-HOST-PROPOSAL.md`), no rebuild-with-built-compiler chain, and no executed Linux/macOS/Windows CI comparison.
+- U16-1..U16-5 remain PARTIAL: minimal AArch64 QEMU prototype now has startup, linker script, UART device access, vector table and SVC round-trip with real QEMU execution evidence locally; no CI job executed yet, no kernel/scheduler/filesystem/userland.
+- Mobile: prebuilt APK delivered and local emulator launch verified; GitHub Actions emulator job/artifact not executed because `.github/workflows/*` cannot be pushed with current token. Template: `mobile/android/ci-android-emulator.yml`.
+- Workflow templates waiting for maintainer move into `.github/workflows/`: `mobile/android/ci-android-emulator.yml`, `embedded/qemu-aarch64/ci-qemu.yml`, `tools/ci-bootstrap-compare.yml`.
+- QEMU CI/local evidence recorded in `docs/changes/U16-1.md`, `U16-2.md`, `U16-3.md`; APK evidence in `mobile/android/BUILD-EVIDENCE.md`.
+- No tests weakened; no spec edits; no secrets/payments/cloud resources.
 
 ## Hardening status
 - Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text __ret collision.
-- Not reproduced/safely fixable (recorded): core.load_module string-path reads file (CLI depends), text.py handle/fails scope leak, text.py name__local collision, text.py Enum.Variant non-i32 type. See docs/AUDIT-BACKLOG.md.
+- Not reproduced/safely fixable (recorded): core.load_module string-path reads file (CLI depends), text.py handle/fails scope leak, text.py name__local collision, text.py Enum.Variant non-i32 type. See `docs/AUDIT-BACKLOG.md`.
 
 ## Roadmap
-- 53 partial tasks remain (tools/roadmap_progress.py at last check). No task marked complete without full evidence.
-- External/hardware/independent-party items listed in docs/BLOCKED.md.
-- GPU evidence notebook added: docs/colab/gpu_benchmarks.ipynb (needs human-run output; does not close GPU tasks).
+- Remaining partial tasks listed by `tools/roadmap_progress.py`; no task marked complete without full evidence.
+- External/hardware/independent-party items listed in `docs/BLOCKED.md`.
+- GPU evidence notebook: `docs/colab/gpu_benchmarks.ipynb` (needs human-run output; does not close GPU tasks).
 
 ## Resume
-1. Pick a small software-closeable partial roadmap slice with a concrete failing/negative test or verifiable artifact.
-2. One PR per task/file; full suite + CI green before merge.
-3. Keep tasks PARTIAL unless every acceptance item has evidence.
-4. Do not weaken tests; no spec edits; no secrets/payments/cloud resources.
+1. Maintainer moves workflow templates into `.github/workflows/` to get real Actions evidence for Android emulator, QEMU boot, and Linux/macOS/Windows bootstrap compare.
+2. For U15-2, add needed NOVA Text ops (strings/bytes/collections/file input) in small PRs with old-program regression tests, then implement the compiler subset in NOVA.
+3. For U16, extend QEMU prototype (IRQ/timer, memory map, minimal scheduler) with runnable tests; keep PARTIAL until CI + full acceptance evidence.
+4. Pick any small software-closeable partial roadmap slice with concrete failing/negative test or verifiable artifact; one PR per task/file; full suite + CI green before merge.
+5. Do not weaken tests; no spec edits; no secrets/payments/cloud resources.
