@@ -1,6 +1,6 @@
 # Android demo APK build evidence
 
-Date: 2026-01-02 (Codespace, Linux x86_64)
+Date: 2027-01-02 (Codespace, Linux x86_64); APK built 05:57 UTC
 
 ## Toolchain
 - JDK 17 (`openjdk-17-jdk-headless`)
