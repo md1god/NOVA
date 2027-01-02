@@ -57,6 +57,21 @@ graph main {
 
 
 
+
+class MemoryEstimateTests(unittest.TestCase):
+    def test_non_ascii_string_estimate_is_conservative(self):
+        # "é" is 1 code point but 2 bytes in UTF-8; estimate must not undercount bytes.
+        module = parse_text("""module m
+graph main {
+  s: str = const "é"
+  out s = s
+}
+""")
+        from nova.limits import Budgets, BudgetMeter, BudgetExceeded
+        with self.assertRaises(BudgetExceeded):
+            execute_module(module, None, None, {}, budget_meter=BudgetMeter(Budgets(memory_bytes=1)))
+
+
 class MemoryBudgetTests(unittest.TestCase):
     def test_cells_budget_fails_closed(self):
         # inputs x and y hold 5 cells each; constants and results add more.

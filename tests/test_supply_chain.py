@@ -23,6 +23,8 @@ class SupplyChainTests(unittest.TestCase):
 
     def test_bad_hash(self):
         with self.assertRaises(ValueError): make_lock([Dependency('a','1','bad')])
+        with self.assertRaises(ValueError): Dependency('a','1','g'*64).validate()
+        with self.assertRaises(ValueError): sign_digest('g'*64, b'k')
 
     def test_sbom_and_provenance(self):
         deps=[Dependency('lib','2.0','a'*64, license='Apache-2.0')]

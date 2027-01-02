@@ -131,6 +131,20 @@ class DeployTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         verify_package(output.getvalue(), b"k")
 
+
+    def test_create_package_enforces_size_limits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "a.bin").write_bytes(b"x")
+            artifact = DeployArtifact("a", "a.bin", hashlib.sha256(b"x").hexdigest())
+            import nova.deployment as dep
+            old = dep.MAX_PACKAGE_ENTRY_BYTES
+            try:
+                dep.MAX_PACKAGE_ENTRY_BYTES = 0
+                with self.assertRaisesRegex(ValueError, "too large"):
+                    create_package(root, [artifact], "ci", KEY)
+            finally:
+                dep.MAX_PACKAGE_ENTRY_BYTES = old
     def test_package_rejects_unknown_manifest_fields(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

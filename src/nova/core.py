@@ -908,10 +908,13 @@ def default_graph_name(names: Sequence[str]) -> str:
 
 def _estimated_result_bytes(value: Any) -> int:
     """Conservative retained-result estimate for the host sandbox memory meter."""
-    if isinstance(value, (bytes, bytearray, str)):
+    if isinstance(value, (bytes, bytearray)):
         return max(1, len(value))
+    if isinstance(value, str):
+        # Conservative: UTF-8 can be up to 4 bytes per code point.
+        return max(1, len(value.encode("utf-8", errors="surrogatepass")))
     if isinstance(value, (tuple, list)):
-        return 16 + sum(_estimated_result_bytes(item) for item in value)
+        return 64 + sum(8 + _estimated_result_bytes(item) for item in value)
     return 16
 
 
