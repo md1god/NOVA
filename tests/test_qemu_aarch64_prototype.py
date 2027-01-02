@@ -16,6 +16,8 @@ class QemuAarch64PrototypeTests(unittest.TestCase):
              "-nographic", "-kernel", "kernel.elf", "-serial", "file:serial.log"],
             cwd=DIR, capture_output=True, text=True)
         log = (DIR / "serial.log").read_text(encoding="utf-8", errors="ignore")
+        self.assertIn("NOVA_SVC_BEFORE", log)
+        self.assertIn("NOVA_SVC_OK", log)
         self.assertIn("NOVA_QEMU_OK", log)
 
 if __name__ == "__main__":
