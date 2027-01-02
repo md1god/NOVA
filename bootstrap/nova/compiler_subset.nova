@@ -9,7 +9,8 @@ graph main {
   f: bool = const false
   m0: i32 = const 0
   empty: str = const ""
-  out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, @body: step, @max_iters: 5000000, @result: acc)
+  lbrace: str = const "{"
+  out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, op: empty, args: lbrace, argname: empty, argval: empty, argfirst: t, refdot: f, @body: step, @max_iters: 5000000, @result: acc)
   rbrack: str = const "]"
   final: str = core.str.concat(left: out_json, right: rbrack)
   out json = final
@@ -23,6 +24,14 @@ graph step {
   input first: bool
   input mode: i32
   input name: str
+  input typ: str
+  input val: str
+  input op: str
+  input args: str
+  input argname: str
+  input argval: str
+  input argfirst: bool
+  input refdot: bool
 
   zero: i32 = const 0
   one: i32 = const 1
@@ -37,72 +46,124 @@ graph step {
   sp: i32 = const 32
   tab: i32 = const 9
   cr: i32 = const 13
+  colon: i32 = const 58
+  eqc: i32 = const 61
+  lparen: i32 = const 40
+  rparen: i32 = const 41
+  comma: i32 = const 44
   rbracec: i32 = const 125
+  dot: i32 = const 46
   is_nl: bool = core.i32.eq(left: ch, right: nl)
   is_sp: bool = core.i32.eq(left: ch, right: sp)
   is_tab: bool = core.i32.eq(left: ch, right: tab)
   is_cr: bool = core.i32.eq(left: ch, right: cr)
   is_ws: bool = core.bool.or(left: is_sp, right: is_tab)
   is_ws2: bool = core.bool.or(left: is_ws, right: is_cr)
+  is_colon: bool = core.i32.eq(left: ch, right: colon)
+  is_eq: bool = core.i32.eq(left: ch, right: eqc)
+  is_lparen: bool = core.i32.eq(left: ch, right: lparen)
+  is_rparen: bool = core.i32.eq(left: ch, right: rparen)
+  is_comma: bool = core.i32.eq(left: ch, right: comma)
   is_rbrace: bool = core.i32.eq(left: ch, right: rbracec)
+  is_dot: bool = core.i32.eq(left: ch, right: dot)
   not_nl: bool = core.bool.not(value: is_nl)
   not_ws: bool = core.bool.not(value: is_ws2)
 
-  # modes: 0=line_start,1=mod_name,2=graph_name,3=skip_to_nl
   M_LINE: i32 = const 0
   M_MOD: i32 = const 1
   M_GRAPH: i32 = const 2
   M_SKIP: i32 = const 3
+  M_OUT_NAME: i32 = const 4
+  M_OUT_REF: i32 = const 5
+  M_INP_NAME: i32 = const 6
+  M_INP_TYPE: i32 = const 7
+  M_DECL_TYPE: i32 = const 8
+  M_RHS: i32 = const 9
+  M_CONST_VAL: i32 = const 10
+  M_ARG_NAME: i32 = const 11
+  M_ARG_VAL: i32 = const 12
+  M_CALL_END: i32 = const 13
+
   is_line: bool = core.i32.eq(left: mode, right: M_LINE)
   is_mod: bool = core.i32.eq(left: mode, right: M_MOD)
   is_graph: bool = core.i32.eq(left: mode, right: M_GRAPH)
   is_skip: bool = core.i32.eq(left: mode, right: M_SKIP)
+  is_out_name: bool = core.i32.eq(left: mode, right: M_OUT_NAME)
+  is_out_ref: bool = core.i32.eq(left: mode, right: M_OUT_REF)
+  is_inp_name: bool = core.i32.eq(left: mode, right: M_INP_NAME)
+  is_inp_type: bool = core.i32.eq(left: mode, right: M_INP_TYPE)
+  is_decl_type: bool = core.i32.eq(left: mode, right: M_DECL_TYPE)
+  is_rhs: bool = core.i32.eq(left: mode, right: M_RHS)
+  is_const_val: bool = core.i32.eq(left: mode, right: M_CONST_VAL)
+  is_arg_name: bool = core.i32.eq(left: mode, right: M_ARG_NAME)
+  is_arg_val: bool = core.i32.eq(left: mode, right: M_ARG_VAL)
+  is_call_end: bool = core.i32.eq(left: mode, right: M_CALL_END)
 
   empty: str = const ""
   true_v: bool = const true
   false_v: bool = const false
   comma_s: str = const ","
   qend: str = const "\"}"
+  lbrace_s: str = const "{"
+  rbrace_s: str = const "}"
 
-  # line mode
+  name_plus: str = core.str.concat(left: name, right: chs)
+  typ_plus: str = core.str.concat(left: typ, right: chs)
+  val_plus: str = core.str.concat(left: val, right: chs)
+  argname_plus: str = core.str.concat(left: argname, right: chs)
+  argval_plus: str = core.str.concat(left: argval, right: chs)
+  acc_sep: str = core.str.concat(left: acc, right: comma_s)
+
+  # LINE MODE
   line_nl: bool = core.bool.and(left: is_line, right: is_nl)
   line_rbrace: bool = core.bool.and(left: is_line, right: is_rbrace)
   line_other: bool = core.bool.and(left: is_line, right: not_ws)
   line_other2: bool = core.bool.and(left: line_other, right: not_nl)
   not_rbrace: bool = core.bool.not(value: is_rbrace)
   line_other3: bool = core.bool.and(left: line_other2, right: not_rbrace)
-  tok_plus: str = core.str.concat(left: name, right: chs)
-
   kw_module: str = const "module"
   kw_graph: str = const "graph"
+  kw_out: str = const "out"
+  kw_input: str = const "input"
   is_tok_module: bool = core.str.eq(left: name, right: kw_module)
   is_tok_graph: bool = core.str.eq(left: name, right: kw_graph)
+  is_tok_out: bool = core.str.eq(left: name, right: kw_out)
+  is_tok_input: bool = core.str.eq(left: name, right: kw_input)
+  any_kw: bool = core.bool.or(left: is_tok_module, right: is_tok_graph)
+  any_kw2: bool = core.bool.or(left: is_tok_out, right: is_tok_input)
+  any_kw3: bool = core.bool.or(left: any_kw, right: any_kw2)
+  not_kw: bool = core.bool.not(value: any_kw3)
   line_sep: bool = core.bool.and(left: is_line, right: is_sp)
   to_mod: bool = core.bool.and(left: line_sep, right: is_tok_module)
   to_graph: bool = core.bool.and(left: line_sep, right: is_tok_graph)
-
+  to_out: bool = core.bool.and(left: line_sep, right: is_tok_out)
+  to_input: bool = core.bool.and(left: line_sep, right: is_tok_input)
+  line_colon: bool = core.bool.and(left: is_line, right: is_colon)
+  to_decl_type: bool = core.bool.and(left: line_colon, right: not_kw)
   sep_any: bool = core.bool.or(left: to_mod, right: to_graph)
+  sep_any2: bool = core.bool.or(left: to_out, right: to_input)
+  sep_any3: bool = core.bool.or(left: sep_any, right: sep_any2)
   line_accum: bool = core.bool.and(left: line_other3, right: not_ws)
-  name_l: str = core.bool.select(condition: line_accum, if_true: tok_plus, if_false: name)
-  name_l2: str = core.bool.select(condition: sep_any, if_true: empty, if_false: name_l)
-
+  name_l: str = core.bool.select(condition: line_accum, if_true: name_plus, if_false: name)
+  name_l2: str = core.bool.select(condition: sep_any3, if_true: empty, if_false: name_l)
+  name_l3: str = core.bool.select(condition: to_decl_type, if_true: name, if_false: name_l2)
   mode_l: i32 = core.bool.select(condition: to_mod, if_true: M_MOD, if_false: M_LINE)
   mode_l2: i32 = core.bool.select(condition: to_graph, if_true: M_GRAPH, if_false: mode_l)
-
-  # end brace
+  mode_l3: i32 = core.bool.select(condition: to_out, if_true: M_OUT_NAME, if_false: mode_l2)
+  mode_l4: i32 = core.bool.select(condition: to_input, if_true: M_INP_NAME, if_false: mode_l3)
+  mode_l5: i32 = core.bool.select(condition: to_decl_type, if_true: M_DECL_TYPE, if_false: mode_l4)
   end_json: str = const "{\"kind\":\"end\"}"
-  acc_sep: str = core.str.concat(left: acc, right: comma_s)
   acc_end0: str = core.bool.select(condition: first, if_true: acc, if_false: acc_sep)
   acc_end: str = core.str.concat(left: acc_end0, right: end_json)
   acc_l: str = core.bool.select(condition: line_rbrace, if_true: acc_end, if_false: acc)
   first_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: first)
-  mode_l3: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l2)
+  mode_l6: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l5)
+  name_l4: str = core.bool.select(condition: line_nl, if_true: empty, if_false: name_l3)
 
-  # module name
+  # MODULE
   mod_nl: bool = core.bool.and(left: is_mod, right: is_nl)
   mod_char: bool = core.bool.and(left: is_mod, right: not_nl)
-  name_plus_m: str = core.str.concat(left: name_l2, right: chs)
-  name_m: str = core.bool.select(condition: mod_char, if_true: name_plus_m, if_false: name_l2)
+  name_m: str = core.bool.select(condition: mod_char, if_true: name_plus, if_false: name_l4)
   mod_a: str = const "{\"kind\":\"module\",\"name\":\""
   mod_b: str = core.str.concat(left: mod_a, right: name_m)
   mod_json: str = core.str.concat(left: mod_b, right: qend)
@@ -112,15 +173,14 @@ graph step {
   acc_m: str = core.bool.select(condition: mod_nl, if_true: acc_m1, if_false: acc_l)
   first_m: bool = core.bool.select(condition: mod_nl, if_true: false_v, if_false: first_l)
   mode_m: i32 = core.bool.select(condition: mod_nl, if_true: M_LINE, if_false: M_MOD)
-  mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l3)
+  mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l6)
   name_m2: str = core.bool.select(condition: mod_nl, if_true: empty, if_false: name_m)
 
-  # graph name
+  # GRAPH
   graph_sp: bool = core.bool.and(left: is_graph, right: is_sp)
   graph_char: bool = core.bool.and(left: is_graph, right: not_ws)
   graph_char2: bool = core.bool.and(left: graph_char, right: not_nl)
-  name_plus_g: str = core.str.concat(left: name_m2, right: chs)
-  name_g: str = core.bool.select(condition: graph_char2, if_true: name_plus_g, if_false: name_m2)
+  name_g: str = core.bool.select(condition: graph_char2, if_true: name_plus, if_false: name_m2)
   g_a: str = const "{\"kind\":\"graph\",\"name\":\""
   g_b: str = core.str.concat(left: g_a, right: name_g)
   g_json: str = core.str.concat(left: g_b, right: qend)
@@ -133,15 +193,250 @@ graph step {
   mode_g2: i32 = core.bool.select(condition: is_graph, if_true: mode_g, if_false: mode_m2)
   name_g2: str = core.bool.select(condition: graph_sp, if_true: empty, if_false: name_g)
 
-  # skip to nl
+  # SKIP
   skip_nl: bool = core.bool.and(left: is_skip, right: is_nl)
   mode_s: i32 = core.bool.select(condition: skip_nl, if_true: M_LINE, if_false: M_SKIP)
   mode_s2: i32 = core.bool.select(condition: is_skip, if_true: mode_s, if_false: mode_g2)
 
+  # OUT NAME
+  out_eq: bool = core.bool.and(left: is_out_name, right: is_eq)
+  out_name_char: bool = core.bool.and(left: is_out_name, right: not_ws)
+  out_name_char2: bool = core.bool.and(left: out_name_char, right: not_nl)
+  not_eq: bool = core.bool.not(value: is_eq)
+  out_name_char3: bool = core.bool.and(left: out_name_char2, right: not_eq)
+  name_on: str = core.bool.select(condition: out_name_char3, if_true: name_plus, if_false: name_g2)
+  mode_on: i32 = core.bool.select(condition: out_eq, if_true: M_OUT_REF, if_false: M_OUT_NAME)
+  mode_on2: i32 = core.bool.select(condition: is_out_name, if_true: mode_on, if_false: mode_s2)
+  val_on: str = core.bool.select(condition: out_eq, if_true: empty, if_false: val)
+  refdot_on: bool = core.bool.select(condition: out_eq, if_true: false_v, if_false: refdot)
+
+  # OUT REF
+  outref_nl: bool = core.bool.and(left: is_out_ref, right: is_nl)
+  not_ws_or_nl: bool = core.bool.and(left: not_ws, right: not_nl)
+  outref_char: bool = core.bool.and(left: is_out_ref, right: not_ws_or_nl)
+  val_or: str = core.bool.select(condition: outref_char, if_true: val_plus, if_false: val_on)
+  refdot_or_char: bool = core.bool.or(left: refdot_on, right: is_dot)
+  refdot_or: bool = core.bool.select(condition: outref_char, if_true: refdot_or_char, if_false: refdot_on)
+  dot_suffix: str = const ".value"
+  ref_norm: str = core.str.concat(left: val_or, right: dot_suffix)
+  ref_final: str = core.bool.select(condition: refdot_or, if_true: val_or, if_false: ref_norm)
+  out_a: str = const "{\"kind\":\"out\",\"name\":\""
+  out_b: str = core.str.concat(left: out_a, right: name_on)
+  out_c_mid: str = const "\",\"ref\":\""
+  out_c: str = core.str.concat(left: out_b, right: out_c_mid)
+  out_d: str = core.str.concat(left: out_c, right: ref_final)
+  out_json_t: str = core.str.concat(left: out_d, right: qend)
+  acc_orsep: str = core.str.concat(left: acc_g, right: comma_s)
+  acc_or0: str = core.bool.select(condition: first_g, if_true: acc_g, if_false: acc_orsep)
+  acc_or1: str = core.str.concat(left: acc_or0, right: out_json_t)
+  acc_or: str = core.bool.select(condition: outref_nl, if_true: acc_or1, if_false: acc_g)
+  first_or: bool = core.bool.select(condition: outref_nl, if_true: false_v, if_false: first_g)
+  mode_or: i32 = core.bool.select(condition: outref_nl, if_true: M_LINE, if_false: M_OUT_REF)
+  mode_or2: i32 = core.bool.select(condition: is_out_ref, if_true: mode_or, if_false: mode_on2)
+  val_or2: str = core.bool.select(condition: outref_nl, if_true: empty, if_false: val_or)
+  name_or: str = core.bool.select(condition: outref_nl, if_true: empty, if_false: name_on)
+  refdot_or2: bool = core.bool.select(condition: outref_nl, if_true: false_v, if_false: refdot_or)
+
+  # INP NAME
+  inp_colon: bool = core.bool.and(left: is_inp_name, right: is_colon)
+  inp_name_char: bool = core.bool.and(left: is_inp_name, right: not_ws)
+  inp_name_char2: bool = core.bool.and(left: inp_name_char, right: not_nl)
+  not_colon: bool = core.bool.not(value: is_colon)
+  inp_name_char3: bool = core.bool.and(left: inp_name_char2, right: not_colon)
+  name_in: str = core.bool.select(condition: inp_name_char3, if_true: name_plus, if_false: name_or)
+  mode_in: i32 = core.bool.select(condition: inp_colon, if_true: M_INP_TYPE, if_false: M_INP_NAME)
+  mode_in2: i32 = core.bool.select(condition: is_inp_name, if_true: mode_in, if_false: mode_or2)
+  typ_in: str = core.bool.select(condition: inp_colon, if_true: empty, if_false: typ)
+
+  # INP TYPE
+  inpt_nl: bool = core.bool.and(left: is_inp_type, right: is_nl)
+  inpt_char: bool = core.bool.and(left: is_inp_type, right: not_ws)
+  inpt_char2: bool = core.bool.and(left: inpt_char, right: not_nl)
+  typ_it: str = core.bool.select(condition: inpt_char2, if_true: typ_plus, if_false: typ_in)
+  inp_a: str = const "{\"kind\":\"input\",\"name\":\""
+  inp_b: str = core.str.concat(left: inp_a, right: name_in)
+  inp_c_mid: str = const "\",\"type\":\""
+  inp_c: str = core.str.concat(left: inp_b, right: inp_c_mid)
+  inp_d: str = core.str.concat(left: inp_c, right: typ_it)
+  inp_json: str = core.str.concat(left: inp_d, right: qend)
+  acc_isep: str = core.str.concat(left: acc_or, right: comma_s)
+  acc_i0: str = core.bool.select(condition: first_or, if_true: acc_or, if_false: acc_isep)
+  acc_i1: str = core.str.concat(left: acc_i0, right: inp_json)
+  acc_i: str = core.bool.select(condition: inpt_nl, if_true: acc_i1, if_false: acc_or)
+  first_i: bool = core.bool.select(condition: inpt_nl, if_true: false_v, if_false: first_or)
+  mode_it: i32 = core.bool.select(condition: inpt_nl, if_true: M_LINE, if_false: M_INP_TYPE)
+  mode_it2: i32 = core.bool.select(condition: is_inp_type, if_true: mode_it, if_false: mode_in2)
+  name_it: str = core.bool.select(condition: inpt_nl, if_true: empty, if_false: name_in)
+  typ_it2: str = core.bool.select(condition: inpt_nl, if_true: empty, if_false: typ_it)
+
+  # DECL TYPE
+  declt_char: bool = core.bool.and(left: is_decl_type, right: not_ws)
+  declt_char2: bool = core.bool.and(left: declt_char, right: not_nl)
+  typ_empty: bool = core.str.eq(left: typ_it2, right: empty)
+  declt_leading_sp: bool = core.bool.and(left: is_ws2, right: typ_empty)
+  declt_leading: bool = core.bool.and(left: is_decl_type, right: declt_leading_sp)
+  not_leading_decl: bool = core.bool.not(value: declt_leading)
+  declt_take: bool = core.bool.and(left: declt_char2, right: not_leading_decl)
+  typ_dt: str = core.bool.select(condition: declt_take, if_true: typ_plus, if_false: typ_it2)
+  declt_sp: bool = core.bool.and(left: is_decl_type, right: is_sp)
+  typ_has: bool = core.bool.not(value: typ_empty)
+  declt_end: bool = core.bool.and(left: declt_sp, right: typ_has)
+  mode_dt: i32 = core.bool.select(condition: declt_end, if_true: M_RHS, if_false: M_DECL_TYPE)
+  mode_dt2: i32 = core.bool.select(condition: is_decl_type, if_true: mode_dt, if_false: mode_it2)
+  val_dt: str = core.bool.select(condition: declt_end, if_true: empty, if_false: val_or2)
+
+  # RHS
+  rhs_char: bool = core.bool.and(left: is_rhs, right: not_ws)
+  rhs_char2: bool = core.bool.and(left: rhs_char, right: not_nl)
+  not_eq2: bool = core.bool.not(value: is_eq)
+  not_lparen: bool = core.bool.not(value: is_lparen)
+  rhs_char3: bool = core.bool.and(left: rhs_char2, right: not_eq2)
+  rhs_char4: bool = core.bool.and(left: rhs_char3, right: not_lparen)
+  val_rhs: str = core.bool.select(condition: rhs_char4, if_true: val_plus, if_false: val_dt)
+  kw_const: str = const "const"
+  is_kw_const: bool = core.str.eq(left: val_rhs, right: kw_const)
+  rhs_sp: bool = core.bool.and(left: is_rhs, right: is_sp)
+  to_const: bool = core.bool.and(left: rhs_sp, right: is_kw_const)
+  to_op: bool = core.bool.and(left: is_rhs, right: is_lparen)
+  op_rhs: str = core.bool.select(condition: to_op, if_true: val_rhs, if_false: op)
+  mode_rhs: i32 = core.bool.select(condition: to_const, if_true: M_CONST_VAL, if_false: M_RHS)
+  mode_rhs2: i32 = core.bool.select(condition: to_op, if_true: M_ARG_NAME, if_false: mode_rhs)
+  mode_rhs3: i32 = core.bool.select(condition: is_rhs, if_true: mode_rhs2, if_false: mode_dt2)
+  val_rhs2: str = core.bool.select(condition: to_const, if_true: empty, if_false: val_rhs)
+  val_rhs3: str = core.bool.select(condition: to_op, if_true: empty, if_false: val_rhs2)
+  args_rhs: str = core.bool.select(condition: to_op, if_true: lbrace_s, if_false: args)
+  argfirst_rhs: bool = core.bool.select(condition: to_op, if_true: true_v, if_false: argfirst)
+  refdot_rhs: bool = core.bool.select(condition: to_op, if_true: false_v, if_false: refdot_or2)
+
+  # CONST VAL
+  cval_nl: bool = core.bool.and(left: is_const_val, right: is_nl)
+  cval_char: bool = core.bool.and(left: is_const_val, right: not_nl)
+  cval_empty: bool = core.str.eq(left: val_rhs3, right: empty)
+  cval_leading_sp: bool = core.bool.and(left: is_ws2, right: cval_empty)
+  cval_leading: bool = core.bool.and(left: is_const_val, right: cval_leading_sp)
+  not_leading: bool = core.bool.not(value: cval_leading)
+  cval_take: bool = core.bool.and(left: cval_char, right: not_leading)
+  val_cv: str = core.bool.select(condition: cval_take, if_true: val_plus, if_false: val_rhs3)
+  c_a: str = const "{\"kind\":\"const\",\"name\":\""
+  c_b: str = core.str.concat(left: c_a, right: name_it)
+  c_c_mid: str = const "\",\"type\":\""
+  c_c: str = core.str.concat(left: c_b, right: c_c_mid)
+  c_d: str = core.str.concat(left: c_c, right: typ_dt)
+  c_e_mid: str = const "\",\"value\":"
+  c_e: str = core.str.concat(left: c_d, right: c_e_mid)
+  c_f: str = core.str.concat(left: c_e, right: val_cv)
+  c_json: str = core.str.concat(left: c_f, right: rbrace_s)
+  acc_cvsep: str = core.str.concat(left: acc_i, right: comma_s)
+  acc_cv0: str = core.bool.select(condition: first_i, if_true: acc_i, if_false: acc_cvsep)
+  acc_cv1: str = core.str.concat(left: acc_cv0, right: c_json)
+  acc_cv: str = core.bool.select(condition: cval_nl, if_true: acc_cv1, if_false: acc_i)
+  first_cv: bool = core.bool.select(condition: cval_nl, if_true: false_v, if_false: first_i)
+  mode_cv: i32 = core.bool.select(condition: cval_nl, if_true: M_LINE, if_false: M_CONST_VAL)
+  mode_cv2: i32 = core.bool.select(condition: is_const_val, if_true: mode_cv, if_false: mode_rhs3)
+  name_cv: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: name_it)
+  typ_cv: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: typ_dt)
+  val_cv2: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: val_cv)
+  op_cv: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: op_rhs)
+
+  # ARG NAME
+  argn_rparen: bool = core.bool.and(left: is_arg_name, right: is_rparen)
+  argn_colon: bool = core.bool.and(left: is_arg_name, right: is_colon)
+  argn_char: bool = core.bool.and(left: is_arg_name, right: not_ws)
+  argn_char2: bool = core.bool.and(left: argn_char, right: not_nl)
+  not_colon2: bool = core.bool.not(value: is_colon)
+  not_rparen2: bool = core.bool.not(value: is_rparen)
+  not_comma2: bool = core.bool.not(value: is_comma)
+  argn_char3: bool = core.bool.and(left: argn_char2, right: not_colon2)
+  argn_char4: bool = core.bool.and(left: argn_char3, right: not_rparen2)
+  argn_char5: bool = core.bool.and(left: argn_char4, right: not_comma2)
+  argname_an: str = core.bool.select(condition: argn_char5, if_true: argname_plus, if_false: argname)
+  mode_an: i32 = core.bool.select(condition: argn_colon, if_true: M_ARG_VAL, if_false: M_ARG_NAME)
+  mode_an2: i32 = core.bool.select(condition: argn_rparen, if_true: M_CALL_END, if_false: mode_an)
+  mode_an3: i32 = core.bool.select(condition: is_arg_name, if_true: mode_an2, if_false: mode_cv2)
+  argval_an: str = core.bool.select(condition: argn_colon, if_true: empty, if_false: argval)
+  refdot_an: bool = core.bool.select(condition: argn_colon, if_true: false_v, if_false: refdot_rhs)
+
+  # ARG VAL
+  argv_comma: bool = core.bool.and(left: is_arg_val, right: is_comma)
+  argv_rparen: bool = core.bool.and(left: is_arg_val, right: is_rparen)
+  argv_char: bool = core.bool.and(left: is_arg_val, right: not_ws)
+  argv_char2: bool = core.bool.and(left: argv_char, right: not_nl)
+  not_comma3: bool = core.bool.not(value: is_comma)
+  not_rparen3: bool = core.bool.not(value: is_rparen)
+  argv_char3: bool = core.bool.and(left: argv_char2, right: not_comma3)
+  argv_char4: bool = core.bool.and(left: argv_char3, right: not_rparen3)
+  argval_av: str = core.bool.select(condition: argv_char4, if_true: argval_plus, if_false: argval_an)
+  refdot_av_char: bool = core.bool.or(left: refdot_an, right: is_dot)
+  refdot_av_keep: bool = core.bool.select(condition: argv_char4, if_true: refdot_av_char, if_false: refdot_an)
+  argv_commit: bool = core.bool.or(left: argv_comma, right: argv_rparen)
+  argv_commit2: bool = core.bool.and(left: is_arg_val, right: argv_commit)
+  dot_suffix2: str = const ".value"
+  argval_norm: str = core.str.concat(left: argval_av, right: dot_suffix2)
+  argval_final: str = core.bool.select(condition: refdot_av_keep, if_true: argval_av, if_false: argval_norm)
+  q: str = const "\""
+  colonq: str = const "\":\""
+  entry_a: str = core.str.concat(left: q, right: argname_an)
+  entry_b: str = core.str.concat(left: entry_a, right: colonq)
+  entry_c: str = core.str.concat(left: entry_b, right: argval_final)
+  entry: str = core.str.concat(left: entry_c, right: q)
+  args_sep2: str = core.str.concat(left: args_rhs, right: comma_s)
+  args0: str = core.bool.select(condition: argfirst_rhs, if_true: args_rhs, if_false: args_sep2)
+  args1: str = core.str.concat(left: args0, right: entry)
+  args_av: str = core.bool.select(condition: argv_commit2, if_true: args1, if_false: args_rhs)
+  argfirst_av: bool = core.bool.select(condition: argv_commit2, if_true: false_v, if_false: argfirst_rhs)
+  argname_av: str = core.bool.select(condition: argv_commit2, if_true: empty, if_false: argname_an)
+  argval_av2: str = core.bool.select(condition: argv_commit2, if_true: empty, if_false: argval_av)
+  refdot_av: bool = core.bool.select(condition: argv_commit2, if_true: false_v, if_false: refdot_av_keep)
+  mode_av: i32 = core.bool.select(condition: argv_comma, if_true: M_ARG_NAME, if_false: M_ARG_VAL)
+  mode_av2: i32 = core.bool.select(condition: argv_rparen, if_true: M_CALL_END, if_false: mode_av)
+  mode_av3: i32 = core.bool.select(condition: is_arg_val, if_true: mode_av2, if_false: mode_an3)
+
+  # CALL END
+  callend_nl: bool = core.bool.and(left: is_call_end, right: is_nl)
+  args_close: str = const "}"
+  args_json: str = core.str.concat(left: args_av, right: args_close)
+  call1: str = const "{\"args\":"
+  call2: str = core.str.concat(left: call1, right: args_json)
+  call3_mid: str = const ",\"kind\":\"call\",\"name\":\""
+  call3: str = core.str.concat(left: call2, right: call3_mid)
+  call4: str = core.str.concat(left: call3, right: name_cv)
+  call5_mid: str = const "\",\"op\":\""
+  call5: str = core.str.concat(left: call4, right: call5_mid)
+  call6: str = core.str.concat(left: call5, right: op_cv)
+  call7_mid: str = const "\",\"type\":\""
+  call7: str = core.str.concat(left: call6, right: call7_mid)
+  call8: str = core.str.concat(left: call7, right: typ_cv)
+  call_json: str = core.str.concat(left: call8, right: qend)
+  acc_cesep: str = core.str.concat(left: acc_cv, right: comma_s)
+  acc_ce0: str = core.bool.select(condition: first_cv, if_true: acc_cv, if_false: acc_cesep)
+  acc_ce1: str = core.str.concat(left: acc_ce0, right: call_json)
+  acc_ce: str = core.bool.select(condition: callend_nl, if_true: acc_ce1, if_false: acc_cv)
+  first_ce: bool = core.bool.select(condition: callend_nl, if_true: false_v, if_false: first_cv)
+  mode_ce: i32 = core.bool.select(condition: callend_nl, if_true: M_LINE, if_false: M_CALL_END)
+  mode_ce2: i32 = core.bool.select(condition: is_call_end, if_true: mode_ce, if_false: mode_av3)
+  name_ce: str = core.bool.select(condition: callend_nl, if_true: empty, if_false: name_cv)
+  typ_ce: str = core.bool.select(condition: callend_nl, if_true: empty, if_false: typ_cv)
+  val_ce: str = core.bool.select(condition: callend_nl, if_true: empty, if_false: val_cv2)
+  op_ce: str = core.bool.select(condition: callend_nl, if_true: empty, if_false: op_cv)
+  args_ce: str = core.bool.select(condition: callend_nl, if_true: lbrace_s, if_false: args_av)
+  argname_ce: str = core.bool.select(condition: callend_nl, if_true: empty, if_false: argname_av)
+  argval_ce: str = core.bool.select(condition: callend_nl, if_true: empty, if_false: argval_av2)
+  argfirst_ce: bool = core.bool.select(condition: callend_nl, if_true: true_v, if_false: argfirst_av)
+  refdot_ce: bool = core.bool.select(condition: callend_nl, if_true: false_v, if_false: refdot_av)
+
   out continue = cont
   out next_i = next_i
-  out next_acc = acc_g
-  out next_first = first_g
-  out next_mode = mode_s2
-  out next_name = name_g2
+  out next_acc = acc_ce
+  out next_first = first_ce
+  out next_mode = mode_ce2
+  out next_name = name_ce
+  out next_typ = typ_ce
+  out next_val = val_ce
+  out next_op = op_ce
+  out next_args = args_ce
+  out next_argname = argname_ce
+  out next_argval = argval_ce
+  out next_argfirst = argfirst_ce
+  out next_refdot = refdot_ce
 }
+
