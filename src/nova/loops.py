@@ -12,8 +12,8 @@ forward unchanged. Semantics (identical in every executor):
 
 So a loop performs at most ``max_iters`` advances, always terminates, and fails closed. Body graphs may not
 declare capabilities or contracts, contain loops, or reach array/statistical operations (including through
-nested conditional regions). Only scalar bool/i32/i64/f64 values are allowed, keeping each body node's work
-bounded and making the interpreter's per-node loop budget meaningful.
+nested conditional regions). State may be scalar bool/i32/i64/f64 or bounded text values str/bytes, keeping
+each body node's work bounded and making the interpreter's per-node loop budget meaningful.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from typing import Any, Callable, Mapping
 from .errors import ErrorCategory, ErrorCode, NovaError
 
 LOOP_OP = "core.loop.fold"
-STATE_TYPES = {"bool", "i32", "i64", "f64"}
+STATE_TYPES = {"bool", "i32", "i64", "f64", "str", "bytes"}
 MAX_ITERS_LIMIT = 1_000_000_000
 
 
@@ -100,9 +100,9 @@ def validate(node: dict, state_types: Mapping[str, str], graphs: Mapping[str, di
             check_region_graph(region_attrs["then"])
             check_region_graph(region_attrs["else"])
     _require(all(n["outputs"]["value"] in STATE_TYPES for n in body_nodes),
-             f"{where}: loop bodies may only use scalar values (bool, i32, i64 or f64).")
+             f"{where}: loop bodies may only use scalar values or bounded text values (bool, i32, i64, f64, str or bytes).")
     _require(state_types and set(state_types.values()) <= STATE_TYPES,
-             f"{where}: loop state must be bool, i32, i64 or f64 values.")
+             f"{where}: loop state must be scalar or text values (bool, i32, i64, f64, str or bytes).")
     declared = {n["id"]: n["outputs"]["value"] for n in body["nodes"] if n["op"] == "core.input"}
     _require(declared == dict(state_types),
              f"{where}: body inputs must match the loop's inputs by name and type.")
