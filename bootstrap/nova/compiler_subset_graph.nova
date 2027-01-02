@@ -1,0 +1,472 @@
+module nova_compiler_graph
+
+graph main {
+  input source: str
+  zero: i32 = const 0
+  n: i32 = core.str.len(value: source)
+  pad: str = const " "
+  src_pad: str = core.str.concat(left: source, right: pad)
+  acc0: str = const ""
+  t: bool = const true
+  f: bool = const false
+  m0: i32 = const 0
+  empty: str = const ""
+  lbrace: str = const "{"
+  err0: str = const ""
+  line0: i32 = const 1
+  out_json: str = core.loop.fold(i: zero, src: src_pad, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, modname: empty, graphname: empty, nodes: empty, outs: lbrace, nodefirst: t, outfirst: t, saw_graph: f, graph_open: f, saw_module: f, refdot: f, saw_err: err0, line: line0, @body: step, @max_iters: 5000000, @result: acc)
+  err_empty: str = const "line 1: missing module"
+  is_empty: bool = core.i32.eq(left: n, right: zero)
+  final_json: str = core.bool.select(condition: is_empty, if_true: err_empty, if_false: out_json)
+  out json = final_json
+}
+
+graph step {
+  input i: i32
+  input src: str
+  input n: i32
+  input acc: str
+  input first: bool
+  input mode: i32
+  input name: str
+  input typ: str
+  input val: str
+  input modname: str
+  input graphname: str
+  input nodes: str
+  input outs: str
+  input nodefirst: bool
+  input outfirst: bool
+  input saw_graph: bool
+  input graph_open: bool
+  input saw_module: bool
+  input refdot: bool
+  input saw_err: str
+  input line: i32
+
+  zero: i32 = const 0
+  one: i32 = const 1
+  cont: bool = core.i32.lt(left: i, right: n)
+  safe: i32 = core.bool.select(condition: cont, if_true: i, if_false: zero)
+  ch: i32 = core.str.get(value: src, index: safe)
+  next_i: i32 = core.i32.add.checked(left: safe, right: one)
+  end_idx: i32 = core.bool.select(condition: cont, if_true: next_i, if_false: safe)
+  chs: str = core.str.slice(value: src, start: safe, end: end_idx)
+
+  nl: i32 = const 10
+  sp: i32 = const 32
+  tab: i32 = const 9
+  cr: i32 = const 13
+  colon: i32 = const 58
+  eqc: i32 = const 61
+  rbracec: i32 = const 125
+  hashc: i32 = const 35
+  dotc: i32 = const 46
+  is_nl: bool = core.i32.eq(left: ch, right: nl)
+  is_sp: bool = core.i32.eq(left: ch, right: sp)
+  is_tab: bool = core.i32.eq(left: ch, right: tab)
+  is_cr: bool = core.i32.eq(left: ch, right: cr)
+  is_ws: bool = core.bool.or(left: is_sp, right: is_tab)
+  is_ws2: bool = core.bool.or(left: is_ws, right: is_cr)
+  is_colon: bool = core.i32.eq(left: ch, right: colon)
+  is_eq: bool = core.i32.eq(left: ch, right: eqc)
+  is_rbrace: bool = core.i32.eq(left: ch, right: rbracec)
+  is_hash: bool = core.i32.eq(left: ch, right: hashc)
+  is_dot: bool = core.i32.eq(left: ch, right: dotc)
+  not_nl: bool = core.bool.not(value: is_nl)
+  not_ws: bool = core.bool.not(value: is_ws2)
+  not_cr: bool = core.bool.not(value: is_cr)
+  quote_c: i32 = const 34
+  bslash_c: i32 = const 92
+  is_quote: bool = core.i32.eq(left: ch, right: quote_c)
+  is_bslash: bool = core.i32.eq(left: ch, right: bslash_c)
+  is_bad_char: bool = core.bool.or(left: is_quote, right: is_bslash)
+  line_inc: i32 = core.i32.add.checked(left: line, right: one)
+  next_line: i32 = core.bool.select(condition: is_nl, if_true: line_inc, if_false: line)
+
+  M_LINE: i32 = const 0
+  M_MOD: i32 = const 1
+  M_GRAPH: i32 = const 2
+  M_SKIP: i32 = const 3
+  M_OUT_NAME: i32 = const 4
+  M_OUT_REF: i32 = const 5
+  M_DECL_TYPE: i32 = const 8
+  M_RHS: i32 = const 9
+  M_CONST_VAL: i32 = const 10
+
+  is_line: bool = core.i32.eq(left: mode, right: M_LINE)
+  is_mod: bool = core.i32.eq(left: mode, right: M_MOD)
+  is_graph: bool = core.i32.eq(left: mode, right: M_GRAPH)
+  is_skip: bool = core.i32.eq(left: mode, right: M_SKIP)
+  is_out_name: bool = core.i32.eq(left: mode, right: M_OUT_NAME)
+  is_out_ref: bool = core.i32.eq(left: mode, right: M_OUT_REF)
+  is_decl_type: bool = core.i32.eq(left: mode, right: M_DECL_TYPE)
+  is_rhs: bool = core.i32.eq(left: mode, right: M_RHS)
+  is_const_val: bool = core.i32.eq(left: mode, right: M_CONST_VAL)
+
+  empty: str = const ""
+  true_v: bool = const true
+  false_v: bool = const false
+  comma_s: str = const ","
+  q: str = const "\""
+  lbrace_s: str = const "{"
+  rbrace_s: str = const "}"
+
+  name_plus: str = core.str.concat(left: name, right: chs)
+  typ_plus: str = core.str.concat(left: typ, right: chs)
+  val_plus: str = core.str.concat(left: val, right: chs)
+
+  # LINE
+  line_nl: bool = core.bool.and(left: is_line, right: is_nl)
+  line_rbrace: bool = core.bool.and(left: is_line, right: is_rbrace)
+  line_hash: bool = core.bool.and(left: is_line, right: is_hash)
+  line_other: bool = core.bool.and(left: is_line, right: not_ws)
+  line_other2: bool = core.bool.and(left: line_other, right: not_nl)
+  not_rbrace: bool = core.bool.not(value: is_rbrace)
+  not_hash: bool = core.bool.not(value: is_hash)
+  line_other3a: bool = core.bool.and(left: line_other2, right: not_rbrace)
+  line_other3: bool = core.bool.and(left: line_other3a, right: not_hash)
+  kw_module: str = const "module"
+  kw_graph: str = const "graph"
+  kw_out: str = const "out"
+  kw_input: str = const "input"
+  is_tok_module: bool = core.str.eq(left: name, right: kw_module)
+  is_tok_graph: bool = core.str.eq(left: name, right: kw_graph)
+  is_tok_out: bool = core.str.eq(left: name, right: kw_out)
+  is_tok_input: bool = core.str.eq(left: name, right: kw_input)
+  any_kw: bool = core.bool.or(left: is_tok_module, right: is_tok_graph)
+  any_kw2: bool = core.bool.or(left: any_kw, right: is_tok_out)
+  not_kw: bool = core.bool.not(value: any_kw2)
+  line_sep: bool = core.bool.and(left: is_line, right: is_sp)
+  to_mod: bool = core.bool.and(left: line_sep, right: is_tok_module)
+  to_graph: bool = core.bool.and(left: line_sep, right: is_tok_graph)
+  to_out: bool = core.bool.and(left: line_sep, right: is_tok_out)
+  to_input: bool = core.bool.and(left: line_sep, right: is_tok_input)
+  line_colon: bool = core.bool.and(left: is_line, right: is_colon)
+  to_decl_type: bool = core.bool.and(left: line_colon, right: not_kw)
+  sep_any: bool = core.bool.or(left: to_mod, right: to_graph)
+  sep_any2: bool = core.bool.or(left: sep_any, right: to_out)
+  line_accum: bool = core.bool.and(left: line_other3, right: not_ws)
+  name_l: str = core.bool.select(condition: line_accum, if_true: name_plus, if_false: name)
+  name_l2: str = core.bool.select(condition: sep_any2, if_true: empty, if_false: name_l)
+  name_l3: str = core.bool.select(condition: to_decl_type, if_true: name, if_false: name_l2)
+  mode_l: i32 = core.bool.select(condition: to_mod, if_true: M_MOD, if_false: M_LINE)
+  mode_l2: i32 = core.bool.select(condition: to_graph, if_true: M_GRAPH, if_false: mode_l)
+  mode_l3: i32 = core.bool.select(condition: to_out, if_true: M_OUT_NAME, if_false: mode_l2)
+  mode_l5: i32 = core.bool.select(condition: to_decl_type, if_true: M_DECL_TYPE, if_false: mode_l3)
+  mode_l6: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l5)
+  mode_l7: i32 = core.bool.select(condition: line_hash, if_true: M_SKIP, if_false: mode_l6)
+  name_l4: str = core.bool.select(condition: line_nl, if_true: empty, if_false: name_l3)
+
+  graph_open_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: graph_open)
+  gprefix: str = const "{\"name\":\""
+  gmid1: str = const "\",\"nodes\":["
+  gmid2: str = const "],\"outputs\":"
+  gend: str = const "}"
+  g1: str = core.str.concat(left: gprefix, right: graphname)
+  g2: str = core.str.concat(left: g1, right: gmid1)
+  g3: str = core.str.concat(left: g2, right: nodes)
+  g4: str = core.str.concat(left: g3, right: gmid2)
+  outs_close: str = core.str.concat(left: outs, right: rbrace_s)
+  g5: str = core.str.concat(left: g4, right: outs_close)
+  g6: str = core.str.concat(left: g5, right: gend)
+  acc_graph_sep: str = core.str.concat(left: acc, right: comma_s)
+  acc_graph0: str = core.bool.select(condition: first, if_true: acc, if_false: acc_graph_sep)
+  acc_graph1: str = core.str.concat(left: acc_graph0, right: g6)
+  acc_l: str = core.bool.select(condition: line_rbrace, if_true: acc_graph1, if_false: acc)
+  first_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: first)
+  nodes_l: str = core.bool.select(condition: line_rbrace, if_true: empty, if_false: nodes)
+  outs_l: str = core.bool.select(condition: line_rbrace, if_true: lbrace_s, if_false: outs)
+  nodefirst_l: bool = core.bool.select(condition: line_rbrace, if_true: true_v, if_false: nodefirst)
+  outfirst_l: bool = core.bool.select(condition: line_rbrace, if_true: true_v, if_false: outfirst)
+
+  # MODULE
+  mod_nl: bool = core.bool.and(left: is_mod, right: is_nl)
+  mod_char: bool = core.bool.and(left: is_mod, right: not_nl)
+  mod_char2: bool = core.bool.and(left: mod_char, right: not_cr)
+  name_m: str = core.bool.select(condition: mod_char2, if_true: name_plus, if_false: name_l4)
+  modname_m: str = core.bool.select(condition: mod_nl, if_true: name_m, if_false: modname)
+  mode_m: i32 = core.bool.select(condition: mod_nl, if_true: M_LINE, if_false: M_MOD)
+  mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l7)
+  name_m2: str = core.bool.select(condition: mod_nl, if_true: empty, if_false: name_m)
+  saw_module_m: bool = core.bool.select(condition: mod_nl, if_true: true_v, if_false: saw_module)
+  saw_module_m2: bool = core.bool.select(condition: is_mod, if_true: saw_module_m, if_false: saw_module)
+
+  # GRAPH
+  graph_sp: bool = core.bool.and(left: is_graph, right: is_sp)
+  graph_char: bool = core.bool.and(left: is_graph, right: not_ws)
+  graph_char2: bool = core.bool.and(left: graph_char, right: not_nl)
+  name_g: str = core.bool.select(condition: graph_char2, if_true: name_plus, if_false: name_m2)
+  graphname_g: str = core.bool.select(condition: graph_sp, if_true: name_g, if_false: graphname)
+  mode_g: i32 = core.bool.select(condition: graph_sp, if_true: M_SKIP, if_false: M_GRAPH)
+  mode_g2: i32 = core.bool.select(condition: is_graph, if_true: mode_g, if_false: mode_m2)
+  name_g2: str = core.bool.select(condition: graph_sp, if_true: empty, if_false: name_g)
+  saw_graph_g: bool = core.bool.select(condition: graph_sp, if_true: true_v, if_false: saw_graph)
+  graph_open_g: bool = core.bool.select(condition: graph_sp, if_true: true_v, if_false: graph_open_l)
+  saw_graph_g2: bool = core.bool.select(condition: is_graph, if_true: saw_graph_g, if_false: saw_graph)
+  graph_open_g2: bool = core.bool.select(condition: is_graph, if_true: graph_open_g, if_false: graph_open_l)
+  nodes_g: str = core.bool.select(condition: graph_sp, if_true: empty, if_false: nodes_l)
+  outs_g: str = core.bool.select(condition: graph_sp, if_true: lbrace_s, if_false: outs_l)
+  nodefirst_g: bool = core.bool.select(condition: graph_sp, if_true: true_v, if_false: nodefirst_l)
+  outfirst_g: bool = core.bool.select(condition: graph_sp, if_true: true_v, if_false: outfirst_l)
+
+  # SKIP
+  skip_nl: bool = core.bool.and(left: is_skip, right: is_nl)
+  mode_s: i32 = core.bool.select(condition: skip_nl, if_true: M_LINE, if_false: M_SKIP)
+  mode_s2: i32 = core.bool.select(condition: is_skip, if_true: mode_s, if_false: mode_g2)
+
+  # OUT NAME
+  out_eq: bool = core.bool.and(left: is_out_name, right: is_eq)
+  out_name_char: bool = core.bool.and(left: is_out_name, right: not_ws)
+  out_name_char2: bool = core.bool.and(left: out_name_char, right: not_nl)
+  not_eq: bool = core.bool.not(value: is_eq)
+  out_name_char3: bool = core.bool.and(left: out_name_char2, right: not_eq)
+  name_on: str = core.bool.select(condition: out_name_char3, if_true: name_plus, if_false: name_g2)
+  mode_on: i32 = core.bool.select(condition: out_eq, if_true: M_OUT_REF, if_false: M_OUT_NAME)
+  mode_on2: i32 = core.bool.select(condition: is_out_name, if_true: mode_on, if_false: mode_s2)
+  val_on: str = core.bool.select(condition: out_eq, if_true: empty, if_false: val)
+  refdot_on: bool = core.bool.select(condition: out_eq, if_true: false_v, if_false: refdot)
+
+  # OUT REF
+  outref_nl: bool = core.bool.and(left: is_out_ref, right: is_nl)
+  not_ws_or_nl: bool = core.bool.and(left: not_ws, right: not_nl)
+  outref_char: bool = core.bool.and(left: is_out_ref, right: not_ws_or_nl)
+  val_or: str = core.bool.select(condition: outref_char, if_true: val_plus, if_false: val_on)
+  refdot_or_val: bool = core.bool.or(left: refdot_on, right: is_dot)
+  refdot_or: bool = core.bool.select(condition: outref_char, if_true: refdot_or_val, if_false: refdot_on)
+
+  dot_value: str = const ".value"
+  ref_fixed: str = core.str.concat(left: val_or, right: dot_value)
+  ref_final: str = core.bool.select(condition: refdot_or, if_true: val_or, if_false: ref_fixed)
+  out_prefix: str = const "\""
+  out_mid: str = const "\":\""
+  o1: str = core.str.concat(left: out_prefix, right: name_on)
+  o2: str = core.str.concat(left: o1, right: out_mid)
+  o3: str = core.str.concat(left: o2, right: ref_final)
+  o4: str = core.str.concat(left: o3, right: q)
+  outsep: str = core.str.concat(left: outs_g, right: comma_s)
+  out0: str = core.bool.select(condition: outfirst_g, if_true: outs_g, if_false: outsep)
+  out1: str = core.str.concat(left: out0, right: o4)
+  outs_or2: str = core.bool.select(condition: outref_nl, if_true: out1, if_false: outs_g)
+  outfirst_or2: bool = core.bool.select(condition: outref_nl, if_true: false_v, if_false: outfirst_g)
+  mode_or: i32 = core.bool.select(condition: outref_nl, if_true: M_LINE, if_false: M_OUT_REF)
+  mode_or2: i32 = core.bool.select(condition: is_out_ref, if_true: mode_or, if_false: mode_on2)
+  name_or: str = core.bool.select(condition: outref_nl, if_true: empty, if_false: name_on)
+  val_or2: str = core.bool.select(condition: outref_nl, if_true: empty, if_false: val_or)
+  refdot_or2: bool = core.bool.select(condition: outref_nl, if_true: false_v, if_false: refdot_or)
+
+  # DECL TYPE
+  decl_ws: bool = core.bool.and(left: is_decl_type, right: is_ws2)
+  decl_eq: bool = core.bool.and(left: is_decl_type, right: is_eq)
+  typ_dt: str = core.bool.select(condition: decl_eq, if_true: typ, if_false: typ)
+  val_dt: str = core.bool.select(condition: decl_eq, if_true: empty, if_false: val_or2)
+  mode_dt: i32 = core.bool.select(condition: decl_ws, if_true: M_DECL_TYPE, if_false: M_DECL_TYPE)
+  mode_dt2: i32 = core.bool.select(condition: decl_eq, if_true: M_RHS, if_false: mode_dt)
+  mode_dt3: i32 = core.bool.select(condition: is_decl_type, if_true: mode_dt2, if_false: mode_or2)
+  decl_char: bool = core.bool.and(left: is_decl_type, right: not_ws)
+  decl_char2: bool = core.bool.and(left: decl_char, right: not_nl)
+  not_eq2: bool = core.bool.not(value: is_eq)
+  decl_char3: bool = core.bool.and(left: decl_char2, right: not_eq2)
+  typ_dt2: str = core.bool.select(condition: decl_char3, if_true: typ_plus, if_false: typ_dt)
+
+  # RHS
+  rhs_sp: bool = core.bool.and(left: is_rhs, right: is_ws2)
+  rhs_char: bool = core.bool.and(left: is_rhs, right: not_ws)
+  rhs_char2: bool = core.bool.and(left: rhs_char, right: not_nl)
+  val_rhs: str = core.bool.select(condition: rhs_char2, if_true: val_plus, if_false: val_dt)
+  kw_const: str = const "const"
+  is_const: bool = core.str.eq(left: val_rhs, right: kw_const)
+  rhs_to_const: bool = core.bool.and(left: rhs_sp, right: is_const)
+  mode_rhs: i32 = core.bool.select(condition: rhs_to_const, if_true: M_CONST_VAL, if_false: M_RHS)
+  mode_rhs2: i32 = core.bool.select(condition: is_rhs, if_true: mode_rhs, if_false: mode_dt3)
+  val_rhs2: str = core.bool.select(condition: rhs_to_const, if_true: empty, if_false: val_rhs)
+  rhs_dot: bool = core.bool.and(left: is_rhs, right: is_dot)
+  not_const_rhs: bool = core.bool.not(value: is_const)
+  rhs_nonconst_dot: bool = core.bool.and(left: rhs_dot, right: not_const_rhs)
+
+  # CONST VAL
+  cval_nl: bool = core.bool.and(left: is_const_val, right: is_nl)
+  cval_char: bool = core.bool.and(left: is_const_val, right: not_nl)
+  cval_char2: bool = core.bool.and(left: cval_char, right: not_cr)
+  cval_empty: bool = core.str.eq(left: val_rhs2, right: empty)
+  cval_leading_sp: bool = core.bool.and(left: is_ws2, right: cval_empty)
+  cval_leading: bool = core.bool.and(left: is_const_val, right: cval_leading_sp)
+  not_leading: bool = core.bool.not(value: cval_leading)
+  cval_take: bool = core.bool.and(left: cval_char2, right: not_leading)
+  val_cv: str = core.bool.select(condition: cval_take, if_true: val_plus, if_false: val_rhs2)
+
+  node_a: str = const "{\"attributes\":{\"value\":"
+  node_b: str = core.str.concat(left: node_a, right: val_cv)
+  node_c: str = const "},\"id\":\""
+  node_d: str = core.str.concat(left: node_b, right: node_c)
+  node_e: str = core.str.concat(left: node_d, right: name_or)
+  node_f: str = const "\",\"inputs\":{},\"op\":\"core.const\",\"outputs\":{\"value\":\""
+  node_g: str = core.str.concat(left: node_e, right: node_f)
+  node_h: str = core.str.concat(left: node_g, right: typ_dt2)
+  node_i: str = const "\"},\"version\":1}"
+  node_json: str = core.str.concat(left: node_h, right: node_i)
+
+  i32_tn: str = const "i32"
+  bool_tn: str = const "bool"
+  is_i32_type: bool = core.str.eq(left: typ_dt2, right: i32_tn)
+  is_bool_type: bool = core.str.eq(left: typ_dt2, right: bool_tn)
+  is_supported_const: bool = core.bool.or(left: is_i32_type, right: is_bool_type)
+  bad_const_type: bool = core.bool.not(value: is_supported_const)
+  bad_const_emit: bool = core.bool.and(left: cval_nl, right: bad_const_type)
+  err_bct_a: str = const "line "
+  err_bct_b: str = core.str.concat(left: err_bct_a, right: err_line_s)
+  err_bct_c: str = const ": unsupported const type"
+  err_bct: str = core.str.concat(left: err_bct_b, right: err_bct_c)
+
+  nodesep: str = core.str.concat(left: nodes_g, right: comma_s)
+  nodes0: str = core.bool.select(condition: nodefirst_g, if_true: nodes_g, if_false: nodesep)
+  nodes1: str = core.str.concat(left: nodes0, right: node_json)
+  nodes_cv: str = core.bool.select(condition: cval_nl, if_true: nodes1, if_false: nodes_g)
+  nodefirst_cv: bool = core.bool.select(condition: cval_nl, if_true: false_v, if_false: nodefirst_g)
+  mode_cv: i32 = core.bool.select(condition: cval_nl, if_true: M_LINE, if_false: M_CONST_VAL)
+  mode_cv2: i32 = core.bool.select(condition: is_const_val, if_true: mode_cv, if_false: mode_rhs2)
+  name_cv: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: name_or)
+  typ_cv: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: typ_dt2)
+  val_cv2: str = core.bool.select(condition: cval_nl, if_true: empty, if_false: val_cv)
+
+  # pick outputs
+  mode_out: i32 = core.bool.select(condition: is_line, if_true: mode_l7, if_false: mode_m2)
+  mode_out2: i32 = core.bool.select(condition: is_mod, if_true: mode_m2, if_false: mode_out)
+  mode_out3: i32 = core.bool.select(condition: is_graph, if_true: mode_g2, if_false: mode_out2)
+  mode_out4: i32 = core.bool.select(condition: is_skip, if_true: mode_s2, if_false: mode_out3)
+  mode_out5: i32 = core.bool.select(condition: is_out_name, if_true: mode_on2, if_false: mode_out4)
+  mode_out6: i32 = core.bool.select(condition: is_out_ref, if_true: mode_or2, if_false: mode_out5)
+  mode_out7: i32 = core.bool.select(condition: is_decl_type, if_true: mode_dt3, if_false: mode_out6)
+  mode_out8: i32 = core.bool.select(condition: is_rhs, if_true: mode_rhs2, if_false: mode_out7)
+  mode_out9: i32 = core.bool.select(condition: is_const_val, if_true: mode_cv2, if_false: mode_out8)
+
+  name_out: str = core.bool.select(condition: is_line, if_true: name_l4, if_false: name_m2)
+  name_out2: str = core.bool.select(condition: is_mod, if_true: name_m2, if_false: name_out)
+  name_out3: str = core.bool.select(condition: is_graph, if_true: name_g2, if_false: name_out2)
+  name_out4: str = core.bool.select(condition: is_out_name, if_true: name_on, if_false: name_out3)
+  name_out5: str = core.bool.select(condition: is_out_ref, if_true: name_or, if_false: name_out4)
+  name_out6: str = core.bool.select(condition: is_const_val, if_true: name_cv, if_false: name_out5)
+
+  acc_out2: str = core.bool.select(condition: is_line, if_true: acc_l, if_false: acc)
+  acc_out3: str = core.bool.select(condition: is_mod, if_true: acc, if_false: acc_out2)
+  acc_out4: str = core.bool.select(condition: is_graph, if_true: acc, if_false: acc_out3)
+
+  nodes_out: str = core.bool.select(condition: is_line, if_true: nodes_l, if_false: nodes)
+  nodes_out2: str = core.bool.select(condition: is_graph, if_true: nodes_g, if_false: nodes_out)
+  nodes_out3: str = core.bool.select(condition: is_const_val, if_true: nodes_cv, if_false: nodes_out2)
+
+  outs_out: str = core.bool.select(condition: is_line, if_true: outs_l, if_false: outs)
+  outs_out2: str = core.bool.select(condition: is_graph, if_true: outs_g, if_false: outs_out)
+  outs_out3: str = core.bool.select(condition: is_out_ref, if_true: outs_or2, if_false: outs_out2)
+
+  nodefirst_out: bool = core.bool.select(condition: is_line, if_true: nodefirst_l, if_false: nodefirst)
+  nodefirst_out2: bool = core.bool.select(condition: is_graph, if_true: nodefirst_g, if_false: nodefirst_out)
+  nodefirst_out3: bool = core.bool.select(condition: is_const_val, if_true: nodefirst_cv, if_false: nodefirst_out2)
+
+  outfirst_out: bool = core.bool.select(condition: is_line, if_true: outfirst_l, if_false: outfirst)
+  outfirst_out2: bool = core.bool.select(condition: is_graph, if_true: outfirst_g, if_false: outfirst_out)
+  outfirst_out3: bool = core.bool.select(condition: is_out_ref, if_true: outfirst_or2, if_false: outfirst_out2)
+
+  typ_out: str = core.bool.select(condition: is_decl_type, if_true: typ_dt2, if_false: typ)
+  typ_out2: str = core.bool.select(condition: is_const_val, if_true: typ_cv, if_false: typ_out)
+  typ_out3: str = core.bool.select(condition: is_line, if_true: empty, if_false: typ_out2)
+
+  val_out: str = core.bool.select(condition: is_out_name, if_true: val_on, if_false: val)
+  val_out2: str = core.bool.select(condition: is_out_ref, if_true: val_or2, if_false: val_out)
+  val_out3: str = core.bool.select(condition: is_decl_type, if_true: val_dt, if_false: val_out2)
+  val_out4: str = core.bool.select(condition: is_rhs, if_true: val_rhs2, if_false: val_out3)
+  val_out5: str = core.bool.select(condition: is_const_val, if_true: val_cv2, if_false: val_out4)
+
+  refdot_out: bool = core.bool.select(condition: is_out_name, if_true: refdot_on, if_false: refdot)
+  refdot_out2: bool = core.bool.select(condition: is_out_ref, if_true: refdot_or2, if_false: refdot_out)
+
+  saw_module_out: bool = core.bool.select(condition: is_mod, if_true: saw_module_m2, if_false: saw_module)
+  saw_graph_out: bool = core.bool.select(condition: is_graph, if_true: saw_graph_g2, if_false: saw_graph)
+  graph_open_out: bool = core.bool.select(condition: is_graph, if_true: graph_open_g2, if_false: graph_open)
+  graph_open_out2: bool = core.bool.select(condition: is_line, if_true: graph_open_l, if_false: graph_open_out)
+
+  err_has: bool = core.str.eq(left: saw_err, right: empty)
+  err_has2: bool = core.bool.not(value: err_has)
+  in_name_ctx: bool = core.bool.or(left: is_line, right: is_decl_type)
+  bad_in_name: bool = core.bool.and(left: is_bad_char, right: in_name_ctx)
+  bad_in_name1b: bool = core.bool.and(left: is_bad_char, right: is_out_name)
+  bad_in_name2: bool = core.bool.or(left: bad_in_name, right: bad_in_name1b)
+  bad_in_name2b: bool = core.bool.and(left: is_bad_char, right: is_mod)
+  bad_in_name3: bool = core.bool.or(left: bad_in_name2, right: bad_in_name2b)
+  bad_in_name3b: bool = core.bool.and(left: is_bad_char, right: is_graph)
+  bad_in_name4: bool = core.bool.or(left: bad_in_name3, right: bad_in_name3b)
+  err_line_s: str = core.str.from_i32(value: line)
+  err_inv_a: str = const "line "
+  err_inv_b: str = core.str.concat(left: err_inv_a, right: err_line_s)
+  err_inv_c: str = const ": invalid name"
+  err_inv: str = core.str.concat(left: err_inv_b, right: err_inv_c)
+  not_graph_open3: bool = core.bool.not(value: graph_open)
+  extra_rbrace_now: bool = core.bool.and(left: line_rbrace, right: not_graph_open3)
+  err_ex_a2: str = const "line "
+  err_ex_b2: str = core.str.concat(left: err_ex_a2, right: err_line_s)
+  err_ex_c2: str = const ": expected graph header"
+  err_ex2: str = core.str.concat(left: err_ex_b2, right: err_ex_c2)
+  err_unsup_a: str = const "line "
+  err_unsup_b: str = core.str.concat(left: err_unsup_a, right: err_line_s)
+  err_unsup_c: str = const ": unsupported statement"
+  err_unsup: str = core.str.concat(left: err_unsup_b, right: err_unsup_c)
+  saw_err_set0: str = core.bool.select(condition: bad_in_name4, if_true: err_inv, if_false: saw_err)
+  saw_err_set1: str = core.bool.select(condition: extra_rbrace_now, if_true: err_ex2, if_false: saw_err_set0)
+  saw_err_set2: str = core.bool.select(condition: to_input, if_true: err_unsup, if_false: saw_err_set1)
+  saw_err_set3: str = core.bool.select(condition: rhs_nonconst_dot, if_true: err_unsup, if_false: saw_err_set2)
+  saw_err_set: str = core.bool.select(condition: bad_const_emit, if_true: err_bct, if_false: saw_err_set3)
+  saw_err_out: str = core.bool.select(condition: err_has2, if_true: saw_err, if_false: saw_err_set)
+
+  modname_out: str = core.bool.select(condition: is_mod, if_true: modname_m, if_false: modname)
+  graphname_out: str = core.bool.select(condition: is_graph, if_true: graphname_g, if_false: graphname)
+
+  # final JSON on last char
+  is_last: bool = core.i32.eq(left: next_i, right: n)
+  prefix: str = const "{\"format\":\"nova.graph/0.1\",\"graphs\":["
+  mid: str = const "],\"module\":\""
+  suffix: str = const "\"}"
+  p1: str = core.str.concat(left: prefix, right: acc_out4)
+  p2: str = core.str.concat(left: p1, right: mid)
+  p3: str = core.str.concat(left: p2, right: modname_out)
+  p4: str = core.str.concat(left: p3, right: suffix)
+
+  err_no_module: bool = core.bool.not(value: saw_module_out)
+  err_no_graph: bool = core.bool.not(value: saw_graph_out)
+  err_unclosed: bool = core.bool.select(condition: graph_open_out2, if_true: true_v, if_false: false_v)
+  not_graph_open2: bool = core.bool.not(value: graph_open)
+  err_extra_rbrace: bool = core.bool.and(left: line_rbrace, right: not_graph_open2)
+  err_emod: str = const "line 1: expected module header"
+  err_emod2: str = const "line 1: missing graph"
+  err_eunclosed: str = const "line 1: unclosed graph"
+  serr0: str = core.bool.select(condition: err_extra_rbrace, if_true: err_ex2, if_false: saw_err_out)
+  serr1: str = core.bool.select(condition: err_no_module, if_true: err_emod, if_false: serr0)
+  serr2: str = core.bool.select(condition: err_no_graph, if_true: err_emod2, if_false: serr1)
+  serr3: str = core.bool.select(condition: err_unclosed, if_true: err_eunclosed, if_false: serr2)
+  serr_has: bool = core.str.eq(left: serr3, right: empty)
+  serr_has2: bool = core.bool.not(value: serr_has)
+  acc_final: str = core.bool.select(condition: serr_has2, if_true: serr3, if_false: p4)
+  acc_final2: str = core.bool.select(condition: is_last, if_true: acc_final, if_false: acc_out4)
+
+  out continue = cont
+  out next_i = next_i
+  out next_src = src
+  out next_n = n
+  out next_acc = acc_final2
+  out next_first = first_l
+  out next_mode = mode_out9
+  out next_name = name_out6
+  out next_typ = typ_out3
+  out next_val = val_out5
+  out next_modname = modname_out
+  out next_graphname = graphname_out
+  out next_nodes = nodes_out3
+  out next_outs = outs_out3
+  out next_nodefirst = nodefirst_out3
+  out next_outfirst = outfirst_out3
+  out next_saw_graph = saw_graph_out
+  out next_graph_open = graph_open_out2
+  out next_saw_module = saw_module_out
+  out next_refdot = refdot_out2
+  out next_saw_err = saw_err_out
+  out next_line = next_line
+}
