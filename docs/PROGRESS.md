@@ -7,6 +7,7 @@ Updated: 2027-01-02 (autonomous run)
 - Self-hosting/emulator/mobile merged: #705 #706 #707 #708 #709 #710 #711 #712 #713.
 - Follow-ups/docs merged: #714 #715 #716 #717 #718.
 - Hardening follow-ups merged: #719 #720 #721.
+- U15 text-feature slices merged: #723 #724.
 
 ## Merged hardening (this run)
 - #694 fix(wasm): reject negative/bool uleb128 input — repro: _uleb(-1) hung (exit 124). Suite Ran 2307 EXIT:0.
@@ -43,12 +44,18 @@ Updated: 2027-01-02 (autonomous run)
 - #721 fix(text): bool fail-guard validation + fails-fn scope regression. Suite Ran 2323 EXIT:0.
 
 ## Evidence / limits (do not mark complete without full evidence)
-- U15-1/2/3/4/5 remain PARTIAL: only Rust subset compiler v0 + bootstrap compare stages + cross-runner workflow template exist. No NOVA-in-NOVA compiler yet (missing language ops listed in `docs/U15-SELF-HOST-PROPOSAL.md`), no rebuild-with-built-compiler chain, and no executed Linux/macOS/Windows CI comparison.
+- U15-1/2/3/4/5 remain PARTIAL: Rust subset compiler v0 + bootstrap compare stages + cross-runner workflow template exist. #723/#724 added bounded runtime loops over str/bytes and bounded str/bytes ops needed by compiler work; file input/records/variants already exist. Still missing: a real NOVA-in-NOVA compiler subset program (U15-2), build-with-it evidence (U15-3), rebuild-with-built-compiler + compare (U15-4), and executed Linux/macOS/Windows CI comparison (U15-5 blocked by workflow move). No fake compiler artifact was added.
 - U16-1..U16-5 remain PARTIAL: minimal AArch64 QEMU prototype now has startup, linker script, UART device access, vector table and SVC round-trip with real QEMU execution evidence locally; no CI job executed yet, no kernel/scheduler/filesystem/userland.
 - Mobile: prebuilt APK delivered and local emulator launch verified; emulator template now genuinely installs, launches, and checks the app (not just `adb devices`), but the GitHub Actions emulator job/artifact has still not been executed because `.github/workflows/*` cannot be pushed with current token. Template: `mobile/android/ci-android-emulator.yml`.
 - Workflow templates waiting for maintainer move into `.github/workflows/`: `mobile/android/ci-android-emulator.yml`, `embedded/qemu-aarch64/ci-qemu.yml`, `tools/ci-bootstrap-compare.yml`.
 - QEMU CI/local evidence recorded in `docs/changes/U16-1.md`, `U16-2.md`, `U16-3.md`; APK evidence in `mobile/android/BUILD-EVIDENCE.md`.
 - No tests weakened; no spec edits; no secrets/payments/cloud resources.
+
+## U15 text-feature slices (this run)
+- #723 feat(u15): `core.loop.fold` now accepts bounded `str`/`bytes` state in reference interpreter + Python backend (arrays/capabilities/contracts/nested loops still rejected; WASM/browser remain scalar-only). Enables runtime scanning over bytes/strings with explicit index state; `repeat` remains parse-time macro. Targeted tests: 54 passed (`test_text_runtime_loops`, `test_loops`, `test_text_grammar`, `test_text`, `test_wasm_support_docs`). CI green.
+- #724 feat(u15): bounded pure string/bytes ops: `core.str.len/concat/get/slice/from_i32/parse_i32/from_bytes`, `core.bytes.from_str` (strict UTF-8, explicit bounds, fail-closed). Operation passports/support matrix/feature manifest regenerated. Targeted tests: 28 passed + support-matrix/feature-manifest/wasm-support checks. CI green.
+- Already present (verified, no PR needed): NOVA Text file input (`capability ...: File.Read` + `core.file.read.bytes(... ) using ...`), records/structs, enums/match, failable fn/handle. Bounded collections for current compiler-subset needs are covered by `bytes`/`str` values + indexing/length/slice ops + loop state.
+- Not done (honest): general mutable/growable collection type, payload-carrying variants, and a NOVA-in-NOVA compiler (U15-2/3/4). See BLOCKED.
 
 ## Hardening status
 - Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text `__ret` (#714) and `name__local` (#719) collisions, enum variant non-i32 (#720), fail-guard non-bool (#721).
@@ -61,7 +68,7 @@ Updated: 2027-01-02 (autonomous run)
 
 ## Resume
 1. Maintainer moves workflow templates into `.github/workflows/` to get real Actions evidence for Android emulator, QEMU boot, and Linux/macOS/Windows bootstrap compare.
-2. For U15-2, add needed NOVA Text ops (strings/bytes/collections/file input) in small PRs with old-program regression tests, then implement the compiler subset in NOVA.
-3. For U16, extend QEMU prototype (IRQ/timer, memory map, minimal scheduler) with runnable tests; keep PARTIAL until CI + full acceptance evidence.
-4. Pick any small software-closeable partial roadmap slice with concrete failing/negative test or verifiable artifact; one PR per task/file; full suite + CI green before merge.
+2. U15-2 next: implement a real (non-hardcoded) NOVA compiler subset in `bootstrap/nova/` that parses the documented subset and emits canonical JSON; prove by compiling `bootstrap/nova/core_subset.nova` and comparing to Rust compiler / reference execution. Then U15-3/4 build/rebuild/compare.
+3. U16: extend QEMU prototype (IRQ/timer, memory map, minimal scheduler) with runnable tests; keep PARTIAL until CI + full acceptance evidence.
+4. Pick any small software-closeable partial roadmap slice with concrete failing/negative test or verifiable artifact; one PR per task/file; CI green before merge.
 5. Do not weaken tests; no spec edits; no secrets/payments/cloud resources.
