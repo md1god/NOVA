@@ -11,18 +11,18 @@ world, with its evidence and its limits), *Rejected* (looked promising, did not 
 
 </div>
 
-## Verified status snapshot · ملخص الحالة المثبتة (2026-12-31)
+## Verified status snapshot · ملخص الحالة المثبتة (2027-01-02)
 
-- **Verified (merged):** `main` is `5ff48aaa949fcb3a73abe2b70c705247f1e81a88` (2026-12-31). PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 merged with required CI checks.
-- **Implemented, pending merge/CI:** PR [#517](https://github.com/md1god/NOVA/pull/517) (`agent/cs/u2-7-verifier-refinement`, head `25c95e1`) fixes `web/nova-verify.mjs` to check refinement declarations/domains with Core-matching semantics for `core.input`/`core.const` (i32/i64/u64 base, bounds, const in-domain) and rejects out-of-domain forged receipt inputs as `failed` (not `verified`). Regression reproduced before fix (`failed != verified` for valid refined receipt) and covered by `tests/test_browser_verifier.py::BrowserVerifierTests.test_refinement_receipt_domain_is_checked` and updated `tests/test_refinement_syntax.py` browser case; local Codespace run: `PYTHONPATH=src:tests python3 -m unittest tests.test_browser_verifier -v` => 33 tests OK. Merge only after required CI checks pass.
+- **Verified (merged):** `main` is `54beb3d1ffa971869f20781faa3cd889f96b9b4f` (2027-01-02). PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 and later PRs through #714 merged with required CI checks.
+- **Verified (merged 2026-12-31):** PR [#517](https://github.com/md1god/NOVA/pull/517) (`agent/cs/u2-7-verifier-refinement`, head `25c95e1`) fixes `web/nova-verify.mjs` to check refinement declarations/domains with Core-matching semantics for `core.input`/`core.const` (i32/i64/u64 base, bounds, const in-domain) and rejects out-of-domain forged receipt inputs as `failed` (not `verified`). Regression reproduced before fix (`failed != verified` for valid refined receipt) and covered by `tests/test_browser_verifier.py::BrowserVerifierTests.test_refinement_receipt_domain_is_checked` and updated `tests/test_refinement_syntax.py` browser case; local Codespace run: `PYTHONPATH=src:tests python3 -m unittest tests.test_browser_verifier -v` => 33 tests OK. Merged on main after required CI checks.
 - **Task-record reconciliation (2027-01-01, finish-all pass):** `tools/autopilot_tasks.json` contains 128 IDs. Records on `agent/finish-all`: **75 complete / 53 partial / 0 not started / 128 total** (0 missing, 0 no-status-line). Evidence table: [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation from exact final STATUS lines, not fresh rerun proof for every historical task.
 - **Autopilot/Codex (evidence-limited):** dispatch run [52931728000](https://github.com/md1god/NOVA/actions/runs/52931728000) is pending/queued by concurrency behind [52924862475](https://github.com/md1god/NOVA/actions/runs/52924862475). Run 52924862475 shows `Validate Codex CLI subscription auth` success in Actions but remained in `Run the autopilot` with no observed progress/log update during this pass; no end-to-end proof that all three configured models executed real tasks. Actions vars show `CODEX_AUTOPILOT_MODELS=gpt-6.3-astra,gpt-6.2-sol,gpt-6.1-terra`, `NOVA_AUTOPILOT_ENABLED=true`; `CODEX_AUTH_JSON` secret exists by name only (value not inspected). Local Codex CLI (no secrets printed): `codex-cli 0.180.0`, ChatGPT login active, `codex exec` returned `OK`.
 - **Repo hygiene:** stale/conflicting PRs #486/#509/#513 closed with evidence and their branches deleted. `feat/refinement-text` remains unmerged (needs file-by-file comparison before deletion). No autopilot runs were canceled.
 
 <div dir="rtl" lang="ar">
 
-- **متحقق (مدمج):** `main` عند `5ff48aaa949fcb3a73abe2b70c705247f1e81a88` (2026-12-31) بعد دمج PRs المذكورة أعلاه مع CI أخضر.
-- **منفذ (بانتظار CI/الدمج):** PR [#517](https://github.com/md1god/NOVA/pull/517) (الرأس `25c95e1`) يصلح `web/nova-verify.mjs` ليفحص إعلان/مجال refinement بدلالات مطابقة لـCore لـ`core.input`/`core.const` (أساس i32/i64/u64، الحدود، وثبات مجال const) ويرفض قيم receipt المزورة خارج المجال كنتيجة `failed` (وليس `verified`). أُعيد إنتاج العلة قبل الإصلاح (`failed != verified` لإيصال refined صحيح) ويغطيها `tests/test_browser_verifier.py::BrowserVerifierTests.test_refinement_receipt_domain_is_checked` وتحديث حالة المتصفح في `tests/test_refinement_syntax.py`؛ تشغيل Codespace المحلي: `PYTHONPATH=src:tests python3 -m unittest tests.test_browser_verifier -v` => 33 اختبارًا ناجحًا. لا دمج قبل نجاح فحوصات CI المطلوبة.
+- **متحقق (مدمج):** `main` عند `54beb3d1ffa971869f20781faa3cd889f96b9b4f` (2027-01-02) بعد دمج PRs المذكورة أعلاه وPRs لاحقة حتى #714 مع CI أخضر.
+- **متحقق (مدمج 2026-12-31):** PR [#517](https://github.com/md1god/NOVA/pull/517) (الرأس `25c95e1`) يصلح `web/nova-verify.mjs` ليفحص إعلان/مجال refinement بدلالات مطابقة لـCore لـ`core.input`/`core.const` (أساس i32/i64/u64، الحدود، وثبات مجال const) ويرفض قيم receipt المزورة خارج المجال كنتيجة `failed` (وليس `verified`). أُعيد إنتاج العلة قبل الإصلاح (`failed != verified` لإيصال refined صحيح) ويغطيها `tests/test_browser_verifier.py::BrowserVerifierTests.test_refinement_receipt_domain_is_checked` وتحديث حالة المتصفح في `tests/test_refinement_syntax.py`؛ تشغيل Codespace المحلي: `PYTHONPATH=src:tests python3 -m unittest tests.test_browser_verifier -v` => 33 اختبارًا ناجحًا. دُمج على main بعد فحوصات CI المطلوبة.
 - **مطابقة سجلات المهام (2027-01-01، تمريرة finish-all):** `tools/autopilot_tasks.json` يحتوي 128 معرّفًا. السجلات: **75 مكتملة / 53 جزئية / 0 غير مبتدأ / 128** (0 مفقودة، 0 بدون سطر STATUS). جدول الأدلة: [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). هذه مطابقة سجلات وليست إعادة تشغيل حديثة لكل مهمة تاريخية.
 - **Autopilot/Codex (دليل محدود):** التشغيل [52931728000](https://github.com/md1god/NOVA/actions/runs/52931728000) pending/queued بسبب concurrency خلف [52924862475](https://github.com/md1god/NOVA/actions/runs/52924862475). أظهر 52924862475 نجاح `Validate Codex CLI subscription auth` داخل Actions لكنه بقي في `Run the autopilot` دون تقدم/تحديث سجل ملحوظ خلال هذه المراجعة؛ لا يوجد إثبات طرف-إلى-طرف لتنفيذ النماذج الثلاثة لمهام حقيقية. متغيرات Actions: `CODEX_AUTOPILOT_MODELS=gpt-6.3-astra,gpt-6.2-sol,gpt-6.1-terra` و`NOVA_AUTOPILOT_ENABLED=true`؛ و`CODEX_AUTH_JSON` موجود بالاسم فقط. دليل Codex المحلي (بدون أسرار): `codex-cli 0.180.0`، تسجيل ChatGPT فعّال، و`codex exec` أعاد `OK`.
 - **نظافة المستودع:** أُغلقت PRs القديمة/المتعارضة #486/#509/#513 مع دليل وحُذفت فروعها. بقي `feat/refinement-text` غير مدموج (يحتاج مقارنة ملف-بملف قبل الحذف). لم تُلغَ أي تشغيلات Autopilot.
@@ -246,8 +246,8 @@ Results below are what the pipeline found; most re-derive known facts.
 ## SMT-LIB export, solver budgets, and DOM import schema
 
 - **Discovered:** SMT-LIB interpolation accepted arbitrary text, Z3 calls lacked a solver timeout, and DOM capability/result validation was too broad or incomplete.
-- **Implemented (verification pending):** PR #682 restricts export inputs to safe atoms, sets a 5-second solver timeout, constrains div/mod to non-zero divisors, validates solver executable provenance, and allow-lists DOM capabilities and both signature sides.
-- **Evidence status:** Exact-head CI remains pending; optional Z3 tests can be skipped when the dependency is unavailable.
+- **Implemented (merged 2027-01-01):** PR #682 restricts export inputs to safe atoms, sets a 5-second solver timeout, constrains div/mod to non-zero divisors, validates solver executable provenance, and allow-lists DOM capabilities and both signature sides.
+- **Evidence status:** Merged on main (2027-01-01); optional Z3 tests can be skipped when the dependency is unavailable.
 
 ## Validator scalability · قابلية توسع المدقق
 
@@ -281,8 +281,8 @@ Loop body execution now receives a body budget of the remaining cells (`Budget(m
 ## Python backend loop-body compilation cache
 
 - **Discovered:** The `core.loop.fold` compilation path called `compile_graph` without the parent `_orders` and `_cache`, unlike conditional regions.
-- **Implemented (verification pending):** PR #680 shares both structures and tests one validation per top-level compile.
-- **Evidence status:** Exact-head CI remains pending.
+- **Implemented (merged 2027-01-01):** PR #680 shares both structures and tests one validation per top-level compile.
+- **Evidence status:** Merged on main (2027-01-01).
 
 ## Receipt top-level field strictness · صرامة حقول الإيصال العلوية
 
@@ -403,9 +403,9 @@ Post-merge verification on `main` commit `ff92ac8` ([run 51604581069](https://gi
 ## Receipt replay side-effect isolation and CLI/signature checks
 
 - **Discovered:** `_noop_grants` created real network/database capabilities; `verify_receipt` could start loopback services and shared a process-global SQLite directory. The CLI followed final symlinks and could block on special files. Signature verification canonicalized before validating the key and ignored unknown wrapper fields.
-- **Implemented (verification pending):** PR #685 replaces the shared temp directory with per-receipt inert replay state; each verification backend receives an independent replay state, and platform effects use deterministic in-memory substitutes, and the `assumption` text explicitly states that no external host I/O is performed. The CLI opens regular files with `O_NOFOLLOW`/`O_NONBLOCK`; signature wrappers require the exact field set and validate key/receipt canonicalization safely.
+- **Implemented (merged 2027-01-01):** PR #685 replaces the shared temp directory with per-receipt inert replay state; each verification backend receives an independent replay state, and platform effects use deterministic in-memory substitutes, and the `assumption` text explicitly states that no external host I/O is performed. The CLI opens regular files with `O_NOFOLLOW`/`O_NONBLOCK`; signature wrappers require the exact field set and validate key/receipt canonicalization safely.
 - **Regression coverage:** Host network/SQLite calls are patched to fail during effectful receipt creation and verification; tests cover separate per-receipt state, symlink/FIFO rejection, unknown fields, invalid keys and non-canonical payloads.
-- **Evidence status:** Exact-head CI is pending.
+- **Evidence status:** Merged on main (2027-01-01).
 
 ## NOVA Text oversized loop limit token · منع تسريب استثناء تحويل عدد الحلقات
 **Finding and correction:** `core.loop.fold` parses its `@max_iters` decimal token before semantic validation. The parser previously called `int(raw)` for any digit sequence accepted by its integer regex. A token longer than Python's configured decimal conversion limit could leak a host `ValueError` instead of a line-scoped `NovaError`. The parser now rejects tokens with more digits than the supported `MAX_ITERS_LIMIT` requires before conversion. Semantic range validation remains in `loops.check_attributes` (1–1,000,000,000).
@@ -547,9 +547,9 @@ A test-only expansion now adds direct graph-operation cases for checked i32 subt
 ## Platform operations: scoped SQLite and effect checks
 
 - **Discovered:** SQLite scope validation checked only the final component, had a check/open race, ignored SQLite sidecars and hard links, and some platform operations did not recheck grant authority. Several inputs lacked strict validation and network resources were not always closed on exceptions.
-- **Implemented (verification pending):** PR #684 uses descriptor-relative no-follow traversal for SQLite, requires a single-link regular database file, rejects existing `-wal`/`-shm`/`-journal` sidecars, switches SQLite to in-memory journaling, rechecks every operation authority, bounds JSON/path/byte inputs, and closes sockets/HTTP resources in `finally` blocks.
+- **Implemented (merged 2027-01-01):** PR #684 uses descriptor-relative no-follow traversal for SQLite, requires a single-link regular database file, rejects existing `-wal`/`-shm`/`-journal` sidecars, switches SQLite to in-memory journaling, rechecks every operation authority, bounds JSON/path/byte inputs, and closes sockets/HTTP resources in `finally` blocks.
 - **Receipt isolation:** An internal replay marker selects deterministic in-memory substitutes for network, database, and concurrency effects, avoiding external host I/O during receipt creation/verification.
-- **Evidence status:** Exact-head CI remains pending; descriptor-backed SQLite intentionally fails closed on unsupported hosts.
+- **Evidence status:** Merged on main (2027-01-01); descriptor-backed SQLite intentionally fails closed on unsupported hosts.
 
 ## Unequal-sample mean-difference work-budget undercount · نقص حساب ميزانية عمل فرق المتوسط للعينات غير المتساوية
 
@@ -581,10 +581,10 @@ The existing `tests/test_bootstrap_effects.py` already compares `bootstrap_ci_co
 ## Runtime sandbox meter and nested capability validation
 
 - **Discovered:** Sandbox policy previously checked only top-level declarations, passed caller grants through unfiltered, and used static estimates instead of counters during execution. `allow_no_capabilities` was unused; negative meter charges could replenish budgets.
-- **Implemented (verification pending):** PR #683 checks reachable conditional/loop graphs, filters grants, enforces the empty-capability setting, and passes a live meter into the interpreter for CPU, retained-result memory estimates, effect counts, and nesting depth. Budget charges reject booleans, negative, and non-integer values.
+- **Implemented (merged 2027-01-01):** PR #683 checks reachable conditional/loop graphs, filters grants, enforces the empty-capability setting, and passes a live meter into the interpreter for CPU, retained-result memory estimates, effect counts, and nesting depth. Budget charges reject booleans, negative, and non-integer values.
 - **Boundary:** Metered memory is an estimate of retained runtime results; this is not OS-level process isolation or a hard cap on allocations made before a result is produced.
 - **Additional CI finding:** The first regression run exposed a sandbox graph-selection mismatch for multi-graph modules (`Unknown graph None`). PR #683 now uses `core.default_graph_name`, matching the interpreter's `main`/first-graph rule.
-- **Evidence status:** Exact-head CI remains pending.
+- **Evidence status:** Merged on main (2027-01-01).
 
 ## Receipt envelope accepted non-object forms · قبول أشكال غير كائنية داخل غلاف الإيصال
 
@@ -796,9 +796,9 @@ The shared preflight now independently enforces `MAX_JSON_CHARS = 16 MiB` and `M
 ## Shared JSON preflight: depth and total text size
 
 - **Discovered:** Token-count limiting alone did not bound deep nesting or very large single-string tokens before object construction.
-- **Implemented (verification pending):** PR #681 adds a maximum nesting depth of 128 and text length of 16 MiB while preserving the 500,000-token ceiling.
+- **Implemented (merged 2027-01-01):** PR #681 adds a maximum nesting depth of 128 and text length of 16 MiB while preserving the 500,000-token ceiling.
 - **Regression coverage:** Deep arrays and oversized single-string payloads are rejected during preflight.
-- **Evidence status:** Exact-head CI remains pending.
+- **Evidence status:** Merged on main (2027-01-01).
 
 ## Autopilot stall under CI isolation · توقف الـautopilot مع العزل
 
@@ -833,15 +833,15 @@ The shared preflight now independently enforces `MAX_JSON_CHARS = 16 MiB` and `M
 ## CapabilityGrant expiry and attenuation
 
 - **Discovered:** An expiring grant previously allowed access when `now_ms` was omitted; attenuation could accept `True` as an expiry timestamp.
-- **Implemented (verification pending):** PR #679 fails closed without a valid integer clock and validates the attenuated result. Regression tests cover missing-clock and boolean/negative expiry cases.
-- **Evidence status:** Exact-head CI remains pending.
+- **Implemented (merged 2027-01-01):** PR #679 fails closed without a valid integer clock and validates the attenuated result. Regression tests cover missing-clock and boolean/negative expiry cases.
+- **Evidence status:** Merged on main (2027-01-01).
 
 ## Scoped capability-grant expiry and attenuation · صلاحيات محددة النطاق وانتهاء المهلة
 
 - **Implemented:** `CapabilityGrant` validates non-empty identity/kind/scope and non-negative integer expiry. For expiring grants, `allows()` fails closed unless `now_ms` is an actual integer (not `bool`) and the current time is not later than the inclusive expiry boundary.
 - **Attenuation:** a derived grant may preserve or narrow the scope and preserve or shorten expiry; widening scope or extending expiry is rejected. The derived record is validated before it is returned, preventing Python's bool-is-int behavior from admitting a boolean expiry.
 - **Regression evidence:** `tests/test_capabilities.py` covers missing/boolean clock values, the inclusive expiry instant, attempted scope/deadline widening, and invalid boolean/negative derived expiry.
-- **Boundary:** this immutable grant helper is not by itself a complete runtime authorization system or a process sandbox. Exact-head CI evidence is tracked on PR #679.
+- **Boundary:** this immutable grant helper is not by itself a complete runtime authorization system or a process sandbox. PR #679 merged on main (2027-01-01).
 
 ## Engineering batches · دفعات الهندسة
 
@@ -1079,9 +1079,9 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 ## Native compiler, linker, and object-input restrictions
 
 - **Discovered:** `compiler_path()` accepted arbitrary executable names/paths; `-Wl,-rpath` and arbitrary `-L` directories could alter runtime library resolution; extra object files were accepted without trust-root, symlink, hard-link, or file-type checks.
-- **Implemented (verification pending):** PR #686 allow-lists compiler driver names (`cc`, `gcc`, `clang`), rejects `-rpath` and custom `-L`, and restricts extra objects to single-link regular `.o`/`.obj` files under private process-owned working/output directories that are not group/world-writable; symlink components and paths outside those roots are rejected.
+- **Implemented (merged 2027-01-01):** PR #686 allow-lists compiler driver names (`cc`, `gcc`, `clang`), rejects `-rpath` and custom `-L`, and restricts extra objects to single-link regular `.o`/`.obj` files under private process-owned working/output directories that are not group/world-writable; symlink components and paths outside those roots are rejected.
 - **Regression coverage:** Non-allow-listed compilers, rpath/custom library paths, symlinks, and out-of-root object paths are rejected.
-- **Evidence status:** Exact-head CI is pending; the native backend remains an experimental host compiler integration, not an execution sandbox.
+- **Evidence status:** Merged on main (2027-01-01); the native backend remains an experimental host compiler integration, not an execution sandbox.
 
 ## U3-7 service providers — fixture validation hardening · 2026-12-30
 
@@ -1103,7 +1103,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 ## File.Read scope ancestors and hard-link policy
 
 - **Discovered:** `_scope_root` rejected only a symlink at the final scope component; `resolve()` silently followed symlinked ancestors. The descriptor-open path did not reject hard-linked regular files.
-- **Implemented (verification pending):** PR #687 traverses the original scope path using `dir_fd` plus `O_NOFOLLOW` before resolving it, and rejects targets whose `st_nlink` is not exactly one.
+- **Implemented (merged 2027-01-01):** PR #687 traverses the original scope path using `dir_fd` plus `O_NOFOLLOW` before resolving it, and rejects targets whose `st_nlink` is not exactly one.
 - **Regression coverage:** Symlinked scope ancestors and hard-linked targets are rejected.
 - **Evidence status:** Merged on main. The file reader still fails closed when secure descriptor-relative open primitives are unavailable.
 
@@ -1312,7 +1312,7 @@ The NOVA Text LSP now validates JSON-RPC request identifiers before method dispa
 - **SMT expression boundary:** `src/nova/smt.py` restricts the formula language to its declared scalar i32/boolean expression operators and caps variables/time (`MAX_SMT_VARS = 32`, solver timeout 5,000 ms). Division/modulo definedness requires a non-zero divisor; `overflow_div` rejects a statically zero divisor and records the non-zero condition for symbolic divisors. An implication passes the definedness conditions of its child expressions to the enclosing check.
 - **SMT-LIB output:** contract names/atoms remain validated and the exporter emits actual line breaks. Exact-output regression coverage prevents literal backslash-`n` text from being mistaken for a valid multi-line SMT-LIB script.
 - **DOM imports:** `src/nova/web_boundary.py` now requires an exact member of `ALLOWED_DOM_IMPORTS` (module, name, params, results, capability), not merely a capability string and a set of valid WASM value types. Current allow-list: `nova_dom.get_text` (`dom:read`), `nova_dom.set_text` (`dom:write`), and `nova_dom.dispatch_event` (`dom:events`). This is a contract validator, not a browser process sandbox.
-- **Regression/verification:** `tests/test_smt.py`, `tests/test_smt_export.py`, and `tests/test_web_boundary.py` cover non-zero divisor propagation, zero-divisor rejection, real SMT-LIB line endings, and invalid import names/signatures/capabilities. Exact-head CI for PR #682 is still required before these changes are marked verified.
+- **Regression/verification:** `tests/test_smt.py`, `tests/test_smt_export.py`, and `tests/test_web_boundary.py` cover non-zero divisor propagation, zero-divisor rejection, real SMT-LIB line endings, and invalid import names/signatures/capabilities. PR #682 merged on main (2027-01-01).
 ## U12-5 — Formal semantics for a stable Core subset · 2026-12-31
 
 - **Change:** added `docs/formal/core-semantics.md` (`nova.core-semantics/0.1`) and `tests/test_formal_semantics.py` (7 tests). Change note: `docs/changes/U12-5.md`.
