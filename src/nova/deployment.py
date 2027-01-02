@@ -243,6 +243,7 @@ def create_package(
         ordered, signer, signing_key, key_id=key_id, permissions=permissions
     )
     payloads = []
+    total = 0
     for artifact in ordered:
         source = (root_path / artifact.path).resolve(strict=True)
         try:
@@ -252,9 +253,17 @@ def create_package(
         if not source.is_file():
             raise ValueError(f"artifact is not a regular file: {artifact.path}")
         data = source.read_bytes()
+        if len(data) > MAX_PACKAGE_ENTRY_BYTES:
+            raise ValueError(f"artifact too large: {artifact.path}")
+        total += len(data)
         if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), artifact.sha256.lower()):
             raise ValueError(f"artifact digest mismatch: {artifact.path}")
         payloads.append((artifact.path, data))
+    # account for manifest entry roughly; enforce same limits as verify
+    if len(payloads) + 1 > MAX_PACKAGE_ENTRIES:
+        raise ValueError("package has too many entries")
+    if total > MAX_PACKAGE_TOTAL_BYTES:
+        raise ValueError("package uncompressed size exceeds limit")
 
     output = BytesIO()
     with zipfile.ZipFile(output, "w") as archive:

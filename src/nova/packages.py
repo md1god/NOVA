@@ -89,7 +89,12 @@ class ContentAddressedStore:
     def put(self, data: bytes) -> str:
         digest = hashlib.sha256(data).hexdigest()
         p = self._path(digest)
-        if not p.exists():
+        if p.exists():
+            existing = p.read_bytes()
+            if hashlib.sha256(existing).hexdigest() != digest:
+                # repair corrupted/mismatched blob
+                p.write_bytes(data)
+        else:
             p.write_bytes(data)
         return digest
 

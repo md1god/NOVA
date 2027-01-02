@@ -12,7 +12,8 @@ class Dependency:
     def validate(self):
         if not self.name: raise ValueError('name required')
         if not self.version: raise ValueError('version required')
-        if len(self.sha256) != 64: raise ValueError('sha256 required')
+        if not isinstance(self.sha256, str) or len(self.sha256) != 64 or any(c not in '0123456789abcdefABCDEF' for c in self.sha256):
+            raise ValueError('sha256 required')
         if not isinstance(self.license, str) or not self.license:
             raise ValueError('license required')
 
@@ -94,7 +95,7 @@ def artifact_digest(artifact: dict) -> str:
 def sign_digest(digest_hex: str, key: bytes, *, key_id: str = 'default') -> dict:
     if not isinstance(key, (bytes, bytearray)) or not key:
         raise ValueError('key required')
-    if len(digest_hex) != 64:
+    if not isinstance(digest_hex, str) or len(digest_hex) != 64 or any(c not in '0123456789abcdefABCDEF' for c in digest_hex):
         raise ValueError('digest must be sha256 hex')
     mac = hmac.new(bytes(key), digest_hex.encode(), hashlib.sha256).hexdigest()
     return {'format':'nova-sig/0.1','alg':'hmac-sha256','key_id':key_id,'digest':digest_hex,'sig':mac}

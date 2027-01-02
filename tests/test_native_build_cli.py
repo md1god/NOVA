@@ -5,7 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class NativeBuildCliTests(unittest.TestCase):
     def test_build_and_run_example(self):
-        out = Path('/tmp/nova_build_cli_test_out')
+        out = ROOT / ".tmp" / "nova_build_cli_test_out"
+        out.parent.mkdir(exist_ok=True)
         if out.exists(): out.unlink()
         cmd = [sys.executable, str(ROOT/'tools/nova_build.py'), str(ROOT/'examples/add.json'), '-o', str(out), '--force']
         p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': str(ROOT/'src')})
