@@ -57,6 +57,21 @@ Updated: 2027-01-02 (autonomous run)
 - Already present (verified, no PR needed): NOVA Text file input (`capability ...: File.Read` + `core.file.read.bytes(... ) using ...`), records/structs, enums/match, failable fn/handle. Bounded collections for current compiler-subset needs are covered by `bytes`/`str` values + indexing/length/slice ops + loop state.
 - Not done (honest): general mutable/growable collection type, payload-carrying variants, and a NOVA-in-NOVA compiler (U15-2/3/4). See BLOCKED.
 
+## U15 compiler/bootstrap slices (#725 onward, PARTIAL)
+- #726 merged: stage-1 NOVA subset tokenizer (ootstrap/nova/compiler_subset.nova, single core.loop.fold char state machine) + Rust --tokenize; byte-for-byte for supported module/graph/end cases (incl. non-fixture).
+- #727 merged: tokenizer extended to input/const/call/out (incl. negative i32/bool, refs/args); byte-for-byte incl. non-fixture + ootstrap/nova/core_subset.nova.
+- #728 merged: comments/empty-lines + result envelope ({"ok":[...]} / {"err":{...}}) for accepted/rejected comparisons.
+- #729 merged: Rust subset compiler/tokenizer rejects duplicate arg names, i32 range overflow/underflow, no graph, unclosed graph; NOVA tokenizer matches missing-module/missing-graph/unclosed-graph envelopes; shared rejection list in 	ests/test_compiler_subset_rejections.py.
+- #730 merged: removed stale main-SHA/PR snapshot lines from README.
+- #731 merged: CRLF/empty-arg/multi-graph tokenizer coverage/fix; byte-for-byte NOVA-vs-Rust.
+- #733 merged: NOVA tokenizer rejects extra closing } and empty input with byte-for-byte Rust envelope; rejection tests compare byte-for-byte.
+- #734 merged: hardening (providers exact api_key_env allowlist, https+hostname/port validation, reject model //..; governance case-insensitive protected paths; packages non-object JSON -> NovaError; ffi/python deepcopy after validation).
+- #736 open (CI at time of writing): reject duplicate graph value names after lowering (no shadowing) + post-lowering duplicate-id check (catches generated-name collisions, e.g. match-handle names); regression tests.
+- #737 merged: custom providers fail closed when no api_key_env allowlist (no env read).
+- #738 open (CI at time of writing): ootstrap/nova/compiler_subset_graph.nova (single core.loop.fold char state machine) emits canonical 
+ova.graph JSON for const-only subset (module/graph/const i32/bool/out), byte-for-byte vs Rust incl. non-fixture. Rejection parity (same error string as Rust, no partial/malformed JSON) for: missing module header, missing graph, unclosed graph, extra }, empty input, invalid name char ("/\), unsupported const type. Shared rejection list run; duplicate-arg and i32-range remain PENDING for graph compiler (also pending for NOVA tokenizer) — need bounded handling/op.
+- Still missing for U15: tokenizer/compiler rejection parity for duplicate args + i32 range (small bounded op/handling, separate PR if needed), graph inputs/op-calls/outputs in NOVA compiler, NOVA-in-NOVA compiler program, build/rebuild/compare evidence (U15-3/4), cross-runner CI evidence (U15-5, workflow move blocked). **U15 remains PARTIAL (no rebuild-and-compare).**
+
 ## Hardening status
 - Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text `__ret` (#714) and `name__local` (#719) collisions, enum variant non-i32 (#720), fail-guard non-bool (#721).
 - Not reproduced/changed (recorded): core.load_module string-path reads file (CLI depends, by-design risk); text.py handle/fails scope leak not reproduced (fails-fn body rejects caller refs; regression in #721). See `docs/AUDIT-BACKLOG.md`.
