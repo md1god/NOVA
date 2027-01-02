@@ -12,7 +12,10 @@ class BootstrapIntegrationTests(unittest.TestCase):
         stages = {s['stage']: s for s in report['stages']}
         self.assertTrue(stages['stage1-rust']['ok'])
         self.assertTrue(stages['stage2-nova']['ok'])
+        self.assertTrue(stages['stage3-rust-compiler']['ok'])
         self.assertEqual(stages['stage2-nova']['result']['add'], 5)
+        for k, v in stages['stage2-nova']['expected'].items():
+            self.assertEqual(stages['stage3-rust-compiler']['result'].get(k), v)
 
 if __name__ == '__main__':
     unittest.main()
