@@ -1,0 +1,31 @@
+name: bootstrap-compare
+on:
+  pull_request:
+    paths:
+      - "bootstrap/**"
+      - "tools/nova_bootstrap.py"
+      - "tests/test_bootstrap_*.py"
+      - "tools/ci-bootstrap-compare.yml"
+      - ".github/workflows/bootstrap-compare.yml"
+  workflow_dispatch:
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bootstrap rebuild compare
+        run: python tools/nova_bootstrap.py rebuild --json
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootstrap-report-${{ matrix.os }}
+          path: bootstrap-report.json
+          if-no-files-found: ignore
