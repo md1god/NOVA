@@ -914,7 +914,7 @@ def parse_text(source: str) -> dict[str, Any]:
             if '.' not in rref:
                 rref = rref + '.value'
             g = {"name": gname, "nodes": _input_nodes(), "outputs": {"value": rref}}
-            module.setdefault('graphs', []).append(g)
+            pending_helper_graphs.append(g)
             return gname
 
         arm_graphs = {v: make_arm_graph(v, expr, mc['line_no']) for v, expr in ordered}
