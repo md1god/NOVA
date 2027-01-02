@@ -1,5 +1,7 @@
 # FINDINGS — what was built, proven and discovered · ما نُفِّذ وما ثبت وما اكتُشف
 
+- 2027-01-02 (U15, #738 open/CI): `bootstrap/nova/compiler_subset_graph.nova` (single `core.loop.fold` char state machine) emits canonical `nova.graph` JSON byte-for-byte matching Rust for a const-only subset (module/graph/const i32/bool/out; incl. non-fixture). Returns same error string as Rust (no partial/malformed JSON) for missing module header, missing graph, unclosed graph, extra `}`, empty input, invalid name char (quote/backslash), unsupported const type, invalid bool/i32 literal, invalid out. Differential test (fixed seed, 300 mutated const-only-shape sources) passes; excluded by name: op-call/input/multi-graph/fn/match/let/if/loop/string/bytes/f64/import/extern/type, malformed header/ordering/binding syntax, duplicate-arg and i32-range parity (pending). U15 remains PARTIAL (no rebuild-and-compare).
+
 This file is the honest ledger of NOVA. **Update it in the same PR whenever something is finished, verified or found.**
 Categories: *Implemented* (code + tests), *Verified* (checked by an independent means), *Discovered* (a result about the
 world, with its evidence and its limits), *Rejected* (looked promising, did not hold).
