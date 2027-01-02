@@ -353,6 +353,9 @@ def _check_fn(fn: dict[str, Any]) -> None:
             base, _, port = cond.partition('.')
             if port not in ('', 'value') or (base not in params and base not in local_types):
                 raise _error(line_no, f"fail guard condition {cond!r} is not a known bool value.")
+            cond_type = dict(fn["params"]).get(base, local_types.get(base))
+            if cond_type != "bool":
+                raise _error(line_no, f"fail guard condition {cond!r} must be bool, got {cond_type!r}.")
             continue
         const = _CONST.match(line)
         node = None if const else _NODE.match(line)
