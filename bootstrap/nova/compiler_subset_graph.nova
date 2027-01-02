@@ -14,7 +14,8 @@ graph main {
   lbrace: str = const "{"
   err0: str = const ""
   line0: i32 = const 1
-  out_json: str = core.loop.fold(i: zero, src: src_pad, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, modname: empty, graphname: empty, nodes: empty, outs: lbrace, nodefirst: t, outfirst: t, saw_graph: f, graph_open: f, saw_module: f, refdot: f, saw_err: err0, line: line0, @body: step, @max_iters: 5000000, @result: acc)
+  valbad0: bool = const false
+  out_json: str = core.loop.fold(i: zero, src: src_pad, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, modname: empty, graphname: empty, nodes: empty, outs: lbrace, nodefirst: t, outfirst: t, saw_graph: f, graph_open: f, saw_module: f, refdot: f, saw_err: err0, line: line0, valbad: valbad0, @body: step, @max_iters: 5000000, @result: acc)
   err_empty: str = const "line 1: missing module"
   is_empty: bool = core.i32.eq(left: n, right: zero)
   final_json: str = core.bool.select(condition: is_empty, if_true: err_empty, if_false: out_json)
@@ -43,6 +44,7 @@ graph step {
   input refdot: bool
   input saw_err: str
   input line: i32
+  input valbad: bool
 
   zero: i32 = const 0
   one: i32 = const 1
@@ -83,6 +85,17 @@ graph step {
   is_bad_char: bool = core.bool.or(left: is_quote, right: is_bslash)
   line_inc: i32 = core.i32.add.checked(left: line, right: one)
   next_line: i32 = core.bool.select(condition: is_nl, if_true: line_inc, if_false: line)
+  # const-val char classification
+  dig0: i32 = const 48
+  dig9: i32 = const 57
+  minus_c: i32 = const 45
+  ge0: bool = core.i32.lt(left: ch, right: dig0)
+  ge0b: bool = core.bool.not(value: ge0)
+  le9: bool = core.i32.lt(left: dig9, right: ch)
+  le9b: bool = core.bool.not(value: le9)
+  is_digit: bool = core.bool.and(left: ge0b, right: le9b)
+  is_minus_ch: bool = core.i32.eq(left: ch, right: minus_c)
+  is_num_char: bool = core.bool.or(left: is_digit, right: is_minus_ch)
 
   M_LINE: i32 = const 0
   M_MOD: i32 = const 1
@@ -222,6 +235,8 @@ graph step {
   not_eq: bool = core.bool.not(value: is_eq)
   out_name_char3: bool = core.bool.and(left: out_name_char2, right: not_eq)
   name_on: str = core.bool.select(condition: out_name_char3, if_true: name_plus, if_false: name_g2)
+  name_on_empty: bool = core.str.eq(left: name_on, right: empty)
+  out_eq_bad: bool = core.bool.and(left: out_eq, right: name_on_empty)
   mode_on: i32 = core.bool.select(condition: out_eq, if_true: M_OUT_REF, if_false: M_OUT_NAME)
   mode_on2: i32 = core.bool.select(condition: is_out_name, if_true: mode_on, if_false: mode_s2)
   val_on: str = core.bool.select(condition: out_eq, if_true: empty, if_false: val)
@@ -283,6 +298,7 @@ graph step {
   rhs_dot: bool = core.bool.and(left: is_rhs, right: is_dot)
   not_const_rhs: bool = core.bool.not(value: is_const)
   rhs_nonconst_dot: bool = core.bool.and(left: rhs_dot, right: not_const_rhs)
+  valbad_rhs: bool = core.bool.select(condition: rhs_to_const, if_true: false_v, if_false: valbad)
 
   # CONST VAL
   cval_nl: bool = core.bool.and(left: is_const_val, right: is_nl)
@@ -294,6 +310,15 @@ graph step {
   not_leading: bool = core.bool.not(value: cval_leading)
   cval_take: bool = core.bool.and(left: cval_char2, right: not_leading)
   val_cv: str = core.bool.select(condition: cval_take, if_true: val_plus, if_false: val_rhs2)
+  # valbad: non-num char seen in const val (for i32), or any bad char
+  not_num_char: bool = core.bool.not(value: is_num_char)
+  bad_num_char: bool = core.bool.and(left: cval_take, right: not_num_char)
+  valbad_cv: bool = core.bool.or(left: valbad_rhs, right: bad_num_char)
+  # also minus not at start is bad
+  not_cval_empty: bool = core.bool.not(value: cval_empty)
+  minus_not_first: bool = core.bool.and(left: is_minus_ch, right: not_cval_empty)
+  minus_bad: bool = core.bool.and(left: cval_take, right: minus_not_first)
+  valbad_cv2: bool = core.bool.or(left: valbad_cv, right: minus_bad)
 
   node_a: str = const "{\"attributes\":{\"value\":"
   node_b: str = core.str.concat(left: node_a, right: val_cv)
@@ -317,6 +342,36 @@ graph step {
   err_bct_b: str = core.str.concat(left: err_bct_a, right: err_line_s)
   err_bct_c: str = const ": unsupported const type"
   err_bct: str = core.str.concat(left: err_bct_b, right: err_bct_c)
+
+  # const literal validation
+  true_s: str = const "true"
+  false_s: str = const "false"
+  is_true_lit: bool = core.str.eq(left: val_cv, right: true_s)
+  is_false_lit: bool = core.str.eq(left: val_cv, right: false_s)
+  is_bool_lit: bool = core.bool.or(left: is_true_lit, right: is_false_lit)
+  not_bool_lit: bool = core.bool.not(value: is_bool_lit)
+  bad_bool_lit: bool = core.bool.and(left: is_bool_type, right: not_bool_lit)
+  bad_bool_emit: bool = core.bool.and(left: cval_nl, right: bad_bool_lit)
+  err_bbl_a: str = const "line "
+  err_bbl_b: str = core.str.concat(left: err_bbl_a, right: err_line_s)
+  err_bbl_c: str = const ": invalid bool literal: "
+  err_bbl_d: str = core.str.concat(left: err_bbl_b, right: err_bbl_c)
+  err_bbl: str = core.str.concat(left: err_bbl_d, right: val_cv)
+
+  # i32: reject bad chars, bool literals, empty, or lone minus
+  minus_only: str = const "-"
+  is_minus_only: bool = core.str.eq(left: val_cv, right: minus_only)
+  empty_val: bool = core.str.eq(left: val_cv, right: empty)
+  bad_i32_shape: bool = core.bool.or(left: valbad_cv2, right: is_minus_only)
+  bad_i32_shape2: bool = core.bool.or(left: bad_i32_shape, right: empty_val)
+  bad_i32_start: bool = core.bool.or(left: bad_i32_shape2, right: is_bool_lit)
+  bad_i32_lit: bool = core.bool.and(left: is_i32_type, right: bad_i32_start)
+  bad_i32_emit: bool = core.bool.and(left: cval_nl, right: bad_i32_lit)
+  err_i32_a: str = const "line "
+  err_i32_b: str = core.str.concat(left: err_i32_a, right: err_line_s)
+  err_i32_c: str = const ": invalid i32 literal: "
+  err_i32_d: str = core.str.concat(left: err_i32_b, right: err_i32_c)
+  err_i32: str = core.str.concat(left: err_i32_d, right: val_cv)
 
   nodesep: str = core.str.concat(left: nodes_g, right: comma_s)
   nodes0: str = core.bool.select(condition: nodefirst_g, if_true: nodes_g, if_false: nodesep)
@@ -377,6 +432,10 @@ graph step {
   val_out4: str = core.bool.select(condition: is_rhs, if_true: val_rhs2, if_false: val_out3)
   val_out5: str = core.bool.select(condition: is_const_val, if_true: val_cv2, if_false: val_out4)
 
+  valbad_cv_reset: bool = core.bool.select(condition: cval_nl, if_true: false_v, if_false: valbad_cv2)
+  valbad_out: bool = core.bool.select(condition: is_const_val, if_true: valbad_cv_reset, if_false: valbad)
+  valbad_out2: bool = core.bool.select(condition: is_rhs, if_true: valbad_rhs, if_false: valbad_out)
+
   refdot_out: bool = core.bool.select(condition: is_out_name, if_true: refdot_on, if_false: refdot)
   refdot_out2: bool = core.bool.select(condition: is_out_ref, if_true: refdot_or2, if_false: refdot_out)
 
@@ -395,6 +454,7 @@ graph step {
   bad_in_name3: bool = core.bool.or(left: bad_in_name2, right: bad_in_name2b)
   bad_in_name3b: bool = core.bool.and(left: is_bad_char, right: is_graph)
   bad_in_name4: bool = core.bool.or(left: bad_in_name3, right: bad_in_name3b)
+  bad_in_outref: bool = core.bool.and(left: is_bad_char, right: is_out_ref)
   err_line_s: str = core.str.from_i32(value: line)
   err_inv_a: str = const "line "
   err_inv_b: str = core.str.concat(left: err_inv_a, right: err_line_s)
@@ -406,6 +466,10 @@ graph step {
   err_ex_b2: str = core.str.concat(left: err_ex_a2, right: err_line_s)
   err_ex_c2: str = const ": expected graph header"
   err_ex2: str = core.str.concat(left: err_ex_b2, right: err_ex_c2)
+  err_out_a: str = const "line "
+  err_out_b: str = core.str.concat(left: err_out_a, right: err_line_s)
+  err_out_c: str = const ": invalid out"
+  err_out: str = core.str.concat(left: err_out_b, right: err_out_c)
   err_unsup_a: str = const "line "
   err_unsup_b: str = core.str.concat(left: err_unsup_a, right: err_line_s)
   err_unsup_c: str = const ": unsupported statement"
@@ -414,7 +478,13 @@ graph step {
   saw_err_set1: str = core.bool.select(condition: extra_rbrace_now, if_true: err_ex2, if_false: saw_err_set0)
   saw_err_set2: str = core.bool.select(condition: to_input, if_true: err_unsup, if_false: saw_err_set1)
   saw_err_set3: str = core.bool.select(condition: rhs_nonconst_dot, if_true: err_unsup, if_false: saw_err_set2)
-  saw_err_set: str = core.bool.select(condition: bad_const_emit, if_true: err_bct, if_false: saw_err_set3)
+  saw_err_set4: str = core.bool.select(condition: bad_const_emit, if_true: err_bct, if_false: saw_err_set3)
+  saw_err_set5: str = core.bool.select(condition: bad_in_outref, if_true: err_out, if_false: saw_err_set4)
+  saw_err_set5b: str = core.bool.select(condition: out_eq_bad, if_true: err_out, if_false: saw_err_set5)
+  bad_out_name_char: bool = core.bool.and(left: is_bad_char, right: is_out_name)
+  saw_err_set5c: str = core.bool.select(condition: bad_out_name_char, if_true: err_out, if_false: saw_err_set5b)
+  saw_err_set6: str = core.bool.select(condition: bad_bool_emit, if_true: err_bbl, if_false: saw_err_set5c)
+  saw_err_set: str = core.bool.select(condition: bad_i32_emit, if_true: err_i32, if_false: saw_err_set6)
   saw_err_out: str = core.bool.select(condition: err_has2, if_true: saw_err, if_false: saw_err_set)
 
   modname_out: str = core.bool.select(condition: is_mod, if_true: modname_m, if_false: modname)
@@ -438,13 +508,16 @@ graph step {
   err_emod: str = const "line 1: expected module header"
   err_emod2: str = const "line 1: missing graph"
   err_eunclosed: str = const "line 1: unclosed graph"
-  serr0: str = core.bool.select(condition: err_extra_rbrace, if_true: err_ex2, if_false: saw_err_out)
-  serr1: str = core.bool.select(condition: err_no_module, if_true: err_emod, if_false: serr0)
-  serr2: str = core.bool.select(condition: err_no_graph, if_true: err_emod2, if_false: serr1)
+  # precedence: missing module > specific parse error > unclosed graph > missing graph
+  saw_err_has: bool = core.str.eq(left: saw_err_out, right: empty)
+  saw_err_has2: bool = core.bool.not(value: saw_err_has)
+  serr2: str = core.bool.select(condition: err_no_graph, if_true: err_emod2, if_false: empty)
   serr3: str = core.bool.select(condition: err_unclosed, if_true: err_eunclosed, if_false: serr2)
-  serr_has: bool = core.str.eq(left: serr3, right: empty)
+  serr4: str = core.bool.select(condition: saw_err_has2, if_true: saw_err_out, if_false: serr3)
+  serr5: str = core.bool.select(condition: err_no_module, if_true: err_emod, if_false: serr4)
+  serr_has: bool = core.str.eq(left: serr5, right: empty)
   serr_has2: bool = core.bool.not(value: serr_has)
-  acc_final: str = core.bool.select(condition: serr_has2, if_true: serr3, if_false: p4)
+  acc_final: str = core.bool.select(condition: serr_has2, if_true: serr5, if_false: p4)
   acc_final2: str = core.bool.select(condition: is_last, if_true: acc_final, if_false: acc_out4)
 
   out continue = cont
@@ -469,4 +542,5 @@ graph step {
   out next_refdot = refdot_out2
   out next_saw_err = saw_err_out
   out next_line = next_line
+  out next_valbad = valbad_out2
 }
