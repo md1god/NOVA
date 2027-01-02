@@ -1139,7 +1139,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 nid = node.get("id")
                 if type(nid) is str:
                     if nid in post_ids:
-                        raise _error(line_no, f"duplicate graph value name {nid!r}.")
+                        raise _error(line_no, f"duplicate graph value name {nid!r} (duplicate node id).")
                     post_ids.add(nid)
             module["graphs"].append(graph)
             if pending_helper_graphs:
@@ -1149,7 +1149,7 @@ def parse_text(source: str) -> dict[str, Any]:
                         nid = node.get("id")
                         if type(nid) is str:
                             if nid in seen_h:
-                                raise _error(line_no, f"duplicate graph value name {nid!r}.")
+                                raise _error(line_no, f"duplicate graph value name {nid!r} (duplicate node id).")
                             seen_h.add(nid)
                 module["graphs"].extend(pending_helper_graphs)
                 pending_helper_graphs.clear()
@@ -1159,7 +1159,7 @@ def parse_text(source: str) -> dict[str, Any]:
         if match:
             node_id, value_type, low, high, refined_name = match.groups()
             if _duplicate_name(node_id):
-                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
             attributes = {} if refined_name is None else {
                 "refinement": {"name": refined_name, "min": int(low), "max": int(high)}}
             graph["nodes"].append({"id": node_id, "op": "core.input", "version": 1, "inputs": {},
@@ -1209,7 +1209,7 @@ def parse_text(source: str) -> dict[str, Any]:
                     if vtype != "i32":
                         raise _error(line_no, f"enum variant {ename}.{vname} must be assigned to i32, got {vtype!r}.")
                     if _duplicate_name(nid):
-                        raise _error(line_no, f"duplicate graph value name {nid!r}.")
+                        raise _error(line_no, f"duplicate graph value name {nid!r} (duplicate node id).")
                     tag = enums[ename].index(vname)
                     graph["nodes"].append({"id":nid,"op":"core.const","version":1,"inputs":{},"outputs":{"value":vtype},"attributes":{"value":tag}})
                     continue
@@ -1217,7 +1217,7 @@ def parse_text(source: str) -> dict[str, Any]:
         if match:
             node_id, value_type, raw = match.groups()
             if _duplicate_name(node_id):
-                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
             attributes = {}
             if value_type in ("i32", "i64", "u64"):  # `const 5 in 1..12 as Month` declares a refinement
                 split = _CONST_REFINE.match(raw)
@@ -1252,7 +1252,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 if set(ctor_args.keys()) != set(sdef.keys()):
                     raise _error(line_no, f"struct {ctor_name!r} expects fields {list(sdef.keys())!r}.")
                 if _duplicate_name(node_id):
-                    raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                    raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
                 resolved_fields: dict[str, str] = {}
                 for fname, ftype in sdef.items():
                     ref = _resolve_alias(ctor_args[fname], aliases)
@@ -1274,7 +1274,7 @@ def parse_text(source: str) -> dict[str, Any]:
         if match:
             node_id, value_type, op, args, using = match.groups()
             if _duplicate_name(node_id):
-                raise _error(line_no, f"duplicate graph value name {node_id!r}.")
+                raise _error(line_no, f"duplicate graph value name {node_id!r} (duplicate node id).")
             attributes: dict[str, Any] = {}
             if op == "core.loop.fold":  # attributes are written @body: g, @max_iters: N, @result: s
                 kept = []
