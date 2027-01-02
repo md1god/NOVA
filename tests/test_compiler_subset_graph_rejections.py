@@ -48,14 +48,20 @@ REJECTED_BOTH = [
     "module m\ngraph main {\n  a\"b: i32 = const 1\n  out r = a\n}\n",
     # type/name containing backslash (must not emit malformed JSON)
     "module m\ngraph main {\n  a\\b: i32 = const 1\n  out r = a\n}\n",
+    # no out
+    "module m\ngraph main {\n  a: i32 = const 1\n}\n",
+    # invalid out (extra token)
+    "module m\ngraph main {\n  a: i32 = const 1\n  out r = a b\n}\n",
+    # unknown statement
+    "module m\ngraph main {\n  foo\n}\n",
+    # invalid identifier
+    "module m\ngraph main {\n  1a: i32 = const 1\n  out r = 1a\n}\n",
 ]
 
 # Shared rejection list cases that Rust rejects; NOVA graph compiler must also reject
 # with same error output (byte-for-byte) OR be explicitly listed as pending.
-# For this PR we require the subset it can detect now; dup-arg/i32-range are pending
-# until a small bounded op/helper lands.
 PENDING_NOVA_GRAPH = {
-    # needs arg tracking / non-trapping range parse
+    # needs arg tracking / op-call parsing (op calls are step 3) and i32 range validation
     "module m\ngraph main {\n  a: i32 = const 1\n  a: i32 = core.i32.add.checked(left: a, right: a, left: a)\n  out r = a\n}\n",
     "module m\ngraph main {\n  a: i32 = const 2147483648\n  out r = a\n}\n",
     "module m\ngraph main {\n  a: i32 = const -2147483649\n  out r = a\n}\n",
