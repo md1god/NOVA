@@ -464,6 +464,15 @@ def strip_test_blocks(source: str) -> str:
 def _resolve_alias(ref: str, aliases: dict[str, str]) -> str:
     return aliases.get(ref, ref)
 
+
+def _helper_ret_id(pass_inputs: dict[str, Any]) -> str:
+    if "__ret" not in pass_inputs:
+        return "__ret"
+    suffix = len(pass_inputs)
+    while "__ret_" + str(suffix) in pass_inputs:
+        suffix += 1
+    return "__ret_" + str(suffix)
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     source = strip_test_blocks(source)
@@ -793,9 +802,7 @@ def parse_text(source: str) -> dict[str, Any]:
         err_gname = f"{prefix}_err"
         err_nodes = list(_input_nodes())
         # handler expr can be literal or ref or op call
-        ret_id = "__ret"
-        if ret_id in pass_inputs:
-            ret_id = "__ret_" + str(len(pass_inputs))
+        ret_id = _helper_ret_id(pass_inputs)
         try:
             lit = _literal(handler_expr, hc['line_no'])
             err_nodes.append({"id":ret_id,"op":"core.const","version":1,"inputs":{},"outputs":{"value":hc['type']},"attributes":{"value":lit}})
@@ -894,9 +901,7 @@ def parse_text(source: str) -> dict[str, Any]:
             expr_s = expr.strip()
             try:
                 lit = _literal(expr_s, line_no)
-                ret_id = "__ret"
-                if ret_id in pass_inputs:
-                    ret_id = "__ret_" + str(len(pass_inputs))
+                ret_id = _helper_ret_id(pass_inputs)
                 g = {"name": gname, "nodes": _input_nodes() + [
                     {"id": ret_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": mc['type']}, "attributes": {"value": lit}}
                 ], "outputs": {"value": ret_id + ".value"}}
@@ -911,9 +916,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 for k, v in _arguments(args_raw, line_no).items():
                     v = _resolve_alias(v, aliases)
                     op_inputs[k] = v if '.' in v else v + '.value'
-                ret_id = "__ret"
-                if ret_id in pass_inputs:
-                    ret_id = "__ret_" + str(len(pass_inputs))
+                ret_id = _helper_ret_id(pass_inputs)
                 g = {"name": gname, "nodes": _input_nodes() + [
                     {"id": ret_id, "op": op, "version": 1, "inputs": op_inputs, "outputs": {"value": mc['type']}, "attributes": {}}
                 ], "outputs": {"value": ret_id + ".value"}}
@@ -960,9 +963,7 @@ def parse_text(source: str) -> dict[str, Any]:
                     "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}})
             else:
                 gname = f"{prefix}_decide_{i}_{v}"
-                ret_id = "__ret"
-                if ret_id in pass_inputs:
-                    ret_id = "__ret_" + str(len(pass_inputs))
+                ret_id = _helper_ret_id(pass_inputs)
                 nodes = [
                     {"id": tag_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": tag}},
                     {"id": eq_id, "op": "core.i32.eq", "version": 1,
