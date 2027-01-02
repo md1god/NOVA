@@ -108,6 +108,106 @@ fn parse_args(raw: &str, line: usize) -> Result<BTreeMap<String, Json>, Error> {
     Ok(out)
 }
 
+pub fn tokenize_subset(source: &str) -> Result<Json, Error> {
+    let mut tokens: Vec<Json> = Vec::new();
+    let mut module_seen = false;
+    let mut graph_open = false;
+    for (idx, raw_line) in source.lines().enumerate() {
+        let line_no = idx + 1;
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') { continue; }
+        if !module_seen {
+            if let Some(rest) = line.strip_prefix("module ") {
+                let name = rest.trim();
+                if !is_ident(name) { return Err(err(line_no, "invalid module name")); }
+                let mut m = BTreeMap::new();
+                m.insert("kind".into(), Json::Str("module".into()));
+                m.insert("name".into(), Json::Str(name.into()));
+                tokens.push(Json::Obj(m));
+                module_seen = true;
+                continue;
+            }
+            return Err(err(line_no, "expected module header"));
+        }
+        if !graph_open {
+            if line.ends_with(" {") && line.starts_with("graph ") {
+                let name = line["graph ".len()..line.len()-2].trim();
+                if !is_ident(name) { return Err(err(line_no, "invalid graph name")); }
+                let mut m = BTreeMap::new();
+                m.insert("kind".into(), Json::Str("graph".into()));
+                m.insert("name".into(), Json::Str(name.into()));
+                tokens.push(Json::Obj(m));
+                graph_open = true;
+                continue;
+            }
+            return Err(err(line_no, "expected graph header"));
+        }
+        if line == "}" {
+            let mut m = BTreeMap::new();
+            m.insert("kind".into(), Json::Str("end".into()));
+            tokens.push(Json::Obj(m));
+            graph_open = false;
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("input ") {
+            let (name, ty) = rest.split_once(':').ok_or_else(|| err(line_no, "invalid input"))?;
+            let name = name.trim(); let ty = ty.trim();
+            if !is_ident(name) || (ty != "i32" && ty != "bool") { return Err(err(line_no, "unsupported input decl")); }
+            let mut m = BTreeMap::new();
+            m.insert("kind".into(), Json::Str("input".into()));
+            m.insert("name".into(), Json::Str(name.into()));
+            m.insert("type".into(), Json::Str(ty.into()));
+            tokens.push(Json::Obj(m));
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("out ") {
+            let (name, v) = rest.split_once('=').ok_or_else(|| err(line_no, "invalid out"))?;
+            let name = name.trim(); let v = v.trim();
+            if !is_ident(name) || !is_qualified(v) { return Err(err(line_no, "invalid out")); }
+            let v = if v.contains('.') { v.to_string() } else { format!("{v}.value") };
+            let mut m = BTreeMap::new();
+            m.insert("kind".into(), Json::Str("out".into()));
+            m.insert("name".into(), Json::Str(name.into()));
+            m.insert("ref".into(), Json::Str(v));
+            tokens.push(Json::Obj(m));
+            continue;
+        }
+        let (lhs, rhs) = line.split_once('=').ok_or_else(|| err(line_no, "unsupported statement"))?;
+        let (name, ty) = lhs.split_once(':').ok_or_else(|| err(line_no, "invalid binding"))?;
+        let name = name.trim(); let ty = ty.trim(); let rhs = rhs.trim();
+        if !is_ident(name) { return Err(err(line_no, "invalid name")); }
+        if let Some(lit) = rhs.strip_prefix("const ") {
+            let lit = lit.trim();
+            let value = match ty {
+                "i32" => Json::I64(parse_i64(lit, line_no)?),
+                "bool" => Json::Bool(parse_bool(lit, line_no)?),
+                _ => return Err(err(line_no, "unsupported const type")),
+            };
+            let mut m = BTreeMap::new();
+            m.insert("kind".into(), Json::Str("const".into()));
+            m.insert("name".into(), Json::Str(name.into()));
+            m.insert("type".into(), Json::Str(ty.into()));
+            m.insert("value".into(), value);
+            tokens.push(Json::Obj(m));
+            continue;
+        }
+        let open = rhs.find('(').ok_or_else(|| err(line_no, "invalid op call"))?;
+        if !rhs.ends_with(')') { return Err(err(line_no, "invalid op call")); }
+        let op = rhs[..open].trim();
+        let args_raw = &rhs[open+1..rhs.len()-1];
+        if !is_qualified(op) { return Err(err(line_no, "invalid op name")); }
+        let inputs_map = parse_args(args_raw, line_no)?;
+        let mut m = BTreeMap::new();
+        m.insert("kind".into(), Json::Str("call".into()));
+        m.insert("name".into(), Json::Str(name.into()));
+        m.insert("type".into(), Json::Str(ty.into()));
+        m.insert("op".into(), Json::Str(op.into()));
+        m.insert("args".into(), Json::Obj(inputs_map));
+        tokens.push(Json::Obj(m));
+    }
+    Ok(Json::Arr(tokens))
+}
+
 pub fn compile_subset(source: &str) -> Result<Json, Error> {
     let mut module_name: Option<String> = None;
     let mut graph_name: Option<String> = None;
