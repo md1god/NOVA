@@ -1173,6 +1173,8 @@ def parse_text(source: str) -> dict[str, Any]:
                 if ename in enums:
                     if vname not in enums[ename]:
                         raise _error(line_no, f"unknown variant {vname!r} in enum {ename!r}.")
+                    if vtype != "i32":
+                        raise _error(line_no, f"enum variant {ename}.{vname} must be assigned to i32, got {vtype!r}.")
                     tag = enums[ename].index(vname)
                     graph["nodes"].append({"id":nid,"op":"core.const","version":1,"inputs":{},"outputs":{"value":vtype},"attributes":{"value":tag}})
                     continue
