@@ -793,10 +793,13 @@ def parse_text(source: str) -> dict[str, Any]:
         err_gname = f"{prefix}_err"
         err_nodes = list(_input_nodes())
         # handler expr can be literal or ref or op call
+        ret_id = "__ret"
+        if ret_id in pass_inputs:
+            ret_id = "__ret_" + str(len(pass_inputs))
         try:
             lit = _literal(handler_expr, hc['line_no'])
-            err_nodes.append({"id":"__ret","op":"core.const","version":1,"inputs":{},"outputs":{"value":hc['type']},"attributes":{"value":lit}})
-            err_ret = "__ret.value"
+            err_nodes.append({"id":ret_id,"op":"core.const","version":1,"inputs":{},"outputs":{"value":hc['type']},"attributes":{"value":lit}})
+            err_ret = ret_id + ".value"
         except Exception:
             m = re.match(rf"^({_QUALIFIED})\s*\(([^()]*)\)\s*$", handler_expr)
             if m:
@@ -805,8 +808,8 @@ def parse_text(source: str) -> dict[str, Any]:
                 for k,v in _arguments(hargs2, hc['line_no']).items():
                     v = _resolve_alias(v, aliases)
                     op_inputs[k] = v if '.' in v else v + '.value'
-                err_nodes.append({"id":"__ret","op":hop2,"version":1,"inputs":op_inputs,"outputs":{"value":hc['type']},"attributes":{}})
-                err_ret = "__ret.value"
+                err_nodes.append({"id":ret_id,"op":hop2,"version":1,"inputs":op_inputs,"outputs":{"value":hc['type']},"attributes":{}})
+                err_ret = ret_id + ".value"
             else:
                 rref = _resolve_alias(handler_expr, aliases)
                 if '.' not in rref: rref = rref + '.value'
@@ -891,9 +894,12 @@ def parse_text(source: str) -> dict[str, Any]:
             expr_s = expr.strip()
             try:
                 lit = _literal(expr_s, line_no)
+                ret_id = "__ret"
+                if ret_id in pass_inputs:
+                    ret_id = "__ret_" + str(len(pass_inputs))
                 g = {"name": gname, "nodes": _input_nodes() + [
-                    {"id": "__ret", "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": mc['type']}, "attributes": {"value": lit}}
-                ], "outputs": {"value": "__ret.value"}}
+                    {"id": ret_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": mc['type']}, "attributes": {"value": lit}}
+                ], "outputs": {"value": ret_id + ".value"}}
                 pending_helper_graphs.append(g)
                 return gname
             except Exception:
@@ -905,9 +911,12 @@ def parse_text(source: str) -> dict[str, Any]:
                 for k, v in _arguments(args_raw, line_no).items():
                     v = _resolve_alias(v, aliases)
                     op_inputs[k] = v if '.' in v else v + '.value'
+                ret_id = "__ret"
+                if ret_id in pass_inputs:
+                    ret_id = "__ret_" + str(len(pass_inputs))
                 g = {"name": gname, "nodes": _input_nodes() + [
-                    {"id": "__ret", "op": op, "version": 1, "inputs": op_inputs, "outputs": {"value": mc['type']}, "attributes": {}}
-                ], "outputs": {"value": "__ret.value"}}
+                    {"id": ret_id, "op": op, "version": 1, "inputs": op_inputs, "outputs": {"value": mc['type']}, "attributes": {}}
+                ], "outputs": {"value": ret_id + ".value"}}
                 pending_helper_graphs.append(g)
                 return gname
             rref = _resolve_alias(expr_s, aliases)
@@ -951,15 +960,18 @@ def parse_text(source: str) -> dict[str, Any]:
                     "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}})
             else:
                 gname = f"{prefix}_decide_{i}_{v}"
+                ret_id = "__ret"
+                if ret_id in pass_inputs:
+                    ret_id = "__ret_" + str(len(pass_inputs))
                 nodes = [
                     {"id": tag_id, "op": "core.const", "version": 1, "inputs": {}, "outputs": {"value": "i32"}, "attributes": {"value": tag}},
                     {"id": eq_id, "op": "core.i32.eq", "version": 1,
                      "inputs": {"left": scrut_ref, "right": f"{tag_id}.value"}, "outputs": {"value": "bool"}, "attributes": {}},
-                    {"id": "__ret", "op": "core.region.if", "version": 1,
+                    {"id": ret_id, "op": "core.region.if", "version": 1,
                      "inputs": {"condition": f"{eq_id}.value", **pass_args},
                      "outputs": {"value": mc['type']}, "attributes": {"then": then_g, "else": else_g}},
                 ]
-                pending_helper_graphs.append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": "__ret.value"}})
+                pending_helper_graphs.append({"name": gname, "nodes": _input_nodes() + nodes, "outputs": {"value": ret_id + ".value"}})
 
     for line_no, line in _expand(source):
         if enum_current is not None:
