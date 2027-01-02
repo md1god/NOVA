@@ -4,13 +4,13 @@ Nova is a reference-first systems language and compute/runtime specification. Th
 
 ## Status
 
-**English.** Current main is 8093aea7b3c81dbcd7c9cabb0127cad6b9d758c4 (2027-01-02). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. PR #599 (U15-3 bootstrap integration slice) and later PRs through #721 are merged.
+**English.** See [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md) for current task and merge records. This README avoids per-merge SHA/PR snapshots because they go stale.
 
 Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes` on `agent/finish-all`): **75 complete / 53 partial / 0 not started / 128 total** (no missing, no no-status-line). See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation from each record's final `STATUS:` line, not proof that every historical complete task was re-run in this pass.
 
 Implemented now (reference + evidence): reference IR/runtime + verifier, deterministic audit/resource tracing, Python/browser/WASM surfaces, partial stdlib/runtime/graphics/game/ffi/tooling slices, and audited release evidence for the shipped scope. Not shipped as complete: full language/compiler parity, full stdlib/platform/graphics/runtime scope, independent bootstrap compilers, hardware/FPGA evidence, and spec-blocked S3-1/S3-2 remainder.
 
-**العربية.** main الحالي هو 8093aea7b3c81dbcd7c9cabb0127cad6b9d758c4 (2027-01-02). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب. دُمج #574 وغيره من PRs حتى #721.
+**العربية.** راجع [docs/PROGRESS.md](docs/PROGRESS.md) و[docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md) للحالة الحالية. هذا الملف لا يثبّت SHA أو قوائم PR لأنها تتقادم بسرعة.
 
 الموجود الآن (مرجع + أدلة): مرجع IR/Runtime + verifier، تتبع حتمي للموارد/التدقيق، أسطح Python/Browser/WASM، وشرائح partial للـ stdlib/runtime/graphics/ffi/tooling مع أدلة إصدار للنطاق المشحون. غير مكتمل: تكافؤ لغة/مترجم كامل، اكتمال stdlib/المنصات/الرسوميات/الruntime، bootstrap مستقل، أدلة عتاد/FPGA، وباقي S3-1/S3-2 المحجوب بالـ spec.
 
