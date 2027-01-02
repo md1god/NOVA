@@ -4,14 +4,14 @@ graph main {
   input source: str
   zero: i32 = const 0
   n: i32 = core.str.len(value: source)
-  acc0: str = const "["
+  acc0: str = const "{\"ok\":["
   t: bool = const true
   f: bool = const false
   m0: i32 = const 0
   empty: str = const ""
   lbrace: str = const "{"
   out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, op: empty, args: lbrace, argname: empty, argval: empty, argfirst: t, refdot: f, @body: step, @max_iters: 5000000, @result: acc)
-  rbrack: str = const "]"
+  rbrack: str = const "]}"
   final: str = core.str.concat(left: out_json, right: rbrack)
   out json = final
 }
@@ -64,6 +64,8 @@ graph step {
   is_lparen: bool = core.i32.eq(left: ch, right: lparen)
   is_rparen: bool = core.i32.eq(left: ch, right: rparen)
   is_comma: bool = core.i32.eq(left: ch, right: comma)
+  hashc: i32 = const 35
+  is_hash: bool = core.i32.eq(left: ch, right: hashc)
   is_rbrace: bool = core.i32.eq(left: ch, right: rbracec)
   is_dot: bool = core.i32.eq(left: ch, right: dot)
   not_nl: bool = core.bool.not(value: is_nl)
@@ -117,10 +119,13 @@ graph step {
   # LINE MODE
   line_nl: bool = core.bool.and(left: is_line, right: is_nl)
   line_rbrace: bool = core.bool.and(left: is_line, right: is_rbrace)
+  line_hash: bool = core.bool.and(left: is_line, right: is_hash)
   line_other: bool = core.bool.and(left: is_line, right: not_ws)
   line_other2: bool = core.bool.and(left: line_other, right: not_nl)
   not_rbrace: bool = core.bool.not(value: is_rbrace)
-  line_other3: bool = core.bool.and(left: line_other2, right: not_rbrace)
+  not_hash: bool = core.bool.not(value: is_hash)
+  line_other3a: bool = core.bool.and(left: line_other2, right: not_rbrace)
+  line_other3: bool = core.bool.and(left: line_other3a, right: not_hash)
   kw_module: str = const "module"
   kw_graph: str = const "graph"
   kw_out: str = const "out"
@@ -158,6 +163,7 @@ graph step {
   acc_l: str = core.bool.select(condition: line_rbrace, if_true: acc_end, if_false: acc)
   first_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: first)
   mode_l6: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l5)
+  mode_l7: i32 = core.bool.select(condition: line_hash, if_true: M_SKIP, if_false: mode_l6)
   name_l4: str = core.bool.select(condition: line_nl, if_true: empty, if_false: name_l3)
 
   # MODULE
@@ -173,7 +179,7 @@ graph step {
   acc_m: str = core.bool.select(condition: mod_nl, if_true: acc_m1, if_false: acc_l)
   first_m: bool = core.bool.select(condition: mod_nl, if_true: false_v, if_false: first_l)
   mode_m: i32 = core.bool.select(condition: mod_nl, if_true: M_LINE, if_false: M_MOD)
-  mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l6)
+  mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l7)
   name_m2: str = core.bool.select(condition: mod_nl, if_true: empty, if_false: name_m)
 
   # GRAPH

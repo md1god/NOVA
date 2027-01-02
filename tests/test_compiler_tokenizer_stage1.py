@@ -14,20 +14,20 @@ MANIFEST = ROOT / "bootstrap" / "compiler_rs" / "Cargo.toml"
 NOVA_TOKENIZER = ROOT / "bootstrap" / "nova" / "compiler_subset.nova"
 
 # Supported by NOVA tokenizer stage 2:
-# module, graph, end, input(i32/bool), const(i32/bool incl negative), call(with args), out
-# Missing: comment/empty-line skipping, rejected-input parity, empty-arg calls, multi-graph, CRLF-specific cases.
+# module, graph, end, input(i32/bool), const(i32/bool incl negative), call(with args), out,
+# comments/empty lines.
+# Missing: rejected-input parity, empty-arg calls, multi-graph/generalized subset cases, CRLF-specific parity check.
 SOURCES = [
     "module m\ngraph g {\n}\n",
     "module hello\ngraph main {\n}\n",
     "module demo_tokenizer\ngraph empty_graph {\n}\n",
     "module a_b2\ngraph Z9 {\n}\n",
-    # non-fixture
     "module nf1\ngraph main {\n  input x: i32\n  t: bool = const true\n  out y = x\n}\n",
-    # non-fixture: call + bool out
     "module nf2\ngraph g {\n  a: i32 = const 5\n  b: i32 = const 6\n  r: bool = core.i32.eq(left: a, right: b)\n  out ok = r\n}\n",
-    # non-fixture: negative
     "module nf3\ngraph main {\n  n: i32 = const -1\n  out v = n\n}\n",
-    # bootstrap subset (repo file, but real subset source)
+    "module nf_comments\n\n# header comment\ngraph main {\n  # decl\n  x: i32 = const 42\n  out r = x\n}\n",
+    # non-fixture with comment + call
+    "module nf4\ngraph calc {\n  # constants\n  a: i32 = const 10\n  b: i32 = const 3\n  s: i32 = core.i32.sub.checked(left: a, right: b)\n  out result = s\n}\n",
     (ROOT / "bootstrap" / "nova" / "core_subset.nova").read_text(encoding="utf-8"),
 ]
 
@@ -46,6 +46,9 @@ class CompilerTokenizerStage2Tests(unittest.TestCase):
                     input=src, text=True, capture_output=True, check=True,
                 ).stdout.strip()
                 self.assertEqual(nova, rust)
+                obj = json.loads(nova)
+                self.assertIn("ok", obj)
+                self.assertIsInstance(obj["ok"], list)
 
 if __name__ == "__main__":
     unittest.main()
