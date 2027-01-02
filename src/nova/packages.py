@@ -3,6 +3,8 @@ import hashlib, json
 from dataclasses import dataclass
 from pathlib import Path
 
+from nova.errors import NovaError
+
 def _safe_segment(value: str, label: str) -> str:
     if not isinstance(value, str) or not value:
         raise ValueError(f'bad {label}')
@@ -130,6 +132,8 @@ class LocalRegistry:
         meta = self._meta_path(manifest.name, manifest.version)
         if meta.exists():
             existing = json.loads(meta.read_text(encoding='utf-8'))
+            if not isinstance(existing, dict):
+                raise NovaError('registry metadata must be a JSON object')
             if existing.get('digest') != digest:
                 raise ValueError('cannot republish different content for same name@version')
             return {'name': manifest.name, 'version': manifest.version, 'digest': digest}
@@ -142,6 +146,8 @@ class LocalRegistry:
         if not meta.exists():
             raise KeyError(f'{name}@{version}')
         info = json.loads(meta.read_text(encoding='utf-8'))
+        if not isinstance(info, dict):
+            raise NovaError('registry metadata must be a JSON object')
         if info.get('name') != name or info.get('version') != version:
             raise ValueError('registry metadata name/version mismatch')
         digest = info.get('digest')
@@ -149,6 +155,8 @@ class LocalRegistry:
             raise ValueError('registry metadata digest missing')
         payload = self.cache.get(digest)
         data = json.loads(payload.decode('utf-8'))
+        if not isinstance(data, dict):
+            raise NovaError('package payload must be a JSON object')
         manifest = data.get('manifest')
         if not isinstance(manifest, dict):
             raise ValueError('package payload manifest missing')

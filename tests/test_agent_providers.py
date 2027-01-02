@@ -117,16 +117,16 @@ class ProviderConfigTests(unittest.TestCase):
                 validate_endpoint(bad)
 
     def test_credential_resolution_from_env_name(self):
-        config = {"provider": "gemini", "model": "gemini-x", "api_key_env": "NOVA_TEST_KEY"}
-        self.assertEqual(resolve_credential(config, {"NOVA_TEST_KEY": "abc"}), "abc")
+        config = {"provider": "gemini", "model": "gemini-x", "api_key_env": "GEMINI_API_KEY"}
+        self.assertEqual(resolve_credential(config, {"GEMINI_API_KEY": "abc"}), "abc")
         self.assertIsNone(resolve_credential(config, {}))
         self.assertIsNone(resolve_credential({"provider": "gemini", "model": "m"}, {"X": "y"}))
         with self.assertRaises(NovaError):
-            resolve_credential(config, {"NOVA_TEST_KEY": ""})
+            resolve_credential(config, {"GEMINI_API_KEY": ""})
         with self.assertRaises(NovaError):
-            resolve_credential(config, {"NOVA_TEST_KEY": "bad\nvalue"})
+            resolve_credential(config, {"GEMINI_API_KEY": "bad\nvalue"})
         with self.assertRaises(NovaError):
-            resolve_credential(config, {"NOVA_TEST_KEY": "x" * 5000})
+            resolve_credential(config, {"GEMINI_API_KEY": "x" * 5000})
 
 
 class BuildRequestTests(unittest.TestCase):
@@ -239,8 +239,8 @@ class BuildRequestTests(unittest.TestCase):
             build_request(config, envelope, credential="x" * 5000)
 
     def test_build_request_from_env_helper(self):
-        config = {"provider": "gemini", "model": "gemini-x", "api_key_env": "NOVA_PROVIDER_TEST_KEY"}
-        request = build_request_from_env(config, self.envelope, {"NOVA_PROVIDER_TEST_KEY": "env-key"})
+        config = {"provider": "gemini", "model": "gemini-x", "api_key_env": "GEMINI_API_KEY"}
+        request = build_request_from_env(config, self.envelope, {"GEMINI_API_KEY": "env-key"})
         self.assertEqual(request["headers"]["x-goog-api-key"], "env-key")
         no_key = build_request_from_env(config, self.envelope, {})
         self.assertNotIn("x-goog-api-key", no_key["headers"])

@@ -37,9 +37,14 @@ PROVIDER_FIELDS = frozenset(
 FORBIDDEN_CONFIG_KEYS = frozenset(
     {"apikey", "api_key", "token", "secret", "password", "authorization", "credential", "credentials"}
 )
-_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ENV_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 _COMMAND_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_ALLOWED_API_KEY_ENVS: dict[str, set[str]] = {
+    "gemini": {"GEMINI_API_KEY", "GOOGLE_API_KEY"},
+    "openai-codex": {"OPENAI_API_KEY"},
+    "local": {"LOCAL_API_KEY", "OPENAI_API_KEY"},
+}
 _ALLOWED_ENDPOINT_KEYS = frozenset(
     {"provider", "model", "endpoint", "api_key_env", "max_output_tokens", "temperature", "command"}
 )
@@ -71,8 +76,11 @@ def _token(value: Any, pattern: re.Pattern[str], where: str, name: str) -> str:
     return value
 
 
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
 def validate_endpoint(endpoint: Any, where: str = "config.endpoint") -> str:
-    """Validate an explicit http(s) endpoint without embedded credentials."""
+    """Validate an explicit https endpoint (http allowed only for localhost)."""
     if type(endpoint) is not str or not endpoint or len(endpoint) > 2048:
         _fail(where, "endpoint must be a bounded URL string")
     if any(ord(character) < 0x21 for character in endpoint):
@@ -81,8 +89,18 @@ def validate_endpoint(endpoint: Any, where: str = "config.endpoint") -> str:
         parts = urlsplit(endpoint)
     except ValueError:
         _fail(where, "endpoint is not a valid URL")
-    if parts.scheme not in {"http", "https"} or not parts.netloc:
-        _fail(where, "endpoint must be an absolute http(s) URL")
+    if parts.scheme not in {"http", "https"} or not parts.hostname:
+        _fail(where, "endpoint must be an absolute https URL (http only for localhost)")
+    # reject invalid port
+    try:
+        port = parts.port
+    except ValueError:
+        _fail(where, "endpoint port is invalid")
+    if port is not None and not (1 <= port <= 65535):
+        _fail(where, "endpoint port is invalid")
+    host = parts.hostname.lower()
+    if parts.scheme == "http" and host not in _LOCAL_HOSTS:
+        _fail(where, "endpoint must use https (http is allowed only for localhost)")
     if parts.username is not None or parts.password is not None:
         _fail(where, "endpoint must not embed credentials")
     if parts.fragment:
@@ -488,9 +506,14 @@ def validate_provider_config(config: Any) -> dict[str, Any]:
     if extra:
         _fail("provider config", f"unknown fields rejected: {sorted(extra)!r}")
     if "model" in config:
-        _token(config["model"], _MODEL_RE, "config.model", "model")
+        model = _token(config["model"], _MODEL_RE, "config.model", "model")
+        if ".." in model or "/" in model:
+            _fail("config.model", "model must not contain '/' or '..'")
     if "api_key_env" in config:
-        _token(config["api_key_env"], _ENV_RE, "config.api_key_env", "api_key_env")
+        env_name = _token(config["api_key_env"], _ENV_RE, "config.api_key_env", "api_key_env")
+        allowed = _ALLOWED_API_KEY_ENVS.get(provider)
+        if allowed is not None and env_name not in allowed:
+            _fail("config.api_key_env", f"api_key_env {env_name!r} is not allowed for provider {provider!r}")
     if "max_output_tokens" in config:
         value = config["max_output_tokens"]
         if type(value) is not int or not 1 <= value <= 1_000_000:
