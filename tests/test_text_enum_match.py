@@ -289,5 +289,27 @@ graph main {
         self.assertEqual(execute_module(mod, "main", {}, {}), {"result": 10})
 
 
+    def test_match_helper_does_not_collide_with_reserved_input_name(self):
+        # graph input named __ret must not collide with match helper internal node
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  input __ret: i32
+  r: i32 = match __ret {
+    A => 1
+    B => 2
+  }
+  out result = r
+}
+"""
+        mod = parse_text(src)
+        self.assertEqual(execute_module(mod, "main", {}, {"__ret": 0}), {"result": 1})
+        self.assertEqual(execute_module(mod, "main", {}, {"__ret": 1}), {"result": 2})
+
+
 if __name__ == "__main__":
     unittest.main()
