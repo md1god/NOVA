@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
-from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, platform_ops, regions, uint64, ngram
+from . import bytes as bytes_mod, files as files_mod, int64, loops, numeric, platform_ops, regions, strings as strings_mod, uint64, ngram
 from .core import (
     SOURCE_OPS, read_source,
     ARABIC_NORMALIZATION_FORM, default_graph_name,
@@ -101,6 +101,7 @@ class CompiledGraph:
                 normalize_arabic=normalize_arabic,
             ),
             "_bytes": lambda op, args, where: bytes_mod.evaluate(op, args, where, (self.limits or DEFAULT_LIMITS).max_array_length),
+            "_str": lambda op, args, where: strings_mod.evaluate(op, args, where, (self.limits or DEFAULT_LIMITS).max_array_length),
             "_source": read_source,
             "_file_read": lambda scope, path, max_bytes, where: files_mod.read_file_bytes(
                 scope, path, max_bytes, where, max_array_length=(self.limits or DEFAULT_LIMITS).max_array_length),
@@ -281,6 +282,8 @@ def compile_graph(module: dict[str, Any], graph_name: str | None = None,
             lines.append(f"    {target} = {args[0]} == {args[1]}")
         elif op == "core.str.normalize_arabic.arabic_1":
             lines.append(f"    {target} = _str_norm_arabic({args[0]}, {where!r})")
+        elif op in strings_mod.STR_OPS:
+            lines.append(f"    {target} = _str({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in ngram.TEXT_FREQUENCY_OPS:
             lines.append(f"    {target} = _ngram({op!r}, ({''.join(a + ', ' for a in args)}), {where!r})")
         elif op in bytes_mod.BYTES_OPS:

@@ -19,6 +19,7 @@ BYTES_OPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "core.bytes.get": (("value", "index"), ("bytes", "i32"), "i32"),
     "core.bytes.slice": (("value", "start", "end"), ("bytes", "i32", "i32"), "bytes"),
     "core.bytes.concat": (("left", "right"), ("bytes", "bytes"), "bytes"),
+    "core.bytes.from_str": (("value",), ("str",), "bytes"),
 }
 
 
@@ -114,6 +115,22 @@ def evaluate(op: str, args: Sequence[Any], where: str, max_length: int) -> Any:
                 payload={"where": where, "limit": max_length, "kind": "bytes_length"},
             )
         return left + right
+    if op == "core.bytes.from_str":
+        (value,) = args
+        if not isinstance(value, str):
+            _fail(f"{where}: expected a Unicode string value.")
+        try:
+            encoded = value.encode("utf-8", errors="strict")
+        except UnicodeEncodeError:
+            _fail(f"{where}: string cannot be encoded as UTF-8.")
+        if len(encoded) > max_length:
+            _fail(
+                f"{where}: bytes length {len(encoded)} exceeds the limit of {max_length}.",
+                code=ErrorCode.CELL_BUDGET_EXCEEDED,
+                category=ErrorCategory.RESOURCE,
+                payload={"where": where, "limit": max_length, "kind": "bytes_length"},
+            )
+        return tuple(encoded)
     _fail(
         f"Unsupported operation {op!r}.",
         code=ErrorCode.UNSUPPORTED_OPERATION,
