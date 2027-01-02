@@ -10,10 +10,11 @@ graph main {
   m0: i32 = const 0
   empty: str = const ""
   lbrace: str = const "{"
-  out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, op: empty, args: lbrace, argname: empty, argval: empty, argfirst: t, refdot: f, @body: step, @max_iters: 5000000, @result: acc)
-  rbrack: str = const "]}"
-  final: str = core.str.concat(left: out_json, right: rbrack)
-  out json = final
+  saw_graph0: bool = const false
+  graph_open0: bool = const false
+  saw_module0: bool = const false
+  out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, op: empty, args: lbrace, argname: empty, argval: empty, argfirst: t, refdot: f, saw_graph: saw_graph0, graph_open: graph_open0, saw_module: saw_module0, @body: step, @max_iters: 5000000, @result: acc)
+  out json = out_json
 }
 
 graph step {
@@ -32,6 +33,9 @@ graph step {
   input argval: str
   input argfirst: bool
   input refdot: bool
+  input saw_graph: bool
+  input graph_open: bool
+  input saw_module: bool
 
   zero: i32 = const 0
   one: i32 = const 1
@@ -165,6 +169,7 @@ graph step {
   mode_l6: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l5)
   mode_l7: i32 = core.bool.select(condition: line_hash, if_true: M_SKIP, if_false: mode_l6)
   name_l4: str = core.bool.select(condition: line_nl, if_true: empty, if_false: name_l3)
+  graph_open_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: graph_open_g2)
 
   # MODULE
   mod_nl: bool = core.bool.and(left: is_mod, right: is_nl)
@@ -181,6 +186,8 @@ graph step {
   mode_m: i32 = core.bool.select(condition: mod_nl, if_true: M_LINE, if_false: M_MOD)
   mode_m2: i32 = core.bool.select(condition: is_mod, if_true: mode_m, if_false: mode_l7)
   name_m2: str = core.bool.select(condition: mod_nl, if_true: empty, if_false: name_m)
+  saw_module_m: bool = core.bool.select(condition: mod_nl, if_true: true_v, if_false: saw_module)
+  saw_module_m2: bool = core.bool.select(condition: is_mod, if_true: saw_module_m, if_false: saw_module)
 
   # GRAPH
   graph_sp: bool = core.bool.and(left: is_graph, right: is_sp)
@@ -198,6 +205,10 @@ graph step {
   mode_g: i32 = core.bool.select(condition: graph_sp, if_true: M_SKIP, if_false: M_GRAPH)
   mode_g2: i32 = core.bool.select(condition: is_graph, if_true: mode_g, if_false: mode_m2)
   name_g2: str = core.bool.select(condition: graph_sp, if_true: empty, if_false: name_g)
+  saw_graph_g: bool = core.bool.select(condition: graph_sp, if_true: true_v, if_false: saw_graph)
+  graph_open_g: bool = core.bool.select(condition: graph_sp, if_true: true_v, if_false: graph_open)
+  saw_graph_g2: bool = core.bool.select(condition: is_graph, if_true: saw_graph_g, if_false: saw_graph)
+  graph_open_g2: bool = core.bool.select(condition: is_graph, if_true: graph_open_g, if_false: graph_open)
 
   # SKIP
   skip_nl: bool = core.bool.and(left: is_skip, right: is_nl)
@@ -430,9 +441,32 @@ graph step {
   argfirst_ce: bool = core.bool.select(condition: callend_nl, if_true: true_v, if_false: argfirst_av)
   refdot_ce: bool = core.bool.select(condition: callend_nl, if_true: false_v, if_false: refdot_av)
 
+  saw_module_out: bool = core.bool.select(condition: is_mod, if_true: saw_module_m2, if_false: saw_module)
+  saw_graph_out: bool = core.bool.select(condition: is_graph, if_true: saw_graph_g2, if_false: saw_graph)
+  saw_graph_out2: bool = core.bool.select(condition: is_line, if_true: saw_graph_g2, if_false: saw_graph_out)
+  graph_open_out: bool = core.bool.select(condition: is_graph, if_true: graph_open_g2, if_false: graph_open)
+  graph_open_out2: bool = core.bool.select(condition: is_line, if_true: graph_open_l, if_false: graph_open_out)
+
+  # on last char, emit error envelope or close array
+  is_last: bool = core.i32.eq(left: next_i, right: n)
+  err_missing_module: bool = core.bool.not(value: saw_module_out)
+  err_missing_graph: bool = core.bool.not(value: saw_graph_out2)
+  err_unclosed: bool = core.bool.or(left: graph_open_out2, right: graph_open_out2)
+  err_any: bool = core.bool.or(left: err_missing_module, right: err_missing_graph)
+  err_any2: bool = core.bool.or(left: err_any, right: err_unclosed)
+  err_msg_mm: str = const "{\"err\":{\"line\":1,\"message\":\"expected module header\"}}"
+  err_msg_mg: str = const "{\"err\":{\"line\":1,\"message\":\"missing graph\"}}"
+  err_msg_ug: str = const "{\"err\":{\"line\":1,\"message\":\"unclosed graph\"}}"
+  err_pick: str = core.bool.select(condition: err_missing_module, if_true: err_msg_mm, if_false: err_msg_mg)
+  err_pick2: str = core.bool.select(condition: err_unclosed, if_true: err_msg_ug, if_false: err_pick)
+  close_arr: str = const "]}"
+  acc_closed: str = core.str.concat(left: acc_ce, right: close_arr)
+  acc_final: str = core.bool.select(condition: err_any2, if_true: err_pick2, if_false: acc_closed)
+  acc_out: str = core.bool.select(condition: is_last, if_true: acc_final, if_false: acc_ce)
+
   out continue = cont
   out next_i = next_i
-  out next_acc = acc_ce
+  out next_acc = acc_out
   out next_first = first_ce
   out next_mode = mode_ce2
   out next_name = name_ce
@@ -444,5 +478,8 @@ graph step {
   out next_argval = argval_ce
   out next_argfirst = argfirst_ce
   out next_refdot = refdot_ce
+  out next_saw_graph = saw_graph_out2
+  out next_graph_open = graph_open_out2
+  out next_saw_module = saw_module_out
 }
 

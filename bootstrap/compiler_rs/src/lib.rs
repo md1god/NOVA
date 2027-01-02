@@ -79,8 +79,12 @@ fn is_qualified(s: &str) -> bool {
     !s.is_empty() && s.split('.').all(is_ident)
 }
 
-fn parse_i64(s: &str, line: usize) -> Result<i64, Error> {
-    s.parse::<i64>().map_err(|_| err(line, format!("invalid i32 literal: {s}")))
+fn parse_i32(s: &str, line: usize) -> Result<i64, Error> {
+    let n = s.parse::<i64>().map_err(|_| err(line, format!("invalid i32 literal: {s}")))?;
+    if n < i32::MIN as i64 || n > i32::MAX as i64 {
+        return Err(err(line, format!("i32 constant out of range: {s}")));
+    }
+    Ok(n)
 }
 
 fn parse_bool(s: &str, line: usize) -> Result<bool, Error> {
@@ -103,6 +107,7 @@ fn parse_args(raw: &str, line: usize) -> Result<BTreeMap<String, Json>, Error> {
         if !is_ident(k) { return Err(err(line, format!("invalid arg name: {k}"))); }
         if !is_qualified(v) { return Err(err(line, format!("invalid arg ref: {v}"))); }
         let v = if v.contains('.') { v.to_string() } else { format!("{v}.value") };
+        if out.contains_key(k) { return Err(err(line, format!("duplicate argument: {k}"))); }
         out.insert(k.to_string(), Json::Str(v));
     }
     Ok(out)
@@ -179,7 +184,7 @@ pub fn tokenize_subset(source: &str) -> Result<Json, Error> {
         if let Some(lit) = rhs.strip_prefix("const ") {
             let lit = lit.trim();
             let value = match ty {
-                "i32" => Json::I64(parse_i64(lit, line_no)?),
+                "i32" => Json::I64(parse_i32(lit, line_no)?),
                 "bool" => Json::Bool(parse_bool(lit, line_no)?),
                 _ => return Err(err(line_no, "unsupported const type")),
             };
@@ -204,6 +209,11 @@ pub fn tokenize_subset(source: &str) -> Result<Json, Error> {
         m.insert("op".into(), Json::Str(op.into()));
         m.insert("args".into(), Json::Obj(inputs_map));
         tokens.push(Json::Obj(m));
+    }
+    if !module_seen { return Err(err(1, "expected module header")); }
+    if graph_open { return Err(err(1, "unclosed graph")); }
+    if !tokens.iter().any(|t| matches!(t, Json::Obj(m) if m.get("kind")==Some(&Json::Str("graph".into())))) {
+        return Err(err(1, "missing graph"));
     }
     Ok(Json::Arr(tokens))
 }
@@ -270,7 +280,7 @@ pub fn compile_subset(source: &str) -> Result<Json, Error> {
         if let Some(lit) = rhs.strip_prefix("const ") {
             let lit = lit.trim();
             let value = match ty {
-                "i32" => Json::I64(parse_i64(lit, line_no)?),
+                "i32" => Json::I64(parse_i32(lit, line_no)?),
                 "bool" => Json::Bool(parse_bool(lit, line_no)?),
                 _ => return Err(err(line_no, "unsupported const type")),
             };
@@ -308,7 +318,8 @@ pub fn compile_subset(source: &str) -> Result<Json, Error> {
     }
 
     let module_name = module_name.ok_or_else(|| err(1, "missing module"))?;
-    let graph_name = graph_name.ok_or_else(|| err(1, "missing graph"))?;
+    if graph_name.is_none() { return Err(err(1, "missing graph")); }
+    let graph_name = graph_name.unwrap();
     if graph_open { return Err(err(1, "unclosed graph")); }
     if outputs.is_empty() { return Err(err(1, "missing outputs")); }
 
