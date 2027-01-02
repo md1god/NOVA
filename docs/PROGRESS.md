@@ -5,7 +5,8 @@ Updated: 2027-01-02 (autonomous run)
 ## Main
 - Hardening merged: #694 #695 #696 #698 #699 #700 #702.
 - Self-hosting/emulator/mobile merged: #705 #706 #707 #708 #709 #710 #711 #712 #713.
-- Follow-ups/docs merged: #714 #715 #716 #717.
+- Follow-ups/docs merged: #714 #715 #716 #717 #718.
+- Hardening follow-ups merged: #719 #720 #721.
 
 ## Merged hardening (this run)
 - #694 fix(wasm): reject negative/bool uleb128 input — repro: _uleb(-1) hung (exit 124). Suite Ran 2307 EXIT:0.
@@ -18,6 +19,9 @@ Updated: 2027-01-02 (autonomous run)
 - #701 docs: progress/backlog update.
 - #702 fix(text): avoid __ret node-id collision in match/handle helpers — repro: graph input named __ret collided. Suite Ran 2314 EXIT:0.
 - #714 fix(text): loop helper ret id until unused (#702 follow-up) — repro: graph inputs __ret and __ret_2 collided with fallback __ret_<len> in match/decide and handle helpers; `_helper_ret_id` loops to unused id across all four sites; tests use `__ret`+`__ret_2`. Suite Ran 2318 EXIT:0.
+- #719 fix(text): inlined fn locals / handle prelude names now use `_helper_local_id` loop — repro: caller node `call__tmp` collided with intermediate local `tmp` (`duplicate node id call__tmp`); tests in `test_text_fn.py` + `test_text_typed_errors.py`. Suite Ran 2320 EXIT:0.
+- #720 fix(text): enum variant declarations require i32 — repro: `x: i64 = E.A` / `x: f64 = E.A` parsed and executed; parser now rejects non-i32. Suite Ran 2321 EXIT:0.
+- #721 fix(text): fail-guard `when <cond> fail` condition must be bool at parse; added regression that fails-fn bodies cannot read caller nodes (scope-leak audit not reproduced). Suite Ran 2323 EXIT:0.
 
 ## Merged U15/U16/mobile slices (all CI green + full suite EXIT:0 before merge)
 - #705 docs: U15 self-hosting compiler-subset proposal.
@@ -33,6 +37,10 @@ Updated: 2027-01-02 (autonomous run)
 - #715 ci(android): emulator template installs APK (`adb install -r`), launches `com.nova.demo/.MainActivity` (`am start -W`), verifies running (`pidof`) and resumed activity (`dumpsys`). YAML parsed/asserted; Actions run still needs workflow move. Suite Ran 2318 EXIT:0.
 - #716 docs: refresh stale README/FINDINGS SHAs and pending-PR lines; mark `__ret` collision fixed in AUDIT-BACKLOG. Suite Ran 2318 EXIT:0.
 - #717 docs(android): correct BUILD-EVIDENCE date to 2027-01-02 (APK built 05:57 UTC). Suite Ran 2318 EXIT:0.
+- #718 docs: PROGRESS/main through #717 + remaining 2026-01-02 date fixes. Suite Ran 2318 EXIT:0.
+- #719 fix(text): collision-proof helper local id loop for fn inline/handle prelude. Suite Ran 2320 EXIT:0.
+- #720 fix(text): reject non-i32 enum variant declarations. Suite Ran 2321 EXIT:0.
+- #721 fix(text): bool fail-guard validation + fails-fn scope regression. Suite Ran 2323 EXIT:0.
 
 ## Evidence / limits (do not mark complete without full evidence)
 - U15-1/2/3/4/5 remain PARTIAL: only Rust subset compiler v0 + bootstrap compare stages + cross-runner workflow template exist. No NOVA-in-NOVA compiler yet (missing language ops listed in `docs/U15-SELF-HOST-PROPOSAL.md`), no rebuild-with-built-compiler chain, and no executed Linux/macOS/Windows CI comparison.
@@ -43,8 +51,8 @@ Updated: 2027-01-02 (autonomous run)
 - No tests weakened; no spec edits; no secrets/payments/cloud resources.
 
 ## Hardening status
-- Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text __ret collision + collision-proof helper id loop (#714).
-- Not reproduced/safely fixable (recorded): core.load_module string-path reads file (CLI depends), text.py handle/fails scope leak, text.py name__local collision, text.py Enum.Variant non-i32 type. See `docs/AUDIT-BACKLOG.md`.
+- Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text `__ret` (#714) and `name__local` (#719) collisions, enum variant non-i32 (#720), fail-guard non-bool (#721).
+- Not reproduced/changed (recorded): core.load_module string-path reads file (CLI depends, by-design risk); text.py handle/fails scope leak not reproduced (fails-fn body rejects caller refs; regression in #721). See `docs/AUDIT-BACKLOG.md`.
 
 ## Roadmap
 - Remaining partial tasks listed by `tools/roadmap_progress.py`; no task marked complete without full evidence.

@@ -27,8 +27,7 @@ Tasks not marked complete because they require an independent party, real hardwa
 - U6-5 binding generator / ABI compatibility matrix: generator+tests exist, but cross-language/platform ABI matrix is incomplete.
 - Most S*/U* partial roadmap items: require either platform toolchains, hardware, external datasets, or broad spec+impl work; only small evidenced slices should be PR'd.
 
-## Hardening items not safely reproduced (kept in AUDIT-BACKLOG)
-- text.py handle/fails body reading caller nodes (scope leak) — needs precise repro.
-- text.py id collision `name__local` — no clean failing repro produced.
-- text.py `Enum.Variant` accepted with non-i32 type — not reproduced; scrutinee type already validated.
-- core.load_module string arg silently read as file — CLI depends on string-path behavior.
+## Hardening items not fixed/changed (kept in AUDIT-BACKLOG)
+- text.py handle/fails body reading caller nodes (scope leak) — not reproduced; `_check_fn` rejects caller refs in both plain and fails fn bodies and regression `test_fails_fn_body_cannot_read_caller_nodes` covers it. Reopen only with a concrete bypass repro.
+- core.load_module string arg silently read as file — CLI depends on string-path behavior; kept as documented by-design risk.
+Fixed/verified: text.py `__ret` (#714), `name__local` (#719), `Enum.Variant` non-i32 (#720), fail-guard non-bool (#721).
