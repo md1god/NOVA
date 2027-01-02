@@ -32,8 +32,23 @@ def run_stage2_nova() -> dict:
     return {'stage': 'stage2-nova', 'ok': ok, 'result': result, 'expected': EXPECTED}
 
 
+def run_stage3_rust_compiler() -> dict:
+    cargo = shutil.which('cargo') or (str(Path.home()/'.cargo/bin/cargo') if (Path.home()/'.cargo/bin/cargo').exists() else None)
+    if cargo is None:
+        return {'stage': 'stage3-rust-compiler', 'ok': False, 'error': 'cargo not available'}
+    manifest = ROOT / 'bootstrap/compiler_rs/Cargo.toml'
+    src = (ROOT / 'bootstrap/nova/core_subset.nova').read_text(encoding='utf-8')
+    p = subprocess.run([cargo, 'run', '--quiet', '--manifest-path', str(manifest)], cwd=ROOT, input=src, capture_output=True, text=True)
+    if p.returncode != 0:
+        return {'stage': 'stage3-rust-compiler', 'ok': False, 'returncode': p.returncode, 'stderr_tail': p.stderr.splitlines()[-10:]}
+    module = json.loads(p.stdout)
+    result = execute_module(module)
+    ok = all(result.get(k) == v for k, v in EXPECTED.items())
+    return {'stage': 'stage3-rust-compiler', 'ok': ok, 'result': result, 'expected': EXPECTED}
+
+
 def make_report() -> dict:
-    report = {'format': FORMAT, 'stages': [run_stage1_rust(), run_stage2_nova()]}
+    report = {'format': FORMAT, 'stages': [run_stage1_rust(), run_stage2_nova(), run_stage3_rust_compiler()]}
     report['ok'] = all(s.get('ok') for s in report['stages'])
     return report
 
