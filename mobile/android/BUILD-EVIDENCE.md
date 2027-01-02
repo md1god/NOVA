@@ -30,6 +30,8 @@ Result: `BUILD SUCCESSFUL` (33 tasks).
 - `adb shell am start -W -n com.nova.demo/.MainActivity` -> `Status: ok`, `LaunchState: COLD`.
 - `dumpsys activity activities` showed `ResumedActivity: ActivityRecord{... com.nova.demo/.MainActivity ...}` and `pidof com.nova.demo` returned a running pid.
 
+## CI evidence
+- `.github/workflows/ci-android-emulator.yml` is on main (merged #742, 0d77718) with fixed PR path and pinned action SHAs. Green run 53334604568 (pull_request, head 8185844): built debug APK, installed/launch-verified on emulator (`pidof` + resumed activity).
+
 ## Not yet evidenced
-- Android emulator boot/install smoke test on GitHub Actions (requires maintainer to add `.github/workflows/android-emulator.yml`; template is `mobile/android/ci-android-emulator.yml`).
 - Real physical phone install acceptance (user-run; debug-signed APK).
