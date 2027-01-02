@@ -32,7 +32,8 @@ class NovaPythonBridge:
 
     def __init__(self, module: dict[str, Any]):
         validate_module(module)
-        self.module = module
+        import copy
+        self.module = copy.deepcopy(module)
 
     def call(self, graph: str, inputs: dict[str, Any] | None = None) -> dict[str, Any]:
         return execute_module(self.module, graph, {}, inputs or {})

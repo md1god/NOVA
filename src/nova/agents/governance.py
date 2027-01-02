@@ -169,11 +169,12 @@ def _validate_path_entry(value: Any, where: str) -> str:
 
 
 def _is_protected_path(path: str) -> bool:
-    return any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in PROTECTED_WRITE_PREFIXES)
+    lower = path.lower()
+    return any(lower == prefix.rstrip("/") or lower.startswith(prefix) for prefix in PROTECTED_WRITE_PREFIXES)
 
 
 def _entry_is_protected(entry: str) -> bool:
-    trimmed = entry.rstrip("/")
+    trimmed = entry.rstrip("/").lower()
     return any(
         trimmed == prefix.rstrip("/") or trimmed.startswith(prefix)
         for prefix in PROTECTED_WRITE_PREFIXES
