@@ -155,22 +155,17 @@ graph g {
             ("", "at least one graph"),
             ("module m\nmodule n\ngraph g { }", "'module' must appear once"),
             ("graph g {\n  x = 3\n}", "unrecognized statement"),
-            ("graph g {\n  a: i32 = const 1\n  a: i32 = const 2\n}\n", None),  # parser accepts dup node ids; validator rejects
+            ("graph g {\n  a: i32 = const 1\n  a: i32 = const 2\n}\n", "duplicate graph value name"),
             ("graph g {\n  a: i32 = const 1\n  out r = a\n  out r = a\n}\n", "duplicate output"),
             ("graph g {\n  capability log: Trace.Write\n  capability log: Trace.Write\n}\n", "duplicate capability"),
             ("graph g {\n  adjusted_only\n  adjusted_only\n}\n", "duplicate adjusted_only"),
         ]
         for source, message in cases:
             with self.subTest(source=source):
-                if source == "graph g {\n  a: i32 = const 1\n  a: i32 = const 2\n}\n":
-                    mod = parse_text(source)
-                    with self.assertRaises(NovaError):
-                        validate_module(mod)
-                else:
-                    with self.assertRaises(NovaError) as ctx:
-                        parse_text(source)
-                    if message:
-                        self.assertIn(message, str(ctx.exception))
+                with self.assertRaises(NovaError) as ctx:
+                    parse_text(source)
+                if message:
+                    self.assertIn(message, str(ctx.exception))
 
     def test_reference_examples_parse_and_validate(self):
         examples = [
