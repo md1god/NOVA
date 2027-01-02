@@ -246,6 +246,7 @@ result: i64 = core.loop.fold(
 - `@max_iters` is parsed as an integer attribute when it matches integer syntax; oversized decimal text is rejected early.
 - Duplicate loop attributes are parse errors.
 - Normal arguments (state inputs) remain node inputs.
+- Loop state may be scalar (`bool`, `i32`, `i64`, `f64`) or bounded text (`str`, `bytes`), allowing runtime scanning over bytes/strings with an explicit index state while preserving `repeat` as a compile-time macro. The WASM/browser subsets remain scalar-only.
 
 ## 6. Semantic boundary / حدود الدلالة
 
