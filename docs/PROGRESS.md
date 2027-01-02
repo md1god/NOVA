@@ -1,10 +1,11 @@
 # PROGRESS (resumable)
 
-Updated: 2026-01-02 (autonomous run)
+Updated: 2027-01-02 (autonomous run)
 
 ## Main
 - Hardening merged: #694 #695 #696 #698 #699 #700 #702.
-- Self-hosting/emulator/mobile merged: #705 #706 #707 #708 #709 #710 #711 #712.
+- Self-hosting/emulator/mobile merged: #705 #706 #707 #708 #709 #710 #711 #712 #713.
+- Follow-ups/docs merged: #714 #715 #716 #717.
 
 ## Merged hardening (this run)
 - #694 fix(wasm): reject negative/bool uleb128 input — repro: _uleb(-1) hung (exit 124). Suite Ran 2307 EXIT:0.
@@ -16,6 +17,7 @@ Updated: 2026-01-02 (autonomous run)
 - #700 fix(text): route ref-arm match helper through pending_helper_graphs. Suite Ran 2310 EXIT:0.
 - #701 docs: progress/backlog update.
 - #702 fix(text): avoid __ret node-id collision in match/handle helpers — repro: graph input named __ret collided. Suite Ran 2314 EXIT:0.
+- #714 fix(text): loop helper ret id until unused (#702 follow-up) — repro: graph inputs __ret and __ret_2 collided with fallback __ret_<len> in match/decide and handle helpers; `_helper_ret_id` loops to unused id across all four sites; tests use `__ret`+`__ret_2`. Suite Ran 2318 EXIT:0.
 
 ## Merged U15/U16/mobile slices (all CI green + full suite EXIT:0 before merge)
 - #705 docs: U15 self-hosting compiler-subset proposal.
@@ -26,17 +28,22 @@ Updated: 2026-01-02 (autonomous run)
 - #710 U15-5 slice: cross-runner bootstrap compare workflow template + evidence requirements doc. Suite Ran 2316.
 - #711 mobile: prebuilt debug APK `mobile/android/dist/nova-demo-debug.apk` (SHA-256 `5a0b078bfa3d40db4b9fa684259337710391f2525fa1366688a1dbb1ba344d71`) + README direct download/install steps + BUILD-EVIDENCE. Built in Codespace (JDK 17, Gradle 8.7, SDK 34); `aapt`/`apksigner` verified; installed and launched on a local Android 10 (API 29, x86_64) emulator (`MainActivity` resumed). Suite Ran 2316.
 - #712 U16-2 slice: AArch64 exception vector table + `SVC #0` handling (`VBAR_EL1`, Current EL SPx sync, `ERET`) in the QEMU prototype; serial output `NOVA_SVC_BEFORE`, `NOVA_SVC_OK`, `NOVA_QEMU_OK`. Built with aarch64-linux-gnu-gcc, ran under QEMU 8.2.2, test passed in Codespace. Suite Ran 2316.
+- #713 docs: PROGRESS/BLOCKED/U15 proposal/U16 change notes/BUILD-EVIDENCE local emulator evidence. Suite Ran 2316 EXIT:0.
+- #714 fix(text): helper ret id loops until unused, covering match arm/decide/arm graph and handle helper; regression with inputs `__ret` and `__ret_2`. Suite Ran 2318 EXIT:0.
+- #715 ci(android): emulator template installs APK (`adb install -r`), launches `com.nova.demo/.MainActivity` (`am start -W`), verifies running (`pidof`) and resumed activity (`dumpsys`). YAML parsed/asserted; Actions run still needs workflow move. Suite Ran 2318 EXIT:0.
+- #716 docs: refresh stale README/FINDINGS SHAs and pending-PR lines; mark `__ret` collision fixed in AUDIT-BACKLOG. Suite Ran 2318 EXIT:0.
+- #717 docs(android): correct BUILD-EVIDENCE date to 2027-01-02 (APK built 05:57 UTC). Suite Ran 2318 EXIT:0.
 
 ## Evidence / limits (do not mark complete without full evidence)
 - U15-1/2/3/4/5 remain PARTIAL: only Rust subset compiler v0 + bootstrap compare stages + cross-runner workflow template exist. No NOVA-in-NOVA compiler yet (missing language ops listed in `docs/U15-SELF-HOST-PROPOSAL.md`), no rebuild-with-built-compiler chain, and no executed Linux/macOS/Windows CI comparison.
 - U16-1..U16-5 remain PARTIAL: minimal AArch64 QEMU prototype now has startup, linker script, UART device access, vector table and SVC round-trip with real QEMU execution evidence locally; no CI job executed yet, no kernel/scheduler/filesystem/userland.
-- Mobile: prebuilt APK delivered and local emulator launch verified; GitHub Actions emulator job/artifact not executed because `.github/workflows/*` cannot be pushed with current token. Template: `mobile/android/ci-android-emulator.yml`.
+- Mobile: prebuilt APK delivered and local emulator launch verified; emulator template now genuinely installs, launches, and checks the app (not just `adb devices`), but the GitHub Actions emulator job/artifact has still not been executed because `.github/workflows/*` cannot be pushed with current token. Template: `mobile/android/ci-android-emulator.yml`.
 - Workflow templates waiting for maintainer move into `.github/workflows/`: `mobile/android/ci-android-emulator.yml`, `embedded/qemu-aarch64/ci-qemu.yml`, `tools/ci-bootstrap-compare.yml`.
 - QEMU CI/local evidence recorded in `docs/changes/U16-1.md`, `U16-2.md`, `U16-3.md`; APK evidence in `mobile/android/BUILD-EVIDENCE.md`.
 - No tests weakened; no spec edits; no secrets/payments/cloud resources.
 
 ## Hardening status
-- Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text __ret collision.
+- Reproduced/fixed/merged: wasm uleb negative, deployment zip limits, packages resolve name/version, supply_chain lock_sha256 trust, core early size guard, text ref-arm pending helpers, text __ret collision + collision-proof helper id loop (#714).
 - Not reproduced/safely fixable (recorded): core.load_module string-path reads file (CLI depends), text.py handle/fails scope leak, text.py name__local collision, text.py Enum.Variant non-i32 type. See `docs/AUDIT-BACKLOG.md`.
 
 ## Roadmap
