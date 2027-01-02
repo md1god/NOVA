@@ -108,6 +108,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.bool.select | yes | yes | yes | yes | yes | yes |
 | core.bytes.concat | yes | yes | yes | no | no | no |
 | core.bytes.eq | yes | yes | yes | no | no | no |
+| core.bytes.from_str | yes | yes | yes | no | no | no |
 | core.bytes.get | yes | yes | yes | no | no | no |
 | core.bytes.len | yes | yes | yes | no | no | no |
 | core.bytes.slice | yes | yes | yes | no | no | no |
@@ -198,8 +199,15 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.stats.scan.spearman.r | yes | yes | yes | yes | no | no |
 | core.stats.split.discovery | yes | yes | yes | yes | no | no |
 | core.stats.split.holdout | yes | yes | yes | yes | no | no |
+| core.str.concat | yes | yes | yes | no | no | no |
 | core.str.eq | yes | yes | yes | no | no | no |
+| core.str.from_bytes | yes | yes | yes | no | no | no |
+| core.str.from_i32 | yes | yes | yes | no | no | no |
+| core.str.get | yes | yes | yes | no | no | no |
+| core.str.len | yes | yes | yes | no | no | no |
 | core.str.normalize_arabic.arabic_1 | yes | yes | yes | no | no | no |
+| core.str.parse_i32 | yes | yes | yes | no | no | no |
+| core.str.slice | yes | yes | yes | no | no | no |
 | core.stream.f64.window.mean | yes | yes | yes | no | no | no |
 | core.stream.f64.window.sum | yes | yes | yes | no | no | no |
 | core.tensor.f64.flatten | yes | yes | yes | no | no | no |
@@ -221,7 +229,7 @@ These rows describe declared registration/signature subsets, not a claim of cros
 | core.u64.sub.checked | yes | yes | yes | yes | yes | no |
 | core.u64.to_i64.checked | yes | yes | yes | yes | yes | no |
 
-Registered operation counts: validator 120/120; interpreter 120/120; python 120/120; browser 95/120; wasm 47/120; native_c11 18/120.
+Registered operation counts: validator 128/128; interpreter 128/128; python 128/128; browser 95/128; wasm 47/128; native_c11 18/128.
 
 A no means the executor must reject/report this operation as unsupported. The WASM/native columns also enforce the corresponding backend type subset. Effectful operations retain their explicit host-grant requirements; the passport never implies ambient authority.
 

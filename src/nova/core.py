@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import bytes as bytes_mod, files as files_mod, int64, loops, ngram, numeric, platform_ops, refinement, regions, uint64
+from . import bytes as bytes_mod, files as files_mod, int64, loops, ngram, numeric, platform_ops, refinement, regions, strings as strings_mod, uint64
 from .errors import ErrorCategory, ErrorCode, NovaError
 from .json_limits import preflight_json_tokens
 from .limits import BudgetMeter
@@ -98,6 +98,7 @@ OPS.update(numeric.NUM_OPS)
 OPS.update(int64.I64_OPS)
 OPS.update(uint64.U64_OPS)
 OPS.update(bytes_mod.BYTES_OPS)
+OPS.update(strings_mod.STR_OPS)
 OPS.update(files_mod.FILE_OPS)
 OPS.update(platform_ops.PLATFORM_OPS)
 # Effect contract per operation: declared effects and the authority a capability must carry.
@@ -1216,6 +1217,8 @@ def _execute_module_impl(module: dict[str, Any], graph_name: str | None = None,
                 result = args[0] == args[1]
             elif op == "core.str.normalize_arabic.arabic_1":
                 result = normalize_arabic(args[0], ARABIC_NORMALIZATION_FORM)
+            elif op in strings_mod.STR_OPS:
+                result = strings_mod.evaluate(op, args, f"Node {node_id}", limits.max_array_length)
             elif op in ngram.TEXT_FREQUENCY_OPS:
                 result = ngram.evaluate(
                     op, args, f"Node {node_id}",

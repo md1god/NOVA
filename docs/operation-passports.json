@@ -1,10 +1,10 @@
 {
   "backend_operation_counts": {
     "browser": 95,
-    "interpreter": 120,
+    "interpreter": 128,
     "native_c11": 18,
-    "python": 120,
-    "validator": 120,
+    "python": 128,
+    "validator": 128,
     "wasm": 47
   },
   "format": "nova.operation-passports/0.1",
@@ -801,6 +801,101 @@
       ],
       "name": "core.bytes.eq",
       "output": "bool",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "bytes",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "str"
+        }
+      ],
+      "name": "core.bytes.from_str",
+      "output": "bytes",
       "purity": "pure",
       "required_authority": null,
       "version": 1
@@ -9983,8 +10078,491 @@
           "type": "str"
         }
       ],
+      "name": "core.str.concat",
+      "output": "str",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "left",
+          "type": "str"
+        },
+        {
+          "name": "right",
+          "type": "str"
+        }
+      ],
       "name": "core.str.eq",
       "output": "bool",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "bytes"
+        }
+      ],
+      "name": "core.str.from_bytes",
+      "output": "str",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "i32"
+        }
+      ],
+      "name": "core.str.from_i32",
+      "output": "str",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "str"
+        },
+        {
+          "name": "index",
+          "type": "i32"
+        }
+      ],
+      "name": "core.str.get",
+      "output": "i32",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "str"
+        }
+      ],
+      "name": "core.str.len",
+      "output": "i32",
       "purity": "pure",
       "required_authority": null,
       "version": 1
@@ -10079,6 +10657,204 @@
         }
       ],
       "name": "core.str.normalize_arabic.arabic_1",
+      "output": "str",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "str"
+        }
+      ],
+      "name": "core.str.parse_i32",
+      "output": "i32",
+      "purity": "pure",
+      "required_authority": null,
+      "version": 1
+    },
+    {
+      "backends": {
+        "browser": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        },
+        "interpreter": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "native_c11": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "i32"
+          ]
+        },
+        "python": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "validator": {
+          "reason": null,
+          "supported": true,
+          "type_subset": [
+            "bool",
+            "bytes",
+            "f64",
+            "f64[]",
+            "i32",
+            "i64",
+            "str",
+            "tensor",
+            "u64"
+          ]
+        },
+        "wasm": {
+          "reason": "operation is not registered by this backend",
+          "supported": false,
+          "type_subset": [
+            "bool",
+            "f64[]",
+            "i32",
+            "i64",
+            "u64"
+          ]
+        }
+      },
+      "budget_limits": {},
+      "determinism": "deterministic for identical validated inputs and limits",
+      "domain": "text",
+      "effects": [],
+      "inputs": [
+        {
+          "name": "value",
+          "type": "str"
+        },
+        {
+          "name": "start",
+          "type": "i32"
+        },
+        {
+          "name": "end",
+          "type": "i32"
+        }
+      ],
+      "name": "core.str.slice",
       "output": "str",
       "purity": "pure",
       "required_authority": null,
@@ -12093,11 +12869,11 @@
   "registry_fingerprint": {
     "first_operation": "core.async.map",
     "last_operation": "core.u64.to_i64.checked",
-    "operation_count": 120
+    "operation_count": 128
   },
   "source": {
     "browser_operation_count": 95,
-    "core_operation_count": 120,
+    "core_operation_count": 128,
     "native_c11_operation_count": 18,
     "wasm_operation_count": 54
   }
