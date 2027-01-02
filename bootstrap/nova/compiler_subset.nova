@@ -173,8 +173,10 @@ graph step {
 
   # MODULE
   mod_nl: bool = core.bool.and(left: is_mod, right: is_nl)
+  not_cr: bool = core.bool.not(value: is_cr)
   mod_char: bool = core.bool.and(left: is_mod, right: not_nl)
-  name_m: str = core.bool.select(condition: mod_char, if_true: name_plus, if_false: name_l4)
+  mod_char2: bool = core.bool.and(left: mod_char, right: not_cr)
+  name_m: str = core.bool.select(condition: mod_char2, if_true: name_plus, if_false: name_l4)
   mod_a: str = const "{\"kind\":\"module\",\"name\":\""
   mod_b: str = core.str.concat(left: mod_a, right: name_m)
   mod_json: str = core.str.concat(left: mod_b, right: qend)
@@ -328,11 +330,12 @@ graph step {
   # CONST VAL
   cval_nl: bool = core.bool.and(left: is_const_val, right: is_nl)
   cval_char: bool = core.bool.and(left: is_const_val, right: not_nl)
+  cval_char2: bool = core.bool.and(left: cval_char, right: not_cr)
   cval_empty: bool = core.str.eq(left: val_rhs3, right: empty)
   cval_leading_sp: bool = core.bool.and(left: is_ws2, right: cval_empty)
   cval_leading: bool = core.bool.and(left: is_const_val, right: cval_leading_sp)
   not_leading: bool = core.bool.not(value: cval_leading)
-  cval_take: bool = core.bool.and(left: cval_char, right: not_leading)
+  cval_take: bool = core.bool.and(left: cval_char2, right: not_leading)
   val_cv: str = core.bool.select(condition: cval_take, if_true: val_plus, if_false: val_rhs3)
   c_a: str = const "{\"kind\":\"const\",\"name\":\""
   c_b: str = core.str.concat(left: c_a, right: name_it)
