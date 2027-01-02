@@ -40,6 +40,25 @@ graph main { out result = x }
         with self.assertRaises(Exception):
             parse_text(src)
 
+    def test_fn_inline_does_not_collide_with_caller_suffix_name(self):
+        # The intermediate local `tmp` in f used to be renamed to `call__tmp`,
+        # colliding with an existing caller node of that name.
+        src = """
+module m
+fn f(x: i32) -> i32 {
+  tmp: i32 = core.i32.add.checked(left: x, right: x)
+  r: i32 = core.i32.add.checked(left: tmp, right: tmp)
+  return r
+}
+graph main {
+  call__tmp: i32 = const 3
+  call: i32 = f(x: call__tmp)
+  out result = call
+}
+"""
+        mod = parse_text(src)
+        self.assertEqual(execute_module(mod, "main", {}, {}), {"result": 12})
+
     def test_old_program_byte_identical(self):
         src = "module m\ngraph main {\n  a: i32 = const 1\n  out result = a\n}\n"
         m1 = parse_text(src)

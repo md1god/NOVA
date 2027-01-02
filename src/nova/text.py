@@ -473,6 +473,17 @@ def _helper_ret_id(pass_inputs: dict[str, Any]) -> str:
         suffix += 1
     return "__ret_" + str(suffix)
 
+
+def _helper_local_id(prefix: str, local: str, used: set[str]) -> str:
+    base = f"{prefix}__{local}"
+    candidate = base
+    suffix = 2
+    while candidate in used:
+        candidate = f"{base}_{suffix}"
+        suffix += 1
+    used.add(candidate)
+    return candidate
+
 def parse_text(source: str) -> dict[str, Any]:
     """Parse NOVA Text into a ``nova.graph/0.1`` module dict (not yet validated)."""
     source = strip_test_blocks(source)
@@ -521,6 +532,8 @@ def parse_text(source: str) -> dict[str, Any]:
             if defined.get(base, {}).get(port) != type_name:
                 raise _error(line_no, f"fn {op!r} argument {name!r} must be an earlier {type_name} value.")
         renames: dict[str, str] = {}
+        used_ids = {n["id"] for n in graph["nodes"]}
+        used_ids.add(node_id)
         ret_ref = None
         for body_line_no, bline in fn["body"]:
             if bline.startswith('return '):
@@ -537,7 +550,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 nid = m_node.group(1)
             else:
                 raise _error(body_line_no, f"unsupported statement inside fn {op!r}: {bline!r}.")
-            renames[nid] = f"{node_id}__{nid}"
+            renames[nid] = _helper_local_id(node_id, nid, used_ids)
         if ret_ref is None:
             raise _error(fn["line_no"], f"fn {op!r} is missing return.")
         def _map_ref(ref: str) -> str:
@@ -671,6 +684,8 @@ def parse_text(source: str) -> dict[str, Any]:
         node_id = hc['name']
         # rename prelude nodes into main graph
         renames = {}
+        used_ids = {n["id"] for n in graph["nodes"]}
+        used_ids.add(node_id)
         for body_line_no, bline in prelude:
             m_const = _CONST.match(bline)
             m_node = _NODE.match(bline)
@@ -680,7 +695,7 @@ def parse_text(source: str) -> dict[str, Any]:
                 nid = m_node.group(1)
             else:
                 raise _error(body_line_no, f"unsupported statement inside fails fn {op!r}: {bline!r}.")
-            renames[nid] = f"{node_id}__{nid}"
+            renames[nid] = _helper_local_id(node_id, nid, used_ids)
         def _map_ref(ref: str) -> str:
             base, outp = (ref.split('.', 1) + ['value'])[:2] if '.' in ref else (ref, 'value')
             if base in param_map:

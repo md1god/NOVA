@@ -197,6 +197,32 @@ graph main {
         self.assertEqual(execute_module(mod, "main", {}, {"__ret": True, "__ret_2": 5}), {"result": 99})
         self.assertEqual(execute_module(mod, "main", {}, {"__ret": False, "__ret_2": 5}), {"result": 10})
 
+    def test_handle_prelude_does_not_collide_with_caller_suffix_name(self):
+        # Prelude local `tmp` is lowered as `call__tmp` in the caller graph;
+        # it must not collide with an existing caller node of that name.
+        src = """
+module m
+enum E {
+  Bad
+}
+fn g(ok: bool, v: i32) -> i32 fails E {
+  tmp: i32 = core.i32.add.checked(left: v, right: v)
+  when ok fail Bad
+  r: i32 = core.i32.add.checked(left: tmp, right: tmp)
+  return r
+}
+graph main {
+  call__tmp: i32 = const 1
+  flag: bool = const false
+  call: i32 = g(ok: flag, v: call__tmp) handle {
+    Bad => 99
+  }
+  out result = call
+}
+"""
+        mod = parse_text(src)
+        self.assertEqual(execute_module(mod, "main", {}, {}), {"result": 4})
+
     def test_handle_helpers_do_not_become_default_graph(self):
         src = """
 module m
