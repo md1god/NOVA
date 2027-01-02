@@ -1,0 +1,26 @@
+# BLOCKED / needs external evidence
+
+Tasks not marked complete because they require an independent party, real hardware, paid/cloud resources I cannot use, or a large scope that cannot be honestly closed by a small code slice. Evidence/what is needed is listed so work can resume.
+
+## Needs real hardware / human-run evidence
+- GPU-bound tasks (CUDA/Metal/ROCm/WebGPU performance or device conformance): need a human-run result. Prepare/run Colab notebook where possible; attach output/logs.
+- Android/iOS native packaging/signing/device runtime: needs real device/SDK signing; CI can build some artifacts but device acceptance is external.
+- Hardware-backed keystore / Secure Enclave / TPM claims: need real hardware.
+- Performance claims above CI runners (SIMD/AVX-512/GPU throughput, memory contention on target machines): need target hardware measurements.
+
+## Needs independent party / external review
+- Independent security audit / third-party review tasks: cannot self-certify.
+- Formal proofs/certification claims requiring external verification: need independent checker/reviewer.
+
+## Needs external services / credentials (not used)
+- Payments, cloud resources, app store publishing, signing keys not in repo: not performed.
+
+## Large / partially closeable (keep PARTIAL)
+- U6-5 binding generator / ABI compatibility matrix: generator+tests exist, but cross-language/platform ABI matrix is incomplete.
+- Most S*/U* partial roadmap items: require either platform toolchains, hardware, external datasets, or broad spec+impl work; only small evidenced slices should be PR'd.
+
+## Hardening items not safely reproduced (kept in AUDIT-BACKLOG)
+- text.py handle/fails body reading caller nodes (scope leak) — needs precise repro.
+- text.py id collision `name__local` — no clean failing repro produced.
+- text.py `Enum.Variant` accepted with non-i32 type — not reproduced; scrutinee type already validated.
+- core.load_module string arg silently read as file — CLI depends on string-path behavior.
