@@ -4,13 +4,13 @@ Nova is a reference-first systems language and compute/runtime specification. Th
 
 ## Status
 
-**English.** Current main is e28aeea7012e64e8e0eb16c06972c1e81083fb7f (2027-01-02). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. PR #599 (U15-3 bootstrap integration slice) and later PRs through #717 are merged.
+**English.** Current main is 8093aea7b3c81dbcd7c9cabb0127cad6b9d758c4 (2027-01-02). Merged through recent PRs with required CI checks; see docs/ROADMAP-PROGRESS.md for per-task records. PR #599 (U15-3 bootstrap integration slice) and later PRs through #721 are merged.
 
 Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes` on `agent/finish-all`): **75 complete / 53 partial / 0 not started / 128 total** (no missing, no no-status-line). See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation from each record's final `STATUS:` line, not proof that every historical complete task was re-run in this pass.
 
 Implemented now (reference + evidence): reference IR/runtime + verifier, deterministic audit/resource tracing, Python/browser/WASM surfaces, partial stdlib/runtime/graphics/game/ffi/tooling slices, and audited release evidence for the shipped scope. Not shipped as complete: full language/compiler parity, full stdlib/platform/graphics/runtime scope, independent bootstrap compilers, hardware/FPGA evidence, and spec-blocked S3-1/S3-2 remainder.
 
-**العربية.** main الحالي هو e28aeea7012e64e8e0eb16c06972c1e81083fb7f (2027-01-02). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب. دُمج #574 وغيره من PRs حتى #717.
+**العربية.** main الحالي هو 8093aea7b3c81dbcd7c9cabb0127cad6b9d758c4 (2027-01-02). تم تحديث العد من سجلات docs/changes؛ PRs المفتوحة غير المدموجة لا تُحسب. دُمج #574 وغيره من PRs حتى #721.
 
 الموجود الآن (مرجع + أدلة): مرجع IR/Runtime + verifier، تتبع حتمي للموارد/التدقيق، أسطح Python/Browser/WASM، وشرائح partial للـ stdlib/runtime/graphics/ffi/tooling مع أدلة إصدار للنطاق المشحون. غير مكتمل: تكافؤ لغة/مترجم كامل، اكتمال stdlib/المنصات/الرسوميات/الruntime، bootstrap مستقل، أدلة عتاد/FPGA، وباقي S3-1/S3-2 المحجوب بالـ spec.
 
@@ -39,13 +39,13 @@ PR #684 pins scoped SQLite targets with descriptor-relative no-follow traversal,
 
 ## Verified status snapshot · ملخص الحالة المثبتة (2027-01-02)
 
-**English.** Current `main` is `e28aeea7012e64e8e0eb16c06972c1e81083fb7f` (2027-01-02). Merged since the prior snapshot include PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 and later PRs through #717 (merged after required CI checks). Stale/conflicting PRs (#486/#509/#513/#516/#521/#522) were closed with evidence; obsolete branches deleted.
+**English.** Current `main` is `8093aea7b3c81dbcd7c9cabb0127cad6b9d758c4` (2027-01-02). Merged since the prior snapshot include PRs #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 and later PRs through #721 (merged after required CI checks). Stale/conflicting PRs (#486/#509/#513/#516/#521/#522) were closed with evidence; obsolete branches deleted.
 
 Task-record reconciliation (from `tools/autopilot_tasks.json` vs `docs/changes`): **75 complete / 53 partial / 0 not started / 128 total** (no missing, no no-status-line). See [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). This is record reconciliation, not proof that every historical complete task was re-run in this pass.
 
 Autopilot/Codex: manual dispatch created run [52931728000](https://github.com/md1god/NOVA/actions/runs/52931728000) (pending/queued by concurrency) behind in-progress run [52924862475](https://github.com/md1god/NOVA/actions/runs/52924862475). Run 52924862475 shows `Validate Codex CLI subscription auth` **success** in Actions, but remained in `Run the autopilot` with no observed log/update during this pass; no end-to-end proof that all three configured models completed real task work. GitHub Actions variables confirm `CODEX_AUTOPILOT_MODELS=gpt-6.3-astra,gpt-6.2-sol,gpt-6.1-terra` and `NOVA_AUTOPILOT_ENABLED=true`; `CODEX_AUTH_JSON` secret exists by name (value not inspected). Local Codex CLI evidence (no secrets printed): `codex-cli 0.180.0`, logged in via ChatGPT, `codex exec` returned `OK`.
 
-**العربية.** `main` الحالي هو `e28aeea7012e64e8e0eb16c06972c1e81083fb7f` (2027-01-02). دُمجت PRs متعددة بعد الفحوصات الخضراء (منها #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 وPRs لاحقة حتى #717). أُغلقت PRs مكررة/قديمة مع دليل وحُذفت فروعها.
+**العربية.** `main` الحالي هو `8093aea7b3c81dbcd7c9cabb0127cad6b9d758c4` (2027-01-02). دُمجت PRs متعددة بعد الفحوصات الخضراء (منها #506/#515/#517/#519/#520/#524/#525/#529/#526/#527/#528/#530/#531/#532/#534/#535/#536/#538/#539/#540/#541/#542 وPRs لاحقة حتى #721). أُغلقت PRs مكررة/قديمة مع دليل وحُذفت فروعها.
 
 مطابقة سجلات المهام (من `tools/autopilot_tasks.json` مقابل `docs/changes`/`docs/proposals` على `main`): **44/128 مكتملة، 6 جزئية، 1 بدون سطر STATUS (U11-1 ومحتواها يشير إلى partial)، 77 مفقودة**. الجدول التفصيلي في [docs/ROADMAP-PROGRESS.md](docs/ROADMAP-PROGRESS.md). هذه مطابقة سجلات وليست إثباتًا بإعادة تشغيل كل مهمة مكتملة تاريخيًا.
 
