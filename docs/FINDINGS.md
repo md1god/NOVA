@@ -1,0 +1,3 @@
+# Findings
+
+- 2027-01-02 (U15, #738 open/CI): `bootstrap/nova/compiler_subset_graph.nova` (single `core.loop.fold` char state machine) emits canonical `nova.graph` JSON byte-for-byte matching Rust for a const-only subset (module/graph/const i32/bool/out; incl. non-fixture). It returns the same error string as Rust (no partial/malformed JSON) for: missing module header, missing graph, unclosed graph, extra `}`, empty input, invalid name char (`"`/`\`), unsupported const type. Shared rejection list exercised; duplicate-arg and i32-range rejection parity remain pending (compiler accepts those inputs today). U15 remains PARTIAL (no rebuild-and-compare).
