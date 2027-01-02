@@ -117,6 +117,25 @@ graph main {
             with self.assertRaises(NovaError):
                 ex(mod)
 
+    def test_str_slice_respects_max_array_length(self):
+        src = '''
+module m
+graph main {
+  s: str = const "abc"
+  one: i32 = const 1
+  three: i32 = const 3
+  r: str = core.str.slice(value: s, start: one, end: three)
+  out r = r
+}
+'''
+        mod = parse_text(src)
+        from nova.core import Limits
+        for ex in (execute_module, execute_module_compiled):
+            with self.assertRaises(NovaError) as ctx:
+                ex(mod, limits=Limits(max_array_length=1))
+            self.assertEqual(ctx.exception.code, "nova.resource.cell_budget_exceeded")
+            self.assertIn("exceeds the limit of 1", str(ctx.exception))
+
     def test_str_parse_invalid_rejected(self):
         bad = ["", "01", "-0", "+1", "12x", " 1", "1 ", "2147483648", "-2147483649"]
         for lit in bad:

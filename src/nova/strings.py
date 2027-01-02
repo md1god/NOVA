@@ -99,7 +99,9 @@ def evaluate(op: str, args: Sequence[Any], where: str, max_length: int) -> Any:
         value, start, end = args
         value = _check_str(value, where)
         start, end = _check_slice_bounds(start, end, len(value), where)
-        return value[start:end]
+        out = value[start:end]
+        _check_length(len(out), max_length, where, "str_length")
+        return out
     if op == "core.str.from_i32":
         (value,) = args
         if type(value) is not int or not I32_MIN <= value <= I32_MAX:
