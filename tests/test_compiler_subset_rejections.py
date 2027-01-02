@@ -22,6 +22,10 @@ REJECTED_BOTH = [
     "module m\ngraph main {\n  a: i32 = const 1\n  out r = a\n",
     # missing module header
     "graph main {\n}\n",
+    # extra closing brace
+    "module m\ngraph main {\n  a: i32 = const 1\n  out r = a\n}\n}\n",
+    # empty input
+    "",
 ]
 
 REJECTED_RUST_NOW_NOVA_PENDING = [
@@ -66,8 +70,8 @@ class CompilerSubsetRejectionTests(unittest.TestCase):
         for src in REJECTED_BOTH:
             with self.subTest(src=src[:40]):
                 nova = execute_module(mod, "main", {}, {"source": src})["json"]
-                obj = json.loads(nova)
-                self.assertIn("err", obj, nova)
+                rust = rust_tokenize(src)
+                self.assertEqual(nova, rust)
 
 if __name__ == "__main__":
     unittest.main()

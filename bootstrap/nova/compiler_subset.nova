@@ -4,6 +4,8 @@ graph main {
   input source: str
   zero: i32 = const 0
   n: i32 = core.str.len(value: source)
+  pad: str = const " "
+  src_pad: str = core.str.concat(left: source, right: pad)
   acc0: str = const "{\"ok\":["
   t: bool = const true
   f: bool = const false
@@ -13,8 +15,13 @@ graph main {
   saw_graph0: bool = const false
   graph_open0: bool = const false
   saw_module0: bool = const false
-  out_json: str = core.loop.fold(i: zero, src: source, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, op: empty, args: lbrace, argname: empty, argval: empty, argfirst: t, refdot: f, saw_graph: saw_graph0, graph_open: graph_open0, saw_module: saw_module0, @body: step, @max_iters: 5000000, @result: acc)
-  out json = out_json
+  saw_err0: bool = const false
+  line0: i32 = const 1
+  out_json: str = core.loop.fold(i: zero, src: src_pad, n: n, acc: acc0, first: t, mode: m0, name: empty, typ: empty, val: empty, op: empty, args: lbrace, argname: empty, argval: empty, argfirst: t, refdot: f, saw_graph: saw_graph0, graph_open: graph_open0, saw_module: saw_module0, saw_err: saw_err0, line: line0, @body: step, @max_iters: 5000000, @result: acc)
+  err_empty: str = const "{\"err\":{\"line\":1,\"message\":\"expected module header\"}}"
+  is_empty: bool = core.i32.eq(left: n, right: zero)
+  final_json: str = core.bool.select(condition: is_empty, if_true: err_empty, if_false: out_json)
+  out json = final_json
 }
 
 graph step {
@@ -36,6 +43,8 @@ graph step {
   input saw_graph: bool
   input graph_open: bool
   input saw_module: bool
+  input saw_err: bool
+  input line: i32
 
   zero: i32 = const 0
   one: i32 = const 1
@@ -161,10 +170,15 @@ graph step {
   mode_l3: i32 = core.bool.select(condition: to_out, if_true: M_OUT_NAME, if_false: mode_l2)
   mode_l4: i32 = core.bool.select(condition: to_input, if_true: M_INP_NAME, if_false: mode_l3)
   mode_l5: i32 = core.bool.select(condition: to_decl_type, if_true: M_DECL_TYPE, if_false: mode_l4)
+  not_graph_open: bool = core.bool.not(value: graph_open)
+  extra_rbrace: bool = core.bool.and(left: line_rbrace, right: not_graph_open)
+  err_extra_rbrace: str = const "{\"err\":{\"line\":1,\"message\":\"expected graph header\"}}"
+  saw_err_l: bool = core.bool.or(left: saw_err, right: extra_rbrace)
   end_json: str = const "{\"kind\":\"end\"}"
   acc_end0: str = core.bool.select(condition: first, if_true: acc, if_false: acc_sep)
   acc_end: str = core.str.concat(left: acc_end0, right: end_json)
-  acc_l: str = core.bool.select(condition: line_rbrace, if_true: acc_end, if_false: acc)
+  acc_l0: str = core.bool.select(condition: line_rbrace, if_true: acc_end, if_false: acc)
+  acc_l: str = core.bool.select(condition: extra_rbrace, if_true: err_extra_rbrace, if_false: acc_l0)
   first_l: bool = core.bool.select(condition: line_rbrace, if_true: false_v, if_false: first)
   mode_l6: i32 = core.bool.select(condition: line_rbrace, if_true: M_SKIP, if_false: mode_l5)
   mode_l7: i32 = core.bool.select(condition: line_hash, if_true: M_SKIP, if_false: mode_l6)
@@ -449,6 +463,9 @@ graph step {
   saw_graph_out2: bool = core.bool.select(condition: is_line, if_true: saw_graph_g2, if_false: saw_graph_out)
   graph_open_out: bool = core.bool.select(condition: is_graph, if_true: graph_open_g2, if_false: graph_open)
   graph_open_out2: bool = core.bool.select(condition: is_line, if_true: graph_open_l, if_false: graph_open_out)
+  saw_err_out: bool = core.bool.select(condition: is_line, if_true: saw_err_l, if_false: saw_err)
+  line_inc: i32 = core.i32.add.checked(left: line, right: one)
+  next_line: i32 = core.bool.select(condition: is_nl, if_true: line_inc, if_false: line)
 
   # on last char, emit error envelope or close array
   is_last: bool = core.i32.eq(left: next_i, right: n)
@@ -464,7 +481,13 @@ graph step {
   err_pick2: str = core.bool.select(condition: err_unclosed, if_true: err_msg_ug, if_false: err_pick)
   close_arr: str = const "]}"
   acc_closed: str = core.str.concat(left: acc_ce, right: close_arr)
-  acc_final: str = core.bool.select(condition: err_any2, if_true: err_pick2, if_false: acc_closed)
+  err_line_s: str = core.str.from_i32(value: line)
+  err_extra_a: str = const "{\"err\":{\"line\":"
+  err_extra_b: str = core.str.concat(left: err_extra_a, right: err_line_s)
+  err_extra_c: str = const ",\"message\":\"expected graph header\"}}"
+  err_msg_extra: str = core.str.concat(left: err_extra_b, right: err_extra_c)
+  acc_final0: str = core.bool.select(condition: err_any2, if_true: err_pick2, if_false: acc_closed)
+  acc_final: str = core.bool.select(condition: saw_err_out, if_true: err_msg_extra, if_false: acc_final0)
   acc_out: str = core.bool.select(condition: is_last, if_true: acc_final, if_false: acc_ce)
 
   out continue = cont
@@ -484,5 +507,8 @@ graph step {
   out next_saw_graph = saw_graph_out2
   out next_graph_open = graph_open_out2
   out next_saw_module = saw_module_out
+  saw_err_out2: bool = core.bool.select(condition: is_line, if_true: saw_err_l, if_false: saw_err)
+  out next_saw_err = saw_err_out2
+  out next_line = next_line
 }
 
