@@ -23,5 +23,13 @@ Result: `BUILD SUCCESSFUL` (33 tasks).
 - `aapt dump badging`: package `com.nova.demo`, versionName `0.1.0`, sdkVersion `24`, targetSdkVersion `34`, application-label `NOVA Demo`
 - `apksigner verify --print-certs`: signer `CN=Android Debug` (debug-signed)
 
+## Local emulator smoke test (Codespace)
+- Installed `emulator` + `system-images;android-29;google_apis;x86_64`, created AVD `nova29` (pixel_2), booted headless with KVM (`-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot`).
+- Emulator boot completed in ~92s (`sys.boot_completed=1`).
+- `adb install -r mobile/android/dist/nova-demo-debug.apk` -> `Success`.
+- `adb shell am start -W -n com.nova.demo/.MainActivity` -> `Status: ok`, `LaunchState: COLD`.
+- `dumpsys activity activities` showed `ResumedActivity: ActivityRecord{... com.nova.demo/.MainActivity ...}` and `pidof com.nova.demo` returned a running pid.
+
 ## Not yet evidenced
 - Android emulator boot/install smoke test on GitHub Actions (requires maintainer to add `.github/workflows/android-emulator.yml`; template is `mobile/android/ci-android-emulator.yml`).
+- Real physical phone install acceptance (user-run; debug-signed APK).
