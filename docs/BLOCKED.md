@@ -16,10 +16,8 @@ Tasks not marked complete because they require an independent party, real hardwa
 - Payments, cloud resources, app store publishing, signing keys not in repo: not performed.
 
 ## Needs maintainer workflow-file permission
-- The API token cannot push `.github/workflows/*`. Templates are in-repo and must be copied by a maintainer:
-  - `mobile/android/ci-android-emulator.yml` -> `.github/workflows/android-emulator.yml` (APK artifact + Android emulator smoke test on GitHub Actions). A prebuilt debug APK is already shipped at `mobile/android/dist/nova-demo-debug.apk` and was installed/launched on a local emulator in the Codespace; Actions emulator evidence is still pending.
-  - `embedded/qemu-aarch64/ci-qemu.yml` -> `.github/workflows/qemu-aarch64-prototype.yml` (build + run bare-metal QEMU prototype in CI). Local Codespace build + QEMU 8.2.2 execution evidence exists (UART markers `NOVA_SVC_BEFORE`, `NOVA_SVC_OK`, `NOVA_QEMU_OK`); CI evidence is pending.
-  - `tools/ci-bootstrap-compare.yml` -> `.github/workflows/bootstrap-compare.yml` (Linux/macOS/Windows bootstrap rebuild-compare + report artifacts). No cross-runner CI run yet.
+- Resolved for these three templates by #742 (merged): `.github/workflows/ci-android-emulator.yml`, `.github/workflows/ci-qemu.yml`, `.github/workflows/ci-bootstrap-compare.yml` now exist on main with fixed paths, pinned SHAs, and bootstrap `--out`/missing-report failure. Green PR/workflow runs: android-emulator 53334604568, qemu-aarch64-prototype 53334604503, bootstrap-compare 53334604576 (ubuntu/windows/macos), main tests after merge 53335890419. Manual `workflow_dispatch` from this token was 403; push/PR triggers and local evidence exist.
+- Remaining: any future workflow-template additions still need owner-approved placement/push if token permissions block it.
 
 ## Large / partially closeable (keep PARTIAL)
 - U15-2..U15-5: #723 added bounded runtime loops over str/bytes state; #724 added bounded str/bytes ops; file input/records/variants already exist. Still missing: a real (non-hardcoded) NOVA-in-NOVA compiler subset program + tests + recorded build/rebuild/compare evidence (U15-3/4). U15-5 cross-runner compare also blocked by workflow move (`tools/ci-bootstrap-compare.yml`).
