@@ -30,10 +30,16 @@ jobs:
         with:
           name: nova-demo-apk
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Run emulator smoke test
+      - name: Install APK, launch app, and verify running
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
           arch: x86_64
           profile: pixel_2
-          script: adb devices
+          script: |
+            set -e
+            adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.nova.demo/.MainActivity
+            sleep 2
+            adb shell pidof com.nova.demo
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|ResumedActivity" | grep -q "com.nova.demo/.MainActivity"

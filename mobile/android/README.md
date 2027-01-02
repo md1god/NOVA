@@ -35,7 +35,7 @@ gradle --no-daemon assembleDebug
 The workflow template `mobile/android/ci-android-emulator.yml` (move to `.github/workflows/android-emulator.yml` to enable; workflow-file pushes need maintainer permission):
 
 - Builds `app-debug.apk`.
-- Starts an Android emulator and runs an ADB smoke check.
+- Starts an Android emulator, installs the APK (`adb install -r`), launches `com.nova.demo/.MainActivity` (`am start -W`), and verifies the app is running (`pidof com.nova.demo`) and the activity is resumed (`dumpsys activity activities`).
 - Uploads the APK as workflow artifact `nova-demo-apk`.
 
 Note: the emulator job in GitHub Actions has not been executed yet (workflow permission blocker recorded in `docs/BLOCKED.md`). The prebuilt APK above was built and signature/manifest-checked locally.
