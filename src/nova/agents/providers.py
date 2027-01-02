@@ -512,7 +512,7 @@ def validate_provider_config(config: Any) -> dict[str, Any]:
     if "api_key_env" in config:
         env_name = _token(config["api_key_env"], _ENV_RE, "config.api_key_env", "api_key_env")
         allowed = _ALLOWED_API_KEY_ENVS.get(provider)
-        if allowed is not None and env_name not in allowed:
+        if allowed is None or env_name not in allowed:
             _fail("config.api_key_env", f"api_key_env {env_name!r} is not allowed for provider {provider!r}")
     if "max_output_tokens" in config:
         value = config["max_output_tokens"]
