@@ -172,6 +172,31 @@ graph main {
         self.assertIn("duplicate", str(ctx.exception).lower())
 
 
+    def test_handle_helper_does_not_collide_with_suffixed_ret_input_names(self):
+        # input names __ret and __ret_2 must not collide with handler helper ret id.
+        src = """
+module m
+enum E {
+  Bad
+}
+fn f(ok: bool, v: i32) -> i32 fails E {
+  when ok fail Bad
+  r: i32 = core.i32.add.checked(left: v, right: v)
+  return r
+}
+graph main {
+  input __ret: bool
+  input __ret_2: i32
+  v: i32 = f(ok: __ret, v: __ret_2) handle {
+    Bad => 99
+  }
+  out result = v
+}
+"""
+        mod = parse_text(src)
+        self.assertEqual(execute_module(mod, "main", {}, {"__ret": True, "__ret_2": 5}), {"result": 99})
+        self.assertEqual(execute_module(mod, "main", {}, {"__ret": False, "__ret_2": 5}), {"result": 10})
+
     def test_handle_helpers_do_not_become_default_graph(self):
         src = """
 module m

@@ -289,6 +289,29 @@ graph main {
         self.assertEqual(execute_module(mod, "main", {}, {}), {"result": 10})
 
 
+    def test_match_helper_does_not_collide_with_suffixed_ret_input_names(self):
+        # input names __ret and __ret_2 must not collide with helper ret id
+        # (fallback candidate __ret_<len(pass_inputs)> would be __ret_2 here).
+        src = """
+module m
+enum E {
+  A
+  B
+}
+graph main {
+  input __ret: i32
+  input __ret_2: i32
+  r: i32 = match __ret {
+    A => 1
+    B => core.i32.add.checked(left: __ret, right: __ret_2)
+  }
+  out result = r
+}
+"""
+        mod = parse_text(src)
+        self.assertEqual(execute_module(mod, "main", {}, {"__ret": 0, "__ret_2": 5}), {"result": 1})
+        self.assertEqual(execute_module(mod, "main", {}, {"__ret": 1, "__ret_2": 5}), {"result": 6})
+
     def test_match_helper_does_not_collide_with_reserved_input_name(self):
         # graph input named __ret must not collide with match helper internal node
         src = """
