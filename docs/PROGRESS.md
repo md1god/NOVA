@@ -35,7 +35,7 @@ Updated: 2027-01-02 (autonomous run)
 - #712 U16-2 slice: AArch64 exception vector table + `SVC #0` handling (`VBAR_EL1`, Current EL SPx sync, `ERET`) in the QEMU prototype; serial output `NOVA_SVC_BEFORE`, `NOVA_SVC_OK`, `NOVA_QEMU_OK`. Built with aarch64-linux-gnu-gcc, ran under QEMU 8.2.2, test passed in Codespace. Suite Ran 2316.
 - #713 docs: PROGRESS/BLOCKED/U15 proposal/U16 change notes/BUILD-EVIDENCE local emulator evidence. Suite Ran 2316 EXIT:0.
 - #714 fix(text): helper ret id loops until unused, covering match arm/decide/arm graph and handle helper; regression with inputs `__ret` and `__ret_2`. Suite Ran 2318 EXIT:0.
-- #715 ci(android): emulator template installs APK (`adb install -r`), launches `com.nova.demo/.MainActivity` (`am start -W`), verifies running (`pidof`) and resumed activity (`dumpsys`). YAML parsed/asserted; Actions run still needs workflow move. Suite Ran 2318 EXIT:0.
+- #715 ci(android): emulator template installs APK (`adb install -r`), launches `com.nova.demo/.MainActivity` (`am start -W`), verifies running (`pidof`) and resumed activity (`dumpsys`). YAML parsed/asserted. Actions run evidence later green via #742 workflow on main (`.github/workflows/ci-android-emulator.yml`, run 53334604568). Suite Ran 2318 EXIT:0.
 - #716 docs: refresh stale README/FINDINGS SHAs and pending-PR lines; mark `__ret` collision fixed in AUDIT-BACKLOG. Suite Ran 2318 EXIT:0.
 - #717 docs(android): correct BUILD-EVIDENCE date to 2027-01-02 (APK built 05:57 UTC). Suite Ran 2318 EXIT:0.
 - #718 docs: PROGRESS/main through #717 + remaining 2026-01-02 date fixes. Suite Ran 2318 EXIT:0.
